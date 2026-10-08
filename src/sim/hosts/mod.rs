@@ -12,22 +12,22 @@ use super::cargo::FINE;
 use super::map::PoiId;
 use super::room::{Chart, ChartId, Dir, Fixture, Net, Paint, Rect, Tile, Verb, Walk};
 
-mod venus;
 mod earth;
-mod mars;
-mod jupiter;
-mod uranus;
-mod neptune;
 mod guild;
-mod saturn;
-mod umbra;
 mod hermitage;
+mod jupiter;
+mod mars;
+mod neptune;
+mod parlor;
+mod provisional;
+mod pump;
+mod saturn;
+pub mod ship;
+mod umbra;
+mod uranus;
+mod venus;
 mod wanderer;
 mod wreck;
-mod parlor;
-mod pump;
-mod provisional;
-pub mod ship;
 
 /// **Which place a space is.** The registry's key: the twelve places on
 /// the chart, and the three event places that are one of a kind by
@@ -171,9 +171,11 @@ pub fn ship() -> &'static Net {
 pub const CELL: i32 = FINE as i32;
 
 /// **A runtime author for a net**, for the nets that are easier to say
-/// with a loop than a literal. Everything it makes is leaked into
-/// `'static` once ([`Build::finish`] is only ever called inside a
-/// `OnceLock`), so a built net is exactly as static as a written one.
+/// with a loop than a literal.
+///
+/// Everything it makes is leaked into `'static` once ([`Build::finish`] is
+/// only ever called inside a `OnceLock`), so a built net is exactly as
+/// static as a written one.
 #[derive(Default)]
 pub struct Build {
     charts: Vec<Chart>,
@@ -321,10 +323,7 @@ mod tests {
         let mut nets = vec![("ship", ship())];
         for host in HOSTS {
             if let Some(net) = host.net() {
-                nets.push((
-                    Box::leak(format!("{host:?}").into_boxed_str()) as &str,
-                    net,
-                ));
+                nets.push((Box::leak(format!("{host:?}").into_boxed_str()) as &str, net));
             }
         }
         nets
@@ -343,12 +342,16 @@ mod tests {
             for fixture in net.fixtures {
                 let chart = net.chart(fixture.chart);
                 assert!(
-                    fixture.at.x + fixture.at.w <= chart.w && fixture.at.y + fixture.at.h <= chart.h,
+                    fixture.at.x + fixture.at.w <= chart.w
+                        && fixture.at.y + fixture.at.h <= chart.h,
                     "{name}: a fixture past its chart"
                 );
             }
             let (cols, rows) = net.grid();
-            assert!(cols <= LANE_COLS && rows <= LANE_ROWS, "{name}'s sheet is past its lane");
+            assert!(
+                cols <= LANE_COLS && rows <= LANE_ROWS,
+                "{name}'s sheet is past its lane"
+            );
         }
     }
 
@@ -367,7 +370,10 @@ mod tests {
             assert_eq!(handshakes, 1, "{host:?} wants exactly one handshake");
             let (stock, offer) = (count(Tile::Stock), count(Tile::Offer));
             match host.role() {
-                Role::Trade => assert!(stock >= 2 && offer >= 2, "{host:?}: stock {stock}, offer {offer}"),
+                Role::Trade => assert!(
+                    stock >= 2 && offer >= 2,
+                    "{host:?}: stock {stock}, offer {offer}"
+                ),
                 Role::Wreck => assert!(stock >= 2, "{host:?}"),
                 Role::Parlor => assert!(offer >= 2, "{host:?}"),
                 Role::Pump => {}
@@ -395,6 +401,6 @@ mod tests {
     fn touches_mouth(chart: &Chart) -> bool {
         let (x0, z1) = (chart.origin[0], chart.origin[2]);
         let x1 = x0 + i32::from(chart.w) * CELL;
-        (z1 - 0).abs() <= CELL && x0 <= 0 && x1 >= 0
+        z1.abs() <= CELL && x0 <= 0 && x1 >= 0
     }
 }

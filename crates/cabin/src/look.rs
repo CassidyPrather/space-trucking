@@ -115,10 +115,7 @@ impl Look {
 /// otherwise.
 #[must_use]
 pub fn of(host: Option<Host>) -> &'static Look {
-    match host {
-        None => crate::ship::look(),
-        Some(host) => crate::poi::look(host),
-    }
+    host.map_or_else(crate::ship::look, crate::poi::look)
 }
 
 /// A part that stands only while a toggle is (or is not) thrown.
@@ -180,7 +177,6 @@ pub fn spawn(
     look: &Look,
     placed: &Placed,
     tag: InRoom,
-    _dressed: Option<&crate::art::Dressed>,
 ) {
     let room = placed.id;
     for window in look.windows {
@@ -207,10 +203,10 @@ pub fn spawn(
             tag,
         ));
     }
-    let root = commands
+    let anchor = commands
         .spawn((placed.frame, Visibility::default(), tag))
         .id();
-    crate::prop::spawn_props(commands, root, look.props);
+    crate::prop::spawn_props(commands, anchor, look.props);
     for switch in look.switches {
         for (props, on) in [(switch.on, true), (switch.off, false)] {
             let group = commands
@@ -226,7 +222,7 @@ pub fn spawn(
                         bit: switch.bit,
                         on,
                     },
-                    ChildOf(root),
+                    ChildOf(anchor),
                 ))
                 .id();
             crate::prop::spawn_props(commands, group, props);
@@ -264,7 +260,12 @@ pub fn spawn(
             ));
         }
         let group = commands
-            .spawn((Transform::IDENTITY, Visibility::Inherited, marker, ChildOf(root)))
+            .spawn((
+                Transform::IDENTITY,
+                Visibility::Inherited,
+                marker,
+                ChildOf(anchor),
+            ))
             .id();
         crate::prop::spawn_props(commands, group, flash.kick);
     }

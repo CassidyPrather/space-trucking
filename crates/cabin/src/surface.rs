@@ -135,9 +135,9 @@ impl Station {
     /// sim's mapping from chart to net (`cargo::net_angle`). `None` for
     /// everything that is not a chart.
     #[must_use]
-    pub const fn surf(&self) -> Option<Surf> {
+    pub const fn surf(self) -> Option<Surf> {
         match self {
-            Self::Chart(surf) => Some(*surf),
+            Self::Chart(surf) => Some(surf),
             Self::Map | Self::Lever | Self::Fixture | Self::Standing => None,
         }
     }
@@ -454,8 +454,9 @@ pub struct VirtualPointer {
     /// The ray this frame's pointer was cast along, so a consumer that
     /// has its own hardware to test can test it against the same line
     /// the crosshair used rather than casting a second one from a
-    /// camera transform of its own (`crate::room::aim_latch`). `None`
-    /// while the pointer is parked and nothing was cast at all.
+    /// camera transform of its own. `None` while the pointer is parked
+    /// and nothing was cast at all. Only the carry's tests read it today.
+    #[allow(dead_code)]
     pub ray: Option<Ray3d>,
     /// **How far along `ray` the pointer got before something stopped
     /// it**, [`f32::INFINITY`] when nothing did. Not always where the
@@ -463,6 +464,7 @@ pub struct VirtualPointer {
     /// answering it (an opaque station in roam), and what a rival
     /// affordance has to beat is whatever is actually in the way, not
     /// whatever happened to be worth reporting.
+    #[allow(dead_code)]
     pub depth: f32,
 }
 
@@ -727,15 +729,17 @@ mod tests {
         );
         // The center of a real aft-chart cell should round-trip through
         // a ray fired along the panel normal.
-        let (x, y) = space_trucking::sim::RoomKind::Cabin.wall_cell(0, 1, 1);
-        let cell = layout::cell_rect(space_trucking::sim::room::CABIN, x, y);
+        let ship = space_trucking::sim::hosts::ship();
+        let (x, y, _, _) = ship.chart_rect(ship.surf(0));
+        let (x, y) = (x + 1, y + 1);
+        let cell = layout::cell_rect(space_trucking::sim::room::SHIP, x, y);
         let target = SimVec2::new(cell.w.mul_add(0.5, cell.x), cell.h.mul_add(0.5, cell.y));
         let world = s.to_world(target);
         let n = s.normal();
         let ray = Ray3d::new(world + n * 0.5, Dir3::new(-n).expect("unit"));
         let (_, sim, _) = s.project(ray).expect("hit");
         assert!(
-            layout::cell_at(sim) == Some((space_trucking::sim::room::CABIN, x, y)),
+            layout::cell_at(sim) == Some((space_trucking::sim::room::SHIP, x, y)),
             "landed at {sim:?}"
         );
         // And the normal faces the +Z hemisphere (toward the seat).
@@ -767,7 +771,7 @@ mod tests {
                 in_room: None,
             },
             Aimable {
-                station: Station::Handshake,
+                station: Station::Fixture,
                 surface: at(-2.0),
                 riding: None,
                 in_room: None,
@@ -777,8 +781,8 @@ mod tests {
         for (roam_only, holding, station, piece) in [
             (true, false, Station::Standing, Some(7)),
             (false, false, Station::Map, Some(7)),
-            (true, true, Station::Handshake, None),
-            (false, true, Station::Handshake, None),
+            (true, true, Station::Fixture, None),
+            (false, true, Station::Fixture, None),
         ] {
             let pointer = pick(ray, roam_only, f32::INFINITY, holding, aims);
             assert_eq!(

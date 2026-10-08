@@ -81,7 +81,11 @@ fn spawn(
     // The chart: CRT glass laid in the table, leaning toward the stern so
     // a body standing aft of the table reads it.
     let aspect = layout::MAP_PANEL.h / layout::MAP_PANEL.w;
-    let (half_u, half_v) = panel(CHART_W, CHART_W * aspect, std::f32::consts::FRAC_PI_2 - LEAN);
+    let (half_u, half_v) = panel(
+        CHART_W,
+        CHART_W * aspect,
+        std::f32::consts::FRAC_PI_2 - LEAN,
+    );
     let centre = at + Vec3::Y * 1.0;
     let chart = SimSurface {
         center: centre,
@@ -110,12 +114,16 @@ fn spawn(
         MeshMaterial3d(skin.plate_shade.clone()),
         Transform::from_translation(centre - chart.normal() * 0.05)
             .with_rotation(rot)
-            .with_scale(Vec3::new(CHART_W + 0.12, CHART_W * aspect + 0.12, 0.06)),
+            .with_scale(Vec3::new(
+                CHART_W + 0.12,
+                CHART_W.mul_add(aspect, 0.12),
+                0.06,
+            )),
         Helm,
     ));
     commands.spawn((Station::Map, chart, Helm));
     // The destination preview: passive glass over the chart's port end.
-    let preview_at = centre + Vec3::new(-CHART_W * 0.5 - 0.35, 0.35, -0.15);
+    let preview_at = centre + Vec3::new((-CHART_W).mul_add(0.5, -0.35), 0.35, -0.15);
     let preview = crate::crt::tube_glass(&mut materials, &screens.preview);
     commands.spawn((
         Mesh3d(skin.cube.clone()),
@@ -124,7 +132,7 @@ fn spawn(
         Helm,
     ));
     // The launch lever, on the chart's starboard hand.
-    let lever_at = at + Vec3::new(CHART_W * 0.5 + 0.5, 1.05, 0.1);
+    let lever_at = at + Vec3::new(CHART_W.mul_add(0.5, 0.5), 1.05, 0.1);
     let aspect = LEVER_PANEL.h / LEVER_PANEL.w;
     let (half_u, half_v) = panel(LEVER_W, LEVER_W * aspect, std::f32::consts::FRAC_PI_4);
     commands.spawn((

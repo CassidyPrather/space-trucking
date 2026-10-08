@@ -22,11 +22,11 @@ deliberately below.
 - [ ] Determinism proven: bit-identical, save-round-trip, and
       catch-up-equivalence tests cover every new mechanic and pass.
 - [ ] Cargo is conserved: nothing the player owns vanishes or changes hands
-      except through a named ceremony — a room's handshake, the burner's
-      fire, the Guild's hangar steal, ???'s exchange, or a room parting
-      with its own goods — and the carry-monkey tests (solo and
-      six-player) cover any new interactive surface automatically,
-      crossing seams as well as staying in one room; the cabin's gesture
+      except through a named ceremony — a host's handshake, the burner's
+      fire, the Guild's hangar steal, ???'s exchange, or a docked space
+      casting off with its own goods — and the carry-monkey tests (solo
+      and six-player) cover any new interactive surface automatically,
+      crossing airlocks as well as staying aboard; the cabin's gesture
       and carry synthesis are included, via its own monkeys.
 - [ ] Netcode holds the lockstep contract: state never travels, only
       inputs; new protocol messages are idempotent under duplication and
@@ -77,13 +77,12 @@ changing; remove a line only by shipping it or striking it in review.
 - Mid-flight retargeting (orbital POI motion shipped: intercept courses
   re-aim automatically when the arrival tick moves, but there is still no
   steering once underway)
-- Major modules (the Engine's cargo-incinerate idea shipped early as
-  the burner — see BAY.md — so the engine no longer waits in this list;
-  what remains of a dedicated engine module is nothing)
+- Major modules and crew modules: scrapped with the room graph
+  (docs/SHIP.md) and revisited only once the core loop is refined; the
+  burner stays, as a place on the ship
 - Live multiplayer frontend (console ↔ lockstep session, remote pointers;
-  the sim, protocol, and harness are in — see docs/NETWORKING.md; the
-  topology a joining crewmate's area attaches through is decided in
-  docs/ROOMS.md, and cabin-linking will reuse that same interface)
+  the sim, protocol, and harness are in — see docs/NETWORKING.md; every
+  crew member shares the one authored ship, docs/SHIP.md)
 - Real transport adapter (WebSocket) behind `net`'s transport seam
 - Guild-server hosting + wiring global progress into the console
 - VRChat port (the Bevy cabin in `crates/cabin` is the first step: the
@@ -119,10 +118,8 @@ changing; remove a line only by shipping it or striking it in review.
   hand the difference back as staging; it is a second change to
   `RoomKind::tile_of`, it needs a rule for how many cells a band keeps,
   and it is deferred rather than guessed at
-- Apertures as cargo: doors, ladders, and hatches as re-arrangeable
-  pieces with amber grab handles (docs/ROOMS.md's stretch goal, with
-  its packing hazards already analysed). The port law is written so
-  that day is not a rewrite
+- ~~Apertures as cargo~~ — struck with the room graph: the ship is
+  authored, and its doors are where its designer put them (docs/SHIP.md)
 - Wallpaper and larger coverings: rugs and paints shipped as the
   dressing layer (BAY.md); wallpaper is the same shape with a bigger
   footprint, waiting on a reason

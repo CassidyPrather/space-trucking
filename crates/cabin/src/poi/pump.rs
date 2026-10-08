@@ -3,6 +3,6 @@
 use crate::look::Look;
 
 /// Pump's look.
-pub fn look() -> &'static Look {
+pub const fn look() -> &'static Look {
     &Look::NEUTRAL
 }

@@ -118,31 +118,35 @@ fn fabric(out: &mut Vec<Prop>) {
     }
 }
 
+/// **How a run of `length` metres is tiled**: whole modules from its
+/// start, then a half module where it runs two cells over. Each entry is
+/// an offset and whether that piece is whole. Counted in half modules, so
+/// the tiling is integer arithmetic and never a float walked to a bound.
+fn spans(length: f32) -> Vec<(f32, bool)> {
+    #[allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
+    // a length is positive and small
+    let halves = (length / (MODULE * 0.5)).round() as u32;
+    (0..halves / 2)
+        .map(|i| (i as f32 * MODULE, true))
+        .chain((halves % 2 == 1).then_some(((halves / 2) as f32 * MODULE, false)))
+        .collect()
+}
+
 /// Tile one deck or deckhead chart.
 fn tile_flat(out: &mut Vec<Prop>, chart: &Chart, frame: &Transform, floor: bool) {
-    let (corner, u, v) = chart_frame(frame, chart);
-    let a = corner;
-    let b = corner + u + v;
-    let (lo, hi) = (a.min(b), a.max(b));
+    let (corner, across, down) = chart_frame(frame, chart);
+    let far = corner + across + down;
+    let (lo, hi) = (corner.min(far), corner.max(far));
     let (full, half) = if floor {
         ("sm_bld_base_floor_combined_01", "sm_bld_base_floor_half_01")
     } else {
         ("sm_bld_base_ceiling_01", "sm_bld_base_ceiling_half_01")
     };
-    let mut x = lo.x;
-    while x < hi.x - 0.01 {
-        let mut z = lo.z;
-        while z < hi.z - 0.01 {
-            let left = hi.z - z;
-            let (asset, step) = if left >= MODULE - 0.01 {
-                (full, MODULE)
-            } else {
-                (half, MODULE * 0.5)
-            };
-            out.push(Prop::new(asset, Vec3::new(x, lo.y, z)));
-            z += step;
+    for (dx, _) in spans(hi.x - lo.x) {
+        for (dz, whole) in spans(hi.z - lo.z) {
+            let asset = if whole { full } else { half };
+            out.push(Prop::new(asset, Vec3::new(lo.x + dx, lo.y, lo.z + dz)));
         }
-        x += MODULE;
     }
 }
 
@@ -159,18 +163,14 @@ fn tile_wall(out: &mut Vec<Prop>, chart: &Chart, frame: &Transform) {
     let inward = u.cross(v).normalize();
     let yaw = yaw_onto(along);
     let behind = -inward * WALL_HALF;
-    let length = u.length();
-    let mut s = 0.0;
-    while s < length - 0.01 {
+    for (s, whole) in spans(u.length()) {
         let at = bottom + along * s + behind;
-        if length - s >= MODULE - 0.01 {
+        if whole {
             out.push(Prop::new(window_or_wall(chart, at), at).yaw(yaw));
-            s += MODULE;
         } else {
             for rise in [0.0, 1.5] {
                 out.push(Prop::new("sm_bld_base_wall_quarter_01", at + Vec3::Y * rise).yaw(yaw));
             }
-            s += MODULE * 0.5;
         }
     }
 }
@@ -207,19 +207,13 @@ fn well(out: &mut Vec<Prop>) {
     let deck = up();
     let rail = |out: &mut Vec<Prop>, from: Vec3, along: Vec3, length: f32| {
         let yaw = yaw_onto(along);
-        let mut s = 0.0;
-        while s < length - 0.01 {
-            let asset = if length - s >= MODULE - 0.01 {
+        for (s, whole) in spans(length) {
+            let asset = if whole {
                 "sm_bld_railing_01"
             } else {
                 "sm_bld_railing_half_01"
             };
             out.push(Prop::new(asset, from + along * s).yaw(yaw));
-            s += if asset == "sm_bld_railing_01" {
-                MODULE
-            } else {
-                MODULE * 0.5
-            };
         }
     };
     // Port mezzanine's edge, the whole length of the well.
@@ -238,16 +232,31 @@ fn well(out: &mut Vec<Prop>) {
     }
     // The stair: up the starboard aisle, rising toward the bow.
     let s = 1.031;
-    out.push(Prop::new("sm_bld_walkway_stairs_01", Vec3::new(2.5, deck - 0.29 * s, -0.31)).scale(s));
+    out.push(
+        Prop::new(
+            "sm_bld_walkway_stairs_01",
+            Vec3::new(2.5, 0.29f32.mul_add(-s, deck), -0.31),
+        )
+        .scale(s),
+    );
     // The pipe bundle along the well's deckhead, and the cable swags.
     for x in [-1.6, 1.6] {
         out.push(
-            Prop::new("sm_prop_pipe_large_bundle_01", Vec3::new(x, 2.0 * deck - 0.7, -2.5))
-                .yaw(-FRAC_PI_2),
+            Prop::new(
+                "sm_prop_pipe_large_bundle_01",
+                Vec3::new(x, 2.0f32.mul_add(deck, -0.7), -2.5),
+            )
+            .yaw(-FRAC_PI_2),
         );
     }
     for x in [-1.2, 1.2] {
-        out.push(Prop::new("sm_prop_cable_01", Vec3::new(x, 2.0 * deck - 1.1, -3.75)).yaw(FRAC_PI_2));
+        out.push(
+            Prop::new(
+                "sm_prop_cable_01",
+                Vec3::new(x, 2.0f32.mul_add(deck, -1.1), -3.75),
+            )
+            .yaw(FRAC_PI_2),
+        );
     }
     // A cargo cage and strapped bundles in the well: the hold's own.
     out.push(Prop::new("sm_prop_cage_01", Vec3::new(-1.6, 0.0, 2.6)).yaw(0.2));
@@ -269,9 +278,7 @@ fn airlocks(out: &mut Vec<Prop>) {
     // Port: in the hull at x = −5 m, its opening z −1.25..1.25.
     out.push(Prop::new("sm_bld_airlock_01", Vec3::new(-5.0, 0.0, -1.5)).yaw(yaw_onto(Vec3::Z)));
     // Starboard: at x = 5 m, z −3.75..−1.25, faced the other way.
-    out.push(
-        Prop::new("sm_bld_airlock_01", Vec3::new(5.0, 0.0, -1.0)).yaw(yaw_onto(Vec3::NEG_Z)),
-    );
+    out.push(Prop::new("sm_bld_airlock_01", Vec3::new(5.0, 0.0, -1.0)).yaw(yaw_onto(Vec3::NEG_Z)));
     for z in [1.8, 2.4] {
         out.push(Prop::new("sm_prop_space_suit_01", Vec3::new(-4.85, 0.3, z)).yaw(FRAC_PI_2));
     }

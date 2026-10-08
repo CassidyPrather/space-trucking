@@ -362,25 +362,25 @@ pub fn tiles_of(rooms: &Rooms, room: RoomId, class: Tile) -> Vec<(u8, u8)> {
 mod tests {
     use super::*;
     use crate::sim::cargo::{anchored, fine, placement_check};
-    use crate::sim::map::{SATURN, UMBRA};
-    use crate::sim::room::{CABIN, RoomKind};
+    use crate::sim::map::UMBRA;
+    use crate::sim::room::{Host, PORT, Plane, SHIP};
+    use crate::sim::testkit;
 
     /// Venus, whose produce is the perfume at kind index 0.
     const VENUS: PoiId = 0;
 
-    /// A ship with a trade room attached, and that room's id.
+    /// A ship with the Guild's market docked, and that slot.
     fn stall() -> (Rooms, RoomId) {
         let mut rooms = Rooms::new();
-        let trade = rooms
-            .spawn(RoomKind::Trade, CABIN)
-            .expect("a trade room attaches");
+        let trade = rooms.dock(Host::Guild).expect("the Guild trades");
+        assert_eq!(trade, PORT);
         (rooms, trade)
     }
 
     /// The berth `kind` takes in `room` with its footprint's top-left on
     /// whole cell `(x, y)`, at the turn the game gives a body there.
     fn whole(rooms: &Rooms, room: RoomId, kind: Kind, x: u8, y: u8) -> Loc {
-        let host = rooms.kind(room).expect("attached");
+        let host = rooms.net(room).expect("attached");
         let (x, y, turn) = anchored(host, kind, fine(x), fine(y)).expect("on the net");
         Loc::Hold {
             room,
@@ -464,51 +464,6 @@ mod tests {
         }
     }
 
-    /// Where the window family enters the economy, checked rather than
-    /// asserted in prose: **Saturn's yards cut the bay window** and
-    /// **the Umbra Market fences portholes**, both because a zero in
-    /// the value table is what "local produce" means. A crew can
-    /// therefore buy a second window and a third, which is the whole
-    /// reason the exterior learned to draw several.
-    #[test]
-    fn the_yards_cut_glass_and_the_market_fences_it() {
-        let seen = |station: PoiId| -> Vec<Kind> {
-            let mut kinds = Vec::new();
-            for roll in 0..4096_u64 {
-                let kind = stock_kind(station, roll);
-                if !kinds.contains(&kind) {
-                    kinds.push(kind);
-                }
-            }
-            kinds
-        };
-        assert!(
-            seen(SATURN).contains(&Kind::BayWindow),
-            "Saturn is the only place that cuts the big pane"
-        );
-        assert!(
-            seen(UMBRA).contains(&Kind::Porthole),
-            "the Market fences glass exactly as it fences lamps"
-        );
-        // And nowhere else PRODUCES either one: a zero is a source, and
-        // a family with sources everywhere would have no journey in it.
-        for station in 0..POI_COUNT as PoiId {
-            for kind in [Kind::Porthole, Kind::BayWindow] {
-                let produce = VALUE[usize::from(station)][kind.index()] == 0;
-                let expected = (station == SATURN && kind == Kind::BayWindow)
-                    || (station == UMBRA && kind == Kind::Porthole);
-                assert_eq!(produce, expected, "{kind:?} at station {station}");
-            }
-        }
-        // The plain transit window has no source at all and turns up on
-        // the uniform roll anywhere — which is right: it is the one
-        // every hull already has, so nobody specialises in it.
-        assert!(
-            (0..POI_COUNT as PoiId).any(|station| seen(station).contains(&Kind::Window)),
-            "a spare window must reach a shelf somewhere"
-        );
-    }
-
     #[test]
     fn wants_skip_zero_valued_kinds_and_break_ties_by_index() {
         // Hand-authored head, zeros for the tail: the table appends, so
@@ -562,14 +517,23 @@ mod tests {
         );
         assert_eq!(piece_value(&rooms, &art, &[art], &values), 3);
         // A lamp lit aboard appraises the proposal one dearer.
+        let net = rooms.net(SHIP).expect("the ship");
+        let first = |plane: Plane| {
+            net.cells()
+                .find(|&(x, y, _)| net.surface_of(x, y).is_some_and(|s| s.plane == plane))
+                .map(|(x, y, _)| (x, y))
+                .expect("the ship has one")
+        };
+        let (lx, ly) = first(Plane::Ceiling);
         let lamp = piece(
             Kind::CeilingLamp,
-            whole(&rooms, CABIN, Kind::CeilingLamp, 16, 4),
+            whole(&rooms, SHIP, Kind::CeilingLamp, lx, ly),
         );
         assert_eq!(piece_value(&rooms, &art, &[art, lamp], &values), 4);
         // Berthed aboard, the rule is literal adjacency instead: hung on
-        // the far aft wall, the same lamp lights nothing.
-        let hung = piece(Kind::Painting, whole(&rooms, CABIN, Kind::Painting, 5, 1));
+        // a wall, a lamp on a deckhead lights nothing.
+        let (wx, wy) = first(Plane::Wall);
+        let hung = piece(Kind::Painting, whole(&rooms, SHIP, Kind::Painting, wx, wy));
         assert_eq!(piece_value(&rooms, &hung, &[hung, lamp], &values), 3);
     }
 
@@ -589,10 +553,10 @@ mod tests {
         let mut kinds_seen = std::collections::BTreeSet::new();
         // A crate aboard suppresses the special offer, so every good
         // here comes from the ordinary rolls under test.
-        let aboard = [piece(
-            Kind::SuspiciousCrate,
-            whole(&Rooms::new(), CABIN, Kind::SuspiciousCrate, 4, 4),
-        )];
+        let aboard = [piece(Kind::SuspiciousCrate, {
+            let (x, y) = testkit::deck(0, 0);
+            whole(&Rooms::new(), SHIP, Kind::SuspiciousCrate, x, y)
+        })];
         for n in 1..200 {
             let stock = stock_kinds(0xFEED, VENUS, n, &aboard, 0, false, 5);
             assert!((STOCK_MIN..=STOCK_MAX).contains(&stock.len()));
@@ -640,10 +604,10 @@ mod tests {
             assert!(some, "station {station} never offered a crate");
         }
         // One aboard anywhere suppresses the offer.
-        let aboard = [piece(
-            Kind::SuspiciousCrate,
-            whole(&Rooms::new(), CABIN, Kind::SuspiciousCrate, 4, 4),
-        )];
+        let aboard = [piece(Kind::SuspiciousCrate, {
+            let (x, y) = testkit::deck(0, 0);
+            whole(&Rooms::new(), SHIP, Kind::SuspiciousCrate, x, y)
+        })];
         for n in 1..=100 {
             assert!(
                 !stock_kinds(0xFEED, VENUS, n, &aboard, 0, false, 5)
@@ -675,10 +639,6 @@ mod tests {
             Kind::Rug,
             Kind::PaintTin,
             Kind::LuminousPaint,
-            // The window family joins the same law: a kind nobody ever
-            // asks for is a kind with a column and no economy.
-            Kind::Porthole,
-            Kind::BayWindow,
         ] {
             let asked = (0..POI_COUNT as PoiId).any(|station| {
                 (1..=300).any(|n| {

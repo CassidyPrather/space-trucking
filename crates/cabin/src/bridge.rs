@@ -698,7 +698,7 @@ mod tests {
             menu_warp: false,
             menu_mute: false,
             menu_reseed: false,
-            occupied: CABIN,
+            occupied: SHIP,
             detach: None,
             hands: Hands::default(),
         });
@@ -764,7 +764,7 @@ mod tests {
             held: phase == 1 || phase == 2,
             release: phase == 3,
             shift: phase == 4,
-            detach: (phase == 5).then_some(CABIN),
+            detach: (phase == 5).then_some(SHIP),
             ..FrameInput::default()
         }
     }
@@ -1054,15 +1054,15 @@ mod tests {
     /// back aboard and the very same pull flies.
     #[test]
     fn the_launch_gate_reads_the_room_the_body_stands_in() {
-        use space_trucking::sim::room::RoomKind;
-        use space_trucking::sim::{ShipState, layout};
+        use space_trucking::sim::{PORT, ShipState, layout};
 
         let sim = Sim::new(4);
-        let trade = sim
-            .rooms()
-            .find(RoomKind::Trade)
-            .expect("the Guild's room is alongside at the dock");
-        assert_ne!(trade, CABIN);
+        let trade = PORT;
+        assert!(
+            sim.rooms().host(trade).is_some(),
+            "the Guild's room is alongside at the dock"
+        );
+        assert_ne!(trade, SHIP);
         let mut bridge = shell(sim);
         let quiet = FrameInput::default();
         let lever = layout::LAUNCH_LEVER;
@@ -1097,7 +1097,7 @@ mod tests {
         assert_eq!(bridge.sim.ship().selected, Some(jupiter));
 
         // Back aboard: the same pull flies.
-        bridge.frame(0.02, &pull(CABIN));
+        bridge.frame(0.02, &pull(SHIP));
         assert!(
             matches!(bridge.sim.ship().state, ShipState::Traveling { .. }),
             "the lever refused a legal launch: {:?}",
@@ -1111,11 +1111,11 @@ mod tests {
     /// from the cabin, with nothing of yours in there, and the seam parts.
     #[test]
     fn the_latch_asks_and_the_gangway_law_answers() {
-        use space_trucking::sim::room::RoomKind;
-        use space_trucking::sim::{Cue, Refusal};
+        use space_trucking::sim::{Cue, PORT, Refusal};
 
         let sim = Sim::new(4);
-        let trade = sim.rooms().find(RoomKind::Trade).expect("alongside");
+        let trade = PORT;
+        assert!(sim.rooms().host(trade).is_some(), "alongside");
         let mut bridge = shell(sim);
 
         // From inside: a seam that could strand you refuses to part.
@@ -1136,13 +1136,13 @@ mod tests {
             )),
             "the latch parted a room with a body in it"
         );
-        assert!(bridge.sim.rooms().get(trade).is_some());
+        assert!(bridge.sim.rooms().host(trade).is_some());
 
         // From the cabin: the room goes, and its own goods go with it.
         bridge.frame(
             0.02,
             &FrameInput {
-                occupied: CABIN,
+                occupied: SHIP,
                 detach: Some(trade),
                 ..FrameInput::default()
             },
@@ -1155,7 +1155,7 @@ mod tests {
                 .any(|cue| matches!(cue, Cue::Parted)),
             "the latch failed to part a room it was allowed to"
         );
-        assert!(bridge.sim.rooms().get(trade).is_none());
+        assert!(bridge.sim.rooms().host(trade).is_none());
     }
 
     /// The whole point of the cabin: a synthetic pointer, pressed where
@@ -1193,7 +1193,7 @@ mod tests {
             menu_warp: false,
             menu_mute: false,
             menu_reseed: false,
-            occupied: CABIN,
+            occupied: SHIP,
             detach: None,
             hands: Hands::default(),
         };
@@ -1305,18 +1305,20 @@ mod tests {
     fn lifting() -> (Bridge, u32, Vec2) {
         use space_trucking::sim::cargo::Foot;
         use space_trucking::sim::layout;
-        use space_trucking::sim::room::Surf;
+        use space_trucking::sim::room::Plane;
 
         let mut bridge = shell(Sim::new(7));
         let sim = &bridge.sim;
-        let host = sim.rooms().kind(CABIN).expect("the cabin");
+        let host = sim.rooms().net(SHIP).expect("the ship");
         let piece = *sim
             .pieces()
             .iter()
             .find(|piece| {
-                piece.loc.room() == CABIN
-                    && Foot::at(sim.rooms(), piece)
-                        .is_some_and(|(_, foot)| foot.chart(host) == Some(Surf::Floor))
+                piece.loc.room() == SHIP
+                    && Foot::at(sim.rooms(), piece).is_some_and(|(_, foot)| {
+                        foot.chart(host)
+                            .is_some_and(|surf| surf.plane == Plane::Floor)
+                    })
             })
             .expect("the starting board stands something on the deck");
         let rect = layout::piece_rect(sim.rooms(), &piece);
@@ -1455,6 +1457,7 @@ mod tests {
     /// another class it starts again from the surface, and the release
     /// lands the piece at the lift the frame carried.
     #[test]
+    #[allow(clippy::too_many_lines)] // one carry, read end to end
     fn the_hands_lift_the_carry_to_the_cap_and_the_drop_lands_lifted() {
         let (mut bridge, id, home) = lifting();
         assert_eq!(bridge.lift(), 0, "a carry starts at the piece's own lift");
@@ -1510,7 +1513,9 @@ mod tests {
             .find(|piece| piece.id == held)
             .expect("aboard")
             .kind;
-        let cap = cargo::lift_cap(RoomKind::Cabin, kind, Surf::Floor);
+        let (_, deck) = bridge.sim.chart_at(home).expect("on the deck");
+        let ship = space_trucking::sim::hosts::ship();
+        let cap = cargo::lift_cap(ship, kind, deck);
         assert_eq!(
             carry(&mut bridge, home, shift(200.0, false)),
             cap,
@@ -1524,12 +1529,16 @@ mod tests {
 
         // Off every net the lift is kept; on a wall it starts again.
         assert_eq!(carry(&mut bridge, POINTER_PARKED, key(0)), cap - LIFT_STEP);
-        let (cx, cy) = RoomKind::Cabin.wall_cell(0, 3, 2);
-        let wall = space_trucking::sim::layout::cell_rect(CABIN, cx, cy);
+        let (cx, cy, _, _) = ship.chart_rect(
+            ship.surfs()
+                .find(|surf| surf.plane == space_trucking::sim::room::Plane::Wall)
+                .expect("the ship has walls"),
+        );
+        let wall = space_trucking::sim::layout::cell_rect(SHIP, cx + 1, cy + 1);
         let wall = Vec2::new(wall.w.mul_add(0.5, wall.x), wall.h.mul_add(0.5, wall.y));
         assert_eq!(
-            bridge.sim.chart_at(wall).map(|(_, surf)| surf),
-            Some(Surf::Aft)
+            bridge.sim.chart_at(wall).map(|(_, surf)| surf.plane),
+            Some(space_trucking::sim::room::Plane::Wall)
         );
         assert_eq!(
             carry(&mut bridge, wall, key(0)),

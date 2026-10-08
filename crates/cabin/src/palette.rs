@@ -36,8 +36,6 @@ pub const PLATE: Color = hex(0x242b27);
 pub const PLATE_LIT: Color = hex(0x3a443d);
 /// Bevel edge away from it.
 pub const PLATE_SHADE: Color = hex(0x121614);
-/// Rivet heads.
-pub const RIVET: Color = hex(0x465049);
 /// Inset wells: hold sockets, lever tracks.
 pub const SOCKET: Color = hex(0x151a17);
 /// Unlit CRT glass.
@@ -53,13 +51,6 @@ pub const AMBER: Color = hex(0xe8a33d);
 /// The burner's firebox: banked fire behind the hatch glass, feeding
 /// flares. Hotter than [`AMBER`], redder than any lamp.
 pub const EMBER: Color = hex(0xe0662a);
-/// Fire-blackened plate: the furnace's deck and walls, and any surface
-/// the game means as *scorched*. Warmer than [`PLATE`] on purpose — what
-/// blackened this was flame, not shadow — and near enough its value that
-/// a hazard field reads as burnt metal rather than as a hole in the
-/// floor. The furnace owns no lamp (its light is whatever the crew fed
-/// it), so this tone has to carry the room under starlight alone.
-pub const SOOT: Color = hex(0x36271d);
 /// Lever handles and hardware accents.
 pub const BRASS: Color = hex(0xb08d57);
 /// Ready/go lamps.
@@ -142,37 +133,6 @@ pub mod accent {
 // material gets a role of its own down here — otherwise a cargo retune
 // silently repaints somebody's architecture for reasons that have
 // nothing to do with it.
-
-/// The Guild's bonded enamel: the paint on a floor whose contents are not
-/// yours yet. Deeper and colder than [`TRIM_SHELF`], which is the neutral
-/// room's stock paint — a bonded store has to read as a *different place*
-/// from a market at a glance, and it does that by value before hue.
-pub const GUILD_BOND: Color = hex(0x3d3357);
-
-/// The Guild's hall light: the violet-white a customs house lights a
-/// floor in. Held well off [`EERIE`]'s saturation on purpose — the omen's
-/// violet is the game's one *something is wrong* signal, and a room lit
-/// in it would spend that signal on the place every run starts.
-pub const GUILD_HALL: Color = hex(0xcfc6e6);
-
-/// Frost: what an atmosphere leaves on the walls on its way out of a
-/// hull nobody closed. The derelict's one accent, and the one warm-ish
-/// thing about a room with no light in it.
-///
-/// Lands on the same value as comet ice and is *not* comet ice — the
-/// physics rhyme, the substances do not. A material, so it carries its
-/// own role rather than reaching through [`kind_color`]; see the note
-/// at the head of this section.
-pub const RIME: Color = hex(0xbfe4ef);
-
-/// The pale green-white of a cheap fluorescent tube — the palette's only
-/// cold high-value white, and the light a room gets when nobody chose
-/// its lighting.
-///
-/// Shares luminous paint's value and owes it nothing: one is a lamp a
-/// contractor bought by the crate, the other is paint strained from
-/// something that should not have been strained.
-pub const TUBE: Color = hex(0xd8f0c0);
 
 /// Identity hue per POI index, for the tank's readings and enamel badges.
 #[must_use]
@@ -323,36 +283,6 @@ pub fn mix(a: Color, b: Color, t: f32) -> Color {
         (b.green - a.green).mul_add(t, a.green),
         (b.blue - a.blue).mul_add(t, a.blue),
         (b.alpha - a.alpha).mul_add(t, a.alpha),
-    )
-}
-
-/// [`mix`], usable where a `const` is demanded.
-///
-/// A station's whole character is one `const CHARACTER` item
-/// (`poi::Character`), and a `const` cannot call [`mix`] — `to_srgba` is
-/// not const, so a designer reaching for a blend between two roles finds
-/// the door shut and is tempted toward a raw colour, which the purity
-/// test rightly forbids. This is that door, opened: it destructures the
-/// sRGB variant directly (the form every role in this file is built in)
-/// and falls back to `a` for anything else, since a role that is not
-/// sRGB is a role this palette did not write.
-#[must_use]
-pub const fn blend(from: Color, to: Color, t: f32) -> Color {
-    let (Color::Srgba(start), Color::Srgba(end)) = (from, to) else {
-        return from;
-    };
-    let t = if t < 0.0 {
-        0.0
-    } else if t > 1.0 {
-        1.0
-    } else {
-        t
-    };
-    Color::srgba(
-        (end.red - start.red) * t + start.red,
-        (end.green - start.green) * t + start.green,
-        (end.blue - start.blue) * t + start.blue,
-        (end.alpha - start.alpha) * t + start.alpha,
     )
 }
 

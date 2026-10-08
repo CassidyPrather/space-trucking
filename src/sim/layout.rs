@@ -352,12 +352,14 @@ mod tests {
     #[test]
     fn a_shared_point_picks_standing_then_smaller_then_lower_id() {
         use crate::sim::cargo::{Kind, Spot, anchored, fine};
-        use crate::sim::room::{CABIN, RoomKind};
+        use crate::sim::room::SHIP as CABIN;
+        use crate::sim::testkit;
 
         let rooms = Rooms::new();
+        let net = crate::sim::hosts::ship();
+        let (dx, dy) = testkit::deck(1, 1);
         let at = |id: u32, kind: Kind, laid: bool| {
-            let (x, y, turn) =
-                anchored(RoomKind::Cabin, kind, fine(5), fine(5)).expect("on the deck");
+            let (x, y, turn) = anchored(net, kind, fine(dx), fine(dy)).expect("on the deck");
             let spot = Spot {
                 room: CABIN,
                 x,
@@ -380,10 +382,10 @@ mod tests {
             at(4, Kind::PerfumeVial, false),
         ];
         let middle = |x: u8| {
-            let r = cell_rect(CABIN, x, 5);
+            let r = cell_rect(CABIN, x, dy);
             Vec2::new(r.w.mul_add(0.5, r.x), r.h.mul_add(0.5, r.y))
         };
-        let (shared, beside) = (middle(5), middle(6));
+        let (shared, beside) = (middle(dx), middle(dx + 1));
         let picked = |pieces: &[Piece], p, aim| pick(&rooms, pieces, p, aim).map(|piece| piece.id);
         assert_eq!(
             picked(&board, shared, None),

@@ -6,24 +6,24 @@ use space_trucking::sim::room::Host;
 
 use crate::look::Look;
 
-mod venus;
 mod earth;
-mod mars;
-mod jupiter;
-mod uranus;
-mod neptune;
 mod guild;
-mod saturn;
-mod umbra;
 mod hermitage;
-mod wanderer;
-mod wreck;
+mod jupiter;
+mod mars;
+mod neptune;
 mod parlor;
 mod pump;
+mod saturn;
+mod umbra;
+mod uranus;
+mod venus;
+mod wanderer;
+mod wreck;
 
 /// The look of `host`.
 #[must_use]
-pub fn look(host: Host) -> &'static Look {
+pub const fn look(host: Host) -> &'static Look {
     match host {
         Host::Venus => venus::look(),
         Host::Earth => earth::look(),

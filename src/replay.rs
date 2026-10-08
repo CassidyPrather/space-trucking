@@ -22,7 +22,7 @@
 //! hold: that is the frame that can silently snap a phantom drag home
 //! (window blur mid-drag), and the replay must snap at the same tick.
 //!
-//! Format `RPL8`, line-oriented like the save and the wire: a header, the
+//! Format `RPL9`, line-oriented like the save and the wire: a header, the
 //! byte-length-prefixed base save embedded verbatim, then one `SNP7 input`
 //! line per entry. `RPL3` was bumped when the input frame grew its
 //! occupied-room field and the room graph's attach and detach requests
@@ -561,54 +561,46 @@ mod tests {
         rect_center(layout::cell_rect(room, x, y))
     }
 
-    /// Centre of the cabin's deck cell `(i, j)`.
-    fn cabin_deck(i: u8, j: u8) -> Vec2 {
-        let (x, y) = crate::sim::RoomKind::Cabin.deck_cell(i, j);
-        cell_center(crate::sim::CABIN, x, y)
+    /// Where the yard set the first piece of `kind` down, on a fresh run
+    /// of [`SEED`] — the starter goods are set down by the sim's own
+    /// first fit, so their place is the sim's to say.
+    fn starter(kind: crate::sim::Kind) -> Vec2 {
+        let sim = Sim::new(SEED);
+        let piece = sim
+            .pieces()
+            .iter()
+            .find(|piece| piece.kind == kind)
+            .expect("a starter good");
+        rect_center(layout::piece_rect(sim.rooms(), piece))
     }
 
-    /// The room a dock brings alongside always takes id 2.
-    const CALLER: crate::sim::RoomId = 2;
+    /// The airlock a dock brings a market alongside at.
+    const CALLER: crate::sim::RoomId = crate::sim::PORT;
 
-    /// One of the trade room's tiles of `class`, row-major.
+    /// The Guild's market, where every run begins.
+    fn market() -> &'static crate::sim::Net {
+        crate::sim::Host::Guild.net().expect("the Guild trades")
+    }
+
+    /// One of the market's deck tiles of `class`, row-major.
     fn tile(class: crate::sim::Tile, n: usize) -> Vec2 {
-        let kind = crate::sim::RoomKind::Trade;
-        let (cols, rows) = kind.grid();
-        let mut cells = Vec::new();
-        for y in 0..rows {
-            for x in 0..cols {
-                if kind.tile_of(x, y) == Some(class) {
-                    cells.push((x, y));
-                }
-            }
-        }
-        let (x, y) = cells[n];
+        let (x, y) = crate::sim::testkit::floor_tiles(market(), class)[n];
         cell_center(CALLER, x, y)
     }
 
-    /// The trade room's ordinary deck cells, row-major: where a struck
-    /// deal sets down what has just become yours.
+    /// The market's ordinary deck cells, row-major: where a struck deal
+    /// sets down what has just become yours.
     fn deck_tiles() -> Vec<(u8, u8)> {
-        let kind = crate::sim::RoomKind::Trade;
-        let (cols, rows) = kind.grid();
-        let mut cells = Vec::new();
-        for y in 0..rows {
-            for x in 0..cols {
-                if kind.tile_of(x, y) == Some(kind.ordinary())
-                    && matches!(kind.surface_of(x, y), Some(crate::sim::room::Surf::Floor))
-                {
-                    cells.push((x, y));
-                }
-            }
-        }
-        cells
+        crate::sim::testkit::floor_tiles(market(), crate::sim::Tile::Staging)
     }
 
-    /// The trade room's handshake fixture.
+    /// The market's handshake fixture.
     fn shake() -> Vec2 {
-        let (x, y) = crate::sim::RoomKind::Trade
-            .handshake()
-            .expect("a trade room shakes");
+        let net = market();
+        let (x, y) = net.fixture_cell(
+            net.fixture(crate::sim::Verb::Handshake)
+                .expect("a market shakes"),
+        );
         cell_center(CALLER, x, y)
     }
 
@@ -635,9 +627,9 @@ mod tests {
     /// spanned mid-warp. Returns the script and a coasting index where a
     /// re-base is safe (nothing held).
     fn thorough_script() -> (Vec<(f32, InputFrame)>, usize) {
-        let vial = cabin_deck(0, 0);
-        let scrap = cabin_deck(1, 2);
-        let pearls = cabin_deck(3, 0);
+        let vial = starter(crate::sim::Kind::PerfumeVial);
+        let scrap = starter(crate::sim::Kind::ScrapAlloy);
+        let pearls = starter(crate::sim::Kind::BrinePearls);
         let launch = rect_center(layout::LAUNCH_LEVER);
         let mars = poi_pos(URANUS, 0);
         let pause = |p: Vec2, held| InputFrame {
@@ -806,7 +798,7 @@ mod tests {
     /// piece behaves identically.
     #[test]
     fn interrupted_drag_snaps_back_on_replay() {
-        let vial = cabin_deck(0, 0);
+        let vial = starter(crate::sim::Kind::PerfumeVial);
         let mut script = vec![
             (0.013, press_at(vial.x, vial.y)),
             (0.017, held_at(vial.x + 30.0, vial.y)),
@@ -877,7 +869,7 @@ mod tests {
     /// get the general case right.)
     #[test]
     fn reseed_mid_recording_replays_exactly() {
-        let vial = cabin_deck(0, 0);
+        let vial = starter(crate::sim::Kind::PerfumeVial);
         let mut script = Vec::new();
         coast(&mut script, 6);
         script.push((
@@ -951,7 +943,7 @@ mod tests {
     /// panics.
     #[test]
     fn truncation_at_every_boundary_fails_safe() {
-        let vial = cabin_deck(0, 0);
+        let vial = starter(crate::sim::Kind::PerfumeVial);
         let mut script = vec![
             (0.013, press_at(vial.x, vial.y)),
             (0.017, release_at(vial.x, vial.y)),
@@ -980,7 +972,7 @@ mod tests {
     /// line outright just makes a shorter recording, which must still parse.
     #[test]
     fn mangling_any_line_fails_safe() {
-        let vial = cabin_deck(0, 0);
+        let vial = starter(crate::sim::Kind::PerfumeVial);
         let mut script = vec![
             (0.013, press_at(vial.x, vial.y)),
             (0.017, release_at(vial.x, vial.y)),
@@ -1020,7 +1012,7 @@ mod tests {
             Err(ReplayError::BadMagic)
         ));
         assert!(matches!(
-            Recording::parse("RPL9\nend 0\nbase 0\n"),
+            Recording::parse("RPL10\nend 0\nbase 0\n"),
             Err(ReplayError::UnsupportedVersion)
         ));
         // A tape from before the walls reached the deckhead would replay
@@ -1034,15 +1026,15 @@ mod tests {
             ));
         }
         assert!(matches!(
-            Recording::parse("RPL8"),
+            Recording::parse("RPL9"),
             Err(ReplayError::Parse { line: 0 })
         ));
         assert!(matches!(
-            Recording::parse("RPL8\nend NaN\nbase 0\n"),
+            Recording::parse("RPL9\nend NaN\nbase 0\n"),
             Err(ReplayError::Parse { line: 2 })
         ));
         assert!(matches!(
-            Recording::parse("RPL8\nend 0\nbase 99999999999999999999999\n"),
+            Recording::parse("RPL9\nend 0\nbase 99999999999999999999999\n"),
             Err(ReplayError::Parse { line: 3 })
         ));
 
@@ -1056,7 +1048,7 @@ mod tests {
             .to_wire()
         };
         let build = |end: u64, entries: &str| {
-            format!("RPL8\nend {end}\nbase {}\n{base}{entries}", base.len())
+            format!("RPL9\nend {end}\nbase {}\n{base}{entries}", base.len())
         };
         // A player other than 0 has no business in a solo black box.
         assert!(Recording::parse(&build(5, &entry(1, 3))).is_err());
@@ -1076,7 +1068,7 @@ mod tests {
     /// anything that happens to parse re-serialises without panicking.
     #[test]
     fn arbitrary_garbage_never_panics() {
-        let alphabet: Vec<char> = "RPL8 SNP\nend base input 0-9abcdefx \u{FFFD}\u{1F680}\t"
+        let alphabet: Vec<char> = "RPL9 SNP\nend base input 0-9abcdefx \u{FFFD}\u{1F680}\t"
             .chars()
             .collect();
         for round in 0_u64..300 {

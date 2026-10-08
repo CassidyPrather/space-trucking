@@ -1,0 +1,836 @@
+# A manifest fragment: `[asset.*]` tables in art/manifest.toml's dialect, one
+# id namespace with it, and no packs (those stay in the main file).
+# `cargo xtask art adopt <mesh> --into saturn` appends here.
+
+# A tall, slender street lamp with a rectangular head angled downward, mounted on a flared …
+[asset.sat_prop_light_01]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Light_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "f0698d055703ed8c1ed4ccca5921db2a5fabcebbd051bc2b3c426f9a296afad5"
+
+# A tall, narrow orange wall-mounted fixture with a recessed dark grey frame holding two …
+[asset.sat_prop_light_02]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Light_02.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "68274b430c6ac4343b47f156a1ef8230b2976dc617eeb8a002f13f8612ca125f"
+
+# A flat, square panel with a beige, worn finish, featuring four dark circular vents or …
+[asset.sat_prop_light_04]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Light_04.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "19313be988e8522eeaf90dc3cad722b05ec5bfed91d6ae801b9b1cf657322513"
+
+# A squat, faceted cone with a flat top, resembling a heavy industrial marker or bollard
+[asset.sat_prop_light_05]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Light_05.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "b325ade51ad0ce44fc1966f9514822c1d34c323f4f1d7677198a71578ee4730f"
+
+# A chunky, retro-futuristic CRT terminal in off-white plastic with a dark screen, a red …
+[asset.sat_prop_monitor_01]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Monitor_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "80df4ed1468d9b6eb30c06a963c209e2efba24d30d9264d1c71a64fbc37ffd1b"
+
+# A chunky, wall-mounted display unit with a dark grey casing and a beige rear housing, …
+[asset.sat_prop_monitor_04]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Monitor_04.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "d217af1111fa1a27dafb6f956dd91e0f844da0fb418339ba2ba57d8b42ccaa2c"
+
+# A cylindrical, wall-mounted power unit with a segmented body, flared end caps, and a …
+[asset.sat_prop_generator_02]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Generator_02.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "f1fc906cf6d3d7b1e8a3e281ce8d69796caaf74c60ef41fc5f1e85a0c50575b3"
+
+# A long, low, rectangular slab of off-white and orange machinery, resembling a futuristic …
+[asset.sat_prop_cryopod_broken_01]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Cryopod_Broken_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "3478e2d8be0ee33ed70663274ff2461c79aa420791128eed6d0a1592465bef6d"
+
+# A boxy, retro-futuristic vending machine with a cream casing, dark grey top and base, and a …
+[asset.sat_prop_vending_machine_01]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Vending_Machine_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "25e4c819d2495ba7b8c5d7dbe927c24cce2ce2d55ec2e9a17b9345decec7ab63"
+
+# A tall, thin rectangular wall panel with a recessed, rounded alcove in its centre, framed …
+[asset.sat_bld_wall_alcove_01]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Buildings/SM_Bld_Wall_Alcove_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "e0db2deff47d0c067256f95afc8fd9df6bac41a4d8df50acb45e41856a3f02bb"
+
+# A chunky, rectangular wall segment with two recessed alcoves, each framed by a bright …
+[asset.sat_bld_wall_alcove_03]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Buildings/SM_Bld_Wall_Alcove_03.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "c0e3a2850b643314fa8aeb14dbaa0e38351aaa0be323720e022c86b76cdd1c2c"
+
+# A rectangular wall segment with a wide, dark, recessed window opening, framed by grey …
+[asset.sat_bld_base_wall_window_double_01]
+pack = "scifi_horror"
+source = "SourceFiles/Generic/FBX/Base/SM_Bld_Base_Wall_Window_Double_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Walls/Wall_01.png"
+sha256 = "30eab67a384fda5aa88f2bd188c3ae147671bdea3f1fd19efc2f0500fb12dba4"
+
+# A low, wide bench with four orange seat cushions and a matching orange backrest, framed in …
+[asset.sat_prop_bench_03]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Bench_03.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "6b2f0533fdb30106d27627ef7b5f9d260a8e4e45f544e38ad6f97d718f8540da"
+
+# A chunky, low-poly, three-part curved desk in a pale bone-white finish, with dark inset …
+[asset.sat_prop_desk_01]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Desk_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "552c392e5b66685dbf33e2c3bc614107e97b9eb1f58a694498b6aef79a518d58"
+
+# A low, blocky cot with a raised headboard and footboard, featuring a tan padded mattress …
+[asset.sat_prop_bed_01]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Bed_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "f43da1501111faf19434bd6e45fd40b2cc54fcdb2c2253512cb0fb1bd3979d9f"
+
+# A coiled, flat loop of bright orange cable with a ribbed texture, terminating in two grey …
+[asset.sat_prop_cable_pile_08]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Cable_Pile_08.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "87e20f76b42a1240bc55607ce47ae75a4ca8b611c5299f2f1fc9a3ce7e475a16"
+
+# A drooping, U-shaped cable with a bright orange-red sheath and dark, worn ends, featuring …
+[asset.sat_prop_cable_05]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Cable_05.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "81d3b88dbfe9a8161b91da60f4ac50b86dcffd173e84fb4991332676bf231ffe"
+
+# A slender, straight cable with a worn, rust-red casing and pale, frayed ends, segmented by …
+[asset.sat_prop_cable_06]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Cable_06.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "2d2104c5284cfce08033cc42043b1181ad9ae537161edd56546b04154d2f9328"
+
+# A long, segmented orange pipe with white end caps and a green central band, broken in the …
+[asset.sat_prop_pipe_damaged_03]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Pipe_Damaged_03.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "7bf71375b76ab1a4254308593f855a4c5d96497f26a7c372465f1bf2a9573ca8"
+
+# A slender, vertical length of dark, tarnished metal links, each oval loop interlocking with …
+[asset.sat_gen_prop_chain_01]
+pack = "scifi_horror"
+source = "SourceFiles/Generic/FBX/SM_Gen_Prop_Chain_01.fbx"
+texture = "SourceFiles/Generic/Textures/Generic_01_A.png"
+sha256 = "bddcf1bc606287f37c7842af3efcc7f25bb413a31f3e863e7f623f0400eb823b"
+
+# A single, dark grey metal link, curved into a deep U-shape with squared-off ends, rendered …
+[asset.sat_gen_prop_chain_02]
+pack = "scifi_horror"
+source = "SourceFiles/Generic/FBX/SM_Gen_Prop_Chain_02.fbx"
+texture = "SourceFiles/Generic/Textures/Generic_01_A.png"
+sha256 = "8eafb5d21d0fb1bd10cd51e4bdf8c5ef185c1059262e5e19ac37b0ce50c165cb"
+
+# A squat, circular industrial fan unit with a thick, ribbed grey housing and a flat, …
+[asset.sat_prop_extractor_fan_01]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Extractor_Fan_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "3f5cda5495c20e1edd4190a81d4b98b2828ee179505fb8212a5795ec3f0f68a2"
+
+# A squat, hexagonal canister with a domed top, finished in off-white with bright orange …
+[asset.sat_prop_barrel_02]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Barrel_02.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "3561c176c83380acc7c5560d395331c6296cf6902ac2f1baa8331a0aa0d2257b"
+
+# A low, wide rectangular storage container in a sand-beige finish, featuring a slightly …
+[asset.sat_prop_crate_01]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Crate_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "f6a0b9200c0bbb67ad19a56dcd92fa2cbe7f708bf3ab535db3d10ae664b8fcd3"
+
+# A low, irregular mound of pale, bone-white material, wrapped in a bright orange strap that …
+[asset.sat_prop_cargo_02]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Cargo_02.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "92d85ede940811a21699f3c8a89a3baf5388e2ba41c45cbefa249dd423e3b6b2"
+
+# A bulky, full-body suit with a rounded helmet and a chest-mounted control pack, rendered in …
+[asset.sat_prop_space_suit_03]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Space_Suit_03.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "b5bc0d642f2a99534985d1ede19bfeb476884f09e0f3f1872ec4c95ad5aee67e"
+
+# A chunky, wedge-shaped grey console with a sloped front panel, featuring a grid of glowing …
+[asset.sat_prop_console_02]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Console_02.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "a83ac0587fc7b56870cdd87ef59770b19f9d38bfe672f2c6f1f6c7fe63a01249"
+
+# A cluster of four flat, irregularly shaped pale grey stone slabs, each with a beveled edge, …
+[asset.sat_bld_light_ceiling_01]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Buildings/SM_Bld_Light_Ceiling_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "cb7cd43f4cbeac6b29d581d1779993cec0678658a09796f1d1705dfd2f80d2f4"
+
+# A bulky, freestanding arcade-style terminal with a slanted, recessed screen showing a …
+[asset.sat_prop_kiosk_07]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Kiosk_07.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "8b531250c7a391e952ec652538d737a8d66aee1a1664453b0abae74288d179e7"
+
+# A flat, square floor panel with a large central rectangular cutout, framed by a raised grey …
+[asset.sat_bld_base_floor_hole_01]
+pack = "scifi_horror"
+source = "SourceFiles/Generic/FBX/Base/SM_Bld_Base_Floor_Hole_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Walls/Wall_01.png"
+sha256 = "d00739b329a684994c158aff02fa31ef9e11396bef92767877cedcbf96bc4768"
+
+# A tall, thin rectangular board with a weathered, off-white reverse covered in peeling paint …
+[asset.sat_prop_poster_01]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Poster_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Posters/Poster_01.png"
+sha256 = "988b0744b01da5b6e4a1f9d05fd35c063de2bc9f863e1c475fd1c823dc63d5eb"
+
+# A tall, thin rectangular panel that has been violently torn into several jagged shards, …
+[asset.sat_prop_poster_03]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Poster_03.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Posters/Poster_01.png"
+sha256 = "f13056e13c13ba366273da50f7d98aff1edbc9f16662faa76d49adc0f7597d0f"
+
+# A compact, wedge-shaped wall unit with a pale bone-white casing and a recessed dark front …
+[asset.sat_prop_greeble_07]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Greeble_07.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "931154035d30f01e72e29df37d9e081e42ae8412ad280e7412a2957af3829af1"
+
+# A compact, rectangular industrial device with a cream faceplate and dark grey end caps, …
+[asset.sat_prop_greeble_16]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Greeble_16.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "629281e3cb24accc329dab720ecd188f7c930584a753b52d90d7072bb855c7e5"
+
+# A weathered wooden platform on spindly legs, crowned by a jagged, broken-backed throne of …
+[asset.sat_prop_throne_02_platform_01]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Throne_02_Platform_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "d88ff5fdad698ef124ce7a1f0050eb3c9445f8c86898db209b1ad5f1dc5b4e3d"
+
+# A tall, narrow seat built from scavenged planks and branches, with a high, spiky backrest …
+[asset.sat_prop_throne_02]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Throne_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "de4d95a0fead4fccaefeab99482b40621f83996472703ff6125a8eb5b6de8cda"
+
+# A tall, narrow, dark metal frame with two vertical posts and a horizontal crossbar, …
+[asset.sat_prop_scrap_rack_01]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Scrap_Rack_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "386597ab364342951aef4d4244fc444113729b5974a08c7ef81a8a5c8877e47b"
+
+# A skeletal, dark metal frame with two upright posts and a single crossbar, forming a tall, …
+[asset.sat_prop_scrap_rack_02]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Scrap_Rack_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "c6445b20cc429da2471af3779e1066d687d22e03f6fc65c63e21a5e89d364066"
+
+# A cluster of three dark, weathered metal items hanging from simple hooks: a cylindrical …
+[asset.sat_prop_scrap_rack_01_insert_01]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Scrap_Rack_01_Insert_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "1681259aee8b39aa71788240b381d9a46e65798c8026f278730e9c4027317a65"
+
+# A cluster of three hanging hooks supports a faceted copper pot, a dark grey kettle, and a …
+[asset.sat_prop_scrap_rack_01_insert_02]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Scrap_Rack_01_Insert_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "c1a5a7b915ee4f7a88f2269b711248e48a4f65f2e741ff7b7f028d29da90cd8f"
+
+# A horizontal rack of four rusted metal hooks, each holding a distinct piece of scavenged …
+[asset.sat_prop_scrap_rack_02_insert_02]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Scrap_Rack_02_Insert_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "3586d1e0dee6d014c4201386302927ffe0ad0a735d733a9aa79cbe019da1231d"
+
+# A cluster of four bent metal hooks welded to a small frame, holding a mix of scrap items: a …
+[asset.sat_prop_scrap_rack_02_insert_03]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Scrap_Rack_02_Insert_03.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "796a33f88c535932c35a223f65fe5f5ae93d67f4e507cddc6412f68619f15534"
+
+# A tall, narrow lattice tower with a solid, blocky base and a small open platform at the …
+[asset.sat_prop_gantry_01]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Gantry_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "28dddf1181a1137a5be8409e4c78f3e2b4eca0c588e151a7c93bb62750d39d7d"
+
+# A long, low, open rectangular lattice of rusted steel beams, forming a horizontal truss …
+[asset.sat_prop_gantry_02]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Gantry_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "2fd8f92beb74d8e8c3094bc62b11a69b1eb801f478fdf3f75c29057ec0a23932"
+
+# A compact, boxy operator's booth with a corrugated metal roof and a wide, open viewing …
+[asset.sat_prop_crane_cockpit_02]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Crane_Cockpit_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "31df1d3b21e64e3026c81b2f32806d6d87a6f04268f66651bbb52296e2caa354"
+
+# A chunky, roughly rectangular block of pale grey stone with deep horizontal grooves and …
+[asset.sat_prop_counterweight_01]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Counterweight_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_01_A.png"
+sha256 = "1ce8692d7091f7557910fc95832d7323c2b8ac010640e434e57b1a8759961070"
+
+# A rusty, boxy industrial unit on four legs, topped with a ring of curved metal spikes and …
+[asset.sat_prop_shredder_01]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Shredder_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "642213f8ed598aebb262c8f8551238eea7a3e3d9a18637f6ea26217a1218ede0"
+
+# A low, irregular mound of rusted metal debris, featuring a prominent yellow panel and a …
+[asset.sat_env_scrap_pile_02]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Environment/SM_Env_Scrap_Pile_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "ff16bee6928af577a0107ccea35fe20b9d4e986825544e826f3e2637ea5f3079"
+
+# A crumpled, jagged sheet of grey metal, torn and bent into a chaotic wedge shape, with a …
+[asset.sat_env_scrap_04]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Environment/SM_Env_Scrap_04.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "a98e4819f26263cf69ff2a3104460d05dfe4f57fec891f79bba4ce8ffc5ca5d8"
+
+# A pair of long, weathered wooden planks bound together by dark metal straps, forming a …
+[asset.sat_env_scrap_06]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Environment/SM_Env_Scrap_06.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "068e17fe6b0817f28fc2c052843d1b6be959f8118d4154ac099cb60c3e8d1358"
+
+# A low, elongated slab of rusted metal and grey concrete, resembling a collapsed beam or a …
+[asset.sat_env_scrap_08]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Environment/SM_Env_Scrap_08.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "44420fcca19e6b39c0f21351937e97109050453b80bc09f43e3ee657d22b4da7"
+
+# A low, flat, rectangular slab of grey concrete or metal, broken and jagged along its edges, …
+[asset.sat_env_scrap_09]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Environment/SM_Env_Scrap_09.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "8aa91ab8447375d9986635aff9031fa71172e3ef4e27580ab3705f88c162af5c"
+
+# A low, flat rectangular platform with a rusted metal surface and a raised, weathered wooden …
+[asset.sat_bld_walkway_platform_01]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Buildings/SM_Bld_Walkway_Platform_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "e1384dc399ea89f90c1cf614ddead0ec9f48255d4c8e678e21c8c0a1feed45df"
+
+# A slender, square-sectioned support column with a simple flared base and a small, stepped …
+[asset.sat_bld_walkway_beam_01]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Buildings/SM_Bld_Walkway_Beam_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "1ede7a15fd969749ae5873daa90cc1da1d0ffb70947477a512cf170de09c1f58"
+
+# A tall, slender ceiling pendant lamp with a dark metal rod and a small round mount
+[asset.sat_prop_light_cage_02]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Light_Cage_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "dcae4e47c83ab248c34167a71898940a8bcf2aa315f49da8c44efa84add72d74"
+
+# A weathered grey metal track with three hanging spotlight heads, each angled differently …
+[asset.sat_prop_spotlight_01]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Spotlight_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "3c702b5c108224c3d8eb63661a5d90b46b79a7d08f2b85aa2df94a860efd0fcd"
+
+# A tall, slender pole with a yellow-and-black hazard stripe rises from a heavy, dark …
+[asset.sat_prop_light_standing_02]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Light_Standing_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "42d6b2102ff7442a56b436ff1a52d450bb7398921ceac6cb79bade583b6cdd29"
+
+# A sagging line of triangular pennants in alternating mustard yellow and faded red, strung …
+[asset.sat_prop_flags_rope_02]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Flags_Rope_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "4dbf00251a997f1e633c7ea1ec618e091eaec63d8a8423421a88c3935fa1c7b1"
+
+# A tattered, dark red cloth panel with a curved top edge and a heavily frayed, uneven bottom …
+[asset.sat_prop_fabric_drape_05]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Fabric_Drape_05.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "9d0aceb9cd985b07f4d72ec64eadf4f542c7b590dc2fc964cdb237fe0a97468b"
+
+# A weathered industrial dumpster with a grey metal body, four caster wheels, and a partially …
+[asset.sat_prop_skip_01]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Skip_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "88d3c3dd7f753a29c703322640ef705d4b26dc679f0f0ee4ae6dfb20a65346f3"
+
+# A hanging wind chime of three rusted metal hubcaps on chains, each with a different spoke …
+[asset.sat_prop_hubcap_chime_02]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Hubcap_Chime_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "f2ee996d1362efdba6cb11a382381ffcbd2b556a9a767e04399910465fe7c0f2"
+
+# A weathered, L-shaped market stall with a rusted, corrugated metal canopy supported by …
+[asset.sat_prop_market_stall_01]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Market_Stall_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "3b081b9f24d647caa51a7ce171a8e18ca636a94843fe8f1388c9c6371c192211"
+
+# A long, slender steel I-beam with a heavily rusted, weathered brown finish, featuring a …
+[asset.sat_prop_girder_beam_03]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Girder_Beam_03.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "d3a051b55611fe5c5e10b763db0024441f770830d770ab4ff47fbddae8d3f621"
+
+# A tall, narrow wooden ladder with two straight rails and numerous thin rungs, finished in a …
+[asset.sat_prop_ladder_04]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Ladder_04.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "7c004be48a26d06414c9d956274cc536e5707ab81106a58417f445ad62edff2b"
+
+# A long, low rectangular crate with a heavily ribbed, corrugated side panel and a recessed …
+[asset.sat_prop_container_02]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Container_02.fbx"
+texture = "SourceFiles/Textures/Containers/Containers_07.png"
+sha256 = "e81aeec161bff526bf5f3dda9d36820635c8d45cf44fbd7ae30f5464b426959c"
+
+# A curved, weathered metal shard with a jagged, broken edge, resembling a torn piece of …
+[asset.sat_prop_greeble_metal_04]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Greeble_Metal_04.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "4d4341d3545ef2f353b7a75437c4dd0d9fec901b967b2adc5059c3897486fbd8"
+
+# A slender, dark grey vertical cable with a small, blocky hook at the bottom, rendered in a …
+[asset.sat_bld_crane_hook_wire_01]
+pack = "construction"
+source = "SourceFiles/FBX/SM_Bld_Crane_Hook_Wire_01.fbx"
+texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
+sha256 = "e7cbc02ffd77ad63eac8726101fe800b75944edbe5f2b79f161102c23f379725"
+
+# An elongated, faceted thruster pod with a dark grey conical nozzle at one end and a flat …
+[asset.sat_veh_part_engine_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Veh_Part_Engine_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "16ffd2c6d5fab1bfaf45c081e29671c3cd1e086dec984d8857ec5e8416c895ad"
+
+# A compact, cylindrical thruster with a flared grey nozzle at one end and a dark, recessed …
+[asset.sat_veh_part_engine_02]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Veh_Part_Engine_02.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "9e02f99ea01bab7d77f803d860af4a25283e4aeb2ccd0289c371a5fe00666255"
+
+# A sleek, elongated pod with a faceted, angular hull in dark grey and blue, featuring a …
+[asset.sat_veh_part_cockpit_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Veh_Part_Cockpit_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "0c1c66115b4d6d79fc30a2f487d464e77e9ca2f8fd9122e0a4074c5514db297b"
+
+# A compact, blocky housing with a chamfered front and a recessed rectangular opening, …
+[asset.sat_veh_part_misc_017]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Veh_Part_Misc_017.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "6df03f01f14b0ccaf69a8b67a9c32e0189b871be3211ea893abbd65653223da9"
+
+# A compact, faceted cylindrical pod with a blunt grey rear and a dark, tapered front housing …
+[asset.sat_veh_part_misc_018]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Veh_Part_Misc_018.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "e9de5e3eecb8469cefad2450d791d63d5b85928325d6456e260b1006a1a5aa34"
+
+# A sleek, angular wing section with a swept-back profile, featuring a dark grey base and a …
+[asset.sat_veh_part_wing_013]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Veh_Part_Wing_013.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "68b177e284add5104a2fcc7fe7e65808cfc204bbfa31ac01b42f89df40a03ca1"
+
+# A compact, low-profile mechanical strut assembly on a flat, bevelled base plate, featuring …
+[asset.sat_veh_part_landinggear_flat_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Veh_Part_LandingGear_Flat_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "8d5c3338bb28ea7329889692e07d585921a80705aa94d2bb4815e73f24f4c383"
+
+# A pair of flat, dark grey faceted shards, each an irregular hexagonal plate with a slight …
+[asset.sat_env_debris_shell_04]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Env_Debris_Shell_04.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "6464bc139fab97c35f85f2c5f8109e04c84efa8f110983068ca550e612c8440b"
+
+# A jagged, angular shard of dark grey metal, bent into a rough L-shape with a hollowed inner …
+[asset.sat_env_debris_shell_06]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Env_Debris_Shell_06.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "58e2b393aa94dbf1673aeb950b93e37e93dfc11007224dcc7f402bebfff14b81"
+
+# A tall, skeletal lattice of dark grey beams rises vertically, supporting a single, angled …
+[asset.sat_env_debris_structure_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Env_Debris_Structure_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "ced1c819ed8f8707bcf54178a516d1e97625c7947baf593b9233817d46fbf62e"
+
+# A rectangular, thick wall segment with a recessed, dark grey panel and a lighter grey …
+[asset.sat_bld_wall_04]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Bld_Wall_04.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "cfc5112494b14b74dd441ff56c0028c78dc4608d4fd6a06cbea3680052a2560e"
+
+# A rectangular wall panel with a wide, recessed window opening, framed by a light grey outer …
+[asset.sat_bld_wall_exterior_window_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Bld_Wall_Exterior_Window_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "5350a1ae93b0a51194e7d9dbfe83adff195448d02dd5fe158a8b96971f3d64e8"
+
+# A flat, square ceiling panel with a subtle recessed inner square, finished in a uniform …
+[asset.sat_bld_ceiling_02]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Bld_Ceiling_02.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "5975c85823013ad4dcc9d75606e624f45424ad76be68d1853c8b1ddec0fa6e22"
+
+# A tall, slender pillar with a faceted, octagonal profile, featuring a light grey upper …
+[asset.sat_bld_wall_corner_pillar_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Bld_Wall_Corner_Pillar_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "0c1f6eb3d414d6826d150db6e054b48e48e824c8b0c5303df342707f0ba42247"
+
+# A tall, slender cylinder in muted blue with a dark grey valve assembly at the top, …
+[asset.sat_prop_oxygen_tank_large]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Oxygen_Tank_Large.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "f02d23af9926289ed988a39a02ed0c35b150804516d0d243489a6668ed64b611"
+
+# A compact, heavily armoured pod with a faceted, octagonal body in matte teal and dark grey, …
+[asset.sat_veh_escapepod_large_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Veh_EscapePod_Large_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "66b768bbad0ad960ebe5113ed3e5beb1dd09daf06739d98a5004a917565d3a7a"
+
+# A low, wide rectangular housing with chamfered edges and a recessed, pale glowing strip …
+[asset.sat_prop_light_panel_02]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Light_Panel_02.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "178fdc1ad29b446506218806320196ece3ad9b63f5d96fc8e7d19df02ea615be"
+
+# A low, elongated wedge with a recessed central channel and a raised, segmented rim, …
+[asset.sat_prop_light_panel_04]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Light_Panel_04.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "209f14b8195e01cbd43f32a8791944d3354fb9ad22731655cdd0b3928c3399c5"
+
+# A flat, square white plate with a chipped, uneven top edge, bearing a bold red panel with a …
+[asset.sat_signborder_cog_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_SignBorder_Cog_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "5c067ef66b1325293f1b71ca91017d55014bdd53f6800e5dddbb6a909f79bac9"
+
+# A square white plate with a chipped, uneven border, bearing a red warning triangle with a …
+[asset.sat_signborder_warning_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_SignBorder_Warning_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "e510505af293434ab472e4b9d1b6dfb4481296bde0077fe4e730494e7bec0977"
+
+# A square white sign with a chipped, uneven border, featuring a flat red panel and a …
+[asset.sat_signborder_rocket_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_SignBorder_Rocket_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "da985a4212a90297a014e89b3e9f05d785155ec2fd549119a898e3f9cfbaea0d"
+
+# A squat, faceted disc resembling a low-poly turbine or generator, with a dark grey metallic …
+[asset.sat_prop_energyport_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_EnergyPort_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "10c74fb9155e7f0719539e0741885ead7a6d0dfeb0bbc09244c601dbca22dc36"
+
+# A compact, blocky power cell with a hexagonal end cap and three glowing cyan indicator …
+[asset.sat_prop_battery_03]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Battery_03.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "d81c7f1fe383c4264590c0fe5c0d18a56c51ec953e6e5a7c563d29ed2ccea846"
+
+# A low, flat scatter of angular grey slabs and shards, resembling broken concrete or rock …
+[asset.sat_env_rubble_pile_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Env_Rubble_Pile_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "d04a4c521562d3178d1d7d5a140fb7e2c83c11b6e5c705e4380785fe61def819"
+
+# A scattered cluster of thin, jagged metal shards, radiating outward in a starburst pattern
+[asset.sat_prop_scav_scrap_44]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Scav_Scrap_44.fbx"
+texture = "Sourcefiles/Textures/Misc/SciFiGraffiti.png"
+sha256 = "e860a8a0bac13bf5d3c97e9be0299fc7ddc4f29da896b070acba4e388811e6ad"
+
+# A low, flat, roughly rectangular slab of dark, weathered metal, slightly wider than it is …
+[asset.sat_prop_scav_scrap_49]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Scav_Scrap_49.fbx"
+texture = "Sourcefiles/Textures/Misc/SciFiGraffiti.png"
+sha256 = "02719928065bfc318938fd1b444316b4d16d2da65c22129a5a284ff4f583c6a6"
+
+# A compact, upright cylindrical canister with a rounded top and a flat base, resembling a …
+[asset.sat_prop_scav_scrap_50]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Scav_Scrap_50.fbx"
+texture = "Sourcefiles/Textures/Misc/SciFiGraffiti.png"
+sha256 = "4e440c6a882c668d6755b3bba37304e07022203cbacf5fbd7173b723eb023f60"
+
+# A long, rectangular cargo crate with a dark, worn metal frame and bright magenta panels, …
+[asset.sat_prop_container_01]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Container_01.fbx"
+texture = "Sourcefiles/Textures/Misc/SciFiGraffiti.png"
+sha256 = "fbf237d41013c3561fa7d8461024e227ee3c7d27a05483b6bbf120414bd66e92"
+
+# A low, wedge-shaped slab of scavenged metal, slightly wider than it is deep, with a flat …
+[asset.sat_prop_scav_scrap_41]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Scav_Scrap_41.fbx"
+texture = "Sourcefiles/Textures/Misc/SciFiGraffiti.png"
+sha256 = "6b1f65695905d2dc82b768e1eaac448b9647f1727c9331955dae4f4f8c94dcfc"
+
+# A weathered, low-poly metal crate with a slanted top, reinforced with corner brackets and a …
+[asset.sat_prop_scav_scrap_43]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Scav_Scrap_43.fbx"
+texture = "Sourcefiles/Textures/Misc/SciFiGraffiti.png"
+sha256 = "c83af9d174016dd1aa40f8e189c85e7d45895e639b85838a26b89b7c80aed982"
+
+# A dark, weathered metal post with two jagged, upward-angled prongs, resembling a broken …
+[asset.sat_prop_scav_scrap_47]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Scav_Scrap_47.fbx"
+texture = "Sourcefiles/Textures/Misc/SciFiGraffiti.png"
+sha256 = "ed4879bcb5753c5a1be62f7f1fe2cd0564695d5a06544d42936006f179d4b110"
+
+# A low, flat, roughly rectangular slab of dark scrap metal, bent and warped with a jagged, …
+[asset.sat_prop_scav_scrap_37]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Scav_Scrap_37.fbx"
+texture = "Sourcefiles/Textures/Misc/SciFiGraffiti.png"
+sha256 = "772bd7bafd1b753c8cfebe2895a334eb842e6ac5a98774b3554e4946b317cfb6"
+
+# A bent, weathered metal pipe or conduit with a flared end, rendered in dull grey with faint …
+[asset.sat_prop_scav_scrap_39]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Scav_Scrap_39.fbx"
+texture = "Sourcefiles/Textures/Misc/SciFiGraffiti.png"
+sha256 = "578c8daf140ad987afb9da71634769fd743d7540a05eddaec64e7e34f4567efa"
+
+# A tall, upright coil of bright blue wire, wound into four open loops around a dark, …
+[asset.sat_prop_scav_scrap_45]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Scav_Scrap_45.fbx"
+texture = "Sourcefiles/Textures/Misc/SciFiGraffiti.png"
+sha256 = "7aae3930ed7da6f221109bbe60159081e1683f6c1048ebd88a7c04b69fd3df28"
+
+# A low, flat, rectangular chassis in bright magenta with black undercarriage and side …
+[asset.sat_prop_scav_scrap_27]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Scav_Scrap_27.fbx"
+texture = "Sourcefiles/Textures/Misc/SciFiGraffiti.png"
+sha256 = "373639384fb612bcfe49ec552112e19fcdba7026690c74318f656684a008b3ad"
+
+# A low, flat, roughly rectangular slab of dark metal, its surface scuffed and weathered with …
+[asset.sat_prop_scav_scrap_13]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Scav_Scrap_13.fbx"
+texture = "Sourcefiles/Textures/Misc/SciFiGraffiti.png"
+sha256 = "0baf7f971a3bbe45ef532c44f5049ba6e3a35d834fa9782d2b36656246a01d1e"
+
+# A slender, upright magenta shard with a dark, jagged top, mounted on a thin, curved black …
+[asset.sat_prop_scav_scrap_19]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Scav_Scrap_19.fbx"
+texture = "Sourcefiles/Textures/Misc/SciFiGraffiti.png"
+sha256 = "0868e1b9f993d59d61baa0dcb02b8cc7fe1da4cb2f013a676d8d052275c6600d"
+
+# A low, broad, roughly rectangular block with a slightly angled top and rounded edges, …
+[asset.sat_prop_scav_scrap_36]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Scav_Scrap_36.fbx"
+texture = "Sourcefiles/Textures/Misc/SciFiGraffiti.png"
+sha256 = "6398bbe8c980f8ba38888c30978163a0b5423787d3aaca8a73fb1f4c0682d569"
+
+# A low, flat, roughly hexagonal chunk of scrap metal with a jagged, broken edge, rendered in …
+[asset.sat_prop_scav_scrap_42]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Scav_Scrap_42.fbx"
+texture = "Sourcefiles/Textures/Misc/SciFiGraffiti.png"
+sha256 = "8b2cdb506d3619b573591ac9212b7ca2019be91112637fc09b4936275c07089c"
+
+# A compact, rectangular sci-fi container with rounded edges, encased in a protective white …
+[asset.sat_prop_crate_04]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Crate_04.fbx"
+texture = "Sourcefiles/Textures/Misc/SciFiGraffiti.png"
+sha256 = "cf974d273342985109ecb25dd6477a5384cc7f3cf1851bc395985f22805c88f1"
+
+# A tall, narrow sci-fi crate with a dark grey frame and a heavily scuffed white panel, …
+[asset.sat_prop_crate_11]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Crate_11.fbx"
+texture = "Sourcefiles/Textures/Misc/SciFiGraffiti.png"
+sha256 = "696639cca870e9d16851c239efe4df7f50f5bdde74cb66c0ccc418abba2e1686"
+
+# A compact hexagonal canister with a pale grey body, dark grey caps, and a bright magenta …
+[asset.sat_prop_crate_13]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Crate_13.fbx"
+texture = "Sourcefiles/Textures/Misc/SciFiGraffiti.png"
+sha256 = "6ef87fa1df2f1f6efe975c046a9168626c5655c86197985cfccef9f456757408"
+
+# A squat, cylindrical drum with a domed lid and a reinforced rim, wrapped in a single …
+[asset.sat_prop_scav_barrel_01]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Scav_Barrel_01.fbx"
+texture = "Sourcefiles/Textures/Misc/SciFiGraffiti.png"
+sha256 = "7338be26e3215bbce999ac808e2462bb66fbe8765d49664979dfbc682942f47c"
+
+# A chunky, blocky grey industrial unit with a stepped profile, featuring a recessed front …
+[asset.sat_prop_detail_machine_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Detail_Machine_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "25afda5ad7b2eeec24b395420d72cf82f8d6f26c2f6de869beb3da61211fd8db"
+
+# A low-slung, industrial flatbed cart with a tubular push handle, carrying a large, ribbed …
+[asset.sat_prop_cart_filled_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Cart_Filled_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "665c9b9942ddc8dc98d27c5ff95c27f5b9960ce486fa2d843a669a463fb4720b"
+
+# A low, wide rectangular storage container with a chunky, industrial silhouette, featuring a …
+[asset.sat_prop_crate_wide_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Crate_Wide_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "7819d935580fb807d503d8fd5141f6dcce82991bdb364b04ec1efc2bc4b48bb3"
+
+# A compact, upright grey slab on a dark base, housing a cylindrical tank with a silver cap …
+[asset.sat_prop_detail_tank_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Detail_Tank_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "4adcabdf18120f2fc07e93a9313a9577fa16e08f1e2e54bfa7b2718cb4bff022"
+
+# A compact, rectangular cargo or power cell unit with a blue-grey body and bold yellow …
+[asset.sat_veh_part_misc_03]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Veh_Part_Misc_03.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "01bb4630fd432f9d3b387241bac93e0698bfb807ba7fb294a20f617b86db68ba"
+
+# A compact, low-poly assembly of four curved, hourglass-shaped vertical fins joined by two …
+[asset.sat_prop_detail_struts_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Detail_Struts_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "6c26e7cf7c9f97f73e14c03bf75ca25f34b273b3ae2c6d9ba4936b70bc8ab212"
+
+# A chunky, beveled rectangular crate with a dark grey metal body and lighter grey corner …
+[asset.sat_prop_detail_box_03]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Detail_Box_03.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "d9e454cc33d0c7a2b87b47374dc999ee494029c27967ca5809466c735fd86741"
+
+# A low, elongated rectangular housing with a beveled, dark grey casing, containing three …
+[asset.sat_prop_light_panel_05]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Light_Panel_05.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "979fb352adcaaf3b7aa1db39d21ecc9fc491fb572e133ab07c22eebe9a6d0d4c"
+
+# A compact, flat rectangular panel with rounded corners, framed by a chunky grey metal …
+[asset.sat_prop_screen_small_02]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Screen_Small_02.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "5588edf151ff3da32126466d6e09478277ed8c80847df12c4e9c452725bd4b4d"

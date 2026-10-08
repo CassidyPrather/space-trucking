@@ -12,6 +12,20 @@ use super::cargo::FINE;
 use super::map::PoiId;
 use super::room::{Chart, ChartId, Dir, Fixture, Net, Paint, Rect, Tile, Verb, Walk};
 
+mod venus;
+mod earth;
+mod mars;
+mod jupiter;
+mod uranus;
+mod neptune;
+mod guild;
+mod saturn;
+mod umbra;
+mod hermitage;
+mod wanderer;
+mod wreck;
+mod parlor;
+mod pump;
 mod provisional;
 pub mod ship;
 
@@ -127,10 +141,23 @@ impl Host {
     /// (the comet).
     #[must_use]
     pub fn net(self) -> Option<&'static Net> {
-        match self {
-            Self::Comet => None,
-            host => Some(provisional::net(host.role())),
-        }
+        Some(match self {
+            Self::Comet => return None,
+            Self::Venus => venus::net(),
+            Self::Earth => earth::net(),
+            Self::Mars => mars::net(),
+            Self::Jupiter => jupiter::net(),
+            Self::Uranus => uranus::net(),
+            Self::Neptune => neptune::net(),
+            Self::Guild => guild::net(),
+            Self::Saturn => saturn::net(),
+            Self::Umbra => umbra::net(),
+            Self::Hermitage => hermitage::net(),
+            Self::Wanderer => wanderer::net(),
+            Self::Wreck => wreck::net(),
+            Self::Parlor => parlor::net(),
+            Self::Pump => pump::net(),
+        })
     }
 }
 

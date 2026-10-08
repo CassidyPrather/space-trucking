@@ -44,6 +44,8 @@ pub fn look() -> &'static Look {
         // Every lamp aboard is cargo.
         lamps: &[],
         props: Box::leak(props().into_boxed_slice()),
+        switches: &[],
+        flashes: &[],
     })
 }
 

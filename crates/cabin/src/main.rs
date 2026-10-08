@@ -355,6 +355,32 @@ fn main() {
         boot_rig.pitch = pose.2;
     }
 
+    // `--eye x,y,z --at x,y,z [--in ship|port|starboard]`: a free camera
+    // for screenshot runs, in metres of that space's own frame (a docked
+    // host's mouth is its origin and its depth runs to −Z). The tool a
+    // design agent frames its own place with, without a preset in common
+    // code. The eye stands outside the walk envelope's say-so on purpose.
+    let triple = |flag: &str| {
+        flag_value(flag).and_then(|text| {
+            let v: Vec<f32> = text.split(',').filter_map(|t| t.trim().parse().ok()).collect();
+            (v.len() == 3).then(|| Vec3::new(v[0], v[1], v[2]))
+        })
+    };
+    if let (Some(eye), Some(at)) = (triple("--eye"), triple("--at")) {
+        let slot = match flag_value("--in").as_deref() {
+            Some("port") => space_trucking::sim::PORT,
+            Some("starboard") => space_trucking::sim::STARBOARD,
+            _ => space_trucking::sim::SHIP,
+        };
+        let frame = room::frame(slot);
+        let (eye, at) = (frame.transform_point(eye), frame.transform_point(at));
+        let d = at - eye;
+        boot_rig.pos = eye;
+        boot_rig.yaw = (-d.x).atan2(-d.z);
+        boot_rig.pitch = d.y.atan2(d.xz().length());
+        boot_rig.drydock = true;
+    }
+
     let mut app = App::new();
     app.add_plugins(engine(judged))
         .insert_resource(Shell {
@@ -375,6 +401,7 @@ fn main() {
             audio::AudioPlugin,
             crt::CrtPlugin,
         helm::HelmPlugin,
+        look::LookPlugin,
             fx::FxPlugin,
             gesture::GesturePlugin,
             menu::MenuPlugin,

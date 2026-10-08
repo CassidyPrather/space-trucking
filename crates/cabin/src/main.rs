@@ -359,7 +359,8 @@ fn main() {
     // for screenshot runs, in metres of that space's own frame (a docked
     // host's mouth is its origin and its depth runs to −Z). The tool a
     // design agent frames its own place with, without a preset in common
-    // code. The eye stands outside the walk envelope's say-so on purpose.
+    // code. The eye stands outside the walk envelope's say-so on purpose;
+    // `--outside` adds the void layer, for photographing a shell.
     let triple = |flag: &str| {
         flag_value(flag).and_then(|text| {
             let v: Vec<f32> = text.split(',').filter_map(|t| t.trim().parse().ok()).collect();
@@ -378,7 +379,8 @@ fn main() {
         boot_rig.pos = eye;
         boot_rig.yaw = (-d.x).atan2(-d.z);
         boot_rig.pitch = d.y.atan2(d.xz().length());
-        boot_rig.drydock = true;
+        // `--outside`: also see the void layer, for a look at a shell.
+        boot_rig.drydock = args.iter().any(|arg| arg == "--outside");
     }
 
     let mut app = App::new();

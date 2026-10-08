@@ -85,6 +85,14 @@ impl Converter {
     /// breach: `FBX2glTF` has never heard of this repository, and the
     /// honest outcome there is a promise left unchecked rather than a
     /// refusal nobody can act on.
+    ///
+    /// **The dressing rides in the environment**, as `$ART_MATERIALS`:
+    /// the path of a JSON plan saying which image each material slot of
+    /// each renderer is painted with, read off the pack's prefab
+    /// ([`crate::unity`]). An environment variable and not a fifth
+    /// positional because the positionals are optional from the third on,
+    /// and a converter that has never heard of this — `cp "$1" "$2"` —
+    /// must stay exactly as conforming as it was.
     pub fn run(
         &self,
         cache: &Cache,
@@ -92,6 +100,7 @@ impl Converter {
         destination: &Path,
         texture: Option<&Path>,
         emissive: Option<&Path>,
+        materials: Option<&Path>,
     ) -> Result<Option<Bounds>, String> {
         if let Some(parent) = destination.parent() {
             fsx::create_dir_all(parent)?;
@@ -105,6 +114,7 @@ impl Converter {
             }
         };
         let mut command = self.command(&script, source, destination, texture, emissive);
+        dress(&mut command, materials);
         let output = command
             .output()
             .map_err(|err| format!("cannot run {}: {err}", self.describe()))?;
@@ -132,10 +142,7 @@ impl Converter {
         // that would glow if one line were added — and a notice nobody
         // sees is a notice nobody acts on.
         let said = String::from_utf8_lossy(&output.stderr);
-        let notices: Vec<&str> = said
-            .lines()
-            .filter(|line| line.starts_with("fbx_to_gltf:") || line.starts_with("  "))
-            .collect();
+        let notices = notices(&said);
         if !notices.is_empty() {
             eprintln!(
                 "{}",
@@ -202,6 +209,38 @@ impl Converter {
         command
     }
 }
+
+/// **The script's own sentences out of everything Blender said**: each
+/// line that starts `fbx_to_gltf:`, and the indented lines that follow it.
+/// An indented line anywhere else is Blender's — a Python warning quotes
+/// the source line it is about, indented — and is noise on a good run.
+fn notices(said: &str) -> Vec<&str> {
+    let mut kept = Vec::new();
+    let mut inside = false;
+    for line in said.lines() {
+        if line.starts_with("fbx_to_gltf:") {
+            inside = true;
+        } else if !(inside && line.starts_with("  ")) {
+            inside = false;
+            continue;
+        }
+        kept.push(line);
+    }
+    kept
+}
+
+/// Hand a converter the dressing plan, or make sure it is handed none:
+/// a `$ART_MATERIALS` left in the resolver's own environment would dress
+/// every mesh of a run with one mesh's plan.
+fn dress(command: &mut Command, materials: Option<&Path>) {
+    match materials {
+        Some(plan) => command.env(MATERIALS, plan),
+        None => command.env_remove(MATERIALS),
+    };
+}
+
+/// The variable the dressing plan's path rides in.
+pub const MATERIALS: &str = "ART_MATERIALS";
 
 /// The `aabb` line out of whatever a converter said, if it said one.
 ///
@@ -469,6 +508,71 @@ mod tests {
                 "/cache/stage/PolygonSciFiSpace_Texture_01_A.png",
             ]
         );
+    }
+
+    /// **The script's sentences are relayed and Blender's warnings are
+    /// not.** Blender 5.0 warns about `use_nodes` and quotes the line,
+    /// indented, and a filter that kept every indented line relayed that
+    /// quote under every conversion once the dressing made the script
+    /// speak on every run.
+    #[test]
+    fn the_scripts_sentences_are_relayed_and_blenders_warnings_are_not() {
+        let said = "Blender 5.0.0\n\
+                    fbx_to_gltf: dressed 2 material(s) from Assets/Wall.prefab\n  \
+                    Wall[0] MAT as Atlas: Atlas.png\n\
+                    C:\\x\\fbx_to_gltf.py:520: DeprecationWarning: use_nodes is deprecated\n  \
+                    if not getattr(material, \"use_nodes\", True):\n\
+                    fbx_to_gltf: wrote out.glb\n";
+        assert_eq!(
+            notices(said),
+            [
+                "fbx_to_gltf: dressed 2 material(s) from Assets/Wall.prefab",
+                "  Wall[0] MAT as Atlas: Atlas.png",
+                "fbx_to_gltf: wrote out.glb",
+            ]
+        );
+    }
+
+    /// **The dressing plan rides in the environment, and only when there
+    /// is one.** The positionals stay exactly what they were, so a
+    /// converter that has never heard of a dressing is as conforming as
+    /// before; and a plan the resolver itself was started with is
+    /// removed rather than inherited, or one mesh's plan would dress
+    /// every other mesh of the run.
+    #[test]
+    fn the_dressing_plan_rides_in_the_environment_and_only_when_there_is_one() {
+        let blender = Converter::Blender(PathBuf::from("blender"));
+        let script = Path::new("/cache/blender/fbx_to_gltf.py");
+        let source = Path::new("/cache/stage/SM_Bld_Wall_Window_02.fbx");
+        let destination = Path::new("/cache/glb/wall.glb");
+        let plan = Path::new("/cache/stage/materials/plan.json");
+        let env = |command: &Command| -> Vec<(String, Option<String>)> {
+            command
+                .get_envs()
+                .map(|(key, value)| {
+                    (
+                        key.to_string_lossy().into_owned(),
+                        value.map(|value| value.to_string_lossy().into_owned()),
+                    )
+                })
+                .collect()
+        };
+
+        let mut dressed = blender.command(script, source, destination, None, None);
+        let positionals = arguments(&dressed);
+        dress(&mut dressed, Some(plan));
+        assert_eq!(arguments(&dressed), positionals);
+        assert_eq!(
+            env(&dressed),
+            [(
+                MATERIALS.to_owned(),
+                Some("/cache/stage/materials/plan.json".to_owned())
+            )]
+        );
+
+        let mut bare = blender.command(script, source, destination, None, None);
+        dress(&mut bare, None);
+        assert_eq!(env(&bare), [(MATERIALS.to_owned(), None)]);
     }
 
     /// **The script this binary carries is the one with the check in

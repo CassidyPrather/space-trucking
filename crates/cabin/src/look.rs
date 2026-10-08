@@ -86,7 +86,7 @@ pub fn spawn(
     look: &Look,
     placed: &Placed,
     tag: InRoom,
-    dressed: Option<&crate::art::Dressed>,
+    _dressed: Option<&crate::art::Dressed>,
 ) {
     let _ = (materials, skin);
     for lamp in look.lamps {
@@ -104,6 +104,11 @@ pub fn spawn(
             tag,
         ));
     }
-    crate::prop::spawn_all(commands, look.props, &placed.frame, tag, dressed);
+    if !look.props.is_empty() {
+        let root = commands
+            .spawn((placed.frame, Visibility::default(), tag))
+            .id();
+        crate::prop::spawn_props(commands, root, look.props);
+    }
     let _ = glow::breathe;
 }

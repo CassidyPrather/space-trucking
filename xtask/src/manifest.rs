@@ -191,6 +191,11 @@ pub struct Asset {
     /// measures the mesh here, where there is one. Both readings are in
     /// the box's own axes, before `rotation` turns anything.
     pub fill: [f32; 3],
+    /// The file the table is in: `art/manifest.toml` or one of the
+    /// fragments beside it in `art/manifest.d/`. Every complaint about the
+    /// asset points here, because a line number in the wrong file is a
+    /// line number that sends somebody to the wrong table.
+    pub file: PathBuf,
     pub line: usize,
 }
 
@@ -207,17 +212,60 @@ pub struct Manifest {
     pub assets: BTreeMap<String, Asset>,
 }
 
+/// **Where a manifest's fragments live**: `manifest.d/` beside it.
+///
+/// One file was one place for every agent placing props to collide in.
+/// A fragment is the same dialect holding `[asset.*]` tables only, the
+/// ids share one namespace with the main file's, and the packs stay in
+/// the main file, because a pack is declared once and named by many.
+pub fn fragments_dir(main: &Path) -> PathBuf {
+    main.parent()
+        .unwrap_or_else(|| Path::new("."))
+        .join("manifest.d")
+}
+
+fn read_text(path: &Path) -> Result<String, Complaint> {
+    std::fs::read_to_string(path).map_err(|err| Complaint {
+        file: path.to_path_buf(),
+        line: 0,
+        message: format!("cannot be read ({err})"),
+    })
+}
+
 impl Manifest {
+    /// The main file and every `*.toml` in [`fragments_dir`], in name
+    /// order so two machines read them alike.
     pub fn read(path: &Path) -> Result<Self, Complaint> {
-        let text = std::fs::read_to_string(path).map_err(|err| Complaint {
-            file: path.to_path_buf(),
-            line: 0,
-            message: format!("cannot be read ({err})"),
-        })?;
-        Self::parse(path, &text)
+        let text = read_text(path)?;
+        let mut fragments = Vec::new();
+        let mut names: Vec<PathBuf> = std::fs::read_dir(fragments_dir(path))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|one| one.extension().is_some_and(|ext| ext == "toml"))
+            .collect();
+        names.sort();
+        for name in names {
+            let text = read_text(&name)?;
+            fragments.push((name, text));
+        }
+        Self::parse_with(path, &text, &fragments)
     }
 
+    #[cfg(test)]
     pub fn parse(path: &Path, text: &str) -> Result<Self, Complaint> {
+        Self::parse_with(path, text, &[])
+    }
+
+    /// The main file, then each fragment. A fragment may hold assets and
+    /// nothing else, and an id already taken — in the main file or in an
+    /// earlier fragment — is refused naming both places.
+    pub fn parse_with(
+        path: &Path,
+        text: &str,
+        fragments: &[(PathBuf, String)],
+    ) -> Result<Self, Complaint> {
         let mut grouped = group(path, scan(path, text)?, &["pack", "asset"])?;
         let mut manifest = Self {
             path: path.to_path_buf(),
@@ -226,6 +274,22 @@ impl Manifest {
         };
         manifest.read_packs(path, grouped.remove("pack").unwrap_or_default())?;
         manifest.read_assets(path, grouped.remove("asset").unwrap_or_default())?;
+        for (file, text) in fragments {
+            let entries = scan(file, text)?;
+            if let Some(pack) = entries.iter().find(|entry| entry.table == "pack") {
+                return Err(Complaint {
+                    file: file.clone(),
+                    line: pack.header,
+                    message: format!(
+                        "`[pack.{}]` is in a fragment, and packs are declared once, in {},                          so that every fragment names the same pack by the same id",
+                        pack.id,
+                        path.display()
+                    ),
+                });
+            }
+            let mut grouped = group(file, entries, &["asset"])?;
+            manifest.read_assets(file, grouped.remove("asset").unwrap_or_default())?;
+        }
         Ok(manifest)
     }
 
@@ -263,6 +327,16 @@ impl Manifest {
             message,
         };
         for (id, mut draft) in assets {
+            if let Some(held) = self.assets.get(&id) {
+                return Err(complain(
+                    draft.line,
+                    format!(
+                        "`[asset.{id}]` is already declared at {}:{}; an id is what code                          names, so it means one mesh across the manifest and all its fragments",
+                        held.file.display(),
+                        held.line
+                    ),
+                ));
+            }
             let pack = draft.take_str("pack", "asset", &id, path)?;
             let source = draft.take_str("source", "asset", &id, path)?;
             let unity = draft.take_optional_str("unity", "asset", &id, path)?;
@@ -355,6 +429,7 @@ impl Manifest {
                     offset,
                     rotation,
                     fill,
+                    file: path.to_path_buf(),
                     line,
                 },
             );
@@ -1108,6 +1183,64 @@ pub fn render_index(resolved: &[Resolved]) -> String {
     text
 }
 
+/// **`art/bounds.toml` as text**: one `[asset.<id>]` per measured asset,
+/// its tight box as a middle and a half, in the glb's own units and axes.
+///
+/// Committed, unlike the index beside it in the cache, for the reason
+/// `art/dex` is: these are numbers about a mesh and not the mesh, and
+/// they are what lets a build with no art on the machine draw a box the
+/// size of the thing it stands in for. A placed prop is then authored
+/// once, by id, and the whitebox follows the art instead of the art being
+/// scaled to fit a whitebox somebody typed.
+pub fn render_bounds(bounds: &BTreeMap<String, Bounds>) -> String {
+    use std::fmt::Write as _;
+    let mut text = String::from(
+        "# Written by `cargo xtask art resolve` and `cargo xtask art bounds`. In git,\n\
+         # because these are measurements and not art: one table per asset the\n\
+         # manifest (and art/manifest.d/) names, holding the tight box the converter\n\
+         # measured round the converted mesh.\n\
+         #\n\
+         #   mid   the middle of that box\n\
+         #   half  its half-extent on each axis\n\
+         #\n\
+         # Both are in the glb's own units and axes, unscaled and unturned: glTF is\n\
+         # Y-up, and Synty's FBX files arrive in metres. The cabin embeds this file\n\
+         # (`prop::bounds`), so a build with no art cache draws a box of exactly this\n\
+         # size wherever a prop is placed. Do not edit by hand; resolve again.\n",
+    );
+    for (id, one) in bounds {
+        let _ = write!(
+            text,
+            "\n[asset.{id}]\nmid = {}\nhalf = {}\n",
+            triple(one.mid),
+            triple(one.half),
+        );
+    }
+    text
+}
+
+/// Read `art/bounds.toml` back, in the same strict dialect it was written
+/// in: a key that is not `mid` or `half` is a refusal, and so is a table
+/// missing either.
+pub fn read_bounds(path: &Path, text: &str) -> Result<BTreeMap<String, Bounds>, Complaint> {
+    let mut grouped = group(path, scan(path, text)?, &["asset"])?;
+    let mut out = BTreeMap::new();
+    for (id, mut draft) in grouped.remove("asset").unwrap_or_default() {
+        let mid = draft.take_optional_triple("mid", "asset", &id, path)?;
+        let half = draft.take_optional_triple("half", "asset", &id, path)?;
+        draft.refuse_leftovers("asset", &id, path)?;
+        let (Some(mid), Some(half)) = (mid, half) else {
+            return Err(Complaint {
+                file: path.to_path_buf(),
+                line: draft.line,
+                message: format!("`[asset.{id}]` wants both `mid` and `half`; a box needs both"),
+            });
+        };
+        out.insert(id, Bounds { mid, half });
+    }
+    Ok(out)
+}
+
 /// **How far a measured body may sit off the `fill` beside it**, in the
 /// berth box's own half-units.
 ///
@@ -1240,6 +1373,73 @@ mod tests {
     }
 
     const PACK: &str = "[pack.demo]\ntitle = \"A Pack\"\ndir = \"a-pack\"\n";
+
+    /// **A fragment shares the main file's id namespace, and holds no
+    /// packs.** Code names an asset by id alone, so two fragments each
+    /// declaring `crate` would make one of two meshes silently win; the
+    /// refusal names both files, because the fix is in one of them and
+    /// nobody can know which without seeing both.
+    #[test]
+    fn a_fragment_may_not_reuse_an_id_or_declare_a_pack() {
+        let main = Path::new("manifest.toml");
+        let table = "[asset.crate]\npack = \"demo\"\nsource = \"a.fbx\"\n";
+        let one = (PathBuf::from("manifest.d/one.toml"), table.to_owned());
+        let two = (PathBuf::from("manifest.d/two.toml"), table.to_owned());
+
+        let read = Manifest::parse_with(main, PACK, std::slice::from_ref(&one))
+            .expect("a fragment beside its main file");
+        assert_eq!(
+            read.assets["crate"].file, one.0,
+            "a complaint must point at the fragment"
+        );
+
+        let twice = Manifest::parse_with(main, PACK, &[one.clone(), two])
+            .err()
+            .expect("one id in two fragments");
+        let said = twice.to_string();
+        assert!(
+            said.contains("one.toml") && said.contains("two.toml"),
+            "{said}"
+        );
+
+        let clash = Manifest::parse_with(main, &format!("{PACK}\n{table}"), &[one])
+            .err()
+            .expect("an id the main file already has");
+        assert!(clash.to_string().contains("manifest.toml"), "{clash}");
+
+        let pack = (
+            PathBuf::from("manifest.d/packs.toml"),
+            "[pack.other]\ntitle = \"B\"\ndir = \"b\"\n".to_owned(),
+        );
+        assert!(Manifest::parse_with(main, PACK, &[pack]).is_err());
+    }
+
+    /// **`art/bounds.toml` reads back as it was written**, and a table
+    /// missing half its box is refused rather than read as a box of
+    /// nothing — the cabin draws exactly these numbers with no art to
+    /// check them against.
+    #[allow(clippy::float_cmp)]
+    #[test]
+    fn the_bounds_file_survives_being_written_down_and_read_back() {
+        let mut written = BTreeMap::new();
+        written.insert(
+            "barrel".to_owned(),
+            Bounds {
+                mid: [0.0, 0.332_858_5, 0.000_000_506_639_5],
+                half: [0.182_405, 0.332_858_5, 0.182_404_49],
+            },
+        );
+        let text = render_bounds(&written);
+        let read = read_bounds(Path::new("bounds.toml"), &text).expect("its own dialect");
+        assert_eq!(read, written);
+        assert!(
+            read_bounds(
+                Path::new("bounds.toml"),
+                "[asset.barrel]\nmid = [0.0, 0.0, 0.0]\n"
+            )
+            .is_err()
+        );
+    }
 
     /// **The manifest that ships in this repository is one the resolver
     /// can read.** Read, and nothing beyond read: this asks the parser

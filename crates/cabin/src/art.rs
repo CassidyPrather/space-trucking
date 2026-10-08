@@ -576,9 +576,9 @@ fn snake_case(camel: &str) -> String {
 /// smaller thing to carry than a TOML crate in either graph. The dialect
 /// is documented once, in `xtask/src/manifest.rs`.
 #[allow(clippy::struct_field_names)]
-struct Table {
-    table: String,
-    id: String,
+pub struct Table {
+    pub table: String,
+    pub id: String,
     keys: Vec<(String, Value)>,
 }
 
@@ -595,14 +595,14 @@ impl Table {
             .map(|(_, v)| v)
     }
 
-    fn string(&self, key: &str) -> Option<&str> {
+    pub fn string(&self, key: &str) -> Option<&str> {
         match self.get(key)? {
             Value::Str(value) => Some(value),
             Value::Triple(_) => None,
         }
     }
 
-    fn triple(&self, key: &str) -> Option<Vec3> {
+    pub fn triple(&self, key: &str) -> Option<Vec3> {
         match self.get(key)? {
             Value::Triple(value) => Some(*value),
             Value::Str(_) => None,
@@ -610,7 +610,7 @@ impl Table {
     }
 }
 
-fn tables(text: &str) -> Result<Vec<Table>, String> {
+pub fn tables(text: &str) -> Result<Vec<Table>, String> {
     let mut out: Vec<Table> = Vec::new();
     for (index, raw) in text.lines().enumerate() {
         let line = index + 1;
@@ -671,10 +671,30 @@ fn read_value(text: &str) -> Result<Value, String> {
     Ok(Value::Triple(Vec3::from(triple)))
 }
 
+/// **Every converted file the index names, by asset id** — dressed or
+/// not. A prop is placed by id (`crate::prop`) and binds to no body of
+/// the game, so it has no `dresses` line for [`Dressings::read`] to file
+/// it under; this is the reading that does not ask.
+///
+/// # Errors
+/// The line that does not read, and why.
+pub fn index_glbs(text: &str) -> Result<Vec<(String, String)>, String> {
+    Ok(tables(text)?
+        .into_iter()
+        .filter(|table| table.table == "asset")
+        .filter_map(|table| {
+            let glb = table.string("glb")?.to_owned();
+            Some((table.id, glb))
+        })
+        .collect())
+}
+
 // ------------------------------------------------------- the loading half --
 
 #[cfg(not(feature = "whitebox"))]
-pub use loading::{Clad, Dressed, Fitted, Glazed, Open, Worn, cache_root, plugin};
+pub use loading::{
+    Cache, Clad, Dressed, Fitted, Glazed, Open, Shelf, Worn, cache_root, plugin, shelf_plugin,
+};
 
 #[cfg(not(feature = "whitebox"))]
 mod loading {
@@ -813,6 +833,75 @@ mod loading {
         pub fn dress(&mut self, kind: Kind, scene: Handle<WorldAsset>, dressing: Dressing) {
             self.scenes[kind.index()] = Some((scene, dressing));
         }
+    }
+
+    /// **Every converted file the index names, by id, loaded on demand**:
+    /// the art half of `crate::prop`.
+    ///
+    /// [`Dressed`] holds the scenes a body of the game is bound to, asked
+    /// for at boot because every one of them is drawn. A prop is named by
+    /// id from code, and a manifest of several hundred of them is several
+    /// hundred files nobody may be looking at, so a scene is asked for the
+    /// first time something places it and kept from then on.
+    #[derive(Resource, Default)]
+    pub struct Shelf {
+        glb: std::collections::HashMap<String, String>,
+        loaded: std::collections::HashMap<String, Handle<WorldAsset>>,
+    }
+
+    impl Shelf {
+        /// The scene for one asset id, asked of the asset server the
+        /// first time, or `None` where the index names no file for it or
+        /// the file it names is not on the disk — which is the whitebox's
+        /// cue, never a panic.
+        pub fn scene(
+            &mut self,
+            id: &str,
+            cache: &Cache,
+            assets: &AssetServer,
+        ) -> Option<Handle<WorldAsset>> {
+            if let Some(handle) = self.loaded.get(id) {
+                return Some(handle.clone());
+            }
+            let glb = self.glb.get(id)?;
+            if !cache.0.join(glb).is_file() {
+                return None;
+            }
+            let handle: Handle<WorldAsset> = assets.load(format!("{glb}#Scene0"));
+            self.loaded.insert(id.to_owned(), handle.clone());
+            Some(handle)
+        }
+
+        /// Every scene asked for so far — what a screenshot waits on.
+        pub fn scenes(&self) -> impl Iterator<Item = &Handle<WorldAsset>> {
+            self.loaded.values()
+        }
+    }
+
+    /// Read the index for the shelf. Fails soft like [`load_index`], and
+    /// says less: a missing index is already a sentence from that one,
+    /// or — in the prop view, which has no bindings — simply every prop
+    /// drawn as its box.
+    fn stock_shelf(cache: Res<Cache>, mut shelf: ResMut<Shelf>) {
+        let index = cache.0.join("index.toml");
+        let Ok(text) = std::fs::read_to_string(&index) else {
+            return;
+        };
+        match super::index_glbs(&text) {
+            Ok(found) => shelf.glb = found.into_iter().collect(),
+            Err(why) => eprintln!(
+                "art: {} does not read ({why}) — every prop draws as its box",
+                index.display()
+            ),
+        }
+    }
+
+    /// The shelf alone: what `crate::prop` needs, without the bindings
+    /// [`plugin`] reads. Safe to add beside it.
+    pub fn shelf_plugin(app: &mut App) {
+        app.init_resource::<Cache>()
+            .init_resource::<Shelf>()
+            .add_systems(Startup, stock_shelf);
     }
 
     /// **A body of a purchased scene that has not been spoken for**: a

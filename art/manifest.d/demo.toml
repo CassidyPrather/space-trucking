@@ -1,0 +1,59 @@
+# A manifest fragment: `[asset.*]` tables in art/manifest.toml's dialect, one
+# id namespace with it, and no packs (those stay in the main file).
+# `cargo xtask art adopt <mesh> --into demo` appends here.
+
+# A stout, octagonal canister with a dark grey body and a lighter grey, recessed top rim
+[asset.sm_prop_barrel_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Barrel_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "3595226ae3bdb74a00ed6e8d59016cd3c835dea0ed46557d67a6f10718d4435d"
+
+# A sturdy, low-poly command chair with a tall, faceted backrest and a thick, cushioned tan …
+[asset.sm_bld_bridge_chair_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Bld_Bridge_Chair_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "b049cec332bccc4f8fd823fc4dae955d7d17d7332a4c4a4e7082ee49416df14d"
+
+# A compact, blocky workstation with a recessed central console, angled side pods, and a …
+[asset.sm_prop_desk_small_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Desk_Small_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "28ae23d1d466ac41706f715225b74cf8bd919b5525dcb639754abf0efb27d235"
+
+# A hexagonal cream seat sits atop a dark grey central post, supported by a chunky, angular …
+[asset.sm_prop_stool_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Stool_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "c7cbce10102d45fc903628f670a8d18ca77e277b1e9bb820cebfeb9a004ad77e"
+
+# A tall, narrow grey cabinet with a chamfered front, featuring a recessed control panel, a …
+[asset.sm_prop_locker_01]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Locker_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "f52103d48d925e24b750cb8b985af31a35717e91999d041a2d6ac5cf542a770c"
+
+# A chunky, beige terminal with a slanted front, featuring a dark screen, a hazard-striped …
+[asset.sm_prop_console_01]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Console_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "91d866fb2720bb1655dd789c5fb9f4f03d219b79d8953651afda979cfe9caaf9"
+
+# A stout, cylindrical containment vessel with a heavy, riveted metal frame and a dark, …
+[asset.sm_prop_specimen_tank_02]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Specimen_Tank_02.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "c41731fa6dca65588e46673a29a1c1770994484f746f0f1aeff5409d7ee1ad42"
+
+# A bulky, utilitarian pilot or command chair with a high, padded orange seat and backrest, …
+[asset.sm_prop_chair_02]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Chair_02.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "732e36d863ced9676ac90675ad280894ff29dc29854e15e5dcbae25ce7bbcde6"

@@ -256,6 +256,7 @@ pub fn locate(
         packages,
         archive_beside: archive_beside(&store.root, &pack.dir),
         manifest_path: manifest.path.clone(),
+        asset_path: asset.file.clone(),
         manifest_line: asset.line,
     }))
 }
@@ -577,6 +578,9 @@ pub struct Missing {
     pub packages: Vec<PathBuf>,
     pub archive_beside: Option<PathBuf>,
     pub manifest_path: PathBuf,
+    /// The file the asset's own table is in, which is the manifest or one
+    /// of its fragments; `manifest_path` is where the pack is declared.
+    pub asset_path: PathBuf,
     pub manifest_line: usize,
 }
 
@@ -589,7 +593,7 @@ impl fmt::Display for Missing {
         writeln!(
             f,
             "  declared  {}:{}",
-            self.manifest_path.display(),
+            self.asset_path.display(),
             self.manifest_line
         )?;
         writeln!(f, "  wanted    {}", self.source_expected.display())?;
@@ -683,7 +687,7 @@ impl Missing {
                  them will be searched too.",
                 count(self.packages.len(), ".unitypackage file"),
                 self.id,
-                self.manifest_path.display()
+                self.asset_path.display()
             );
         }
         let read = if self.archives.is_empty() {
@@ -697,7 +701,7 @@ impl Missing {
              cargo xtask art find {}\n            to see what it does carry, then correct \
              `source` on {}:{}.",
             needle(&self.source_spelling),
-            self.manifest_path.display(),
+            self.asset_path.display(),
             self.manifest_line
         )
     }

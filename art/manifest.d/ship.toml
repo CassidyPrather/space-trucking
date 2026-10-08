@@ -281,3 +281,24 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Radio_01.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "93e5a324cdffc41b4d8d6ebb21e388d442fa00c29b3ca83eb9775ce090a72516"
+
+# A battered, square wall panel with a large, recessed black window, clad in a patchwork of …
+[asset.sm_bld_wall_window_01]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Buildings/SM_Bld_Wall_Window_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "faa6e675ea6c43b1a76fc26ac5337ea5c13cb9261067aaed26d6753dc4061957"
+
+# A battered, dark grey wall panel with a large, recessed octagonal window, framed by worn …
+[asset.sm_bld_wall_window_02]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Buildings/SM_Bld_Wall_Window_02.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "3a75d3492f721739dff7fcbb890c51d24b295433cfac42dabc226ae5ed952cf7"
+
+# A rectangular wall segment with a large, dark, opaque window occupying most of its face, …
+[asset.sm_bld_base_wall_window_half_01]
+pack = "scifi_horror"
+source = "SourceFiles/Generic/FBX/Base/SM_Bld_Base_Wall_Window_Half_01.fbx"
+texture = "SourceFiles/Generic/Textures/Generic_01_A.png"
+sha256 = "5b9a9683c75d3f606d12c2cd365bc8d80cca2820ec68d56c47e595b9b0053548"

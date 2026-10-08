@@ -46,8 +46,34 @@ pub fn look() -> &'static Look {
         props: Box::leak(props().into_boxed_slice()),
         switches: &[],
         flashes: &[],
+        windows: Box::leak(windows().into_boxed_slice()),
     })
 }
+
+/// **The glass**: one pane in every window panel the fabric hung, set
+/// into its opening and looking into the ship.
+fn windows() -> Vec<crate::look::Window> {
+    props()
+        .into_iter()
+        .filter(|prop| prop.asset == "sm_bld_wall_window_02")
+        .map(|prop| {
+            let along = Quat::from_rotation_y(prop.yaw) * Vec3::X;
+            let facing = Vec3::Y.cross(along).normalize();
+            crate::look::Window {
+                at: prop.at + along * (MODULE * 0.5) + Vec3::Y * WINDOW_MID,
+                w: WINDOW_W,
+                h: WINDOW_H,
+                facing,
+            }
+        })
+        .collect()
+}
+
+/// The kit window panel's opening: its middle's height off the deck, and
+/// its size.
+const WINDOW_MID: f32 = 1.55;
+const WINDOW_W: f32 = 1.7;
+const WINDOW_H: f32 = 1.1;
 
 /// A ship point in cells, as metres.
 fn cells(x: f32, y: f32, z: f32) -> Vec3 {
@@ -154,7 +180,7 @@ fn window_or_wall(chart: &Chart, at: Vec3) -> &'static str {
     let bridge = at.y > 1.0 && at.z < -6.2 && chart.plane == Plane::Wall;
     let faces_aft = chart.u.vec()[0] != 0 && at.z < -6.2;
     if bridge && faces_aft {
-        "sm_bld_base_wall_window_01"
+        "sm_bld_wall_window_02"
     } else {
         "sm_bld_base_wall_01"
     }
@@ -214,10 +240,10 @@ fn well(out: &mut Vec<Prop>) {
     let s = 1.031;
     out.push(Prop::new("sm_bld_walkway_stairs_01", Vec3::new(2.5, deck - 0.29 * s, -0.31)).scale(s));
     // The pipe bundle along the well's deckhead, and the cable swags.
-    for z in [-3.75, 1.25] {
+    for x in [-1.6, 1.6] {
         out.push(
-            Prop::new("sm_prop_pipe_large_bundle_01", Vec3::new(0.0, 2.0 * deck - 0.7, z))
-                .yaw(FRAC_PI_2),
+            Prop::new("sm_prop_pipe_large_bundle_01", Vec3::new(x, 2.0 * deck - 0.7, -2.5))
+                .yaw(-FRAC_PI_2),
         );
     }
     for x in [-1.2, 1.2] {

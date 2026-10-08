@@ -62,6 +62,18 @@ pub struct Flash {
     pub secs: f32,
 }
 
+/// **A window**: a hole in the space with the sky behind it (the
+/// exterior, rendered through the glass by `crate::viewport`). `at` is
+/// the middle of the glass, `w × h` its size in metres, and `facing` the
+/// way it looks — into the space, where the crew stands.
+#[derive(Clone, Copy, Debug)]
+pub struct Window {
+    pub at: Vec3,
+    pub w: f32,
+    pub h: f32,
+    pub facing: Vec3,
+}
+
 /// A space's whole look.
 #[derive(Clone, Copy, Debug)]
 pub struct Look {
@@ -77,6 +89,7 @@ pub struct Look {
     pub props: &'static [Prop],
     pub switches: &'static [Switch],
     pub flashes: &'static [Flash],
+    pub windows: &'static [Window],
 }
 
 impl Look {
@@ -94,6 +107,7 @@ impl Look {
         props: &[],
         switches: &[],
         flashes: &[],
+        windows: &[],
     };
 }
 
@@ -168,8 +182,21 @@ pub fn spawn(
     tag: InRoom,
     _dressed: Option<&crate::art::Dressed>,
 ) {
-    let _ = (materials, skin);
     let room = placed.id;
+    for window in look.windows {
+        let facing = placed.frame.rotation * window.facing.normalize();
+        let across = Vec3::Y.cross(facing).normalize_or_zero();
+        let rot = Quat::from_mat3(&Mat3::from_cols(across, Vec3::Y, facing));
+        commands.spawn((
+            Mesh3d(skin.cube.clone()),
+            MeshMaterial3d(crate::viewport::pane_glass(materials)),
+            Transform::from_translation(placed.frame.transform_point(window.at))
+                .with_rotation(rot)
+                .with_scale(Vec3::new(window.w, window.h, 0.01)),
+            crate::viewport::SkyPane,
+            tag,
+        ));
+    }
     for lamp in look.lamps {
         commands.spawn((
             point_light(lamp, lamp.lumens),

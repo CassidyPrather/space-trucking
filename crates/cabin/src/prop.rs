@@ -317,11 +317,31 @@ const DEMO: [Prop; 12] = [
         )),
 ];
 
+/// **`--props walls`**: the horror pack's multi-material walls in a row —
+/// the Generic kit's window wall, a window wall, the airlock, the Generic
+/// kit's plain wall — with a console and the supercomputer before them.
+/// Every one has slots that wear a tiling texture or a screen beside the
+/// pack atlas, which is what to look at: panels, floor plate and screens,
+/// not atlas noise. Synty pivot a wall on its left foot, so each stands
+/// from its `at` to the right.
+const WALLS: [Prop; 6] = [
+    Prop::new("sm_bld_base_wall_window_01", Vec3::new(-5.25, 0.0, -2.6)),
+    Prop::new("sm_bld_wall_window_02", Vec3::new(-2.75, 0.0, -2.6)),
+    Prop::new("sm_bld_airlock_01", Vec3::new(-0.25, 0.0, -2.6)),
+    Prop::new("sm_bld_base_wall_01", Vec3::new(2.75, 0.0, -2.6)),
+    // The console hangs below its origin, for mounting on a desk.
+    Prop::new("sm_prop_console_01", Vec3::new(-1.6, 0.74, 0.2)).yaw(0.3),
+    Prop::new("sm_prop_supercomputer_01", Vec3::new(2.6, 0.0, 0.4))
+        .scale(0.55)
+        .yaw(-0.5),
+];
+
 /// The prop sets `--props` knows by name.
 #[must_use]
 pub fn demo(name: &str) -> Option<&'static [Prop]> {
     match name {
         "demo" => Some(&DEMO),
+        "walls" => Some(&WALLS),
         _ => None,
     }
 }

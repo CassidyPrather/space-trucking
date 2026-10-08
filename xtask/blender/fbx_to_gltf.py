@@ -77,12 +77,28 @@ importer's node; where it declares none, `unlight_strays` unwires the
 reference and says so, and the mesh is converted unlit rather than lit
 with the wrong picture.
 
+**And one atlas is not every material.** The fifth defect was walls
+painted with noise. A Synty wall has several material slots — the pack
+atlas on its trim, a tiling texture (`Wall_01.png`) on its panels — and
+the FBX names neither correctly: its references are `.psd` files from
+other packs on Synty's own Dropbox, so every slot was silence and every
+slot got the atlas, and the panels' tiling UVs sampled the whole atlas
+as noise. The pack's `.unitypackage` knows: its prefab gives each slot a
+Unity material, and the material names its albedo and emission maps.
+The resolver reads that (`xtask/src/unity.rs`) and hands it over as a
+plan in `$ART_MATERIALS`; `dress_from` pairs the plan's renderers with
+the scene's objects and paints each silent slot as Unity would, colour
+and light both. A material it dresses is the plan's, and `paint_with`
+and `light_with` pass over it; a material it cannot place is left to the
+declared atlas exactly as before.
+
 One thing it still deliberately does not do: correct scale. A Synty FBX
 arrives at whatever unit its exporter chose, and guessing here would put
 the correction somewhere nobody can see it, while `art/manifest.toml`'s
 per-asset `scale` puts it on a line with a comment.
 """
 
+import json
 import os
 import sys
 
@@ -211,8 +227,17 @@ def usable_image(image):
     return width > 0 and height > 0
 
 
-def paint_with(path):
+def is_among(material, materials):
+    """Whether `material` is one of `materials`, by `==` — Blender hands
+    back a fresh wrapper per access, so identity never matches."""
+    return any(material == one for one in materials)
+
+
+def paint_with(path, dressed=()):
     """Give every material with no usable image of its own this atlas.
+
+    `dressed` are the materials `dress_from` already painted from the
+    pack's prefab, which are statements now and are passed over.
 
     The declaration filling a silence, never overruling a statement — and
     a broken reference is silence. A material that names an image which
@@ -250,7 +275,7 @@ def paint_with(path):
             # there is, and it exports as an untextured default.
             materials.append(bpy.data.materials.new(name="declared_atlas"))
         for material in materials:
-            if material is not None:
+            if material is not None and not is_among(material, dressed):
                 paint_material(material, image)
     return image
 
@@ -281,8 +306,9 @@ def feeders(tree, socket):
     ]
 
 
-def light_with(path):
-    """Wire this emissive atlas into every material in the scene.
+def light_with(path, dressed=()):
+    """Wire this emissive atlas into every material in the scene but the
+    `dressed` ones, whose light the pack's prefab already decided.
 
     The counterpart of `paint_with`, and deliberately NOT the same rule.
     An atlas fills a silence and never overrules a statement, because a
@@ -329,7 +355,7 @@ def light_with(path):
         if materials is None:
             continue
         for material in materials:
-            if material is not None:
+            if material is not None and not is_among(material, dressed):
                 light_material(material, image)
     return image
 
@@ -499,6 +525,215 @@ def paint_material(material, image):
     tree.links.new(texture.outputs["Color"], base_color)
 
 
+def base_name(name):
+    """An object's name without the `.001` Blender adds to a duplicate."""
+    head, dot, tail = name.rpartition(".")
+    return head if dot and tail.isdigit() else name
+
+
+def pair_renderers(renderers, objects):
+    """**Which scene object each of the prefab's renderers draws.**
+
+    The weak joint of the whole dressing, so it only pairs what it can
+    argue for, in this order: a renderer the prefab names, with the one
+    object of that name; the model's root renderer, with the one mesh
+    that has no mesh above it; a renderer whose slot count no other
+    remaining renderer shares, with the one remaining object of that
+    count — or with every such object, when all the renderers of that
+    count say the same thing slot for slot. Anything left over is
+    reported and left to the declared atlas.
+
+    Hands back `(pairs, unpaired renderers, unpaired objects)`.
+    """
+    pairs = []
+    renderers = list(enumerate(renderers))
+    objects = list(objects)
+
+    def take(index, obj):
+        pairs.append((obj, renderers[index][1]))
+        del renderers[index]
+        objects.remove(obj)
+
+    for index in reversed(range(len(renderers))):
+        name = renderers[index][1].get("name")
+        if not name:
+            continue
+        named = [obj for obj in objects if base_name(obj.name).lower() == name.lower()]
+        if len(named) == 1:
+            take(index, named[0])
+
+    roots = [
+        obj
+        for obj in objects
+        if getattr(getattr(obj, "parent", None), "type", None) != "MESH"
+    ]
+    rooted = [index for index, (_, one) in enumerate(renderers) if one.get("root")]
+    if len(rooted) == 1 and len(roots) == 1:
+        take(rooted[0], roots[0])
+
+    def slots(obj):
+        return len(getattr(obj.data, "materials", None) or [])
+
+    for count in sorted({len(one.get("slots") or []) for _, one in renderers}):
+        same = [index for index, (_, one) in enumerate(renderers) if len(one["slots"]) == count]
+        fits = [obj for obj in objects if slots(obj) == count]
+        if not same or not fits:
+            continue
+        if len(same) == 1 and len(fits) == 1:
+            take(same[0], fits[0])
+        elif all(renderers[i][1]["slots"] == renderers[same[0]][1]["slots"] for i in same):
+            # Several renderers that paint alike: whichever object each
+            # one is, it is painted the same, so every object of the
+            # count takes the first of them.
+            plan = renderers[same[0]][1]
+            for obj in fits:
+                pairs.append((obj, plan))
+                objects.remove(obj)
+            for index in sorted(same, reverse=True):
+                del renderers[index]
+
+    if len(renderers) == 1 and len(objects) == 1:
+        if slots(objects[0]) <= len(renderers[0][1].get("slots") or []):
+            take(0, objects[0])
+    return pairs, [one for _, one in renderers], objects
+
+
+def load_emissive(path):
+    """An emissive image, read as the light it is rather than as paint."""
+    image = bpy.data.images.load(openable(path), check_existing=True)
+    # Emission is light, not albedo: reading it through the colour
+    # pipeline would gamma-correct a quantity that is already linear.
+    try:
+        image.colorspace_settings.name = "Non-Color"
+    except Exception:  # noqa: BLE001 - an old Blender may spell it differently
+        pass
+    return image
+
+
+def unlight(material):
+    """Unwire every emission reference of this material that loads
+    nothing, and turn its strength down — `unlight_strays` for one
+    material. Hands back the names it unwired."""
+    tree = getattr(material, "node_tree", None)
+    shader = principled(tree) if tree is not None else None
+    if shader is None:
+        return []
+    strength = shader.inputs.get("Emission Strength")
+    gone = []
+    for node, link in feeders(tree, emission_socket(shader)):
+        if usable_image(node.image):
+            continue
+        gone.append(getattr(node.image, "name", "") or "an image node holding nothing")
+        tree.links.remove(link)
+    if gone and strength is not None and not strength.is_linked:
+        strength.default_value = 0.0
+    return gone
+
+
+def dress_material(material, slot):
+    """**Paint one material as the pack's own Unity material paints it.**
+
+    Silence only, like `paint_material`: a material with an image that
+    loads is a statement and is left alone. Otherwise the albedo is
+    rebound onto the importer's own colour nodes (or a node is built), or
+    — for a Unity material with no map at all, glass mostly — the colour
+    nodes come off Base Color and its flat colour goes on. Emission
+    follows the Unity material too: its map where it has one, and no
+    light where it has none, so a tiling wall beside a lit panel stays
+    dark.
+
+    Hands back what it did as a phrase, or None for a material it left.
+    """
+    if not getattr(material, "use_nodes", True):
+        material.use_nodes = True
+    tree = material.node_tree
+    if tree is None:
+        return None
+    textures = [node for node in tree.nodes if node.type == "TEX_IMAGE"]
+    if any(usable_image(node.image) for node in textures):
+        return None
+    albedo, colour = slot.get("albedo"), slot.get("colour")
+    if not albedo and not colour:
+        return None
+    shader = principled(tree)
+    if shader is None:
+        shader = tree.nodes.new("ShaderNodeBsdfPrincipled")
+        output = next(
+            (node for node in tree.nodes if node.type == "OUTPUT_MATERIAL"), None
+        ) or tree.nodes.new("ShaderNodeOutputMaterial")
+        tree.links.new(shader.outputs["BSDF"], output.inputs["Surface"])
+    lit = [node for node, _ in feeders(tree, emission_socket(shader))]
+    colour_nodes = [node for node in textures if not any(node == one for one in lit)]
+    base_color = shader.inputs.get("Base Color")
+    if albedo:
+        image = bpy.data.images.load(openable(albedo), check_existing=True)
+        if colour_nodes:
+            for node in colour_nodes:
+                node.image = image
+        elif base_color is not None:
+            node = tree.nodes.new("ShaderNodeTexImage")
+            node.image = image
+            tree.links.new(node.outputs["Color"], base_color)
+        said = os.path.basename(albedo)
+    else:
+        if base_color is not None:
+            for link in [link for link in tree.links if link.to_socket == base_color]:
+                tree.links.remove(link)
+            base_color.default_value = (colour[0], colour[1], colour[2], 1.0)
+        said = "flat ({:.2f}, {:.2f}, {:.2f})".format(*colour)
+    emissive = slot.get("emissive")
+    if emissive:
+        light_material(material, load_emissive(emissive))
+        said += ", lit by " + os.path.basename(emissive)
+    elif unlight(material):
+        said += ", unlit"
+    return said
+
+
+def dress_from(path):
+    """**Paint every silent material the pack's prefab knows about.**
+
+    `path` is the plan the resolver wrote out of the pack's
+    `.unitypackage` — renderers, and per renderer one entry per material
+    slot, in Unity's slot order, which is the FBX's and so Blender's. A
+    material shared by several objects is dressed by the first slot that
+    reaches it. Hands back the dressed materials, which `paint_with` and
+    `light_with` then pass over, and says on standard error what it did
+    and what it could not place.
+    """
+    with open(openable(path), encoding="utf-8") as file:
+        plan = json.load(file)
+    pairs, lost, strays = pair_renderers(plan.get("renderers") or [], mesh_objects())
+    dressed = []
+    said = []
+    for obj, renderer in pairs:
+        materials = getattr(obj.data, "materials", None) or []
+        for index, slot in enumerate(renderer.get("slots") or []):
+            if slot is None or index >= len(materials):
+                continue
+            material = materials[index]
+            if material is None or is_among(material, dressed):
+                continue
+            done = dress_material(material, slot)
+            if done is not None:
+                dressed.append(material)
+                said.append(f"  {obj.name}[{index}] {material.name} as {slot.get('material')}: {done}")
+    print(
+        f"fbx_to_gltf: dressed {len(dressed)} material(s) from {plan.get('prefab')}",
+        file=sys.stderr,
+    )
+    for line in said:
+        print(line, file=sys.stderr)
+    if lost or strays:
+        print(
+            f"  {len(lost)} renderer(s) of the prefab matched no object here, and "
+            f"{len(strays)} object(s) ({', '.join(obj.name for obj in strays) or 'none'}) "
+            "matched no renderer; those keep the declared atlas",
+            file=sys.stderr,
+        )
+    return dressed
+
+
 def refuse_unless_painted(source, texture, atlas):
     """Refuse to export a scene that was handed an atlas and used it nowhere.
 
@@ -658,10 +893,14 @@ def main():
     import_any(source)
     if not bpy.context.scene.objects:
         raise SystemExit(f"{source} imported without producing a single object")
+    # The prefab's word first, where the resolver found one; the declared
+    # atlas then fills whatever silence is left.
+    plan = os.environ.get("ART_MATERIALS")
+    dressed = dress_from(plan) if plan else []
     if texture is not None:
-        refuse_unless_painted(source, texture, paint_with(texture))
+        refuse_unless_painted(source, texture, paint_with(texture, dressed))
     if emissive is not None:
-        light_with(emissive)
+        light_with(emissive, dressed)
     else:
         unlight_strays(source)
     export_glb(destination)

@@ -81,6 +81,20 @@ struct Ran {
 /// `None` when there is no interpreter, which every guard below reports
 /// and skips rather than passing quietly.
 fn drive(name: &str, scene: &str, texture: bool, emissive: bool) -> Option<Ran> {
+    drive_with(name, scene, texture, emissive, false)
+}
+
+/// [`drive`], and with `dressed` a plan in `$ART_MATERIALS` the way the
+/// resolver writes one for `SM_Bld_Wall_Window_02` out of its prefab:
+/// the root renderer's slot 0 the atlas and its light, slots 1 and 2
+/// `Wall_01.png`, and a one-slot glass renderer on the atlas.
+fn drive_with(
+    name: &str,
+    scene: &str,
+    texture: bool,
+    emissive: bool,
+    dressed: bool,
+) -> Option<Ran> {
     let python = python()?;
     let xtask = Path::new(env!("CARGO_MANIFEST_DIR"));
     let dir = std::env::temp_dir().join(format!("space-trucking-script-{name}"));
@@ -115,6 +129,34 @@ fn drive(name: &str, scene: &str, texture: bool, emissive: bool) -> Option<Ran> 
     // Positional, behind the atlas: the resolver refuses a lone one.
     if texture && emissive {
         command.arg(&lit);
+    }
+    if dressed {
+        let wall = dir.join("Wall_01.png");
+        std::fs::write(&wall, "a tiling wall").expect("a fixture file");
+        let quoted = |path: &Path| format!("{:?}", path.to_string_lossy());
+        let plan = dir.join("plan.json");
+        let atlas_slot = format!(
+            "{{\"material\": \"PolygonSciFiHorror_01_A\", \"albedo\": {}, \"colour\": null, \
+             \"emissive\": {}}}",
+            quoted(&atlas),
+            quoted(&lit)
+        );
+        let wall_slot = format!(
+            "{{\"material\": \"Wall_01\", \"albedo\": {}, \"colour\": null, \"emissive\": null}}",
+            quoted(&wall)
+        );
+        std::fs::write(
+            &plan,
+            format!(
+                "{{\"prefab\": \"Assets/SM_Bld_Wall_Window_02.prefab\", \"renderers\": [\
+                 {{\"name\": null, \"root\": true, \"slots\": [{atlas_slot}, {wall_slot}, {wall_slot}]}}, \
+                 {{\"name\": null, \"root\": false, \"slots\": [{atlas_slot}]}}]}}"
+            ),
+        )
+        .expect("a plan");
+        command.env("ART_MATERIALS", &plan);
+    } else {
+        command.env_remove("ART_MATERIALS");
     }
     command
         .env("PYTHONPATH", xtask.join("tests/fixtures/blender"))
@@ -454,6 +496,61 @@ fn a_declared_emissive_is_rebound_onto_the_node_the_importer_built() {
         ran.said
     );
     assert!(ran.glb.is_file(), "{}", ran.said);
+}
+
+/// **One atlas is not every material: a wall's tiling slots wear the
+/// texture its prefab gives them.**
+///
+/// The fifth defect. `SM_Bld_Wall_Window_02` has three slots — the pack
+/// atlas on its trim and the tiling `Wall_01.png` on its panels — and its
+/// FBX names `.psd` files from other packs for all of them, so every slot
+/// was silence and every slot got the declared atlas: the panels' tiling
+/// UVs sampled the whole atlas, as noise. With the prefab's plan in
+/// `$ART_MATERIALS` each slot is painted as Unity paints it, the atlas
+/// slot alone is lit, and the declared atlas fills nothing the plan
+/// already filled. Without a plan the same scene converts exactly as it
+/// did, which is the other half of the guard.
+#[test]
+fn a_walls_tiling_slots_wear_the_texture_its_prefab_gives_them() {
+    let Some(ran) = drive_with("dressed", "dressed_wall", true, false, true) else {
+        println!("no python3: the converter script's decisions went unchecked");
+        return;
+    };
+    assert!(ran.ok, "{}", ran.said);
+    for wanted in [
+        "Polygon/imported_diffuse image = atlas.png",
+        "A_Wall46/imported_diffuse image = Wall_01.png",
+        "lambert2130/ShaderNodeTexImage image = Wall_01.png",
+        "Polygon/ShaderNodeTexImage image = emissive.png",
+        "dressed 3 material(s) from Assets/SM_Bld_Wall_Window_02.prefab",
+    ] {
+        assert!(ran.said.contains(wanted), "no `{wanted}` in:\n{}", ran.said);
+    }
+    for unwanted in [
+        "A_Wall46/imported_diffuse image = atlas.png",
+        "lambert2130/ShaderNodeTexImage image = atlas.png",
+        "A_Wall46/ShaderNodeTexImage image = emissive.png",
+        "lambert2130/ShaderNodeTexImage image = emissive.png",
+    ] {
+        assert!(
+            !ran.said.contains(unwanted),
+            "`{unwanted}` — a tiling slot painted or lit with the atlas:\n{}",
+            ran.said
+        );
+    }
+    assert!(ran.glb.is_file(), "{}", ran.said);
+
+    let Some(plain) = drive_with("undressed", "dressed_wall", true, false, false) else {
+        return;
+    };
+    assert!(plain.ok, "{}", plain.said);
+    assert!(
+        plain
+            .said
+            .contains("A_Wall46/imported_diffuse image = atlas.png"),
+        "with no plan, a silent slot no longer gets the declared atlas:\n{}",
+        plain.said
+    );
 }
 
 /// **A material naming no emissive gets one built for it, and switched

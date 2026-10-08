@@ -37,7 +37,7 @@ use super::{KIND_COUNT, MAX_CREW, Sim, barter};
 /// or tape starts a new run"). Bump it whenever what a line MEANS
 /// changes, not only its grammar: a save read under the wrong rules
 /// loads a board the player never built.
-const MAGIC: &str = "STV26";
+const MAGIC: &str = "STV27";
 
 /// Why a save string was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -269,7 +269,6 @@ pub(crate) fn parse(s: &str) -> Result<Sim, SaveError> {
         stoke,
         karma,
         familiar,
-        night: false,
         occupied: [SHIP; MAX_CREW],
         switches,
         last_violation: None,
@@ -389,16 +388,16 @@ fn parse_parade(reader: &mut Reader<'_>) -> Result<(Option<u64>, Option<u64>), S
 /// The `familiar` line: one hex kind bitmask per POI, in map order,
 /// written at least four digits wide — a mask past bit 15 simply runs
 /// longer, so the reader takes any width.
-fn parse_familiar(reader: &mut Reader<'_>) -> Result<[u32; POI_COUNT], SaveError> {
+fn parse_familiar(reader: &mut Reader<'_>) -> Result<[u64; POI_COUNT], SaveError> {
     let line = reader.next_line()?;
     let mut tokens = line.split_whitespace();
     if tokens.next() != Some("familiar") {
         return Err(reader.err());
     }
-    let mut familiar = [0_u32; POI_COUNT];
+    let mut familiar = [0_u64; POI_COUNT];
     for mask in &mut familiar {
         let token = tokens.next().ok_or_else(|| reader.err())?;
-        *mask = u32::from_str_radix(token, 16).map_err(|_| reader.err())?;
+        *mask = u64::from_str_radix(token, 16).map_err(|_| reader.err())?;
     }
     Ok(familiar)
 }
@@ -794,7 +793,7 @@ mod tests {
             // A host off the end of the table.
             ("\ndocked 6 -\n", "\ndocked 99 -\n"),
             // A host that brings no space.
-            ("\ndocked 6 -\n", "\ndocked 10 -\n"),
+            ("\ndocked 6 -\n", "\ndocked 9 -\n"),
             // A line short of its airlocks, or of its switch words.
             ("\ndocked 6 -\n", "\ndocked 6\n"),
             ("\nswitches 0 0 0\n", "\nswitches 0 0\n"),
@@ -880,7 +879,7 @@ mod tests {
             fine(cols) - FINE / 8,
             fine(deck(1, 1).1) + FINE / 2
         );
-        let past = cargo::lift_cap(net(), Kind::PerfumeVial, crate::sim::testkit::well()) + 1;
+        let past = cargo::lift_cap(net(), Kind::FineWine, crate::sim::testkit::well()) + 1;
         for bad in [
             format!("piece 0 99 0 hold 0 {on_deck} 0 0"),
             format!("piece 0 0 0 hold 0 {off_net} 0 0"),
@@ -929,7 +928,7 @@ mod tests {
         let coat = tokens(Kind::LuminousPaint, wall(2, 2)).0.laid();
         for (offset, kind, loc) in [
             (0, Kind::Cabinet, spot.hold()),
-            (1, Kind::PerfumeVial, spot.hold()),
+            (1, Kind::FineWine, spot.hold()),
             (2, Kind::Fluff, spot.hold()),
             (3, Kind::Rug, tokens(Kind::Rug, deck(0, 3)).0.laid()),
             (4, Kind::LuminousPaint, coat),
@@ -958,7 +957,7 @@ mod tests {
             save.starts_with(&format!("{MAGIC}\n")),
             "the writer stamps the current version"
         );
-        assert!(save.contains(&format!("piece {} 0 0 hold {at}\n", cabinet + 1)));
+        assert!(save.contains(&format!("piece {} 4 0 hold {at}\n", cabinet + 1)));
         let restored = Sim::from_save(&save).expect("furnished save parses");
         assert_eq!(restored.pieces, sim.pieces);
     }
@@ -973,7 +972,7 @@ mod tests {
     #[test]
     fn a_save_from_any_other_version_is_refused() {
         let save = Sim::new(9).save_string();
-        for header in ["STV4", "STV24", "STV25", "STV27"] {
+        for header in ["STV4", "STV24", "STV25", "STV26", "STV28"] {
             assert_eq!(
                 Sim::from_save(&save.replacen(MAGIC, header, 1)).err(),
                 Some(SaveError::UnsupportedVersion),
@@ -1003,8 +1002,8 @@ mod tests {
         let vial = sim
             .pieces
             .iter()
-            .position(|piece| piece.kind == Kind::PerfumeVial)
-            .expect("the starter vial");
+            .position(|piece| piece.kind == Kind::EWaste)
+            .expect("the starter e-waste");
         let id = sim.pieces[vial].id;
         let (dx, dy) = deck(2, 3);
         let spot = cargo::Spot {
@@ -1014,13 +1013,13 @@ mod tests {
             turn: cargo::Turn(9362),
         };
         assert!(
-            super::super::placement_legal(sim.rooms(), sim.pieces(), id, Kind::PerfumeVial, spot),
+            super::super::placement_legal(sim.rooms(), sim.pieces(), id, Kind::EWaste, spot),
             "the fixture's berth is a legal one"
         );
         sim.pieces[vial].loc = spot.lifted(37);
         let save = sim.save_string();
         assert!(
-            save.contains(&format!("piece {id} 0 "))
+            save.contains(&format!("piece {id} {} ", Kind::EWaste.index()))
                 && save.contains(&format!(" hold 0 {} {} 9362 37\n", spot.x, spot.y)),
             "the line carries the fine berth, its turn and its lift"
         );
@@ -1038,7 +1037,7 @@ mod tests {
     #[test]
     fn a_lift_round_trips_to_the_cap_and_no_further() {
         for (kind, at) in [
-            (Kind::PerfumeVial, deck(2, 2)),
+            (Kind::FineWine, deck(2, 2)),
             (Kind::Painting, wall(2, 1)),
             (Kind::CeilingLamp, on(Plane::Ceiling, 2, 2)),
         ] {
@@ -1091,35 +1090,36 @@ mod tests {
         let coat = tokens(Kind::LuminousPaint, wall(2, 2)).1;
         let doorway = gutter();
         let (cols, rows) = net().grid();
-        let vial_line = format!("piece {} 0 0 hold {at}", cabinet + 1);
+        // The wine is kind 4.
+        let vial_line = format!("piece {} 4 0 hold {at}", cabinet + 1);
         assert!(save.contains(&vial_line), "vial line changed shape");
         for (needle, bad) in [
             // A cubby, which no cabinet has any more: the line is not a
             // berth at all.
             (
                 vial_line.clone(),
-                format!("piece {} 0 0 stow {cabinet} 0", cabinet + 1),
+                format!("piece {} 4 0 stow {cabinet} 0", cabinet + 1),
             ),
             // A standing berth on a doorway.
             (
                 vial_line,
                 format!(
-                    "piece {} 0 0 hold {SHIP} {} {} 0 0",
+                    "piece {} 4 0 hold {SHIP} {} {} 0 0",
                     cabinet + 1,
                     fine(doorway.0) + FINE / 2,
                     fine(doorway.1) + FINE / 2
                 ),
             ),
-            // A laid non-covering (the couch, index 19).
+            // A laid non-covering (the couch, index 27, for the rug, 39).
             (
-                format!("piece {} 22 0 laid {rug}", cabinet + 3),
-                format!("piece {} 19 0 laid {rug}", cabinet + 3),
+                format!("piece {} 39 0 laid {rug}", cabinet + 3),
+                format!("piece {} 27 0 laid {rug}", cabinet + 3),
             ),
             // A rug up the wall.
             (
-                format!("piece {} 22 0 laid {rug}", cabinet + 3),
+                format!("piece {} 39 0 laid {rug}", cabinet + 3),
                 format!(
-                    "piece {} 22 0 laid {}",
+                    "piece {} 39 0 laid {}",
                     cabinet + 3,
                     tokens(Kind::Rug, wall(2, 1)).1
                 ),
@@ -1127,9 +1127,9 @@ mod tests {
             // A coat off the grid entirely: no chart under its centre,
             // in the net's far corner, which the cross never reaches.
             (
-                format!("piece {} 24 0 laid {coat}", cabinet + 4),
+                format!("piece {} 17 0 laid {coat}", cabinet + 4),
                 format!(
-                    "piece {} 24 0 laid 0 {} {} 0",
+                    "piece {} 17 0 laid 0 {} {} 0",
                     cabinet + 4,
                     fine(cols - 1) + FINE / 2,
                     fine(rows - 1) + FINE / 2

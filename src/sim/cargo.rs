@@ -26,104 +26,301 @@
 
 use super::room::{Net, Plane, RoomId, Rooms, SHIP, Surf, Tile};
 
-/// Everything haulable. Declaration order is the stable [`Kind::index`]
-/// order that the barter value table is written in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Everything haulable (docs/ECONOMY.md, section 2).
+///
+/// Declaration order is the stable [`Kind::index`] order that the barter
+/// value table and the save are written in; every property of a kind is
+/// one row of [`SPECS`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
-    PerfumeVial,
-    GildedIdol,
+    /// A slatted crate of somebody's harvest: carrots, apples, peaches.
+    ProduceCrate,
+    /// A tied sack of grain, tan and lumpy.
+    GrainSack,
+    /// Compressed rations, a carton of them. Nutritious, allegedly.
     RationBricks,
-    ScrapAlloy,
-    Seedlings,
-    GasCanister,
-    CryoCore,
-    BrinePearls,
-    SuspiciousCrate,
-    /// A small humming box. Three aboard and something notices.
-    MysteriousCrate,
-    /// What ??? trades three mysterious crates for. The Guild counts it
-    /// as four deliveries; nobody explains the arithmetic.
-    VeryMysteriousCrate,
+    /// A wheel of cheese, waxed against the vacuum.
+    CheeseWheel,
+    /// A bottle of something old and expensive. Venus makes it; everybody
+    /// else drinks it.
+    FineWine,
+    /// A blue drum of water, or a cooler jug. Earth drinks it by the
+    /// planetful.
+    WaterDrum,
     /// Chipped off a comet at perihelion. Free, if you can catch it.
     CometIce,
-    /// Bottled at the Umbra Market during business hours only.
-    BottledMidnight,
-    /// A legally distinct ball of fur. It was two balls of fur a
-    /// moment ago. (It multiplies in transit; see the fluff event.)
-    Fluff,
-    /// Inner-ring transit papers, brokered by the Guild. Carrying one
-    /// lets a course be charted directly between Venus, Earth, and Mars,
-    /// whose factions otherwise refuse each other's traffic.
-    TransitChit,
-    /// What the space casino hands back when the house wins. The house
-    /// says it is worth a fortune. Every station disagrees.
-    CasinoChip,
-    /// A hanging shade for the hold's gantry. Lit while berthed, like
-    /// every lamp — cargo that casts light on its neighbours.
+    /// Stacked bars of steel, copper and nickel off Neptune's smelters.
+    MetalIngots,
+    /// A pile of cut slabs: megastructure, in kit form.
+    StoneSlabs,
+    /// Salvage. Nobody makes it; Saturn treasures it.
+    ScrapAlloy,
+    /// Crystals off the broken moons of Uranus, and the odd pearl.
+    Gemstones,
+    /// A pale sack with crystals crusting its mouth.
+    Salt,
+    /// A hazard-yellow drum. Keep it apart from its friends.
+    ChemicalDrum,
+    /// A black or rust drum of Jupiter's oil. Burns beautifully.
+    OilDrum,
+    /// Jupiter's ring oxygen, bottled. Volatile company.
+    OxygenTank,
+    /// Nuclear fuel off Uranus, kept against the cold of the hull.
+    ReactorCell,
+    /// Ship enamel in a battered tin, colour by the tin's roll. Coats one
+    /// cell of the room; scrapes off mostly usable.
+    PaintTin,
+    /// Paint that glows, strained (the label implies) from something that
+    /// should not be strained. Uranus makes it. A laid coat lights its
+    /// neighbours like a weak lamp.
+    LuminousPaint,
+    /// Green boards in a rack, Jupiter's export.
+    CircuitBoards,
+    /// A beige tower. Jupiter sells them to buy lunch.
+    Computer,
+    /// A working console screen, refurbished off Saturn's research hulks.
+    Monitor,
+    /// A whole, clean component: a greeble, a generator, an extinguisher.
+    ShipPart,
+    /// Beakers, a microscope, a rack of test tubes.
+    LabGlassware,
+    /// A tall laboratory cabinet, salvaged with its labels peeled.
+    LabCabinet,
+    /// A toolbox. Earth makes them; the outer worlds wear them out.
+    Toolbox,
+    /// A saw, a breaker, a survey tripod.
+    PowerTool,
+    /// A rolling tool chest, drawers full.
+    ToolCabinet,
+    /// Somebody's living room, in transit.
+    Couch,
+    /// An office chair, a folding chair, a casino armchair.
+    Chair,
+    /// A table or a desk, drawn down to fit the hold.
+    Table,
+    /// A slim deck-bolted set of shelves. Furniture, and nothing more: it
+    /// stores nothing (docs/BAY.md, "Cargo stops colliding").
+    Cabinet,
+    /// A shelf for a wall.
+    WallShelf,
+    /// A bunk, mattress and all.
+    Bed,
+    /// A hanging shade for the deckhead. Lit while berthed, like every lamp:
+    /// cargo that casts light on its neighbours.
     CeilingLamp,
-    /// A sconce off a repossessed liner, wall fittings included.
+    /// A sconce or a light panel, wall fittings included.
     WallLamp,
     /// A standing lamp, shade up top, base bolted to the deck.
     FloorLamp,
-    /// Somebody's living room, in transit.
-    Couch,
+    /// Crystal and gilt, hung from the deckhead. Venus makes them; lit like
+    /// any lamp.
+    Chandelier,
     /// Gilt frame, subject debatable. Shows best under lamplight.
     Painting,
-    /// A slim deck-bolted wardrobe in oiled oak. Furniture, and nothing
-    /// more: it stores nothing (docs/BAY.md, "Cargo stops colliding"),
-    /// and what stands in it stands there because somebody put it there.
-    Cabinet,
-    /// Somebody's heirloom, woven warm and gnawably soft. Lays on the
-    /// deck (see `Loc::Laid`) and cargo stands on it without complaint.
+    /// A poster: the wall's rug, laid flat on a wall (see `Loc::Laid`).
+    Poster,
+    /// Somebody's heirloom, woven warm and gnawably soft. Lays on the deck
+    /// (see `Loc::Laid`) and cargo stands on it without complaint.
     Rug,
-    /// Ship enamel in a battered tin, color by the tin's roll. Coats
-    /// one cell of the room; scrapes off mostly usable.
-    PaintTin,
-    /// Paint that glows — strained, the label implies, from something
-    /// that should not be strained. A laid coat lights its neighbours
-    /// like a weak lamp; the Umbra Market sells it snuffed, in
-    /// blackout tins.
-    LuminousPaint,
-    /// The exterior window: hangs like a painting, shows space like a
-    /// window, asks no further questions. Rehang it on any wall and
-    /// the void follows — whimsy dictates the physics defers.
-    Window,
-    /// The chart tank: the star map in a phosphor aquarium, off the
-    /// wall at last. Vital — the last one aboard refuses every exit,
-    /// because a ship that cannot chart is a coffin with a rug.
-    ChartTank,
-    /// The ETA gauge: a passive arc that reads the current leg. Not
-    /// vital; flying without one is legal and merely nerve-wracking.
-    EtaGauge,
-    /// The destination preview: a small glass showing where the
-    /// selected course ends. Not vital; surprises build character.
-    DestPreview,
-    /// The launch handle: the lever that commits a charted course.
-    /// Vital — the last one aboard refuses every exit.
-    LaunchLever,
-    /// A hand's breadth of glass in a bolt ring — the cheapest hole
-    /// anybody ever cut in a hull, and the one every hull has. Fits a
-    /// wall no wider than itself, which is why the little rooms get
-    /// one and the big pane never reaches them.
-    Porthole,
-    /// Four cells of glass in a frame that arrives in two crates.
-    /// Saturn's, and only Saturn's: that ring is somebody else's hull
-    /// all the way round, and somebody else's hull is where big flat
-    /// glass comes from. Hung, it gives back twice the sky the ship
-    /// launched with. The freight on one is why nobody hauls two.
-    BayWindow,
+    /// Venus tack, and the casino's prize.
+    GildedIdol,
+    /// A plant in a pot. It blooms in lamplight, and whales notice gardens.
+    PottedPlant,
+    /// Pills in bottles, a medkit, a crate with a cross on it.
+    Medicine,
+    /// A long gun on a wall rack. The Guild sells them; Mars buys them.
+    Firearm,
+    /// A box of ammunition. Volatile, and it burns.
+    AmmoCrate,
+    /// A bundle of letters for somebody somewhere.
+    Letters,
+    /// A parcel for somebody somewhere.
+    Parcel,
+    /// Inner-ring authorisation, brokered by the Guild. Carrying one lets a
+    /// course be charted directly between Venus, Earth, and Mars, whose
+    /// factions otherwise refuse each other's traffic.
+    AuthChip,
+    /// At most one aboard, and hauling it has consequences.
+    SuspiciousCrate,
+    /// A small humming box. Three aboard and something notices.
+    MysteriousCrate,
+    /// What ??? trades three mysterious crates for. The Guild counts it as
+    /// four deliveries; nobody explains the arithmetic.
+    VeryMysteriousCrate,
+    /// Something from a research hulk, or from inside the ice, in a jar.
+    Specimen,
+    /// A legally distinct ball of fur. It was two balls of fur a moment ago.
+    /// (It multiplies in transit; see the fluff event.)
+    Fluff,
+    /// What the space casino hands back when the house wins. The house says
+    /// it is worth a fortune. Every station disagrees.
+    CasinoChip,
+    /// A one-armed bandit, won at the casino.
+    SlotMachine,
+    /// A black or green bin bag. The yard left plenty.
+    TrashBag,
+    /// A faded, torn armchair.
+    RuinedArmchair,
+    /// A stained mattress or a sleeping bag.
+    OldMattress,
+    /// Collapsed cardboard.
+    EmptyBoxes,
+    /// A tangle of cable, or a hose coil.
+    CablePile,
+    /// A torn panel, a cracked pipe, a bent vent. Saturn buys it.
+    BrokenPanel,
+    /// A dead CRT, a printer, a keyboard, a radio. Saturn buys it.
+    EWaste,
+    /// Pallets and planks. Burns well; Mars wants fence posts.
+    ScrapWood,
 }
 
 /// Number of cargo kinds.
 ///
-/// The discovery ledger is a `u32` bitmask per station (`Sim::familiar`),
-/// so **32 is the ceiling** and this table is at it. The next kind widens
-/// that mask before it widens this number.
-pub const KIND_COUNT: usize = 32;
+/// The discovery ledger is a `u64` bitmask per station (`Sim::familiar`),
+/// so **64 is the ceiling**. The next kind past it widens that mask
+/// before it widens this number.
+pub const KIND_COUNT: usize = 63;
 
-/// Cosmetic variant rolls per kind, for the renderer to vary sprites with.
-/// The persistent run RNG is spent on these and nothing else.
-pub(crate) const VARIANTS: u8 = 4;
+/// Cosmetic variant rolls per kind, for the renderer to choose a look
+/// with (`variant % looks`). Twelve divides evenly among one, two, three,
+/// four and six looks. The persistent run RNG is spent on these and
+/// nothing else.
+pub(crate) const VARIANTS: u8 = 12;
+
+/// **The variant that means "won at the casino"** (docs/ECONOMY.md, 4.3).
+///
+/// Never rolled, set only by a casino payout. A frontend draws a kind's
+/// casino look for it where the kind has one, and its ordinary look
+/// otherwise.
+pub const CASINO_VARIANT: u8 = u8::MAX;
+
+/// **What sort of thing a kind is** (docs/ECONOMY.md, section 2).
+///
+/// Rules ask it the few questions that are about a sort rather than a
+/// kind: what the yard litters the hold with, and what a station's shelf
+/// may roll.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Category {
+    Food,
+    Drink,
+    Water,
+    Metal,
+    Material,
+    Gems,
+    Chemical,
+    Fuel,
+    Electronics,
+    ShipComponent,
+    Science,
+    Tools,
+    Furniture,
+    Light,
+    Decor,
+    Plant,
+    Medicine,
+    Weapon,
+    Mail,
+    Guild,
+    Mystery,
+    Critter,
+    Casino,
+    Junk,
+}
+
+/// **One kind's properties**: one row of [`SPECS`]. Every `Kind` method that
+/// says something about a kind reads it here, so a kind is one line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Spec {
+    /// `(across, deep, tall)` in cells of the kind's own frame ([`Kind::extent`]).
+    pub extent: (u8, u8, u8),
+    /// Its stowage constraint, if any ([`Kind::tag`]).
+    pub tag: Option<Tag>,
+    /// Stoke per piece fed to the burner, `0..=3` ([`Kind::flammable`]).
+    pub flam: u8,
+    /// What sort of thing it is.
+    pub category: Category,
+}
+
+/// A [`Spec`] row, spelled short.
+const fn spec(category: Category, extent: (u8, u8, u8), flam: u8, tag: Option<Tag>) -> Spec {
+    Spec {
+        extent,
+        tag,
+        flam,
+        category,
+    }
+}
+
+/// **Every kind's properties, in [`Kind::index`] order** (docs/ECONOMY.md,
+/// section 2): category, extent `(across, deep, tall)`, flammability, tag.
+// Kept tabular by hand: one row per kind is how this table is read.
+#[rustfmt::skip]
+pub const SPECS: [Spec; KIND_COUNT] = [
+    spec(Category::Food,          (2, 1, 1), 2, None), // ProduceCrate
+    spec(Category::Food,          (1, 1, 1), 2, None), // GrainSack
+    spec(Category::Food,          (2, 1, 1), 2, None), // RationBricks
+    spec(Category::Food,          (1, 1, 1), 1, None), // CheeseWheel
+    spec(Category::Drink,         (1, 1, 1), 2, None), // FineWine
+    spec(Category::Water,         (1, 1, 2), 0, Some(Tag::Heavy)), // WaterDrum
+    spec(Category::Water,         (1, 1, 1), 0, Some(Tag::Cryo)), // CometIce
+    spec(Category::Metal,         (1, 1, 1), 0, Some(Tag::Heavy)), // MetalIngots
+    spec(Category::Material,      (2, 1, 1), 0, Some(Tag::Heavy)), // StoneSlabs
+    spec(Category::Metal,         (2, 1, 1), 0, Some(Tag::Heavy)), // ScrapAlloy
+    spec(Category::Gems,          (1, 1, 1), 0, None), // Gemstones
+    spec(Category::Chemical,      (1, 1, 1), 0, None), // Salt
+    spec(Category::Chemical,      (1, 1, 2), 2, Some(Tag::Volatile)), // ChemicalDrum
+    spec(Category::Fuel,          (1, 1, 2), 3, None), // OilDrum
+    spec(Category::Fuel,          (2, 1, 1), 3, Some(Tag::Volatile)), // OxygenTank
+    spec(Category::Fuel,          (1, 1, 1), 0, Some(Tag::Cryo)), // ReactorCell
+    spec(Category::Chemical,      (1, 1, 1), 1, Some(Tag::Covering(None))), // PaintTin
+    spec(Category::Chemical,      (1, 1, 1), 2, Some(Tag::Covering(None))), // LuminousPaint
+    spec(Category::Electronics,   (1, 1, 1), 1, None), // CircuitBoards
+    spec(Category::Electronics,   (1, 1, 1), 1, None), // Computer
+    spec(Category::Electronics,   (1, 1, 1), 1, None), // Monitor
+    spec(Category::ShipComponent, (1, 1, 1), 0, None), // ShipPart
+    spec(Category::Science,       (1, 1, 1), 1, None), // LabGlassware
+    spec(Category::Science,       (1, 1, 2), 1, None), // LabCabinet
+    spec(Category::Tools,         (1, 1, 1), 0, None), // Toolbox
+    spec(Category::Tools,         (1, 1, 2), 0, None), // PowerTool
+    spec(Category::Tools,         (2, 1, 2), 0, Some(Tag::Heavy)), // ToolCabinet
+    spec(Category::Furniture,     (2, 1, 1), 3, None), // Couch
+    spec(Category::Furniture,     (1, 1, 2), 2, None), // Chair
+    spec(Category::Furniture,     (2, 1, 1), 2, None), // Table
+    spec(Category::Furniture,     (1, 1, 2), 2, None), // Cabinet
+    spec(Category::Furniture,     (2, 1, 1), 2, Some(Tag::Affix(Mount::Wall))), // WallShelf
+    spec(Category::Furniture,     (2, 1, 1), 3, None), // Bed
+    spec(Category::Light,         (1, 1, 1), 1, Some(Tag::Affix(Mount::Ceiling))), // CeilingLamp
+    spec(Category::Light,         (1, 1, 1), 1, Some(Tag::Affix(Mount::Wall))), // WallLamp
+    spec(Category::Light,         (1, 1, 2), 1, Some(Tag::Affix(Mount::Floor))), // FloorLamp
+    spec(Category::Light,         (2, 1, 2), 1, Some(Tag::Affix(Mount::Ceiling))), // Chandelier
+    spec(Category::Decor,         (2, 1, 1), 2, Some(Tag::Affix(Mount::Wall))), // Painting
+    spec(Category::Decor,         (1, 1, 2), 3, Some(Tag::Covering(Some(Mount::Wall)))), // Poster
+    spec(Category::Decor,         (2, 1, 1), 3, Some(Tag::Covering(Some(Mount::Floor)))), // Rug
+    spec(Category::Decor,         (1, 1, 2), 0, Some(Tag::Heavy)), // GildedIdol
+    spec(Category::Plant,         (1, 1, 1), 2, None), // PottedPlant
+    spec(Category::Medicine,      (1, 1, 1), 1, None), // Medicine
+    spec(Category::Weapon,        (2, 1, 1), 0, Some(Tag::Affix(Mount::Wall))), // Firearm
+    spec(Category::Weapon,        (1, 1, 1), 3, Some(Tag::Volatile)), // AmmoCrate
+    spec(Category::Mail,          (1, 1, 1), 3, None), // Letters
+    spec(Category::Mail,          (1, 1, 1), 2, None), // Parcel
+    spec(Category::Guild,         (1, 1, 1), 1, None), // AuthChip
+    spec(Category::Mystery,       (2, 1, 2), 0, Some(Tag::Suspicious)), // SuspiciousCrate
+    spec(Category::Mystery,       (1, 1, 1), 1, None), // MysteriousCrate
+    spec(Category::Mystery,       (2, 1, 2), 0, Some(Tag::Suspicious)), // VeryMysteriousCrate
+    spec(Category::Mystery,       (1, 1, 1), 1, None), // Specimen
+    spec(Category::Critter,       (1, 1, 1), 3, None), // Fluff
+    spec(Category::Casino,        (1, 1, 1), 1, None), // CasinoChip
+    spec(Category::Casino,        (1, 1, 3), 1, None), // SlotMachine
+    spec(Category::Junk,          (1, 1, 1), 3, None), // TrashBag
+    spec(Category::Junk,          (1, 1, 2), 3, None), // RuinedArmchair
+    spec(Category::Junk,          (2, 1, 1), 3, None), // OldMattress
+    spec(Category::Junk,          (1, 1, 1), 3, None), // EmptyBoxes
+    spec(Category::Junk,          (1, 1, 1), 1, None), // CablePile
+    spec(Category::Junk,          (1, 1, 1), 0, None), // BrokenPanel
+    spec(Category::Junk,          (1, 1, 1), 1, None), // EWaste
+    spec(Category::Junk,          (2, 1, 1), 3, None), // ScrapWood
+];
 
 /// Special handling a kind demands in a room.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -198,38 +395,69 @@ impl Kind {
     /// Every kind, in [`Kind::index`] order. For iteration; the sim itself
     /// never needs to enumerate kinds by number.
     pub const ALL: [Self; KIND_COUNT] = [
-        Self::PerfumeVial,
-        Self::GildedIdol,
+        Self::ProduceCrate,
+        Self::GrainSack,
         Self::RationBricks,
-        Self::ScrapAlloy,
-        Self::Seedlings,
-        Self::GasCanister,
-        Self::CryoCore,
-        Self::BrinePearls,
-        Self::SuspiciousCrate,
-        Self::MysteriousCrate,
-        Self::VeryMysteriousCrate,
+        Self::CheeseWheel,
+        Self::FineWine,
+        Self::WaterDrum,
         Self::CometIce,
-        Self::BottledMidnight,
-        Self::Fluff,
-        Self::TransitChit,
-        Self::CasinoChip,
+        Self::MetalIngots,
+        Self::StoneSlabs,
+        Self::ScrapAlloy,
+        Self::Gemstones,
+        Self::Salt,
+        Self::ChemicalDrum,
+        Self::OilDrum,
+        Self::OxygenTank,
+        Self::ReactorCell,
+        Self::PaintTin,
+        Self::LuminousPaint,
+        Self::CircuitBoards,
+        Self::Computer,
+        Self::Monitor,
+        Self::ShipPart,
+        Self::LabGlassware,
+        Self::LabCabinet,
+        Self::Toolbox,
+        Self::PowerTool,
+        Self::ToolCabinet,
+        Self::Couch,
+        Self::Chair,
+        Self::Table,
+        Self::Cabinet,
+        Self::WallShelf,
+        Self::Bed,
         Self::CeilingLamp,
         Self::WallLamp,
         Self::FloorLamp,
-        Self::Couch,
+        Self::Chandelier,
         Self::Painting,
-        Self::Cabinet,
+        Self::Poster,
         Self::Rug,
-        Self::PaintTin,
-        Self::LuminousPaint,
-        Self::Window,
-        Self::ChartTank,
-        Self::EtaGauge,
-        Self::DestPreview,
-        Self::LaunchLever,
-        Self::Porthole,
-        Self::BayWindow,
+        Self::GildedIdol,
+        Self::PottedPlant,
+        Self::Medicine,
+        Self::Firearm,
+        Self::AmmoCrate,
+        Self::Letters,
+        Self::Parcel,
+        Self::AuthChip,
+        Self::SuspiciousCrate,
+        Self::MysteriousCrate,
+        Self::VeryMysteriousCrate,
+        Self::Specimen,
+        Self::Fluff,
+        Self::CasinoChip,
+        Self::SlotMachine,
+        Self::TrashBag,
+        Self::RuinedArmchair,
+        Self::OldMattress,
+        Self::EmptyBoxes,
+        Self::CablePile,
+        Self::BrokenPanel,
+        Self::EWaste,
+        Self::ScrapWood,
     ];
 
     /// **What a kind takes up, in cells of its own frame**: `(across,
@@ -256,49 +484,7 @@ impl Kind {
     /// day something wants two, the number is here to say so.
     #[must_use]
     pub const fn extent(self) -> (u8, u8, u8) {
-        match self {
-            Self::PerfumeVial
-            | Self::Seedlings
-            | Self::CryoCore
-            | Self::MysteriousCrate
-            | Self::CometIce
-            | Self::BottledMidnight
-            | Self::Fluff
-            | Self::TransitChit
-            | Self::CasinoChip
-            | Self::CeilingLamp
-            | Self::WallLamp
-            | Self::PaintTin
-            | Self::LuminousPaint
-            | Self::EtaGauge
-            | Self::DestPreview
-            | Self::LaunchLever
-            | Self::Porthole => (1, 1, 1),
-            Self::GildedIdol | Self::BrinePearls | Self::FloorLamp | Self::Cabinet => (1, 1, 2),
-            Self::RationBricks
-            | Self::SuspiciousCrate
-            | Self::VeryMysteriousCrate
-            // Square on its face, and the same square the chart tank is:
-            // the biggest thing this ship already knows how to hang on a
-            // wall. Bigger was tried and refused by the arithmetic —
-            // a calling room's shelf is its aft wall with a handshake
-            // in the middle of it and a doorway through the corner,
-            // and while the walls were three courses tall nothing three
-            // cells wide and two courses tall could stand anywhere on
-            // it. A window no station can put out is a window nobody
-            // can buy (`barter`, the shelf-fit test). The walls are a
-            // course taller now, so a wider pane would fit over the
-            // counter; whether one is wanted is a design question, and
-            // this square is the answer until somebody asks it.
-            | Self::BayWindow
-            | Self::ChartTank => (2, 1, 2),
-            Self::ScrapAlloy
-            | Self::GasCanister
-            | Self::Couch
-            | Self::Painting
-            | Self::Rug
-            | Self::Window => (2, 1, 1),
-        }
+        self.spec().extent
     }
 
     /// **The face a rig is drawn on**, `(across, tall)`: the kind's own
@@ -360,26 +546,7 @@ impl Kind {
     /// Stowage constraint, if any.
     #[must_use]
     pub const fn tag(self) -> Option<Tag> {
-        match self {
-            Self::GildedIdol | Self::ScrapAlloy => Some(Tag::Heavy),
-            Self::GasCanister => Some(Tag::Volatile),
-            Self::CryoCore | Self::CometIce => Some(Tag::Cryo),
-            Self::SuspiciousCrate | Self::VeryMysteriousCrate => Some(Tag::Suspicious),
-            Self::CeilingLamp => Some(Tag::Affix(Mount::Ceiling)),
-            Self::FloorLamp | Self::Couch | Self::Cabinet => Some(Tag::Affix(Mount::Floor)),
-            Self::WallLamp
-            | Self::Painting
-            | Self::Window
-            | Self::Porthole
-            | Self::BayWindow
-            | Self::ChartTank
-            | Self::EtaGauge
-            | Self::DestPreview
-            | Self::LaunchLever => Some(Tag::Affix(Mount::Wall)),
-            Self::Rug => Some(Tag::Covering(Some(Mount::Floor))),
-            Self::PaintTin | Self::LuminousPaint => Some(Tag::Covering(None)),
-            _ => None,
-        }
+        self.spec().tag
     }
 
     /// Where this kind stands — its effective mount. The room-grid law:
@@ -405,31 +572,6 @@ impl Kind {
         self.extent().2
     }
 
-    /// Whether this kind is an operational instrument the ship cannot
-    /// function without: the LAST one of a vital kind in the player's
-    /// possession refuses every exit ceremony — the offer area of a
-    /// calling room, the incinerator's hazard tiles, the casino's
-    /// wager — with `Violation::Vital`, checked in `resolve_drop`.
-    /// Spares trade freely; stations occasionally stock used
-    /// instruments, which is its own little economy.
-    #[must_use]
-    pub const fn vital(self) -> bool {
-        matches!(self, Self::ChartTank | Self::LaunchLever)
-    }
-
-    /// Whether this kind is a **window**: a hole in the hull with glass
-    /// in it, whatever size the hole is.
-    ///
-    /// The family shares everything that matters — the wall mount, the
-    /// frame, the sky pane, the whimsy rule that the void follows
-    /// wherever it is rehung — and differs only in how much of the
-    /// outside it lets in. Anything that wants "a window" rather than
-    /// "the 2×1 one" asks here.
-    #[must_use]
-    pub const fn window(self) -> bool {
-        matches!(self, Self::Window | Self::Porthole | Self::BayWindow)
-    }
-
     /// Whether this kind is a dressing — laid into the room rather than
     /// standing on it. Coverings have no occupancy form at all.
     #[must_use]
@@ -445,43 +587,33 @@ impl Kind {
     /// all (they refuse the hazard tiles), so their values here are moot.
     #[must_use]
     pub const fn flammable(self) -> u8 {
-        match self {
-            Self::Fluff | Self::Rug | Self::Couch | Self::GasCanister => 3,
-            Self::Seedlings
-            | Self::RationBricks
-            | Self::Painting
-            | Self::Cabinet
-            | Self::PerfumeVial
-            | Self::LuminousPaint => 2,
-            Self::TransitChit
-            | Self::CasinoChip
-            | Self::BottledMidnight
-            | Self::PaintTin
-            | Self::CeilingLamp
-            | Self::WallLamp
-            | Self::FloorLamp
-            | Self::MysteriousCrate => 1,
-            Self::GildedIdol
-            | Self::ScrapAlloy
-            | Self::CryoCore
-            | Self::BrinePearls
-            | Self::CometIce
-            | Self::SuspiciousCrate
-            | Self::VeryMysteriousCrate
-            | Self::Window
-            | Self::Porthole
-            | Self::BayWindow
-            | Self::ChartTank
-            | Self::EtaGauge
-            | Self::DestPreview
-            | Self::LaunchLever => 0,
-        }
+        self.spec().flam
     }
 
     /// Stable column index into the barter value table.
     #[must_use]
     pub const fn index(self) -> usize {
         self as usize
+    }
+
+    /// **This kind's row of [`SPECS`]**: everything the sim knows about it.
+    #[must_use]
+    pub const fn spec(self) -> &'static Spec {
+        &SPECS[self as usize]
+    }
+
+    /// What sort of thing this kind is.
+    #[must_use]
+    pub const fn category(self) -> Category {
+        self.spec().category
+    }
+
+    /// Whether this kind is rubbish (docs/ECONOMY.md, section 3): no
+    /// station makes it, so it enters play only through the yard, the
+    /// derelicts and the events.
+    #[must_use]
+    pub const fn junk(self) -> bool {
+        matches!(self.category(), Category::Junk)
     }
 }
 
@@ -1397,11 +1529,6 @@ pub enum Violation {
     Suspicious,
     /// A placement whose chart does not satisfy the kind's mount.
     Affix(Mount),
-    /// The last vital instrument aboard offered to an exit ceremony —
-    /// a calling room's offer area, the incinerator, the casino — a ship
-    /// that cannot chart or launch is a soft-lock, so the last of each
-    /// stays.
-    Vital,
     /// A cell the room's own hardware already fills was asked to hold
     /// cargo. The counter's deck and the pendant's ceiling are the
     /// room's, not the net's (`room::Fixture`).
@@ -1943,25 +2070,23 @@ pub fn tidy(
     crowded
 }
 
-/// Whether `piece` is the LAST vital instrument of its kind in the
-/// player's possession — the piece every exit ceremony must refuse.
+/// **Whether `kind` has a casino look** (docs/ECONOMY.md, 4.3).
 ///
-/// Only berths that are STAYING count as possession: a spare already
-/// staged on a calling room's offer area or on the incinerator's tiles
-/// is itself on its way out, and counting it would let both of a pair be
-/// staged and both be lost.
+/// These are the kinds the casino pays a stake of the same kind back in,
+/// drawn in the [`CASINO_VARIANT`]. A stake of any other kind wins a slot
+/// machine or a casino idol instead.
 #[must_use]
-pub fn last_vital_aboard(rooms: &Rooms, pieces: &[Piece], piece: &Piece) -> bool {
-    piece.kind.vital()
-        && !pieces
-            .iter()
-            .any(|other| other.id != piece.id && other.kind == piece.kind && staying(rooms, other))
+pub const fn casino_look(kind: Kind) -> bool {
+    matches!(
+        kind,
+        Kind::Couch | Kind::Painting | Kind::CeilingLamp | Kind::GildedIdol | Kind::SlotMachine
+    )
 }
 
 /// Whether a piece's berth is one it would still hold after a launch.
 ///
 /// The player's own, in a room that rides, and not scheduled for the
-/// fire: the possession half of the vital rule. The tile asked is the
+/// fire. The tile asked is the
 /// one under the footprint's centre ([`berth_tile`]).
 #[must_use]
 pub fn staying(rooms: &Rooms, piece: &Piece) -> bool {
@@ -1970,11 +2095,15 @@ pub fn staying(rooms: &Rooms, piece: &Piece) -> bool {
         && berth_tile(rooms, piece.kind, piece.loc) != Some(Tile::Consume)
 }
 
-/// Whether `kind` is a lamp — one of the three affixed fixtures that cast
-/// light while berthed.
+/// Whether `kind` is a lamp — one of the affixed fixtures that cast
+/// light while berthed: the three lamps, and the chandelier, which is lit
+/// like one (docs/ECONOMY.md, section 2).
 #[must_use]
 pub const fn lamp(kind: Kind) -> bool {
-    matches!(kind, Kind::CeilingLamp | Kind::WallLamp | Kind::FloorLamp)
+    matches!(
+        kind,
+        Kind::CeilingLamp | Kind::WallLamp | Kind::FloorLamp | Kind::Chandelier
+    )
 }
 
 /// Whether `piece` is a lamp, burning.
@@ -2183,12 +2312,12 @@ mod tests {
     /// half over another piece are all berths, in either layer.
     #[test]
     fn cargo_shares_ground_with_cargo() {
-        let stowed = [(Kind::PerfumeVial, deck(2, 2))];
-        assert_eq!(check(&stowed, Kind::Seedlings, deck(3, 2)), Ok(()));
-        assert_eq!(check(&stowed, Kind::Seedlings, deck(2, 2)), Ok(()));
+        let stowed = [(Kind::FineWine, deck(2, 2))];
+        assert_eq!(check(&stowed, Kind::PottedPlant, deck(3, 2)), Ok(()));
+        assert_eq!(check(&stowed, Kind::PottedPlant, deck(2, 2)), Ok(()));
         assert_eq!(check(&stowed, Kind::ScrapAlloy, deck(1, 2)), Ok(()));
         let wardrobe = [(Kind::Cabinet, deck(3, 0))];
-        assert_eq!(check(&wardrobe, Kind::PerfumeVial, deck(3, 0)), Ok(()));
+        assert_eq!(check(&wardrobe, Kind::FineWine, deck(3, 0)), Ok(()));
         assert_eq!(check(&wardrobe, Kind::Painting, aft(2, 1)), Ok(()));
         let rooms = ship();
         let rug = cell(Kind::Rug, deck(1, 4)).expect("on the deck");
@@ -2217,28 +2346,31 @@ mod tests {
 
     #[test]
     fn volatile_rule_accepts_gapped_and_names_adjacency() {
-        let stowed = [(Kind::GasCanister, deck(0, 4))];
-        assert_eq!(check(&stowed, Kind::GasCanister, deck(0, 2)), Ok(()));
+        let stowed = [(Kind::OxygenTank, deck(0, 4))];
+        assert_eq!(check(&stowed, Kind::OxygenTank, deck(0, 2)), Ok(()));
         assert_eq!(
-            check(&stowed, Kind::GasCanister, deck(0, 3)),
+            check(&stowed, Kind::OxygenTank, deck(0, 3)),
             Err(Violation::Volatile)
         );
         assert_eq!(
-            check(&stowed, Kind::GasCanister, deck(1, 3)),
+            check(&stowed, Kind::OxygenTank, deck(1, 3)),
             Err(Violation::Volatile)
         );
         assert_eq!(
-            check(&stowed, Kind::GasCanister, deck(2, 3)),
+            check(&stowed, Kind::OxygenTank, deck(2, 3)),
             Err(Violation::Volatile)
         );
-        assert_eq!(check(&stowed, Kind::GasCanister, deck(3, 2)), Ok(()));
+        assert_eq!(check(&stowed, Kind::OxygenTank, deck(3, 2)), Ok(()));
     }
 
     #[test]
     fn cryo_rule_accepts_edge_and_names_interior() {
-        assert_eq!(check(&[], Kind::CryoCore, deck(0, 1)), Ok(()));
-        assert_eq!(check(&[], Kind::CryoCore, deck(1, 11)), Ok(()));
-        assert_eq!(check(&[], Kind::CryoCore, deck(2, 2)), Err(Violation::Cryo));
+        assert_eq!(check(&[], Kind::ReactorCell, deck(0, 1)), Ok(()));
+        assert_eq!(check(&[], Kind::ReactorCell, deck(1, 11)), Ok(()));
+        assert_eq!(
+            check(&[], Kind::ReactorCell, deck(2, 2)),
+            Err(Violation::Cryo)
+        );
     }
 
     #[test]
@@ -2253,11 +2385,11 @@ mod tests {
 
     #[test]
     fn the_floor_takes_cargo_anywhere_a_body_could_stand() {
-        assert_eq!(check(&[], Kind::PerfumeVial, deck(7, 0)), Ok(()));
-        assert_eq!(check(&[], Kind::PerfumeVial, deck(3, 4)), Ok(()));
-        let wall: Vec<(Kind, (u8, u8))> = (0..6).map(|j| (Kind::PerfumeVial, deck(1, j))).collect();
-        assert_eq!(check(&wall, Kind::PerfumeVial, deck(1, 6)), Ok(()));
-        assert_eq!(check(&wall, Kind::PerfumeVial, deck(3, 2)), Ok(()));
+        assert_eq!(check(&[], Kind::FineWine, deck(7, 0)), Ok(()));
+        assert_eq!(check(&[], Kind::FineWine, deck(3, 4)), Ok(()));
+        let wall: Vec<(Kind, (u8, u8))> = (0..6).map(|j| (Kind::FineWine, deck(1, j))).collect();
+        assert_eq!(check(&wall, Kind::FineWine, deck(1, 6)), Ok(()));
+        assert_eq!(check(&wall, Kind::FineWine, deck(3, 2)), Ok(()));
     }
 
     #[test]
@@ -2316,9 +2448,9 @@ mod tests {
             check(&stowed, Kind::WallLamp, deck(1, 1)),
             Err(Violation::Affix(Mount::Wall))
         );
-        let stowed = [(Kind::GasCanister, deck(3, 0))];
+        let stowed = [(Kind::OxygenTank, deck(3, 0))];
         assert_eq!(
-            check(&stowed, Kind::GasCanister, aft(3, 0)),
+            check(&stowed, Kind::OxygenTank, aft(3, 0)),
             Err(Violation::Affix(Mount::Floor))
         );
     }
@@ -2326,7 +2458,7 @@ mod tests {
     #[test]
     fn lamps_are_lit_only_in_a_room_and_light_their_neighbours() {
         assert!(lamp(Kind::CeilingLamp) && lamp(Kind::WallLamp) && lamp(Kind::FloorLamp));
-        assert!(!lamp(Kind::Couch) && !lamp(Kind::Painting) && !lamp(Kind::PerfumeVial));
+        assert!(!lamp(Kind::Couch) && !lamp(Kind::Painting) && !lamp(Kind::FineWine));
 
         let pieces = board(&[(Kind::CeilingLamp, deckhead(5, 1))]);
         assert!(lamp_lit(&pieces[0]));
@@ -2428,7 +2560,7 @@ mod tests {
                 })
                 .expect("the market paints that class on its deck");
             let (x, y, turn) =
-                anchored(market, Kind::PerfumeVial, fine(x), fine(y)).expect("on the net");
+                anchored(market, Kind::FineWine, fine(x), fine(y)).expect("on the net");
             Loc::Hold {
                 room: PORT,
                 x,
@@ -2437,12 +2569,12 @@ mod tests {
                 lift: 0,
             }
         };
-        let owned = |loc| player_owned(&rooms, Kind::PerfumeVial, loc);
+        let owned = |loc| player_owned(&rooms, Kind::FineWine, loc);
         assert!(!owned(at(Tile::Stock)));
         assert!(owned(at(Tile::Offer)));
         assert!(owned(at(Tile::Staging)));
         assert!(owned(
-            cell(Kind::PerfumeVial, deck(1, 1)).expect("aboard").hold()
+            cell(Kind::FineWine, deck(1, 1)).expect("aboard").hold()
         ));
     }
 
@@ -2475,15 +2607,15 @@ mod tests {
     #[test]
     fn held_piece_ignores_its_own_footprint() {
         let rooms = ship();
-        let pieces = board(&[(Kind::GasCanister, deck(1, 1))]);
+        let pieces = board(&[(Kind::OxygenTank, deck(1, 1))]);
         for at in [deck(1, 1), deck(2, 1)] {
-            let spot = cell(Kind::GasCanister, at).expect("on the deck");
+            let spot = cell(Kind::OxygenTank, at).expect("on the deck");
             assert_eq!(
-                placement_check(&rooms, &pieces, 0, Kind::GasCanister, spot),
+                placement_check(&rooms, &pieces, 0, Kind::OxygenTank, spot),
                 Ok(())
             );
             assert_eq!(
-                placement_check(&rooms, &pieces, 1, Kind::GasCanister, spot),
+                placement_check(&rooms, &pieces, 1, Kind::OxygenTank, spot),
                 Err(Violation::Volatile)
             );
         }
@@ -2715,23 +2847,17 @@ mod tests {
     /// crowded**, at any angle — and the arbiter allows both.
     #[test]
     fn flush_neighbours_are_clear_and_a_unit_of_overlap_is_crowded() {
-        let vial = [at(
-            0,
-            Kind::PerfumeVial,
-            dx(1) + 128,
-            dy(1) + 128,
-            Turn::ZERO,
-        )];
+        let vial = [at(0, Kind::FineWine, dx(1) + 128, dy(1) + 128, Turn::ZERO)];
         let one = |x, y| spot(x, y, Turn::ZERO);
         let tidy_at = |board: &[Piece], spot| {
-            assert_eq!(check_at(board, Kind::Seedlings, spot), Ok(()));
-            clear(&ship(), board, 9, Kind::Seedlings, spot.hold())
+            assert_eq!(check_at(board, Kind::PottedPlant, spot), Ok(()));
+            clear(&ship(), board, 9, Kind::PottedPlant, spot.hold())
         };
         assert!(tidy_at(&vial, one(dx(2) + 128, dy(1) + 128)));
         assert!(tidy_at(&vial, one(dx(0) + 128, dy(1) + 128)));
         assert!(!tidy_at(&vial, one(dx(2) + 127, dy(1) + 128)));
         assert!(!tidy_at(&vial, one(dx(0) + 129, dy(2) + 127)));
-        let turned = [at(0, Kind::PerfumeVial, dx(1) + 128, dy(1) + 128, EIGHTH)];
+        let turned = [at(0, Kind::FineWine, dx(1) + 128, dy(1) + 128, EIGHTH)];
         let corner = one(dx(2) + 92, dy(0) + 164);
         assert!(!tidy_at(&vial, corner));
         assert!(tidy_at(&turned, corner));
@@ -2743,23 +2869,21 @@ mod tests {
     #[test]
     fn tidy_prefers_free_ground_and_settles_for_legal() {
         let rooms = ship();
-        let crate_at = |at| cell(Kind::PerfumeVial, at).expect("on the deck");
-        let board = board(&[(Kind::PerfumeVial, deck(1, 1))]);
+        let crate_at = |at| cell(Kind::FineWine, at).expect("on the deck");
+        let board = board(&[(Kind::FineWine, deck(1, 1))]);
         let taken = crate_at(deck(1, 1)).hold();
         let free = crate_at(deck(2, 1)).hold();
-        let wall = cell(Kind::PerfumeVial, aft(2, 1))
-            .expect("on the wall")
-            .hold();
+        let wall = cell(Kind::FineWine, aft(2, 1)).expect("on the wall").hold();
         assert_eq!(
-            tidy(&rooms, &board, 9, Kind::PerfumeVial, [wall, taken, free]),
+            tidy(&rooms, &board, 9, Kind::FineWine, [wall, taken, free]),
             Some(free)
         );
         assert_eq!(
-            tidy(&rooms, &board, 9, Kind::PerfumeVial, [wall, taken]),
+            tidy(&rooms, &board, 9, Kind::FineWine, [wall, taken]),
             Some(taken),
             "crowded beats nowhere"
         );
-        assert_eq!(tidy(&rooms, &board, 9, Kind::PerfumeVial, [wall]), None);
+        assert_eq!(tidy(&rooms, &board, 9, Kind::FineWine, [wall]), None);
     }
 
     /// Two volatile pieces keep half a cell of clear air, **straight
@@ -2767,21 +2891,21 @@ mod tests {
     #[test]
     fn volatile_cargo_keeps_half_a_cell_of_clear_air() {
         let half = FINE / 2;
-        let can = [at(0, Kind::GasCanister, dx(1), dy(1) + 128, Turn::ZERO)];
+        let can = [at(0, Kind::OxygenTank, dx(1), dy(1) + 128, Turn::ZERO)];
         let below = |gap: u16| spot(dx(1), dy(2) + 128 + gap, Turn::ZERO);
         assert_eq!(
-            check_at(&can, Kind::GasCanister, below(half - 1)),
+            check_at(&can, Kind::OxygenTank, below(half - 1)),
             Err(Violation::Volatile)
         );
-        assert_eq!(check_at(&can, Kind::GasCanister, below(half)), Ok(()));
+        assert_eq!(check_at(&can, Kind::OxygenTank, below(half)), Ok(()));
         let diagonal = |d: u16| spot(dx(3) + d, dy(2) + 128 + d, Turn::ZERO);
         assert_eq!(
-            check_at(&can, Kind::GasCanister, diagonal(90)),
+            check_at(&can, Kind::OxygenTank, diagonal(90)),
             Err(Violation::Volatile)
         );
-        assert_eq!(check_at(&can, Kind::GasCanister, diagonal(91)), Ok(()));
-        let spun = [at(0, Kind::GasCanister, dx(2), dy(2), EIGHTH)];
-        let tip = Foot::of(net(), Kind::GasCanister, dx(2), dy(2), EIGHTH)
+        assert_eq!(check_at(&can, Kind::OxygenTank, diagonal(91)), Ok(()));
+        let spun = [at(0, Kind::OxygenTank, dx(2), dy(2), EIGHTH)];
+        let tip = Foot::of(net(), Kind::OxygenTank, dx(2), dy(2), EIGHTH)
             .expect("on the deck")
             .aabb()
             .y1;
@@ -2790,11 +2914,11 @@ mod tests {
             spot(dx(2), y, Turn::ZERO)
         };
         assert_eq!(
-            check_at(&spun, Kind::GasCanister, under(i32::from(half) - 1)),
+            check_at(&spun, Kind::OxygenTank, under(i32::from(half) - 1)),
             Err(Violation::Volatile)
         );
         assert_eq!(
-            check_at(&spun, Kind::GasCanister, under(i32::from(half))),
+            check_at(&spun, Kind::OxygenTank, under(i32::from(half))),
             Ok(())
         );
     }
@@ -2807,7 +2931,7 @@ mod tests {
         let (left, top, right) = (fine(fx), fine(fy), fine(fx + fw));
         let (mid_x, mid_y, second) = (fine(fx + 3), fine(fy + 3), fine(fy + 1));
         let reach = u16::try_from(HULL_TOUCH).expect("a sixteenth");
-        let core = |x, y, turn| check_at(&[], Kind::CryoCore, spot(x, y, turn));
+        let core = |x, y, turn| check_at(&[], Kind::ReactorCell, spot(x, y, turn));
         assert_eq!(core(left + 128, mid_y, Turn::ZERO), Ok(()));
         assert_eq!(core(left + 128 + reach, mid_y, Turn::ZERO), Ok(()));
         assert_eq!(
@@ -2821,7 +2945,7 @@ mod tests {
             Err(Violation::Cryo)
         );
         let floor = chart(Plane::Floor, 8, 12);
-        let corner = Foot::planned(Kind::CryoCore, floor, (0, 0), EIGHTH)
+        let corner = Foot::planned(Kind::ReactorCell, floor, (0, 0), EIGHTH)
             .aabb()
             .x1;
         let out = u16::try_from(corner).expect("a hand's breadth");
@@ -2837,7 +2961,7 @@ mod tests {
     fn light_reaches_less_than_a_cell_straight_across() {
         let lamp = [at(0, Kind::FloorLamp, dx(0) + 128, dy(1) + 128, Turn::ZERO)];
         let host = net();
-        let vial = |x, y, turn| Foot::of(host, Kind::PerfumeVial, x, y, turn).expect("on the deck");
+        let vial = |x, y, turn| Foot::of(host, Kind::FineWine, x, y, turn).expect("on the deck");
         let lit = |foot| lit_within_reach(host, &lamp, SHIP, foot);
         assert!(lit(vial(dx(2) + 127, dy(1) + 128, Turn::ZERO)));
         assert!(!lit(vial(dx(2) + 128, dy(1) + 128, Turn::ZERO)));
@@ -2875,17 +2999,17 @@ mod tests {
         let (fx, fy, _, _) = net().chart_rect(first);
         let (left, top) = (fine(fx), fine(fy));
         let board = [
-            at(0, Kind::PerfumeVial, left + 256, top + 128, Turn::ZERO),
+            at(0, Kind::FineWine, left + 256, top + 128, Turn::ZERO),
             at(
                 1,
-                Kind::PerfumeVial,
+                Kind::FineWine,
                 left + 256 + 2 * FINE,
                 top + 128,
                 Turn::ZERO,
             ),
         ];
         assert_eq!(
-            first_fit(&ship(), &board, 9, Kind::PerfumeVial),
+            first_fit(&ship(), &board, 9, Kind::FineWine),
             Some(spot(left + 256 + FINE, top + 128, Turn::ZERO))
         );
     }
@@ -2905,14 +3029,14 @@ mod tests {
                     if x == gx && (gy..gy + 2).contains(&y) {
                         continue;
                     }
-                    let Some(vial) = cell(Kind::PerfumeVial, (x, y)) else {
+                    let Some(vial) = cell(Kind::FineWine, (x, y)) else {
                         continue;
                     };
                     let id = pieces.len() as u32;
-                    if placement_legal(&rooms, &pieces, id, Kind::PerfumeVial, vial) {
+                    if placement_legal(&rooms, &pieces, id, Kind::FineWine, vial) {
                         pieces.push(Piece {
                             id,
-                            kind: Kind::PerfumeVial,
+                            kind: Kind::FineWine,
                             variant: 0,
                             loc: vial.hold(),
                         });
@@ -2932,7 +3056,7 @@ mod tests {
             found.turn
         );
         assert!(
-            fitting_spots(&rooms, &pieces, 999, Kind::PerfumeVial, 1).is_empty(),
+            fitting_spots(&rooms, &pieces, 999, Kind::FineWine, 1).is_empty(),
             "a vial has one shape at every quarter"
         );
     }

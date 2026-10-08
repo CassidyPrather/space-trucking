@@ -1,6 +1,6 @@
 //! Hosts: the places a space can be (docs/SHIP.md, "The host contract").
 //!
-//! The ship's own net lives in [`ship`]. Every other host — the twelve
+//! The ship's own net lives in [`ship`]. Every other host — the eleven
 //! points of interest and the three event places — owns one file here
 //! with its [`Net`], and one file in the cabin with its look. A host's
 //! *behaviour* is its [`Role`]; its *shape* is its net, and the shape is
@@ -9,7 +9,7 @@
 use std::sync::OnceLock;
 
 use super::cargo::FINE;
-use super::map::PoiId;
+use super::map::{POI_COUNT, PoiId};
 use super::room::{Chart, ChartId, Dir, Fixture, Net, Paint, Rect, Tile, Verb, Walk};
 
 mod earth;
@@ -23,13 +23,12 @@ mod provisional;
 mod pump;
 mod saturn;
 pub mod ship;
-mod umbra;
 mod uranus;
 mod venus;
 mod wanderer;
 mod wreck;
 
-/// **Which place a space is.** The registry's key: the twelve places on
+/// **Which place a space is.** The registry's key: the eleven places on
 /// the chart, and the three event places that are one of a kind by
 /// nature. An appended table — its order is the save token.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -43,8 +42,6 @@ pub enum Host {
     /// The Guild Station, where every run begins.
     Guild,
     Saturn,
-    /// The Umbra Market.
-    Umbra,
     /// The Hermitage: a hollowed rock, and a gift economy.
     Hermitage,
     /// The unnamed comet. It brings no space: you chip ice off it.
@@ -60,7 +57,7 @@ pub enum Host {
 }
 
 /// Every host, in token order.
-pub const HOSTS: [Host; 15] = [
+pub const HOSTS: [Host; 14] = [
     Host::Venus,
     Host::Earth,
     Host::Mars,
@@ -69,7 +66,6 @@ pub const HOSTS: [Host; 15] = [
     Host::Neptune,
     Host::Guild,
     Host::Saturn,
-    Host::Umbra,
     Host::Hermitage,
     Host::Comet,
     Host::Wanderer,
@@ -96,7 +92,7 @@ impl Host {
     /// The host of the POI at map index `poi`.
     #[must_use]
     pub const fn at(poi: PoiId) -> Option<Self> {
-        if (poi as usize) < 12 {
+        if (poi as usize) < POI_COUNT {
             Some(HOSTS[poi as usize])
         } else {
             None
@@ -107,7 +103,11 @@ impl Host {
     #[must_use]
     pub const fn poi(self) -> Option<PoiId> {
         let t = self as u8;
-        if t < 12 { Some(t) } else { None }
+        if (t as usize) < POI_COUNT {
+            Some(t)
+        } else {
+            None
+        }
     }
 
     /// Stable save token.
@@ -151,7 +151,6 @@ impl Host {
             Self::Neptune => neptune::net(),
             Self::Guild => guild::net(),
             Self::Saturn => saturn::net(),
-            Self::Umbra => umbra::net(),
             Self::Hermitage => hermitage::net(),
             Self::Wanderer => wanderer::net(),
             Self::Wreck => wreck::net(),

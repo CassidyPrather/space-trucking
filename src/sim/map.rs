@@ -16,7 +16,7 @@ use super::{TICK_DT, Vec2};
 pub type PoiId = u8;
 
 /// Number of points of interest on the map.
-pub const POI_COUNT: usize = 12;
+pub const POI_COUNT: usize = 11;
 
 /// The Guild Station, where every run begins.
 pub const GUILD: PoiId = 6;
@@ -24,17 +24,14 @@ pub const GUILD: PoiId = 6;
 /// Saturn, the planet the outer-ring roster never mentions.
 pub const SATURN: PoiId = 7;
 
-/// The Umbra Market, open only while the player's own clock reads night.
-pub const UMBRA: PoiId = 8;
-
 /// The Hermitage, tucked in the asteroid belt. Gift economy.
-pub const HERMITAGE: PoiId = 9;
+pub const HERMITAGE: PoiId = 8;
 
 /// The comet. Dockable only while it is near the sun, tail lit.
-pub const COMET: PoiId = 10;
+pub const COMET: PoiId = 9;
 
 /// `???`. It is only there when three mysterious crates hum in the hold.
-pub const WANDERER: PoiId = 11;
+pub const WANDERER: PoiId = 10;
 
 /// The inner-ring planets: Venus, Earth, Mars.
 ///
@@ -102,8 +99,9 @@ const fn circle(orbit: f32, period_min: u64, phase_deg: u64) -> Track {
 /// Every POI, in the fixed order the barter value table rows follow.
 ///
 /// Venus, Earth, Mars, Jupiter, Uranus, Neptune, Guild Station, Saturn,
-/// Umbra Market, Hermitage, comet, `???`. The first seven keep their
-/// historical indices; newcomers append. Orbital speeds are aesthetic —
+/// Hermitage, comet, `???`. The first eight keep their historical
+/// indices; the Umbra Market that stood ninth went with Mercury
+/// (docs/ECONOMY.md, 4.4). Orbital speeds are aesthetic —
 /// inner planets visibly quicker — but every linear speed stays well under
 /// [`SHIP_SPEED`], or intercept courses could never close.
 pub const POIS: [Poi; POI_COUNT] = [
@@ -151,11 +149,6 @@ pub const POIS: [Poi; POI_COUNT] = [
     Poi {
         track: circle(150.0, 582, 150),
         radius: 16.0,
-    },
-    // Umbra Market: in Mercury's shadow, open only at night.
-    Poi {
-        track: circle(30.0, 63, 45),
-        radius: 8.0,
     },
     // Hermitage: hollowed rock in the asteroid belt.
     Poi {

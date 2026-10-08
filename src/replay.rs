@@ -627,9 +627,9 @@ mod tests {
     /// spanned mid-warp. Returns the script and a coasting index where a
     /// re-base is safe (nothing held).
     fn thorough_script() -> (Vec<(f32, InputFrame)>, usize) {
-        let vial = starter(crate::sim::Kind::PerfumeVial);
+        let vial = starter(crate::sim::Kind::EWaste);
         let scrap = starter(crate::sim::Kind::ScrapAlloy);
-        let pearls = starter(crate::sim::Kind::BrinePearls);
+        let pearls = starter(crate::sim::Kind::CablePile);
         let launch = rect_center(layout::LAUNCH_LEVER);
         let mars = poi_pos(URANUS, 0);
         let pause = |p: Vec2, held| InputFrame {
@@ -798,7 +798,7 @@ mod tests {
     /// piece behaves identically.
     #[test]
     fn interrupted_drag_snaps_back_on_replay() {
-        let vial = starter(crate::sim::Kind::PerfumeVial);
+        let vial = starter(crate::sim::Kind::EWaste);
         let mut script = vec![
             (0.013, press_at(vial.x, vial.y)),
             (0.017, held_at(vial.x + 30.0, vial.y)),
@@ -869,7 +869,7 @@ mod tests {
     /// get the general case right.)
     #[test]
     fn reseed_mid_recording_replays_exactly() {
-        let vial = starter(crate::sim::Kind::PerfumeVial);
+        let vial = starter(crate::sim::Kind::EWaste);
         let mut script = Vec::new();
         coast(&mut script, 6);
         script.push((
@@ -943,7 +943,7 @@ mod tests {
     /// panics.
     #[test]
     fn truncation_at_every_boundary_fails_safe() {
-        let vial = starter(crate::sim::Kind::PerfumeVial);
+        let vial = starter(crate::sim::Kind::EWaste);
         let mut script = vec![
             (0.013, press_at(vial.x, vial.y)),
             (0.017, release_at(vial.x, vial.y)),
@@ -972,7 +972,7 @@ mod tests {
     /// line outright just makes a shorter recording, which must still parse.
     #[test]
     fn mangling_any_line_fails_safe() {
-        let vial = starter(crate::sim::Kind::PerfumeVial);
+        let vial = starter(crate::sim::Kind::EWaste);
         let mut script = vec![
             (0.013, press_at(vial.x, vial.y)),
             (0.017, release_at(vial.x, vial.y)),

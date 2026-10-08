@@ -14,8 +14,9 @@ The 2D console's regions began as physical stations bolted into a
 cramped freighter cabin — tank on the left wall, console face
 front-right, barter counter low-right — and then, one at a time, they
 stopped being bolted to anything. **The hull owns no panels now.** The
-readings and the pulls are cargo you hang where you like (BAY.md,
-"Instruments are cargo"), the counter left with the barter interface
+readings and the pulls went to the helm, a place on the ship and not
+cargo (docs/SHIP.md, "No portable windows and no portable
+instruments"; `helm.rs`), the counter left with the barter interface
 (ROOMS.md), and the console face's last tenants — pause, warp, mute,
 the hangar tally — were never in the room to begin with: they are the
 `Esc` menu, an overlay that admits it is one. What the ship itself owns
@@ -29,11 +30,11 @@ move is deliberate, nothing to get seasick over:
 
 - **Roaming**: conventional first person. Pointer locked, mouse looks,
   WASD walks a clamped envelope, a small glint crosshair marks aim. Aim
-  at an instrument and its own rig invites with a glint outline — the
-  tell belongs to the piece, because the station does.
-- **Focused**: with empty hands, click (or `E`) glides the camera
-  (~0.4 s, eased, no overshoot) to that station's viewpoint, wherever
-  the cargo carrying it hangs; the cursor frees and precise sim
+  at a piece of cargo and the outline pass draws round its body; a
+  press there is a carry, never a focus — cargo has no stations.
+- **Focused**: with empty hands, click (or `E`) on a station glides the
+  camera (~0.4 s, eased, no overshoot) to its viewpoint at the helm;
+  the cursor frees and precise sim
   interaction works exactly as in 2D. `Esc`, right-click, or `E` steps
   back out. With a piece in hand the click is the drop (docs/BAY.md,
   "The carry sees the room").
@@ -96,6 +97,13 @@ the tube. The canvas paints headless, so screen content is unit-testable
 without a GPU.
 
 ## The window is a hole
+
+> **Amended (docs/ECONOMY.md, 2.2).** The windows left cargo: a window
+> is a hole in the hull now (docs/SHIP.md), and until the hull's own
+> glass is cut nothing aboard is a pane, so the machinery below — the
+> off-axis projection, one sky per wall plane — stands ready with
+> nothing to look through. Where it says "it is cargo", read "it is
+> wherever the hull's glass is".
 
 **The transit window shows a real outside, not a picture of one.**
 `viewport.rs` used to paint the void into a texture: a hashed starfield,

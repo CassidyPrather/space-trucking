@@ -180,7 +180,8 @@ them are out. Icons, colour, shape, motion, light.
 
 ```bash
 # Docked at POI n (0 Venus, 1 Earth, 2 Mars, 3 Jupiter, 4 Uranus,
-# 5 Neptune, 6 Guild, 7 Saturn, 8 Umbra, 9 Hermitage, 11 ???):
+# 5 Neptune, 6 Guild, 7 Saturn, 8 Hermitage, 10 ???). The Umbra Market
+# that stood at 8 went with Mercury (docs/ECONOMY.md, 4.4):
 cargo run --release -p cabin -- --docked 7 --view trade --shot out.png
 cargo run --release -p cabin -- --docked 7 --view deep --shot out.png
 # An event alongside:

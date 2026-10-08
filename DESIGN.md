@@ -37,7 +37,9 @@ start (prototype canon, revise freely):
   whole economy, scrap trades like treasure, and every docking clamp on the
   station was pulled off a repossessed freighter — including, possibly,
   yours.
-- **The Umbra Market** floats in Mercury's shadow (Mercury itself is too
+- *(Retconned: Mercury is gone from the solar system, and the Umbra
+  Market with it — docs/cargo.md, docs/ECONOMY.md 4.4. Kept here as the
+  history of an idea.)* **The Umbra Market** floats in Mercury's shadow (Mercury itself is too
   hot, but its shadow is prime real estate) and only answers hails while
   the *caller's* clock reads deep night, which should not be possible and
   is not explained. They bottle midnight and sell it. They pay extra for

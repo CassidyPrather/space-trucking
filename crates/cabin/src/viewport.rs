@@ -289,9 +289,9 @@ pub enum Grouping {
     Pane,
 }
 
-/// The window's own glass quad. `pieces::build_kind` tags it; the skies
-/// aim through whatever wears this, so hitting the tag is the whole
-/// contract between the furniture and the view.
+/// A window's own glass quad. The skies aim through whatever wears this,
+/// so hitting the tag is the whole contract between the hull and the
+/// view. Nothing wears it while the hull's windows are uncut.
 #[derive(Component)]
 pub struct SkyPane;
 
@@ -2026,10 +2026,13 @@ fn pane_texels(raw: f32) -> u32 {
 
 // ----------------------------------------------------------------- presets --
 
-/// Every standing pane's chart and where on it the glass sits, cabin
-/// first and then by piece id. The presets read the BOARD rather than
-/// remembering where a window was last time, which is what makes a
-/// rehung window take its own screenshots with it.
+/// Every standing pane's chart and where on it the glass sits.
+///
+/// **There is none today.** The windows were cargo, and they left cargo
+/// for the hull (docs/SHIP.md, "No portable windows"; docs/ECONOMY.md,
+/// 2.2); until the hull's own glass is cut, nothing aboard is a pane and
+/// these presets have nothing to stand at. The skies keep aiming through
+/// whatever wears [`SkyPane`], which is nothing, for nothing.
 type GlassChart = (
     space_trucking::sim::room::RoomId,
     crate::surface::Station,
@@ -2037,32 +2040,8 @@ type GlassChart = (
     SimVec2,
 );
 
-fn glass_charts(sim: &Sim) -> Vec<GlassChart> {
-    use space_trucking::sim::room::SHIP as CABIN;
-    let pieces = sim.pieces();
-    let mut glass: Vec<_> = pieces
-        .iter()
-        .filter(|piece| {
-            piece.kind.window() && matches!(piece.loc, space_trucking::sim::Loc::Hold { .. })
-        })
-        .collect();
-    glass.sort_by_key(|piece| (piece.loc.room() != CABIN, piece.id));
-    glass
-        .into_iter()
-        .filter_map(|piece| {
-            let home = piece.loc.room();
-            let at = crate::canvas::rect_center(space_trucking::sim::layout::piece_rect(
-                sim.rooms(),
-                piece,
-            ));
-            sim.rooms().iter().find_map(|(id, room)| {
-                crate::room::charts(id, room)
-                    .into_iter()
-                    .find(|(_, surface)| surface.rect.contains(at))
-                    .map(|(station, surface)| (home, station, surface, at))
-            })
-        })
-        .collect()
+const fn glass_charts(_sim: &Sim) -> Vec<GlassChart> {
+    Vec::new()
 }
 
 /// A `--view` preset standing at whatever wall the window is actually
@@ -2123,9 +2102,8 @@ pub fn preset(sim: &Sim, name: &str) -> Option<(Vec3, f32, f32)> {
     // Look ALONGSIDE the glass rather than at it. Where the eye stands is
     // what decides the view out (that is the whole pass); where the head
     // is turned only decides the framing — and a crosshair resting on
-    // cargo lights that piece's own footprint frame
-    // (`pieces::hover_glint`), which is a glowing wireframe box standing
-    // in front of the thing these shots are of.
+    // cargo would outline it, standing in front of the thing these shots
+    // are of.
     let d = along.mul_add(Vec3::splat(0.62), centre) - eye;
     Some((eye, (-d.x).atan2(-d.z), d.y.atan2(d.xz().length())))
 }

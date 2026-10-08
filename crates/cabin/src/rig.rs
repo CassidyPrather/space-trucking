@@ -35,10 +35,8 @@ use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 
-use space_trucking::sim::room::Rooms;
 #[cfg(test)]
 use space_trucking::sim::room::SHIP;
-use space_trucking::sim::{Loc, Piece, Vec2 as SimVec2};
 
 use crate::palette;
 use crate::surface::{SimSurface, Station};
@@ -682,30 +680,6 @@ fn aimed_station(
     best.map(|(_, station)| station)
 }
 
-/// The handle rule's click routing (BAY.md, "The handle rule"), pure:
-/// where the crosshair rests on a click-functional piece, a press
-/// inside its declared amber handle is a CARRY and passes to the sim
-/// untouched; anywhere else on that piece it is the instrument's focus
-/// interaction and the camera takes the click instead. Passive cargo
-/// has no function to guard, so its whole body grabs and nothing is
-/// consumed.
-///
-/// **`piece` is the aim's own answer**, resolved once by the caller
-/// (`surface::VirtualPointer::aimed`) — the very piece the hover lights
-/// and the press lifts, so a tank standing behind a crate on the same
-/// ground can never route a click the crate was going to take.
-#[must_use]
-pub fn handle_route(rooms: &Rooms, piece: &Piece, at: SimVec2) -> Option<Focus> {
-    crate::pieces::carry_handle(piece.kind)?;
-    // Off its wall — staged on a hopper tile, laid on the deck — an
-    // instrument is only cargo again: it carries no station, so its
-    // whole body grabs, handle or no handle.
-    if crate::pieces::on_carry_handle(rooms, piece, at) || !matches!(piece.loc, Loc::Hold { .. }) {
-        return None;
-    }
-    Focus::of(crate::pieces::instrument(piece.kind)?.station)
-}
-
 /// Mode transitions and roaming movement, from this frame's input.
 #[allow(clippy::too_many_arguments)]
 pub fn steer(
@@ -796,19 +770,16 @@ pub fn steer(
             }
             // Focus what the crosshair rests on, with an empty hand.
             // Because this runs before `advance`, the click that starts
-            // a glide never doubles as a grab.
-            //
-            // An instrument in the room answers to the handle rule
-            // first. The pointer is last frame's, computed from exactly
-            // the camera transform this system is reading, so the
-            // routing and the hover tell that promised it can never
-            // disagree about which half of the piece the aim is on.
+            // a glide never doubles as a grab — and a press on a piece
+            // of cargo is the sim's, a carry, never a focus: cargo has
+            // no stations (docs/SHIP.md).
             if !holding && (buttons.just_pressed(MouseButton::Left) || toggle) {
                 let sim = &shell.bridge.sim;
-                let focus = pointer.aimed(sim).map_or_else(
-                    || aimed_station(&camera, &surfaces).and_then(Focus::of),
-                    |over| handle_route(sim.rooms(), over, pointer.sim),
-                );
+                let focus = if pointer.aimed(sim).is_some() {
+                    None
+                } else {
+                    aimed_station(&camera, &surfaces).and_then(Focus::of)
+                };
                 if let Some(focus) = focus {
                     rig.mode = Mode::ToFocus {
                         focus,

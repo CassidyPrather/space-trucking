@@ -39,6 +39,7 @@ mod room;
 mod ship;
 mod surface;
 mod viewport;
+mod wares;
 mod wear;
 
 use std::time::Duration;
@@ -1068,17 +1069,9 @@ mod session {
                 continue;
             }
             let rect = layout::piece_rect(sim.rooms(), piece);
-            if let Some((station, surface)) = crate::pieces::instrument_surface(
-                &charts,
-                piece.kind,
-                rect,
-                crate::pieces::berth_at(piece),
-            ) {
-                live.push((piece.id, station, surface));
-            }
             if let Some(face) = crate::pieces::standing_surface(
                 &charts,
-                piece.kind,
+                (piece.kind, piece.variant),
                 rect,
                 crate::pieces::berth_at(piece),
             ) {
@@ -1673,8 +1666,7 @@ mod session {
     fn a_carry_aims_through_a_cabinet_at_the_deck_beyond_it() {
         let (cx, cy) = deck_middle(0);
         let (vx, vy) = deck_middle(2);
-        let mut cabin =
-            Cabin::furnished(&[(Kind::Cabinet, cx, cy), (Kind::PerfumeVial, vx, vy)], &[]);
+        let mut cabin = Cabin::furnished(&[(Kind::Cabinet, cx, cy), (Kind::FineWine, vx, vy)], &[]);
         let ground = cargo::Foot::at(cabin.sim().rooms(), &cabin.sim().pieces()[0])
             .expect("the cabinet stands on the deck")
             .1;
@@ -1751,7 +1743,7 @@ mod session {
     #[test]
     fn a_lifted_piece_keeps_its_lift_through_a_drop_and_a_regrab() {
         let (x, y) = deck_middle(0);
-        let mut cabin = Cabin::furnished(&[(Kind::PerfumeVial, x, y)], &[]);
+        let mut cabin = Cabin::furnished(&[(Kind::FineWine, x, y)], &[]);
         let low = cabin
             .riding(0, Station::Standing)
             .expect("the vial carries its own pick face")

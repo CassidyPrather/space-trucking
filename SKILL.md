@@ -29,7 +29,8 @@ cabin's art rules live in `docs/ART_DIRECTION_3D.md`.
   - `layout.rs` — logical-world geometry, the shared hit-test space.
   - `map.rs` — points of interest, their orbits, and intercept travel.
     Positions are pure functions of the tick; nothing is stored.
-  - `cargo.rs` — cargo kinds, pieces, and placement rules.
+  - `cargo.rs` — cargo kinds (one `SPECS` table, docs/ECONOMY.md),
+    pieces, and placement rules.
   - `room.rs` — the three space slots (the ship, the port and starboard
     airlocks) and the `Net` every space is described by: charts packed
     onto a sheet, paint, fixtures, walks (docs/SHIP.md).
@@ -63,7 +64,9 @@ cabin's art rules live in `docs/ART_DIRECTION_3D.md`.
   `palette.rs` holds every frontend color, `art.rs` loads purchased art
   from the local cache (whitebox fallback), `prop.rs` places bought props
   by asset id (boxed from the committed `art/bounds.toml` where the art is
-  absent; docs/ART_PIPELINE.md, "Props"), `canvas.rs`+`crt.rs` are the software
+  absent; docs/ART_PIPELINE.md, "Props"), `wares.rs` lists every cargo
+  kind's looks by asset id (`pieces::fit` stands them in their berths;
+  docs/ECONOMY.md), `canvas.rs`+`crt.rs` are the software
   rasterizer behind the phosphor screens, and the view modules
   (`room`, `pieces`, `viewport`, `fx`, `audio`) read sim accessors onto
   geometry. `menu` is the one surface that is not in the room: the Esc

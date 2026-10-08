@@ -17,8 +17,7 @@ use space_trucking::replay::Recording;
 use space_trucking::sim::room::{Net, RoomId, SHIP};
 use space_trucking::sim::{Cue, InputFrame, Mount, Sim, Surf, Turn, Vec2, cargo};
 // `std::time` on native, `Date.now()` on wasm32, where std's clock is a
-// panic rather than a number. The market hours below ask chrono instead,
-// which the manifest routes the same way for wasm32 (`wasmbind`).
+// panic rather than a number.
 use web_time::{SystemTime, UNIX_EPOCH};
 
 /// Seconds between wall-clock autosaves; cue-driven saves come sooner.
@@ -170,13 +169,10 @@ pub struct Bridge {
     pub sim: Sim,
     recording: Recording,
     dev: bool,
-    night: bool,
     /// Wall-clock unix seconds of the last persisted save.
     last_save: f64,
     /// Wall-clock unix seconds of the last frame, for stall detection.
     last_frame: f64,
-    /// Seconds until the cheap clock work (night window) reruns.
-    clock_check: f64,
     /// The ship docked somewhere during the boot catch-up.
     pub arrived_while_away: bool,
     /// A `--fixture` boot: a throwaway world that must never write
@@ -212,10 +208,8 @@ impl Bridge {
             sim,
             recording,
             dev,
-            night: local_night(),
             last_save: now,
             last_frame: now,
-            clock_check: SAVE_EVERY,
             arrived_while_away,
             sandbox: false,
             steady: false,
@@ -236,10 +230,8 @@ impl Bridge {
             sim,
             recording,
             dev: true,
-            night: local_night(),
             last_save: now,
             last_frame: now,
-            clock_check: SAVE_EVERY,
             arrived_while_away: false,
             sandbox: true,
             steady: false,
@@ -283,14 +275,6 @@ impl Bridge {
         }
         self.last_frame = wall_now;
 
-        // The night window creeps; check it on the save cadence, not per
-        // frame — the OS clock is not free and midnight is not in a hurry.
-        self.clock_check -= f64::from(dt);
-        if self.clock_check <= 0.0 {
-            self.night = local_night();
-            self.clock_check = SAVE_EVERY;
-        }
-
         // The hands turn and lift the carry before the frame is built, so
         // a release this frame lands at the turn and the lift they left it
         // at.
@@ -326,7 +310,6 @@ impl Bridge {
             toggle_pause: input.key_pause || input.menu_pause,
             toggle_warp: self.dev && (input.key_warp || input.menu_warp),
             shift: input.shift,
-            night: self.night,
             // The sim learns rooms, not positions (docs/ROOMS.md). The
             // body walks through doorways now, so this is the room whose
             // box the eye stands in — `room::occupy`'s answer, and the
@@ -636,15 +619,6 @@ fn ticks_of(seconds: f64) -> u64 {
     u64::try_from((seconds * CATCH_UP_RATE) as i64).unwrap_or(0)
 }
 
-/// Whether it is deep night (23:30–06:00) on the player's clock — the
-/// Umbra Market's opening hours. Same window as the 2D native build.
-fn local_night() -> bool {
-    use chrono::Timelike;
-    let now = chrono::Local::now();
-    let minutes = now.hour() * 60 + now.minute();
-    !(360..1410).contains(&minutes)
-}
-
 /// Where the cabin keeps a data file: the working directory. The save,
 /// the tape and the carry's key bindings (`crate::keys`) all live here.
 pub fn save_path(name: &str) -> PathBuf {
@@ -675,10 +649,8 @@ mod tests {
             sim: Sim::new(7),
             recording: Recording::new(Sim::new(7).save_string()),
             dev: false,
-            night: true,
             last_save: 0.0,
             last_frame: 0.0,
-            clock_check: SAVE_EVERY,
             arrived_while_away: false,
             sandbox: false,
             steady: false,
@@ -710,7 +682,6 @@ mod tests {
         assert!(frame.toggle_pause);
         // Warp stays locked without dev mode, key or no key.
         assert!(!frame.toggle_warp);
-        assert!(frame.night);
         assert!(frame.reseed.is_none());
     }
 
@@ -791,12 +762,6 @@ mod tests {
     /// and nothing announced. The control arm is the other half — the
     /// same script, unpaused, moves the world, emits cues and rewrites
     /// the save, so what stopped it was the pause and not the script.
-    ///
-    /// One thing does still move while paused, and is entitled to: the
-    /// OS clock refreshes `night` on the save cadence. It is an input
-    /// the sim mirrors and never accumulates — no tick reads it, and it
-    /// is not in the save — which is why the byte comparison below holds
-    /// straight through a midnight.
     #[test]
     fn a_paused_world_does_not_advance() {
         let dt = space_trucking::sim::TICK_DT;
@@ -1035,10 +1000,8 @@ mod tests {
             recording: Recording::new(sim.save_string()),
             sim,
             dev: false,
-            night: false,
             last_save: unix_now(),
             last_frame: unix_now(),
-            clock_check: SAVE_EVERY,
             arrived_while_away: false,
             sandbox: false,
             steady: false,
@@ -1170,10 +1133,8 @@ mod tests {
             recording: Recording::new(sim.save_string()),
             sim,
             dev: false,
-            night: false,
             last_save: unix_now(),
             last_frame: unix_now(),
-            clock_check: SAVE_EVERY,
             arrived_while_away: false,
             sandbox: false,
             steady: false,

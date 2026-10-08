@@ -1245,6 +1245,11 @@ to light with, in that order:
 <program> <source> <destination.glb> [texture [emissive]]
 ```
 
+and, when the pack's prefab dressed the mesh, with `$ART_MATERIALS`
+naming the plan described under "one atlas is not every material"
+below. An environment variable rather than a fifth positional, so a
+converter that has never heard of it is exactly as conforming as before.
+
 **The `texture` line is a declaration, and this is where it is spoken.**
 It used to be a hint acted on by arrangement: the resolver copied the
 atlas beside the mesh and into a `Textures/` folder, and left it to the
@@ -1312,6 +1317,50 @@ been doing the same thing quietly — every fitting off a pack whose FBX
 names its emissive — and read flat and bright in a room whose lamps
 they ignored; they are lit by the room now, which is what the
 lights-are-cargo law was always owed.
+
+**And one atlas is not every material.** The fifth defect was walls
+painted with noise. A Synty wall has several material slots —
+`SM_Bld_Wall_Window_02` wears the pack atlas on its trim and the tiling
+`Walls/Wall_01.png` on its panels — and its FBX names neither: its
+references are `.psd` files from *other packs* on Synty's Dropbox
+(`PolygonShops_Walls_Texture_01.psd`). Every slot was silence, every slot
+got the declared atlas, and the panels' tiling UVs sampled the whole
+atlas. Looking the names up by file name does not fix it, because the
+names are wrong: across the 1,020 FBX files in Sci-Fi Horror, about one
+reference in fifty names a file the pack ships.
+
+The pack does know, in its `.unitypackage`: each mesh has a prefab, the
+prefab gives each renderer one Unity material per slot in the FBX's own
+slot order, and each `.mat` names its albedo and its emission map. So
+`resolve` now reads that (`xtask/src/unity.rs`). Once per package it lists
+the tar and takes out every `pathname`, every `.prefab` and `.mat`, and
+every image a material names, into `art/cache/unity/<pack>/<package>/`
+— a minute or two per pack, once, which made the first `resolve` over
+this manifest's twelve packs about twelve minutes longer. It re-reads
+only when the package's size or date changes. For each asset it finds the prefab, and
+hands the converter a plan — `$ART_MATERIALS`, a JSON file in the stage
+directory — saying which image, flat colour and emissive each slot
+wears. `dress_from` in the script pairs the plan's renderers with the
+scene's objects (by name, then the root renderer, then a slot count no
+other renderer shares), paints each silent slot as Unity would, and
+lights only the slots whose Unity material emits — so the atlas trim's
+lamps glow and the tiling wall beside them does not. `paint_with` and
+`light_with` then fill whatever is still silent, exactly as before; a
+pack with no `.unitypackage` converts exactly as before.
+
+The declared `texture` still decides where it can be right: on a
+colourway of the slot's own atlas (a manifest that chose `_02_B` keeps
+it), and on any slot where both it and the prefab's image are tiling
+textures — the ship re-skins the Generic kit's brick and plaster with
+`Wall_01.png`, on purpose. Where one is a swatch atlas and the other is
+not, or they are two packs' atlases, the prefab's image wins, because the
+declared one would be sampled through UVs drawn for a different picture.
+"Atlas" is read off the name (`…_01_A`, `…Texture…`), which is all there
+is to go on. The script says on stderr what it dressed, slot by slot,
+and what it could not pair.
+
+Only `resolve` reads the packages; `check` still never opens a
+`.unitypackage` for a mesh its Source Files carry.
 
 **And a conversion handed an atlas it painted nothing with is refused.**
 Before exporting, the script checks that at least one material in the
@@ -1391,8 +1440,11 @@ glb/<source digest>-<recipe>.glb
 The source digest is the front of it, because that is the number a person
 can check by hand — the manifest carries it, the index records it, and
 `sha256sum` prints it. The twelve hex digits after it are a digest of
-what else went in: the digest of the declared atlas, and the digest of
-the Blender script this binary carries.
+what else went in: the digest of the declared atlas and emissive, the
+dressing the prefab gave it — every slot's image **by content digest**,
+so the same pack converts to the same name on any machine and a pack
+whose `Wall_01.png` changed converts again — and the digest of the
+Blender script this binary carries.
 
 That second half is not decoration. Before it existed the cache was
 addressed by the source mesh alone, so the fix above would have reached
@@ -1687,6 +1739,13 @@ well as meshes — and rebuilding the tree recovers the meshes while
 dropping the assembly. A Synty prop is often a prefab combining several
 meshes against a shared material, so the archive route is not a richer
 answer than the FBX. It is the same answer through more machinery.
+
+That last sentence was half wrong, and the walls found it: for the
+*mesh* it is the same answer, but the prefabs and materials the rebuild
+dropped are the only place a Synty pack says which texture each
+material slot wears. So the mesh still comes from the Source Files, and
+`resolve` reads the `.unitypackage` for its materials — see "one atlas
+is not every material" under the converter contract.
 
 The layout inside a Source Files download is not fixed either. That is
 why `art/manifest.toml` stores a **path you pasted** rather than a layout

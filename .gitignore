@@ -1,4 +1,6 @@
 /target/
+/target-hosts/
+/.claude/worktrees/
 /dist/
 # The cabin is its own cargo workspace with its own build directory
 /crates/cabin/target/

@@ -543,14 +543,14 @@ mod tests {
             Err(WireError::UnsupportedVersion)
         ));
         // Out-of-range crew indices are refused at the wire.
-        assert!(Message::from_wire("SNP7 hello 6").is_err());
-        assert!(Message::from_wire("SNP7 input 1 6 0 0 0 0 0 0 0 0 0 0 0 0 - - - -").is_err());
+        assert!(Message::from_wire("SNP8 hello 6").is_err());
+        assert!(Message::from_wire("SNP8 input 1 6 0 0 0 0 0 0 0 0 0 0 0 0 - - -").is_err());
         // Loose booleans are refused: the strict wire has no "2" or "true".
-        assert!(Message::from_wire("SNP7 input 1 0 0 0 2 0 0 0 0 0 0 0 0 0 - - - -").is_err());
-        assert!(Message::from_wire("SNP7 input 1 0 0 0 true 0 0 0 0 0 0 0 0 0 - - - -").is_err());
+        assert!(Message::from_wire("SNP8 input 1 0 0 0 2 0 0 0 0 0 0 0 0 0 - - -").is_err());
+        assert!(Message::from_wire("SNP8 input 1 0 0 0 true 0 0 0 0 0 0 0 0 0 - - -").is_err());
         // A facing is a turn: no sign, no fraction, nothing past a whole
         // one.
-        let facing = |turn: &str| format!("SNP7 input 1 0 0 0 0 0 0 0 0 0 0 0 {turn} 0 - - - -");
+        let facing = |turn: &str| format!("SNP8 input 1 0 0 0 0 0 0 0 0 0 0 0 {turn} 0 - - -");
         for bad in ["65536", "-1", "1.5", "-"] {
             assert!(Message::from_wire(&facing(bad)).is_err(), "facing {bad}");
         }
@@ -558,7 +558,7 @@ mod tests {
         // A lift is fine units off a chart: no sign, no fraction, nothing
         // past a `u16`. The cap is the drop's, not the wire's: a peer's
         // lift past it is held to it where every peer resolves the drop.
-        let lift = |units: &str| format!("SNP7 input 1 0 0 0 0 0 0 0 0 0 0 0 0 {units} - - - -");
+        let lift = |units: &str| format!("SNP8 input 1 0 0 0 0 0 0 0 0 0 0 0 0 {units} - - -");
         for bad in ["65536", "-1", "1.5", "-"] {
             assert!(Message::from_wire(&lift(bad)).is_err(), "lift {bad}");
         }
@@ -567,7 +567,7 @@ mod tests {
         }
         // An aim is a piece id or nothing: no sign, no fraction, nothing
         // past a `u32`.
-        let aim = |id: &str| format!("SNP7 input 1 0 0 0 0 0 0 0 0 0 0 0 0 0 {id} - - -");
+        let aim = |id: &str| format!("SNP8 input 1 0 0 0 0 0 0 0 0 0 0 0 0 0 {id} - -");
         for bad in ["4294967296", "-1", "1.5", "", "--"] {
             assert!(Message::from_wire(&aim(bad)).is_err(), "aim {bad:?}");
         }
@@ -582,7 +582,7 @@ mod tests {
             Err(WireError::UnsupportedVersion)
         ));
         assert!(matches!(
-            Message::from_wire("SNP6 input 1 0 0 0 0 0 0 0 0 0 0 0 0 - - - -"),
+            Message::from_wire("SNP6 input 1 0 0 0 0 0 0 0 0 0 0 0 0 - - -"),
             Err(WireError::UnsupportedVersion)
         ));
     }
@@ -630,7 +630,7 @@ mod tests {
     #[test]
     fn arbitrary_garbage_never_panics() {
         // Deterministic fuzz: random-ish strings over a spicy alphabet.
-        let alphabet: Vec<char> = "SNP7 hello\nframe 0-9abcdefx \u{FFFD}\u{1F680}\t"
+        let alphabet: Vec<char> = "SNP8 hello\nframe 0-9abcdefx \u{FFFD}\u{1F680}\t"
             .chars()
             .collect();
         for round in 0_u64..300 {

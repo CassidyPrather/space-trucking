@@ -79,9 +79,10 @@ use bevy::prelude::*;
 use space_trucking::sim::cargo::KIND_COUNT;
 use space_trucking::sim::{Kind, layout};
 
-/// **The six room kinds the `fabric/` namespace was written for.** The
-/// room graph is gone (docs/SHIP.md) and the props replace this
-/// namespace (docs/ART_PIPELINE.md, "Props"); it is kept, local, so a
+/// **The six room kinds the `fabric/` namespace was written for.**
+///
+/// The room graph is gone (`docs/SHIP.md`) and the props replace this
+/// namespace (`docs/ART_PIPELINE.md`, "Props"); it is kept, local, so a
 /// manifest that still says `room = "cabin"` reads as it always did
 /// until the fabric bindings are retired with it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -200,19 +201,6 @@ pub fn room_snake(kind: RoomKind) -> String {
     snake_case(&format!("{kind:?}"))
 }
 
-/// **The name a manifest spells one of a station's objects by**, after
-/// `fitting/`: the host's own spelling, then the object's.
-///
-/// Qualified by the station because a binding is `<namespace>/<name>` and
-/// has no third part to put the station in — and unqualified names would
-/// have fifteen authors racing for the word `counter`. The station half
-/// is derived from `Host`'s own `Debug` for the reason [`kind_named`]
-/// derives its half: a second table is a table that falls out of step.
-#[must_use]
-pub fn piece_binding(host: space_trucking::sim::room::Host, piece: &str) -> String {
-    format!("{}_{piece}", snake_case(&format!("{host:?}")))
-}
-
 /// **Which station object a `dresses` name means**, or `None` where no
 /// station names one.
 ///
@@ -222,7 +210,7 @@ pub fn piece_binding(host: space_trucking::sim::room::Host, piece: &str) -> Stri
 /// the stations actually declare is the list, so it is the list that
 /// answers.
 #[must_use]
-pub fn piece_named(name: &str) -> Option<(space_trucking::sim::room::Host, &'static str)> {
+pub const fn piece_named(name: &str) -> Option<(space_trucking::sim::room::Host, &'static str)> {
     // Station furniture is props now, bound by id; no station declares
     // a piece by name any more.
     let _ = name;
@@ -674,7 +662,7 @@ fn read_value(text: &str) -> Result<Value, String> {
 // ------------------------------------------------------- the loading half --
 
 #[cfg(not(feature = "whitebox"))]
-pub use loading::{Clad, Dressed, Fitted, Glazed, Open, Worn, cache_root, plugin};
+pub use loading::{Dressed, Glazed, Worn, cache_root, plugin};
 
 #[cfg(not(feature = "whitebox"))]
 mod loading {
@@ -750,32 +738,6 @@ mod loading {
             self.scenes[kind.index()]
                 .as_ref()
                 .map(|(scene, dressing)| (scene, dressing))
-        }
-
-        /// The scene and the numbers for one role of one room kind's
-        /// shell: the kind's own table where it has one, every room's
-        /// otherwise, nothing where neither resolved.
-        #[must_use]
-        pub fn of_fabric(
-            &self,
-            room: RoomKind,
-            role: Fabric,
-        ) -> Option<(&Handle<WorldAsset>, &Dressing)> {
-            self.fabric[room_slot(Some(room))][role.index()]
-                .as_ref()
-                .or_else(|| self.fabric[room_slot(None)][role.index()].as_ref())
-                .map(|(scene, dressing)| (scene, dressing))
-        }
-
-        /// The scene and the numbers for one of a station's own
-        /// objects, by the name a manifest spells it by
-        /// ([`super::piece_binding`]).
-        #[must_use]
-        pub fn of_piece(&self, name: &str) -> Option<(&Handle<WorldAsset>, &Dressing)> {
-            self.pieces
-                .iter()
-                .find(|(spelled, _)| spelled == name)
-                .map(|(_, (scene, dressing))| (scene, dressing))
         }
 
         /// **Every scene this run asked for**, cargo, shell and station
@@ -863,17 +825,6 @@ mod loading {
         /// so a doorway with no such node is said on stderr once rather
         /// than every frame.
         looked: bool,
-    }
-
-    impl Open {
-        /// A doorway to draw open, by the name of its leaf.
-        #[must_use]
-        pub const fn new(leaf: String) -> Self {
-            Self {
-                leaf,
-                looked: false,
-            }
-        }
     }
 
     /// **A bought lamp whose shade is a node of its own**, with the
@@ -1162,24 +1113,6 @@ mod tests {
         cube_glb("\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"mesh\":0}],")
     }
 
-    /// **A door frame as a binary glTF**: one cube named for the frame
-    /// with a second cube named for the leaf hung under it, which is the
-    /// shape every `SM_Bld_Wall_Doorframe_0N` in the Synty kit arrives
-    /// in — a frame with a real opening and the leaf a CHILD object
-    /// sitting shut in it.
-    ///
-    /// The whole of what `art::Open` is about is that shape, so the
-    /// fixture has to have it. A single-node cube would let the pass
-    /// pass by finding nothing and hiding nothing.
-    #[cfg(not(feature = "whitebox"))]
-    fn door_frame_glb() -> Vec<u8> {
-        cube_glb(
-            "\"scenes\":[{\"nodes\":[0]}],\
-             \"nodes\":[{\"name\":\"SM_Frame\",\"mesh\":0,\"children\":[1]},\
-             {\"name\":\"SM_Leaf\",\"mesh\":0}],",
-        )
-    }
-
     /// The cube above, in whatever scene and node graph is handed in.
     #[cfg(not(feature = "whitebox"))]
     fn cube_glb(scene: &str) -> Vec<u8> {
@@ -1399,161 +1332,6 @@ mod tests {
                 "{what} dressed something"
             );
         }
-
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    /// Every entity under `root`, however deep, that carries this name,
-    /// with what it is drawn as. The leaf of a door frame is a node of a
-    /// loaded scene, so nothing here may assume a depth.
-    #[cfg(not(feature = "whitebox"))]
-    fn named_under(app: &App, root: Entity, name: &str) -> Vec<Visibility> {
-        let mut out = Vec::new();
-        let mut stack = vec![root];
-        while let Some(at) = stack.pop() {
-            let entity = app.world().entity(at);
-            if let Some(kids) = entity.get::<Children>() {
-                stack.extend(kids.iter());
-            }
-            if at != root
-                && entity.get::<Name>().is_some_and(|had| had.as_str() == name)
-                && let Some(shown) = entity.get::<Visibility>()
-            {
-                out.push(*shown);
-            }
-        }
-        out
-    }
-
-    /// **A doorway drawn open hides its leaf, and a shut door keeps
-    /// it — from one mesh, in one box.**
-    ///
-    /// This is the whole mechanism, and it is worth saying what it
-    /// replaced. A shut door used to be one purchased mesh and a mated
-    /// doorway a DIFFERENT one, in a different frame, because this
-    /// repository had measured the kit's door panels as one body each
-    /// and concluded they were sealed. They are not: the opening is
-    /// there and the leaf is a child object hung in it. So the two
-    /// states are now one module whose leaf comes and goes, and a door
-    /// that is shut on one dock and open on the next no longer swaps the
-    /// wall for a different wall.
-    ///
-    /// What is proved here is the runtime half — that the pass finds a
-    /// node by the name the manifest gave it and hides that node and
-    /// nothing else. The description half, that both states are one box,
-    /// is `room::tests::the_cladding_tiles_every_wall_and_leaves_each_open_doorway_open`,
-    /// which runs in the build with no art on it.
-    #[cfg(not(feature = "whitebox"))]
-    #[test]
-    fn a_doorway_drawn_open_hides_its_leaf_and_a_shut_door_keeps_it() {
-        use bevy::asset::LoadState;
-
-        let dir = std::env::temp_dir().join("space-trucking-art-open-doors");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join("glb")).expect("a scratch cache");
-        std::fs::write(dir.join("glb/door.glb"), door_frame_glb()).expect("a fixture mesh");
-        // Both roles, one mesh, the same four numbers: the `leaf` line is
-        // the only difference between them, exactly as the shipped
-        // manifest has it.
-        std::fs::write(
-            dir.join("index.toml"),
-            "[asset.door_frame]\nglb = \"glb/door.glb\"\ndresses = \"fabric/door\"\n\
-             scale = [1.0, 1.0, 1.0]\noffset = [0.0, 0.0, 0.0]\nfill = [1.0, 1.0, 1.0]\n\
-             [asset.door_frame_open]\nglb = \"glb/door.glb\"\ndresses = \"fabric/doorway\"\n\
-             leaf = \"SM_Leaf\"\n\
-             scale = [1.0, 1.0, 1.0]\noffset = [0.0, 0.0, 0.0]\nfill = [1.0, 1.0, 1.0]\n",
-        )
-        .expect("a fixture index");
-
-        let mut app = stand(&dir);
-        app.update();
-        let (handle, mouth) = app
-            .world()
-            .resource::<Dressed>()
-            .of_fabric(RoomKind::Cabin, Fabric::Doorway)
-            .expect("the index dresses a doorway");
-        let (handle, leaf) = (handle.clone(), mouth.leaf.clone());
-        assert_eq!(
-            leaf.as_deref(),
-            Some("SM_Leaf"),
-            "the leaf did not survive the index"
-        );
-        assert_eq!(
-            app.world()
-                .resource::<Dressed>()
-                .of_fabric(RoomKind::Cabin, Fabric::Door)
-                .and_then(|(_, shut)| shut.leaf.clone()),
-            None,
-            "a shut door was given a leaf to hide"
-        );
-        for _ in 0..10_000 {
-            app.update();
-            match app
-                .world()
-                .resource::<AssetServer>()
-                .get_load_state(&handle)
-                .unwrap_or(LoadState::NotLoaded)
-            {
-                LoadState::Loaded => break,
-                LoadState::Failed(_) => panic!("the cabin could not load a glTF it wrote itself"),
-                _ => {}
-            }
-        }
-
-        // One of each, spawned the way `room::clad` spawns them.
-        let open = app
-            .world_mut()
-            .spawn((
-                bevy::world_serialization::WorldAssetRoot(handle.clone()),
-                Transform::default(),
-                Visibility::default(),
-                Clad(Fabric::Doorway),
-                Name::new("seam[0] mouth"),
-                Open::new(leaf.expect("the leaf read above")),
-            ))
-            .id();
-        let shut = app
-            .world_mut()
-            .spawn((
-                bevy::world_serialization::WorldAssetRoot(handle),
-                Transform::default(),
-                Visibility::default(),
-                Clad(Fabric::Door),
-                Name::new("shut[1] door"),
-            ))
-            .id();
-        // The scene lands in `SpawnScene`, after this frame's `Update`,
-        // so the pass cannot reach it before the frame after. Pumped
-        // rather than counted, like the mask's.
-        for _ in 0..16 {
-            app.update();
-        }
-
-        let hidden = named_under(&app, open, "SM_Leaf");
-        assert_eq!(
-            hidden.len(),
-            1,
-            "the fixture scene put {} leaves under the open doorway, so this guard asks \
-             nothing — the glTF node's name did not reach the world",
-            hidden.len()
-        );
-        assert_eq!(
-            hidden[0],
-            Visibility::Hidden,
-            "a mated doorway is drawing its leaf: the door is open and the door is shut"
-        );
-        assert!(
-            named_under(&app, open, "SM_Frame")
-                .iter()
-                .all(|shown| *shown != Visibility::Hidden),
-            "hiding the leaf took the frame with it, and the doorway is a hole in the wall"
-        );
-        let kept = named_under(&app, shut, "SM_Leaf");
-        assert_eq!(kept.len(), 1, "the shut door lost its leaf node");
-        assert!(
-            kept[0] != Visibility::Hidden,
-            "a shut door is drawing no leaf, which is a doorway nobody can close"
-        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }

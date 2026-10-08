@@ -250,7 +250,7 @@ mod tests {
         use crate::pieces::{LEVER_THROW, Under, parts};
         use bevy::prelude::{Quat, Vec3};
         use space_trucking::sim::cargo::{Kind, Loc, Piece};
-        use space_trucking::sim::room::CABIN;
+        use space_trucking::sim::room::SHIP as CABIN;
         let piece = Piece {
             id: 0,
             kind: Kind::LaunchLever,

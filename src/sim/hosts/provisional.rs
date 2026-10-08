@@ -31,7 +31,7 @@ fn plain(role: Role, w: u8, d: u8) -> Net {
     let (x0, x1) = (-c(i32::from(w) / 2), -c(i32::from(w) / 2) + c(i32::from(w)));
     let z0 = -c(i32::from(d));
     let floor = b.chart(Chart::floor([x0, 0, z0], w, d, H).based(Tile::Staging));
-    b.chart(Chart::ceiling([x0, c(i32::from(H)), z0], w, d, H).based(Tile::Staging));
+    let ceiling = b.chart(Chart::ceiling([x0, c(i32::from(H)), z0], w, d, H).based(Tile::Staging));
     let far = b.chart(Chart::wall(Dir::PosZ, [x0, 0, z0], w, H, d).based(Tile::Staging));
     let left = b.chart(Chart::wall(Dir::PosX, [x0, 0, z0], d, H, w).based(Tile::Staging));
     b.chart(Chart::wall(Dir::NegX, [x1, 0, z0], d, H, w).based(Tile::Staging));
@@ -55,7 +55,14 @@ fn plain(role: Role, w: u8, d: u8) -> Net {
         Role::Trade => {
             b.paint(far, Rect::new(0, H - 2, w, 2), Tile::Stock);
             b.paint(floor, Rect::new(0, d - 1, w, 1), Tile::Stock);
-            b.paint(floor, Rect::new(w / 2 + 1, 1, w / 2 - 1, d - 3), Tile::Offer);
+            // A shelf for what hangs, too: a pendant on offer is a pendant
+            // the market can put out.
+            b.paint(ceiling, Rect::new(0, 0, w, 1), Tile::Stock);
+            b.paint(
+                floor,
+                Rect::new(w / 2 + 1, 1, w / 2 - 1, d - 3),
+                Tile::Offer,
+            );
             b.fixture(left, handshake, Verb::Handshake);
         }
         Role::Wreck => {

@@ -23,7 +23,7 @@ use std::sync::OnceLock;
 use super::Vec2;
 use super::cargo::{FINE, Turn};
 
-pub use super::hosts::{Host, HOSTS, Role};
+pub use super::hosts::{HOSTS, Host, Role};
 
 /// Index of one space slot: [`SHIP`], [`PORT`] or [`STARBOARD`].
 pub type RoomId = u8;
@@ -384,10 +384,12 @@ pub struct Fixture {
 }
 
 /// **Somewhere a body may stand that is not a chart** — a stair's
-/// treads, a doorway's sill, the deck under the helm. Fine units of the
-/// space; the floor is `lo[1]`, rising to `hi[1]` along `rise` when the
-/// walk is a ramp. The sim never reads one; the presentation unions them
-/// with the floor charts to get where the camera may walk.
+/// treads, a doorway's sill, the deck under the helm.
+///
+/// Fine units of the space; the floor is `lo[1]`, rising to `hi[1]` along
+/// `rise` when the walk is a ramp. The sim never reads one; the
+/// presentation unions them with the floor charts to get where the camera
+/// may walk.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Walk {
     pub lo: [i32; 3],
@@ -639,7 +641,10 @@ impl Net {
     #[must_use]
     pub fn point(&self, surf: Surf, x: i32, y: i32) -> [i64; 3] {
         let (cx, cy, _, _) = self.chart_rect(surf);
-        let (fx, fy) = (i32::from(cx) * i32::from(FINE), i32::from(cy) * i32::from(FINE));
+        let (fx, fy) = (
+            i32::from(cx) * i32::from(FINE),
+            i32::from(cy) * i32::from(FINE),
+        );
         self.chart(surf.chart).point(x - fx, y - fy)
     }
 
@@ -670,7 +675,7 @@ pub enum Refusal {
 
 /// **What is docked where.** The ship is always slot [`SHIP`]; the two
 /// airlocks each hold a host or nothing.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Rooms {
     docked: [Option<Host>; 2],
 }
@@ -722,12 +727,16 @@ impl Rooms {
     /// only visit.
     #[must_use]
     pub const fn ordinary(&self, id: RoomId) -> Tile {
-        if id == SHIP { Tile::Plain } else { Tile::Staging }
+        if id == SHIP {
+            Tile::Plain
+        } else {
+            Tile::Staging
+        }
     }
 
     /// Whether `id` is the ship.
     #[must_use]
-    pub fn riding(&self, id: RoomId) -> bool {
+    pub const fn riding(&self, id: RoomId) -> bool {
         id == SHIP
     }
 
@@ -876,7 +885,7 @@ mod tests {
     fn lanes_are_a_pure_function_of_the_id() {
         for id in 0..MAX_ROOMS as RoomId {
             let o = lane_origin(id);
-            let p = Vec2::new(o.x + CELL * 2.5, o.y + CELL * 3.5);
+            let p = Vec2::new(CELL.mul_add(2.5, o.x), CELL.mul_add(3.5, o.y));
             assert_eq!(lane_cell_at(p), Some((id, 2, 3)));
         }
     }

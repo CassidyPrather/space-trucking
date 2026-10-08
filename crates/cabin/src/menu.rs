@@ -1498,7 +1498,6 @@ mod tests {
         .init_resource::<crate::surface::VirtualPointer>()
         .init_resource::<crate::gesture::Grips>()
         .init_resource::<crate::room::Occupancy>()
-        .init_resource::<crate::room::AimedLatch>()
         .add_systems(Update, (keys, click, crate::advance).chain());
         app
     }

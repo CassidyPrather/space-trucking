@@ -30,6 +30,11 @@ cabin's art rules live in `docs/ART_DIRECTION_3D.md`.
   - `map.rs` — points of interest, their orbits, and intercept travel.
     Positions are pure functions of the tick; nothing is stored.
   - `cargo.rs` — cargo kinds, pieces, and placement rules.
+  - `room.rs` — the three space slots (the ship, the port and starboard
+    airlocks) and the `Net` every space is described by: charts packed
+    onto a sheet, paint, fixtures, walks (docs/SHIP.md).
+  - `hosts/` — every space's net: the ship's (`ship.rs`) and each
+    host's; `mod.rs` keeps the host contract's laws as tests.
   - `barter.rs` — valuation and trade resolution.
   - `event.rs` / `encounter.rs` — the events, as siblings with a
     uniform hook shape (on_depart/on_dock/travel_tick/on_press + own save
@@ -44,7 +49,7 @@ cabin's art rules live in `docs/ART_DIRECTION_3D.md`.
   adapter. `examples/convoy.rs` runs six clients in one command.
 - `src/synth.rs` — procedural sound effects as WAV bytes. Also pure, also
   unit-tested; the game ships no audio assets.
-- `src/replay.rs` — the flight-recorder tape format (`RPL8`).
+- `src/replay.rs` — the flight-recorder tape format (`RPL9`).
 - `src/telemetry.rs` — the opt-in play-statistics contract; dormant (no
   frontend collects today).
 - `build.rs` — embeds a `git describe` version string.
@@ -154,7 +159,7 @@ one physical act that commits a standing offer, and the only place
 ownership crosses), the Guild's hangar steal on docking
 (`Cue::Delivered`, per DESIGN.md's Central Server section), ???'s
 three-for-one exchange (`Cue::Exchange`), and the burner taking a
-feeding (`Cue::Burn`: cargo staged on the furnace room's hazard tiles
+feeding (`Cue::Burn`: cargo staged on the furnace's hopper tiles
 rides recoverable until the stoker's beat shovels it into the fire for
 boost). Fuel simply stays staged, so nothing is ever tipped over the
 side and conservation is total. The suspicious crate refuses the fire.

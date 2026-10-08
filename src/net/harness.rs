@@ -258,17 +258,39 @@ pub fn cell_center(room: RoomId, x: u8, y: u8) -> Vec2 {
     rect_center(layout::cell_rect(room, x, y))
 }
 
-/// Centre of cell `(i, j)` of the ship's first floor chart — where most
-/// of the choreography happens.
+/// Centre of cell `(i, j)` of the ship's widest deck — the well's, where
+/// most of the choreography happens.
 #[must_use]
 pub fn cabin_deck(i: u8, j: u8) -> Vec2 {
     let net = crate::sim::hosts::ship();
     let surf = net
         .surfs()
-        .find(|surf| surf.plane == Plane::Floor)
+        .filter(|surf| surf.plane == Plane::Floor)
+        .max_by_key(|surf| {
+            let (_, _, w, h) = net.chart_rect(*surf);
+            (u16::from(w) * u16::from(h), std::cmp::Reverse(surf.chart))
+        })
         .expect("the ship has a deck");
     let (x0, y0, _, _) = net.chart_rect(surf);
     cell_center(SHIP, x0 + i, y0 + j)
+}
+
+/// Where a fresh run of `seed` set its first piece of `kind` down — the
+/// starter goods' places are the sim's own first fit, so a choreography
+/// asks rather than remembers.
+///
+/// # Panics
+///
+/// When the yard holds no such piece.
+#[must_use]
+pub fn starter(seed: u64, kind: crate::sim::Kind) -> Vec2 {
+    let sim = Sim::new(seed);
+    let piece = sim
+        .pieces()
+        .iter()
+        .find(|piece| piece.kind == kind)
+        .expect("a starter good");
+    rect_center(layout::piece_rect(sim.rooms(), piece))
 }
 
 /// Scripted player inputs: sealed tick → per-player frames.
@@ -417,11 +439,15 @@ pub fn delivery_voyage(crew: usize) -> (Script, u64) {
         cell_center(CALLER, x, y)
     };
     let offer = |n: usize| {
-        let (x, y) = tiles_of_kind(saturn, crate::sim::Tile::Offer)[n];
+        let (x, y) = deck_of(saturn, crate::sim::Tile::Offer)[n];
         cell_center(CALLER, x, y)
     };
     let shake = {
-        let (x, y) = saturn.fixture_cell(saturn.fixture(Verb::Handshake).expect("a trade room shakes"));
+        let (x, y) = saturn.fixture_cell(
+            saturn
+                .fixture(Verb::Handshake)
+                .expect("a trade room shakes"),
+        );
         cell_center(CALLER, x, y)
     };
 
@@ -442,7 +468,12 @@ pub fn delivery_voyage(crew: usize) -> (Script, u64) {
     // area, and shake hands.
     let a = start + 2 + leg + 4;
     script.press(a, role(1), stock_deck(0));
-    script.drag(a + 2, role(2), cabin_deck(1, 2), offer(0));
+    script.drag(
+        a + 2,
+        role(2),
+        starter(CONVOY_SEED, crate::sim::Kind::ScrapAlloy),
+        offer(0),
+    );
     script.press(a + 8, role(0), shake);
     // Whatever the room composed is on its own deck now, and the launch
     // gate will not let anything of ours ride out there. Sweep its deck
@@ -469,7 +500,10 @@ pub fn delivery_voyage(crew: usize) -> (Script, u64) {
 fn deck_of(net: &Net, class: crate::sim::Tile) -> Vec<(u8, u8)> {
     tiles_of_kind(net, class)
         .into_iter()
-        .filter(|&(x, y)| net.surface_of(x, y).is_some_and(|surf| surf.plane == Plane::Floor))
+        .filter(|&(x, y)| {
+            net.surface_of(x, y)
+                .is_some_and(|surf| surf.plane == Plane::Floor)
+        })
         .collect()
 }
 
@@ -993,10 +1027,11 @@ mod tests {
     #[test]
     fn a_pause_toggle_lands_on_one_canonical_tick_for_everyone() {
         let mut script = Script::new();
-        script.drag(20, 2, cabin_deck(3, 0), cabin_deck(1, 0));
+        let pearls = starter(7, crate::sim::Kind::BrinePearls);
+        script.drag(20, 2, pearls, cabin_deck(1, 0));
         script.toggle_pause(40, 3);
         script.toggle_pause(60, 1);
-        script.drag(70, 1, cabin_deck(1, 0), cabin_deck(3, 0));
+        script.drag(70, 1, cabin_deck(1, 0), pearls);
         let mut convoy = Convoy::new(7, 0x9A5E, 6, 1, &LinkProfile::hostile(), script);
         while convoy.sealed() < 120 {
             convoy.step();
@@ -1035,8 +1070,10 @@ mod tests {
     #[test]
     fn a_late_joiner_syncs_from_snapshot_and_converges() {
         let mut script = Script::new();
-        script.drag(20, 1, cabin_deck(0, 0), cabin_deck(2, 3));
-        script.drag(30, 2, cabin_deck(3, 0), cabin_deck(1, 0));
+        let vial = starter(0xADD0, crate::sim::Kind::PerfumeVial);
+        let pearls = starter(0xADD0, crate::sim::Kind::BrinePearls);
+        script.drag(20, 1, vial, cabin_deck(2, 3));
+        script.drag(30, 2, pearls, cabin_deck(1, 0));
         // The joiner's own drag, well after it has synced.
         script.drag(300, 4, cabin_deck(2, 3), cabin_deck(0, 0));
         let mut convoy = Convoy::new(0xADD0, 0x70AD, 4, 1, &LinkProfile::hostile(), script);
@@ -1053,14 +1090,14 @@ mod tests {
         assert_replicas_agree(&convoy);
         // Its drag really happened: the vial is back at deck (0, 0).
         let sim = convoy.sim(0).expect("live");
-        let (x, y) = RoomKind::Cabin.deck_cell(0, 0);
+        let (x, y) = crate::sim::testkit::deck(0, 0);
         assert!(
             sim.pieces()
                 .iter()
                 .any(|p| p.kind == crate::sim::Kind::PerfumeVial
                     && p.loc
                         == Loc::Hold {
-                            room: CABIN,
+                            room: SHIP,
                             x: fine(x) + FINE / 2,
                             y: fine(y) + FINE / 2,
                             turn: Turn::ZERO,
@@ -1109,7 +1146,13 @@ mod tests {
     #[test]
     fn a_vanished_client_stalls_nobody_and_can_rejoin() {
         let mut script = Script::new();
-        script.press(20, 2, cabin_deck(3, 0));
+        let home = Sim::new(5)
+            .pieces()
+            .iter()
+            .find(|p| p.kind == crate::sim::Kind::BrinePearls)
+            .map(|p| p.loc)
+            .expect("the starter pearls");
+        script.press(20, 2, starter(5, crate::sim::Kind::BrinePearls));
         for tick in 21..=45 {
             script.hold(tick, 2, cabin_deck(1, 1));
         }
@@ -1141,16 +1184,8 @@ mod tests {
         }
         let sim = convoy.sim(0).expect("live");
         assert!(sim.all_held().next().is_none(), "the phantom drag lingers");
-        let (x, y) = RoomKind::Cabin.deck_cell(3, 0);
         assert!(
-            sim.pieces().iter().any(|p| p.loc
-                == (Loc::Hold {
-                    room: CABIN,
-                    x: fine(x) + FINE / 2,
-                    y: fine(y) + FINE / 2,
-                    turn: Turn::ZERO,
-                    lift: 0,
-                })),
+            sim.pieces().iter().any(|p| p.loc == home),
             "the held piece must snap home"
         );
         convoy.rejoin(2, &LinkProfile::mild());
@@ -1168,8 +1203,18 @@ mod tests {
     #[test]
     fn input_delay_covers_ambient_latency_without_stalls() {
         let mut script = Script::new();
-        script.drag(15, 1, cabin_deck(0, 0), cabin_deck(2, 3));
-        script.drag(40, 3, cabin_deck(3, 0), cabin_deck(1, 0));
+        script.drag(
+            15,
+            1,
+            starter(3, crate::sim::Kind::PerfumeVial),
+            cabin_deck(2, 3),
+        );
+        script.drag(
+            40,
+            3,
+            starter(3, crate::sim::Kind::BrinePearls),
+            cabin_deck(1, 0),
+        );
         script.drag(80, 5, cabin_deck(2, 3), cabin_deck(0, 0));
         let profile = LinkProfile {
             latency_ticks: 0..INPUT_DELAY,

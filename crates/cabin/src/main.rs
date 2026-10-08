@@ -306,7 +306,7 @@ fn main() {
         })
         .and_then(fixture::alongside);
     let _ = panes;
-    let mut bridge = (|| {
+    let mut bridge = {
         met.as_deref().map_or_else(
             || {
                 if underway {
@@ -321,7 +321,7 @@ fn main() {
             },
             Bridge::boot_fixture,
         )
-    })();
+    };
     // A run that judges a picture — the screenshot — must give
     // the same answer twice, so it counts its clock instead of measuring
     // it: the frames come off a fixed step ([`FRAME_STEP`]) and the world
@@ -855,16 +855,14 @@ mod session {
     use bevy::time::TimeUpdateStrategy;
     use space_trucking::sim::Turn;
     use space_trucking::sim::cargo::Loc;
-    use space_trucking::sim::room::{CABIN, RoomId, Tile};
-    use space_trucking::sim::{
-        Cue, Kind, ShipState, Surf, TICK_DT, Vec2 as SimVec2, cargo, layout, splitmix,
-    };
+    use space_trucking::sim::room::{Plane, SHIP as CABIN};
+    use space_trucking::sim::{Cue, Kind, Surf, Vec2 as SimVec2, cargo, layout};
 
     use super::*;
     use crate::bridge::LIFT_STEP;
     use crate::pieces::Riding;
-    use crate::rig::{CabinCamera, CameraRig, EYE_HEIGHT, Focus, Mode, REACH};
-    use crate::room::{Dress, Envelope, InRoom, Latch, Occupancy, Plan};
+    use crate::rig::{CabinCamera, CameraRig, EYE_HEIGHT, REACH};
+    use crate::room::{Envelope, InRoom, Occupancy, Plan};
     use crate::surface::{Aimable, SimSurface, Station};
 
     /// Where the freed cursor rests while a station is focused, in sim
@@ -876,9 +874,25 @@ mod session {
     /// The fine centre of the cabin deck's middle cell, `across` cells to
     /// its right on the net.
     fn deck_middle(across: u8) -> (u16, u16) {
-        let (fx, fy, fw, fh) = RoomKind::Cabin.floor_rect();
+        let (fx, fy, fw, fh) = space_trucking::sim::hosts::ship().chart_rect(well());
         let fine = |cell: u8| cargo::fine(cell) + cargo::FINE / 2;
         (fine(fx + fw / 2 + across), fine(fy + fh / 2))
+    }
+
+    /// The ship's well deck: its floor chart eight across and twelve deep.
+    fn well() -> Surf {
+        let net = space_trucking::sim::hosts::ship();
+        net.surfs()
+            .find(|surf| {
+                let (_, _, w, h) = net.chart_rect(*surf);
+                surf.plane == Plane::Floor && (w, h) == (8, 12)
+            })
+            .expect("the ship has a well")
+    }
+
+    /// The well deck's station.
+    fn floor_station() -> Station {
+        Station::Chart(well())
     }
 
     /// The buttons and keys the script is holding down. Edges are
@@ -922,7 +936,8 @@ mod session {
     }
 
     /// What `room::rebuild` puts in the world that the input path reads:
-    /// every room's six charts, and every doorway's amber latch.
+    /// every space's charts. A fixture is worked through its chart's own
+    /// cells, so the charts are all a press needs.
     fn stage(mut commands: Commands, plan: Res<Plan>, standing: Query<Entity, With<InRoom>>) {
         if !plan.is_changed() {
             return;
@@ -933,15 +948,10 @@ mod session {
         for placed in &plan.rooms {
             let tag = InRoom {
                 room: placed.id,
-                kind: placed.kind,
+                net: placed.net,
             };
-            for (station, surface) in placed.charts {
-                commands.spawn((station, surface, tag));
-            }
-            for part in crate::room::seam_parts(placed) {
-                if let Dress::Grab(room, face) = part.dress {
-                    commands.spawn((Latch { room, face }, tag));
-                }
+            for (station, surface) in &placed.charts {
+                commands.spawn((*station, *surface, tag));
             }
         }
     }
@@ -1056,17 +1066,6 @@ mod session {
         *pointer = crate::surface::pick(ray, roam_only, reach, holding, aimables());
     }
 
-    /// Two places to stand and one latch: the spot where a piece
-    /// eclipses it, the piece doing the eclipsing, and a spot where the
-    /// same latch is clear.
-    #[derive(Clone, Copy)]
-    struct Eclipse {
-        clear: Vec3,
-        eye: Vec3,
-        latch: Latch,
-        piece: u32,
-    }
-
     /// A cabin a test can play.
     struct Cabin {
         app: App,
@@ -1094,7 +1093,6 @@ mod session {
                 .init_resource::<Plan>()
                 .init_resource::<Envelope>()
                 .init_resource::<Occupancy>()
-                .init_resource::<crate::room::AimedLatch>()
                 .configure_sets(Update, (Phase::Input, Phase::Advance).chain())
                 .add_systems(
                     Update,
@@ -1110,7 +1108,6 @@ mod session {
                         crate::rig::steer,
                         crate::rig::pose,
                         aim,
-                        crate::room::aim_latch,
                         gesture::grip,
                     )
                         .chain()
@@ -1119,19 +1116,6 @@ mod session {
                 .add_systems(Update, advance.in_set(Phase::Advance));
             app.world_mut().spawn((CabinCamera, Transform::default()));
             let mut cabin = Self { app };
-            cabin.steps(3);
-            cabin
-        }
-
-        /// The developer fixture, moored at Venus, with the player's own
-        /// goods walked home out of the market — the board the gangway
-        /// law will actually let you part.
-        fn at_venus() -> Self {
-            let mut cabin = Self::new(&crate::fixture::docked_at(0));
-            let rooms: Vec<RoomId> = cabin.latches().iter().map(|(room, _)| *room).collect();
-            for room in rooms {
-                cabin.send_home(room);
-            }
             cabin.steps(3);
             cabin
         }
@@ -1158,8 +1142,12 @@ mod session {
             self.app.world().resource::<CameraRig>().pos
         }
 
-        fn roaming(&self) -> bool {
-            self.app.world().resource::<CameraRig>().roaming()
+        fn hold_left(&mut self, down: bool) {
+            self.app.world_mut().resource_mut::<Hands>().left = down;
+        }
+
+        fn hold_keys(&mut self, keys: &[KeyCode]) {
+            self.app.world_mut().resource_mut::<Hands>().keys = keys.to_vec();
         }
 
         /// Stand the body somewhere, looking at a point.
@@ -1178,22 +1166,6 @@ mod session {
             rig.pitch = d.y.atan2(d.xz().length()).clamp(-1.2, 1.2);
         }
 
-        fn hold_left(&mut self, down: bool) {
-            self.app.world_mut().resource_mut::<Hands>().left = down;
-        }
-
-        fn hold_right(&mut self, down: bool) {
-            self.app.world_mut().resource_mut::<Hands>().right = down;
-        }
-
-        fn hold_keys(&mut self, keys: &[KeyCode]) {
-            self.app.world_mut().resource_mut::<Hands>().keys = keys.to_vec();
-        }
-
-        fn rest_cursor(&mut self, at: Option<SimVec2>) {
-            self.app.world_mut().resource_mut::<Cursor>().0 = at;
-        }
-
         /// One click: down for a frame, up the next, with everything the
         /// sim said across the two.
         fn click(&mut self) -> Vec<Cue> {
@@ -1205,17 +1177,6 @@ mod session {
             self.step();
             said.extend_from_slice(self.sim().cues());
             said
-        }
-
-        /// Every amber latch standing this frame: the room it asks to
-        /// part, and where its face is.
-        fn latches(&mut self) -> Vec<(RoomId, Vec3)> {
-            self.app
-                .world_mut()
-                .query::<&Latch>()
-                .iter(self.app.world())
-                .map(|latch| (latch.room, latch.face.center))
-                .collect()
         }
 
         /// Every mapped quad standing this frame, as the pick sees them
@@ -1232,89 +1193,6 @@ mod session {
                     in_room: in_room.copied(),
                 })
                 .collect()
-        }
-
-        /// **Somewhere a body can stand where a piece eclipses a latch**,
-        /// and somewhere it can stand where the same latch is clear.
-        /// Both are eye positions in the cabin, inside the walk envelope,
-        /// with the latch within [`REACH`] straight ahead; at the
-        /// eclipsed one the crosshair rests on a piece's own body nearer
-        /// along that very line, at the clear one nothing is in the way.
-        ///
-        /// Searched over the board rather than written down as
-        /// coordinates: the fixture is re-dressed whenever the cargo
-        /// tables change, and spots spelled out here would quietly stop
-        /// being the spots.
-        fn eclipsed_latch(&mut self) -> Option<Eclipse> {
-            let aims = self.aimables();
-            let latches: Vec<Latch> = self
-                .app
-                .world_mut()
-                .query::<&Latch>()
-                .iter(self.app.world())
-                .copied()
-                .collect();
-            let spots: Vec<Vec3> = {
-                let world = self.app.world();
-                let envelope = world.resource::<Envelope>();
-                let plan = world.resource::<Plan>();
-                let placed = plan.get(CABIN)?;
-                let (lo, hi) = (placed.lo, placed.hi);
-                let step =
-                    |a: f32, b: f32, n: u8| (b - a - 0.7).mul_add(f32::from(n) / 32.0, a + 0.35);
-                (0..=32u8)
-                    .flat_map(|i| (0..=32u8).map(move |k| (i, k)))
-                    .map(|(i, k)| Vec3::new(step(lo.x, hi.x, i), EYE_HEIGHT, step(lo.z, hi.z, k)))
-                    .filter(|eye| envelope.holds(*eye) && plan.room_at(*eye) == Some(CABIN))
-                    .collect()
-            };
-            let sim = self.sim();
-            let mut eclipsed: Option<(Vec3, Latch, u32)> = None;
-            let mut clear: Option<Vec3> = None;
-            for eye in spots {
-                for latch in &latches {
-                    let d = latch.face.center - eye;
-                    // Inside the neck's own pitch, so the aim below is an
-                    // aim the body can actually take.
-                    if d.y.atan2(d.xz().length()).abs() > crate::rig::PITCH_LIMIT - 0.3 {
-                        continue;
-                    }
-                    let Ok(dir) = Dir3::new(d) else { continue };
-                    let ray = Ray3d::new(eye, dir);
-                    // The latch is in reach — so it is a latch this press
-                    // could have gone to.
-                    let Some((behind, _, _)) = latch.face.project(ray) else {
-                        continue;
-                    };
-                    if behind > REACH {
-                        continue;
-                    }
-                    let pointer =
-                        crate::surface::pick(ray, true, REACH, false, aims.iter().copied());
-                    let nearer = pointer.depth < behind;
-                    if !nearer {
-                        clear.get_or_insert(eye);
-                        continue;
-                    }
-                    // The crosshair is resting on a piece's own body in
-                    // front of the latch.
-                    if eclipsed.is_none()
-                        && pointer.station == Some(Station::Standing)
-                        && let Some(piece) = pointer.aimed(sim)
-                    {
-                        eclipsed = Some((eye, *latch, piece.id));
-                    }
-                }
-                if let (Some((eye, latch, piece)), Some(clear)) = (eclipsed, clear) {
-                    return Some(Eclipse {
-                        clear,
-                        eye,
-                        latch,
-                        piece,
-                    });
-                }
-            }
-            None
         }
 
         /// Whichever surface answers as `want` this frame.
@@ -1409,7 +1287,7 @@ mod session {
                 .expect("aboard");
             let at = layout::piece_rect(self.sim().rooms(), &piece);
             let at = SimVec2::new(at.w.mul_add(0.5, at.x), at.h.mul_add(0.5, at.y));
-            let floor = self.face(Station::BayFloor).expect("the cabin's deck");
+            let floor = self.face(floor_station()).expect("the cabin's deck");
             let target = floor.to_world(at);
             let eye = [Vec3::Z, Vec3::NEG_Z, Vec3::X, Vec3::NEG_X]
                 .into_iter()
@@ -1419,17 +1297,6 @@ mod session {
             self.stand(eye, target);
             self.steps(3);
             at
-        }
-
-        /// Stand arm's length in front of piece `id`'s own pick face,
-        /// looking at its middle.
-        fn stand_before(&mut self, id: u32) {
-            let face = self
-                .riding(id, Station::Standing)
-                .expect("the piece carries its own pick face");
-            let eye = face.center + Station::Standing.inward(&face) * 0.75;
-            self.stand(Vec3::new(eye.x, EYE_HEIGHT, eye.z), face.center);
-            self.steps(3);
         }
 
         /// **A line through piece `id`'s body that comes down on bare deck
@@ -1447,7 +1314,7 @@ mod session {
             let at = layout::piece_rect(self.sim().rooms(), &piece);
             let at = SimVec2::new(at.w.mul_add(0.5, at.x), at.h.mul_add(0.5, at.y));
             let middle = self
-                .face(Station::BayFloor)
+                .face(floor_station())
                 .expect("the cabin's deck")
                 .to_world(at);
             [Vec3::Z, Vec3::NEG_Z, Vec3::X, Vec3::NEG_X]
@@ -1512,396 +1379,6 @@ mod session {
         fn lift(&self) -> u16 {
             self.app.world().resource::<Shell>().bridge.lift()
         }
-
-        /// Walk everything of the player's out of `room` the way a
-        /// shift-click quick-move does. Board setup, straight through
-        /// the bridge: not the path under test.
-        fn send_home(&mut self, room: RoomId) {
-            for _ in 0..40 {
-                let Some(at) = self.stray_in(room) else {
-                    return;
-                };
-                let mut shell = self.app.world_mut().resource_mut::<Shell>();
-                shell.bridge.frame(
-                    TICK_DT,
-                    &FrameInput {
-                        pointer: at,
-                        press: true,
-                        held: true,
-                        shift: true,
-                        ..FrameInput::default()
-                    },
-                );
-                shell.bridge.frame(TICK_DT, &FrameInput::default());
-            }
-        }
-
-        /// The middle of some piece in `room` that is not the room's own
-        /// stock, if one is left.
-        fn stray_in(&self, room: RoomId) -> Option<SimVec2> {
-            let sim = self.sim();
-            let rect = sim
-                .pieces()
-                .iter()
-                .find(|piece| {
-                    matches!(piece.loc, Loc::Hold { room: at, .. } if at == room)
-                        && space_trucking::sim::cargo::berth_tile(
-                            sim.rooms(),
-                            piece.kind,
-                            piece.loc,
-                        ) != Some(Tile::Stock)
-                })
-                .map(|piece| layout::piece_rect(sim.rooms(), piece))?;
-            Some(SimVec2::new(
-                rect.w.mul_add(0.5, rect.x),
-                rect.h.mul_add(0.5, rect.y),
-            ))
-        }
-
-        /// **Can the player still act?** Let go of everything, step out
-        /// of whatever the camera is in, send home whatever is still in
-        /// hand, walk up to the chart tank, focus it, and chart a course.
-        /// Every step is something a player does with the hardware they
-        /// have; the mouse alone is enough for all of it, which is why no
-        /// key is pressed here.
-        fn can_still_chart(&mut self) -> Result<(), String> {
-            self.hold_left(false);
-            self.hold_right(false);
-            self.hold_keys(&[]);
-            self.rest_cursor(None);
-            self.steps(4);
-            for _ in 0..10 {
-                if self.roaming() {
-                    break;
-                }
-                // A left click reclaims a parked cursor and dismisses the
-                // menu; a right click steps out of a station.
-                self.click();
-                self.hold_right(true);
-                self.step();
-                self.hold_right(false);
-                self.steps(30);
-            }
-            if !self.roaming() {
-                return Err(format!(
-                    "the camera never came back: {:?}",
-                    self.app.world().resource::<CameraRig>().mode
-                ));
-            }
-            // A carry outlives the buttons — it is hands-free — and a
-            // click with a piece in hand is the drop, never a focus. A
-            // right click sends the piece home.
-            if self.sim().held(0).is_some() {
-                self.hold_right(true);
-                self.step();
-                self.hold_right(false);
-                self.steps(2);
-            }
-            if let Some(held) = self.sim().held(0) {
-                return Err(format!("a right click left piece {} in hand", held.piece));
-            }
-            let Some(map) = self.face(Station::Map) else {
-                return Err("no chart tank aboard".into());
-            };
-            let stand = map.center + map.normal() * 0.75;
-            let goal = Vec3::new(stand.x, EYE_HEIGHT, stand.z);
-            for _ in 0..1200 {
-                let here = self.pos();
-                if here.with_y(0.0).distance(goal.with_y(0.0)) < 0.25 {
-                    break;
-                }
-                self.look(goal.with_y(here.y));
-                self.hold_keys(&[KeyCode::KeyW]);
-                self.step();
-            }
-            self.hold_keys(&[]);
-            self.look(map.center);
-            self.steps(3);
-            self.click();
-            self.steps(60);
-            if !matches!(
-                self.app.world().resource::<CameraRig>().mode,
-                Mode::Focused { focus: Focus::Tank }
-            ) {
-                return Err(format!(
-                    "a click on the tank did not focus it, from {:?}",
-                    self.pos()
-                ));
-            }
-            let ShipState::Docked(here) = self.sim().ship().state else {
-                return Err("the ship left the dock".into());
-            };
-            let Some(target) = (0..12u8).find(|&id| id != here && self.sim().poi_chartable(id))
-            else {
-                return Err("nothing is chartable".into());
-            };
-            let at = self.sim().poi_pos(target);
-            self.rest_cursor(Some(at));
-            self.steps(2);
-            self.click();
-            if self.sim().ship().selected == Some(target) {
-                Ok(())
-            } else {
-                Err(format!(
-                    "a press on the tank's glass selected {:?}, not {target}",
-                    self.sim().ship().selected
-                ))
-            }
-        }
-    }
-
-    /// **A seam never shuts on the body.**
-    ///
-    /// The gangway law refuses to part a room that holds you, and it
-    /// asks one question to find out: which room is the body in
-    /// (docs/ROOMS.md, "The one new input field"). A body in a doorway
-    /// is in neither room's box, so `room::occupy` answers with the room
-    /// it came from — and the seam it is standing in is not that room.
-    /// The gate passes, the connector stops existing, and the body is
-    /// left in the vacuum where the gangway was, out of
-    /// [`REACH`] of every surface in the ship: mouse look
-    /// still works, walking still works, and every left click in the
-    /// cabin lands on nothing at all.
-    ///
-    /// So the law is about where the body ENDS UP, not about which press
-    /// is allowed: whatever a seam does, the body is still standing
-    /// somewhere the ship offers ([`keep_aboard`]). This is asserted from
-    /// every threshold a body can click a latch from, because the one
-    /// that strands you is the one nobody thought to stand on.
-    #[test]
-    fn a_seam_never_shuts_on_the_body() {
-        let mut cabin = Cabin::at_venus();
-        let (room, latch) = cabin.latches()[0];
-        // Every point of the connector across that seam that lies in no
-        // room's own box, and is close enough to work the latch from.
-        let thresholds: Vec<Vec3> = {
-            let world = cabin.app.world();
-            let plan = world.resource::<Plan>();
-            let envelope = world.resource::<Envelope>();
-            envelope
-                .seams
-                .iter()
-                .flat_map(|(lo, hi)| {
-                    (0..=20u8).map(move |k| {
-                        let t = f32::from(k) / 20.0;
-                        Vec3::new(
-                            f32::midpoint(lo.x, hi.x),
-                            EYE_HEIGHT,
-                            (hi.z - lo.z).mul_add(t, lo.z),
-                        )
-                    })
-                })
-                .filter(|p| plan.room_at(*p).is_none() && p.distance(latch) < REACH - 0.4)
-                .collect()
-        };
-        assert!(
-            !thresholds.is_empty(),
-            "a doorway a body can work the latch from is the whole case"
-        );
-        let mut parted = 0;
-        for spot in thresholds {
-            let mut cabin = Cabin::at_venus();
-            cabin.stand(spot, latch);
-            // The eye ducks under a doorway's lintel, so aim again from
-            // wherever it settles rather than from where it started.
-            cabin.steps(8);
-            cabin.look(latch);
-            cabin.steps(2);
-            let said = cabin.click();
-            if !said.iter().any(|cue| matches!(cue, Cue::Parted)) {
-                continue;
-            }
-            parted += 1;
-            cabin.steps(2);
-            let inside = {
-                let world = cabin.app.world();
-                world
-                    .resource::<Envelope>()
-                    .holds(world.resource::<CameraRig>().pos)
-            };
-            assert!(
-                inside,
-                "parting {room} from {spot:?} left the body at {:?}, which is not aboard",
-                cabin.pos()
-            );
-            assert!(
-                cabin.can_still_chart().is_ok(),
-                "parting {room} from {spot:?} left the player unable to chart"
-            );
-        }
-        assert!(parted > 0, "no threshold click ever parted the seam");
-    }
-
-    /// **Nothing a pair of hands can do leaves the player unable to
-    /// act.**
-    ///
-    /// The cabin monkey, per the drag-monkey tradition the 2D prototype
-    /// started and `gesture::tests::gesture_monkey_mask_integrity` keeps:
-    /// seeded pseudo-random hands on the real hardware — look, walk,
-    /// click, right-click, `E`, `Esc`, and a standing bias toward
-    /// whatever amber latch is in the room, so seams really do part
-    /// under it. However the session ends, the player can still walk up
-    /// to the chart tank and chart a course with the mouse alone.
-    ///
-    /// The claim is deliberately end to end rather than per-system.
-    /// Every lockup this file has had was a state no single system was
-    /// wrong about: a grip nobody released, an aim that outlived its
-    /// room, a pose in a wall. What they share is the sentence below.
-    #[test]
-    fn no_pair_of_hands_leaves_the_player_unable_to_act() {
-        let mut parted = 0;
-        for run in 0..48u64 {
-            let seed = splitmix(0xBADD_C0DE, run);
-            let mut cabin = Cabin::at_venus();
-            for i in 0..400u64 {
-                let h = splitmix(seed, i);
-                let bit = |n: u32| (h >> n) & 1 == 1;
-                cabin.hold_left(bit(0) || bit(1));
-                cabin.hold_right(bit(2) && bit(3) && bit(4));
-                let mut keys = Vec::new();
-                for (n, key) in [
-                    (5, KeyCode::KeyW),
-                    (7, KeyCode::KeyA),
-                    (9, KeyCode::KeyS),
-                    (11, KeyCode::KeyD),
-                ] {
-                    if bit(n) && bit(n + 1) {
-                        keys.push(key);
-                    }
-                }
-                if bit(13) && bit(14) && bit(15) {
-                    keys.push(KeyCode::KeyE);
-                }
-                if bit(16) && bit(17) && bit(18) && bit(19) {
-                    keys.push(KeyCode::Escape);
-                }
-                cabin.hold_keys(&keys);
-                // Where the eyes go: mostly a wander, sometimes straight
-                // at a latch from arm's length, which is the only way a
-                // seam ever parts.
-                let latches = cabin.latches();
-                if !latches.is_empty() && bit(20) && bit(21) {
-                    let at = latches[(h >> 32) as usize % latches.len()].1;
-                    let step = (at - cabin.pos()).normalize_or_zero() * 0.6;
-                    cabin.stand(Vec3::new(at.x - step.x, EYE_HEIGHT, at.z - step.z), at);
-                } else {
-                    let mut rig = cabin.rig();
-                    rig.yaw = ((h >> 40) & 0xFF) as f32 / 255.0 * std::f32::consts::TAU;
-                    rig.pitch = (((h >> 48) & 0xFF) as f32 / 255.0 - 0.5) * 2.0;
-                }
-                cabin.rest_cursor(Some(SimVec2::new(
-                    ((h >> 24) & 0x3FF) as f32,
-                    ((h >> 34) & 0x1FF) as f32,
-                )));
-                cabin.step();
-                parted += u32::from(cabin.sim().cues().iter().any(|c| matches!(c, Cue::Parted)));
-            }
-            if let Err(why) = cabin.can_still_chart() {
-                panic!("run {run}: {why}");
-            }
-        }
-        assert!(
-            parted > 0,
-            "the monkey never parted a seam, so it never tested one"
-        );
-    }
-
-    /// **A press reaches the nearest thing the player is actually looking
-    /// at.**
-    ///
-    /// A doorway's amber latch is hardware on a wall, and the room in
-    /// front of it is full of cargo. Stand so that a crate crosses the
-    /// line between the eye and the latch and the crosshair is on the
-    /// crate: the press belongs to the crate, and the seam is not the
-    /// player's answer to a click they aimed at something else.
-    ///
-    /// The latch used to answer anyway. It cast its own ray, took the
-    /// nearest latch within [`REACH`], and `advance` spent the whole
-    /// frame's pointer on it — so a latch behind a piece ate every click
-    /// on that piece, which can then be neither lifted nor focused, and
-    /// the click looks like it did nothing at all.
-    #[test]
-    fn a_piece_in_front_of_a_latch_takes_the_press() {
-        let mut cabin = Cabin::at_venus();
-        let spot = cabin
-            .eclipsed_latch()
-            .expect("a latch with cargo standing in front of it");
-        let Eclipse {
-            clear,
-            eye,
-            latch,
-            piece,
-        } = spot;
-        cabin.stand(eye, latch.face.center);
-        cabin.steps(8);
-        cabin.look(latch.face.center);
-        cabin.steps(2);
-        let said = cabin.click();
-        assert!(
-            !said.iter().any(|cue| matches!(cue, Cue::Parted)),
-            "a press aimed at piece {piece} parted room {}: {said:?}",
-            latch.room
-        );
-        assert_eq!(
-            cabin.sim().held(0).map(|held| held.piece),
-            Some(piece),
-            "a press on piece {piece} from {eye:?} lifted nothing"
-        );
-
-        // **And the answer is this frame's.** Stand where the latch is
-        // clear — where the press really does part the seam — then step
-        // across to the eclipsed spot and press on the frame the body
-        // arrives, which is what a flick of the mouse and a click is. A
-        // latch aimed from where the body USED to stand is a latch that
-        // eats a press aimed at something else.
-        let mut cabin = Cabin::at_venus();
-        cabin.stand(clear, latch.face.center);
-        cabin.steps(8);
-        cabin.look(latch.face.center);
-        cabin.steps(2);
-        cabin.stand(eye, latch.face.center);
-        let said = cabin.click();
-        assert!(
-            !said.iter().any(|cue| matches!(cue, Cue::Parted)),
-            "a press on the frame the eye reached piece {piece} parted room {}: {said:?}",
-            latch.room
-        );
-    }
-
-    /// **A detached room takes nothing of the cabin's with it.** The
-    /// owner's own report, scripted: docked at Venus, work the seam's
-    /// amber latch from inside the cabin, and then chart a course.
-    #[test]
-    fn the_map_still_charts_after_the_market_is_sent_away() {
-        let mut cabin = Cabin::at_venus();
-        let (room, latch) = cabin.latches()[0];
-        // Arm's length off the latch, on the cabin's side of it.
-        let inboard = {
-            let placed = cabin
-                .app
-                .world()
-                .resource::<Plan>()
-                .get(CABIN)
-                .expect("the cabin")
-                .clone();
-            let middle = (placed.lo + placed.hi) * 0.5;
-            let toward = (middle - latch).normalize_or_zero() * 0.9;
-            Vec3::new(latch.x + toward.x, EYE_HEIGHT, latch.z + toward.z)
-        };
-        cabin.stand(inboard, latch);
-        cabin.steps(3);
-        cabin.look(latch);
-        cabin.steps(2);
-        let said = cabin.click();
-        assert!(
-            said.iter().any(|cue| matches!(cue, Cue::Parted)),
-            "the latch did not part room {room}: {said:?}"
-        );
-        assert!(cabin.sim().rooms().get(room).is_none());
-        assert_eq!(cabin.app.world().resource::<Occupancy>().0, CABIN);
-        cabin
-            .can_still_chart()
-            .expect("the market left with the map");
     }
 
     /// **`R` is only a letter now.** It used to start a new run, which
@@ -2039,139 +1516,12 @@ mod session {
         );
 
         // Lifted again, the carry starts at the turn the crate stands at.
-        let floor = cabin.face(Station::BayFloor).expect("the deck");
+        let floor = cabin.face(floor_station()).expect("the deck");
         cabin.look(floor.to_world(at));
         cabin.steps(2);
         cabin.click();
         assert_eq!(cabin.sim().held(0).map(|held| held.piece), Some(id));
         assert_eq!(cabin.facing(), facing, "a crate lifted again lost its turn");
-    }
-
-    /// **`E` turns a full hand and focuses an empty one**, through the
-    /// whole input schedule (docs/BAY.md, "Lift, and the keys"). Standing
-    /// at the chart tank with nothing in hand, `E` focuses it and `E`
-    /// steps back out. With a crate in hand, at the same tank, `E` turns
-    /// the crate a notch clockwise and focuses nothing — and so does a
-    /// click, which is the drop with a piece in hand and nothing else
-    /// (docs/BAY.md, "The carry sees the room"): the wall behind the glass
-    /// takes no crate, so the crate goes home, and the camera stays in
-    /// the room.
-    #[test]
-    fn e_turns_a_full_hand_and_focuses_an_empty_one() {
-        let (x, y) = deck_middle(0);
-        let mut cabin = Cabin::furnished(&[(Kind::ScrapAlloy, x, y)], &[Kind::ChartTank]);
-        let tank = cabin.face(Station::Map).expect("the starting board's tank");
-        let stand = tank.center + tank.normal() * 0.75;
-        let at_the_tank = |cabin: &mut Cabin| {
-            cabin.stand(Vec3::new(stand.x, EYE_HEIGHT, stand.z), tank.center);
-            cabin.steps(3);
-        };
-        let focused = |cabin: &Cabin| {
-            matches!(
-                cabin.app.world().resource::<CameraRig>().mode,
-                Mode::ToFocus {
-                    focus: Focus::Tank,
-                    ..
-                } | Mode::Focused { focus: Focus::Tank }
-            )
-        };
-
-        at_the_tank(&mut cabin);
-        cabin.tap(KeyCode::KeyE);
-        assert!(
-            focused(&cabin),
-            "E with an empty hand did not focus the tank"
-        );
-        cabin.steps(60);
-        cabin.tap(KeyCode::KeyE);
-        cabin.steps(60);
-        assert!(cabin.roaming(), "E did not step back out of the tank");
-
-        let home = cabin.sim().pieces()[0].loc;
-        cabin.stand_over(0);
-        cabin.click();
-        assert_eq!(cabin.sim().held(0).map(|held| held.piece), Some(0));
-        at_the_tank(&mut cabin);
-        cabin.tap(KeyCode::KeyE);
-        assert!(
-            cabin.roaming() && !focused(&cabin),
-            "E focused the tank with a crate in hand"
-        );
-        assert_eq!(cabin.facing(), degrees(-15), "E did not turn the crate");
-        cabin.click();
-        cabin.steps(2);
-        assert!(
-            cabin.roaming() && !focused(&cabin),
-            "a click with a crate in hand flew to the tank"
-        );
-        assert!(
-            cabin.sim().held(0).is_none(),
-            "a click with a crate in hand did not end the carry"
-        );
-        assert_eq!(
-            cabin.sim().pieces()[0].loc,
-            home,
-            "the wall behind the tank took a crate"
-        );
-    }
-
-    /// **A piece lifted at a station takes the camera back to the room.**
-    /// Nothing in the room starts a focus with a full hand, but a focused
-    /// cursor works the room's charts as well as the glass, and a press on
-    /// a crate down on the deck lifts it. A carry is worked in the room:
-    /// the camera walks back out with the crate in hand, the grip holds
-    /// through the glide, and the next click drops it.
-    #[test]
-    fn a_piece_lifted_at_a_station_takes_the_camera_back_to_the_room() {
-        let (x, y) = deck_middle(0);
-        let mut cabin = Cabin::furnished(&[(Kind::ScrapAlloy, x, y)], &[Kind::ChartTank]);
-        let tank = cabin.face(Station::Map).expect("the starting board's tank");
-        let stand = tank.center + tank.normal() * 0.75;
-        cabin.stand(Vec3::new(stand.x, EYE_HEIGHT, stand.z), tank.center);
-        cabin.steps(3);
-        cabin.click();
-        cabin.steps(60);
-        assert!(
-            matches!(
-                cabin.app.world().resource::<CameraRig>().mode,
-                Mode::Focused { focus: Focus::Tank }
-            ),
-            "a click on the tank did not focus it"
-        );
-
-        let crate_at = layout::piece_rect(cabin.sim().rooms(), &cabin.sim().pieces()[0]);
-        cabin.rest_cursor(Some(SimVec2::new(
-            crate_at.w.mul_add(0.5, crate_at.x),
-            crate_at.h.mul_add(0.5, crate_at.y),
-        )));
-        cabin.steps(2);
-        cabin.click();
-        assert_eq!(
-            cabin.sim().held(0).map(|held| held.piece),
-            Some(0),
-            "the focused cursor did not lift the crate"
-        );
-        assert!(
-            !matches!(
-                cabin.app.world().resource::<CameraRig>().mode,
-                Mode::Focused { .. } | Mode::ToFocus { .. }
-            ),
-            "the camera kept its focus with a crate in hand"
-        );
-        cabin.rest_cursor(None);
-        cabin.steps(60);
-        assert!(cabin.roaming(), "the camera never came back to the room");
-        assert_eq!(
-            cabin.sim().held(0).map(|held| held.piece),
-            Some(0),
-            "the glide dropped the crate"
-        );
-        cabin.stand_over(0);
-        cabin.click();
-        assert!(
-            cabin.sim().held(0).is_none(),
-            "a click in the room did not drop the crate"
-        );
     }
 
     /// **The lift keys and `Shift` with the wheel lift the carry**,
@@ -2211,7 +1561,7 @@ mod session {
         );
         assert_eq!(lifted(&mut cabin, &shift, -1.0), LIFT_STEP + 1);
         assert_eq!(cabin.facing(), Turn::ZERO, "a lift turned the crate");
-        let cap = cargo::lift_cap(RoomKind::Cabin, Kind::ScrapAlloy, Surf::Floor);
+        let cap = cargo::lift_cap(space_trucking::sim::hosts::ship(), Kind::ScrapAlloy, well());
         assert_eq!(
             lifted(&mut cabin, &shift, 1000.0),
             cap,
@@ -2275,7 +1625,7 @@ mod session {
         let room = cabin.room_alone(ray);
         assert_eq!(
             (pointer.piece, pointer.station),
-            (None, Some(Station::BayFloor)),
+            (None, Some(floor_station())),
             "the carry was answered by a body, not by the deck behind it"
         );
         assert_eq!(
@@ -2309,107 +1659,6 @@ mod session {
         );
     }
 
-    /// **A carry aims through an instrument's glass, and a click with a
-    /// piece in hand drops it there.** The starting board's chart tank
-    /// hangs on the starboard flank. With an empty hand, a crosshair on
-    /// the middle of its glass names the tank and routes the click to its
-    /// focus, and a click focuses it. With the sconce in hand, the same
-    /// aim reads the wall behind the glass, as the bare wall would; the
-    /// drop is centred there; and the click hangs the sconce on that wall
-    /// and leaves the camera roaming.
-    #[test]
-    fn a_carry_aims_through_an_instruments_glass_and_a_click_drops_it_there() {
-        let mut cabin = Cabin::furnished(&[], &[Kind::ChartTank, Kind::WallLamp]);
-        let id = |cabin: &Cabin, kind: Kind| {
-            cabin
-                .sim()
-                .pieces()
-                .iter()
-                .find(|piece| piece.kind == kind)
-                .map(|piece| piece.id)
-                .expect("the starting board's")
-        };
-        let (tank, lamp) = (id(&cabin, Kind::ChartTank), id(&cabin, Kind::WallLamp));
-        let glass = cabin.face(Station::Map).expect("the tank's glass");
-        let stand = glass.center + glass.normal() * 0.75;
-        let at_the_tank = |cabin: &mut Cabin| {
-            cabin.stand(Vec3::new(stand.x, EYE_HEIGHT, stand.z), glass.center);
-            cabin.steps(3);
-            cabin.pointer()
-        };
-        let mode = |cabin: &Cabin| cabin.app.world().resource::<CameraRig>().mode;
-
-        let pointer = at_the_tank(&mut cabin);
-        let over = *pointer
-            .aimed(cabin.sim())
-            .expect("an empty hand at the glass names the tank");
-        assert_eq!(over.id, tank);
-        assert_eq!(
-            crate::rig::handle_route(cabin.sim().rooms(), &over, pointer.sim),
-            Some(Focus::Tank),
-            "the glass no longer routes to the tank's focus"
-        );
-
-        cabin.stand_before(lamp);
-        cabin.click();
-        assert_eq!(cabin.sim().held(0).map(|held| held.piece), Some(lamp));
-        let pointer = at_the_tank(&mut cabin);
-        let ray = pointer.ray.expect("a roaming crosshair casts");
-        let room = cabin.room_alone(ray);
-        assert_eq!(
-            (pointer.piece, pointer.station),
-            (None, Some(Station::BayStarboard)),
-            "the carry was answered by the tank, not by the wall behind it"
-        );
-        assert_eq!(
-            (pointer.sim, pointer.depth),
-            (room.sim, room.depth),
-            "the carry read a point the bare wall does not"
-        );
-        let (berth, verdict) = cabin.preview();
-        assert_eq!(
-            verdict,
-            Ok(()),
-            "the wall behind the tank refused the sconce"
-        );
-        let spot = berth.spot();
-        assert_eq!(
-            (i32::from(spot.x), i32::from(spot.y)),
-            layout::fine_at(CABIN, pointer.sim),
-            "the drop is not centred where the line meets the wall"
-        );
-        cabin.click();
-        assert!(
-            matches!(mode(&cabin), Mode::Roam),
-            "a click with the sconce in hand flew to {:?}",
-            mode(&cabin)
-        );
-        assert!(
-            cabin.sim().held(0).is_none(),
-            "the click did not drop the sconce"
-        );
-        let landed = cabin
-            .sim()
-            .pieces()
-            .iter()
-            .find(|piece| piece.id == lamp)
-            .expect("aboard")
-            .loc;
-        assert_eq!(
-            landed, berth,
-            "the sconce landed somewhere the preview never said"
-        );
-
-        at_the_tank(&mut cabin);
-        cabin.click();
-        cabin.steps(60);
-        assert!(
-            matches!(mode(&cabin), Mode::Focused { focus: Focus::Tank }),
-            "an empty hand's click on the glass no longer focuses the tank: {:?}",
-            mode(&cabin)
-        );
-    }
-
     /// **A piece left at a height stays there, and is lifted again at
     /// it** (docs/BAY.md, "Lift"), through the whole input schedule. A
     /// vial raised off the deck with `Shift` and the wheel and set down a
@@ -2437,7 +1686,7 @@ mod session {
         cabin.step();
         assert_eq!(cabin.lift(), raised, "the vial was not raised");
 
-        let floor = cabin.face(Station::BayFloor).expect("the cabin's deck");
+        let floor = cabin.face(floor_station()).expect("the cabin's deck");
         let over = SimVec2::new(home.x + layout::CELL, home.y);
         cabin.look(floor.to_world(over));
         cabin.steps(2);

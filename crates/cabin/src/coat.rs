@@ -15,13 +15,10 @@ use crate::palette;
 /// reserves for *this will hurt you*.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Worn {
-    Hull,
-    Plate,
     PlateShade,
     Socket,
     /// Radium-painted hardware: findable with every lamp aboard sold.
     Brass,
-    Rivet,
 }
 
 impl Worn {
@@ -30,12 +27,9 @@ impl Worn {
     #[must_use]
     pub const fn color(self) -> Color {
         match self {
-            Self::Hull => palette::HULL,
-            Self::Plate => palette::PLATE,
             Self::PlateShade => palette::PLATE_SHADE,
             Self::Socket => palette::SOCKET,
             Self::Brass => palette::BRASS,
-            Self::Rivet => palette::RIVET,
         }
     }
 }
@@ -117,12 +111,9 @@ impl Coat {
             Finish::Etched => crate::glow::etched(materials, self.color),
             Finish::Phosphor(glow) => crate::glow::phosphor(materials, self.color, glow),
             Finish::Metal(worn) => match (skin, worn) {
-                (Some(skin), Worn::Hull) => skin.hull.clone(),
-                (Some(skin), Worn::Plate) => skin.plate.clone(),
                 (Some(skin), Worn::PlateShade) => skin.plate_shade.clone(),
                 (Some(skin), Worn::Socket) => skin.socket.clone(),
                 (Some(skin), Worn::Brass) => skin.brass.clone(),
-                (Some(skin), Worn::Rivet) => skin.rivet.clone(),
                 // Out in the void there is no `Skin`; the role still is
                 // the role, so the metal is rebuilt from it.
                 (None, _) => materials.add(StandardMaterial {

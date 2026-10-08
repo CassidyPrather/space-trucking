@@ -246,15 +246,6 @@ impl Plan {
     pub fn get(&self, id: RoomId) -> Option<&Placed> {
         self.rooms.iter().find(|room| room.id == id)
     }
-
-    /// Which space the body standing with its eye at `p` is in: the slot
-    /// of the ground under it.
-    #[must_use]
-    pub fn room_at(&self, envelope: &Envelope, p: Vec3) -> Option<RoomId> {
-        envelope
-            .ground_at(p, p.y - EYE_HEIGHT)
-            .map(|(_, ground)| ground.room)
-    }
 }
 
 /// One patch of ground: a floor chart or a walk, in plan, with its height.
@@ -294,7 +285,7 @@ impl Ground {
             (p.y - start) * dir.y.signum()
         };
         let t = (along / run.max(1e-3)).clamp(0.0, 1.0);
-        self.y0 + (y1 - self.y0) * t
+        (y1 - self.y0).mul_add(t, self.y0)
     }
 }
 
@@ -433,6 +424,21 @@ impl Envelope {
             .unwrap_or(p)
     }
 
+    /// Which space the body standing with its eye at `p` is in: the slot
+    /// of the ground under it.
+    #[must_use]
+    pub fn room_at(&self, p: Vec3) -> Option<RoomId> {
+        self.ground_at(p, p.y - EYE_HEIGHT)
+            .map(|(_, ground)| ground.room)
+    }
+
+    /// Whether `p` stands over some ground in plan, at whatever height —
+    /// the camera's law for a focus pose, which is not a stance.
+    #[must_use]
+    pub fn over_ground(&self, p: Vec3) -> bool {
+        self.ground.iter().any(|ground| ground.holds(p.xz()))
+    }
+
     /// Whether the eye at `p` stands somewhere a body could.
     #[must_use]
     pub fn holds(&self, p: Vec3) -> bool {
@@ -556,6 +562,7 @@ pub fn rebuild(
     plan: Res<Plan>,
     skin: Option<Res<Skin>>,
     mut built: ResMut<Built>,
+    mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     standing: Query<Entity, With<InRoom>>,
     #[cfg(not(feature = "whitebox"))] dressed: Option<Res<crate::art::Dressed>>,
@@ -588,6 +595,16 @@ pub fn rebuild(
         }
         tiles(&mut commands, &skin, &mut materials, placed, tag);
         fixtures(&mut commands, &skin, &mut materials, placed, tag);
+        // The furnace's firebox and beacon, on the ship's hopper.
+        crate::airlock::fittings(
+            &mut commands,
+            &skin.cube,
+            &mut meshes,
+            &mut materials,
+            &skin,
+            placed,
+            tag,
+        );
         crate::look::spawn(
             &mut commands,
             &mut materials,
@@ -610,7 +627,7 @@ fn shell(commands: &mut Commands, skin: &Skin, placed: &Placed, tag: InRoom) {
         let rot = Quat::from_mat3(&Mat3::from_cols(u.normalize(), v.normalize(), inward));
         let coat = match chart.plane {
             Plane::Floor => skin.desk.clone(),
-            Plane::Wall => skin.plate.clone(),
+            Plane::Wall => skin.hull.clone(),
             Plane::Ceiling => skin.plate_shade.clone(),
         };
         commands.spawn((
@@ -625,7 +642,7 @@ fn shell(commands: &mut Commands, skin: &Skin, placed: &Placed, tag: InRoom) {
 }
 
 /// The colour a tile class is painted, if it is painted at all.
-fn tile_coat(tile: Tile) -> Option<Color> {
+const fn tile_coat(tile: Tile) -> Option<Color> {
     match tile {
         Tile::Plain | Tile::Staging => None,
         Tile::Offer => Some(palette::TRIM_GIVE),
@@ -651,7 +668,7 @@ fn tiles(
         let inward = u.cross(v).normalize();
         let rot = Quat::from_mat3(&Mat3::from_cols(uh, vh, inward));
         let mut rects: Vec<(space_trucking::sim::room::Rect, Tile)> = Vec::new();
-        if let Some(_) = tile_coat(chart.base) {
+        if tile_coat(chart.base).is_some() {
             rects.push((
                 space_trucking::sim::room::Rect::new(0, 0, chart.w, chart.h),
                 chart.base,
@@ -663,8 +680,8 @@ fn tiles(
                 continue;
             };
             let mid = corner
-                + uh * ((f32::from(at.x) + f32::from(at.w) * 0.5) * BAY_CELL)
-                + vh * ((f32::from(at.y) + f32::from(at.h) * 0.5) * BAY_CELL)
+                + uh * (f32::from(at.w).mul_add(0.5, f32::from(at.x)) * BAY_CELL)
+                + vh * (f32::from(at.h).mul_add(0.5, f32::from(at.y)) * BAY_CELL)
                 + inward * 0.004;
             let size = Vec2::new(f32::from(at.w), f32::from(at.h)) * BAY_CELL;
             let material = if tile == Tile::Consume {
@@ -710,15 +727,15 @@ fn tiles(
 #[must_use]
 pub fn fixture_site(
     placed: &Placed,
-    fixture: &space_trucking::sim::room::Fixture,
+    fixture: space_trucking::sim::room::Fixture,
 ) -> (Vec3, Vec3, Vec3, Vec3) {
     let chart = placed.net.chart(fixture.chart);
     let (corner, u, v) = chart_frame(&placed.frame, chart);
     let (uh, vh) = (u.normalize(), v.normalize());
     let at = fixture.at;
     let mid = corner
-        + uh * ((f32::from(at.x) + f32::from(at.w) * 0.5) * BAY_CELL)
-        + vh * ((f32::from(at.y) + f32::from(at.h) * 0.5) * BAY_CELL);
+        + uh * (f32::from(at.w).mul_add(0.5, f32::from(at.x)) * BAY_CELL)
+        + vh * (f32::from(at.h).mul_add(0.5, f32::from(at.y)) * BAY_CELL);
     (
         mid,
         u.cross(v).normalize(),
@@ -741,7 +758,7 @@ fn fixtures(
 ) {
     let look = crate::look::of(placed.host);
     for fixture in placed.net.fixtures {
-        let (mid, inward, hu, hv) = fixture_site(placed, fixture);
+        let (mid, inward, hu, hv) = fixture_site(placed, *fixture);
         let rot = Quat::from_mat3(&Mat3::from_cols(hu.normalize(), hv.normalize(), inward));
         let size = Vec2::new(hu.length(), hv.length()) * 2.0;
         // The pick face, always: bound to the fixture's own cells.
@@ -823,7 +840,7 @@ pub fn occupy(
     camera: Single<&Transform, With<crate::rig::CabinCamera>>,
     mut occupancy: ResMut<Occupancy>,
 ) {
-    if let Some(room) = plan.room_at(&envelope, camera.translation) {
+    if let Some(room) = envelope.room_at(camera.translation) {
         occupancy.0 = room;
     } else if plan.get(occupancy.0).is_none() {
         occupancy.0 = SHIP;
@@ -877,7 +894,7 @@ fn fixture_fx(
                 palette::PHOSPHOR,
                 if sim.switch(lamp.room, bit) { 0.9 } else { 0.1 },
             ),
-            Verb::Press(_) => (palette::EERIE, 0.2 + fx.throw * 2.0),
+            Verb::Press(_) => (palette::EERIE, fx.throw.mul_add(2.0, 0.2)),
             Verb::Latch => (
                 palette::AMBER,
                 if sim.rooms().host(STARBOARD).is_some() {

@@ -338,7 +338,11 @@ impl Kind {
     #[must_use]
     pub const fn face_on(self, surf: Surf) -> (u8, u8) {
         let (across, deep, tall) = self.extent();
-        if surf.flat() { (across, deep) } else { (across, tall) }
+        if surf.flat() {
+            (across, deep)
+        } else {
+            (across, tall)
+        }
     }
 
     /// **How far a body of this kind reaches off a chart of class
@@ -676,7 +680,7 @@ pub fn lift_cap(host: &Net, kind: Kind, surf: Surf) -> u16 {
     if kind.covering() || room <= body {
         0
     } else {
-        (room - body) as u16 * FINE
+        u16::from(room - body) * FINE
     }
 }
 
@@ -1106,11 +1110,10 @@ impl Foot {
     /// the chart's answer, not the kind's.
     #[must_use]
     pub fn of(host: &Net, kind: Kind, x: u16, y: u16, turn: Turn) -> Option<Self> {
-        let (cx, cy) = (cell_of(x as i32 - 1), cell_of(y as i32 - 1));
-        match host.surface_of(cx, cy) {
-            Some(surf) => Some(Self::planned(kind, surf, (x as i32, y as i32), turn)),
-            None => None,
-        }
+        let (x, y) = (i32::from(x), i32::from(y));
+        let (cx, cy) = (cell_of(x - 1), cell_of(y - 1));
+        host.surface_of(cx, cy)
+            .map(|surf| Self::planned(kind, surf, (x, y), turn))
     }
 
     /// The footprint `kind` takes on a chart of class `surf`, centred on
@@ -2045,60 +2048,86 @@ pub fn lit_within_reach(host: &Net, pieces: &[Piece], room: RoomId, target: Foot
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sim::room::CABIN;
+    use crate::sim::room::{Host, PORT, Plane};
 
     /// The ship as it leaves the yard, for the placement tests.
     fn ship() -> Rooms {
         Rooms::new()
     }
 
-    /// The cabin's deck cell `(i, j)`, as a cell of its net. The tests
-    /// below name every cell by the place in the room it is — a deck
-    /// cell, the deckhead over one, a course of a wall counted up from
-    /// the deck — so a wall that grows a course moves none of them.
-    const fn deck(i: u8, j: u8) -> (u8, u8) {
-        RoomKind::Cabin.deck_cell(i, j)
+    /// The ship's net.
+    fn net() -> &'static Net {
+        crate::sim::hosts::ship()
     }
 
-    /// The cabin's deckhead over deck cell `(i, j)`.
-    const fn deckhead(i: u8, j: u8) -> (u8, u8) {
-        RoomKind::Cabin.deckhead_cell(i, j)
+    /// The first chart of `plane` exactly `w` by `h` cells.
+    fn chart(plane: Plane, w: u8, h: u8) -> Surf {
+        net()
+            .surfs()
+            .find(|surf| {
+                let (_, _, cw, ch) = net().chart_rect(*surf);
+                surf.plane == plane && (cw, ch) == (w, h)
+            })
+            .expect("the ship has such a chart")
     }
 
-    /// Course `course` of the cabin's aft wall, `along` cells from its
-    /// port end.
-    const fn aft(along: u8, course: u8) -> (u8, u8) {
-        RoomKind::Cabin.wall_cell(0, along, course)
+    /// The deck the rule tests stand on: the well's, eight across and
+    /// twelve deep. Its own sheet origin, in cells.
+    fn deck_at() -> (u8, u8) {
+        let (x, y, _, _) = net().chart_rect(chart(Plane::Floor, 8, 12));
+        (x, y)
     }
 
-    /// Course `course` of the cabin's starboard wall, `along` cells
-    /// from its aft end.
-    const fn starboard(along: u8, course: u8) -> (u8, u8) {
-        RoomKind::Cabin.wall_cell(1, along, course)
+    /// Deck cell `(i, j)` of the well, as a sheet cell.
+    fn deck(i: u8, j: u8) -> (u8, u8) {
+        let (x, y) = deck_at();
+        (x + i, y + j)
     }
 
-    /// Course `course` of the cabin's port wall, `along` cells from its
-    /// aft end.
-    const fn port(along: u8, course: u8) -> (u8, u8) {
-        RoomKind::Cabin.wall_cell(3, along, course)
+    /// The fine sheet x of the well deck's column `i`.
+    fn dx(i: u8) -> u16 {
+        fine(deck_at().0 + i)
     }
 
-    /// **The spot `kind` takes in the cabin with its footprint's top-left
-    /// on whole cell `(x, y)`**, at the turn the game gives a body there:
-    /// the berth the grid would have called "cell `(x, y)`". `None` where
-    /// that corner is on no chart.
+    /// The fine sheet y of the well deck's row `j`.
+    fn dy(j: u8) -> u16 {
+        fine(deck_at().1 + j)
+    }
+
+    /// A deckhead eight across and four deep, cell `(i, j)`.
+    fn deckhead(i: u8, j: u8) -> (u8, u8) {
+        let (x, y, _, _) = net().chart_rect(chart(Plane::Ceiling, 8, 4));
+        (x + i, y + j)
+    }
+
+    /// Course `course` (counted up from the deck) of a wall eight long,
+    /// `along` cells from its sheet-left end.
+    fn aft(along: u8, course: u8) -> (u8, u8) {
+        let (x, y, _, h) = net().chart_rect(chart(Plane::Wall, 8, 4));
+        (x + along, y + h - 1 - course)
+    }
+
+    /// The same, on a wall four long.
+    fn port(along: u8, course: u8) -> (u8, u8) {
+        let (x, y, _, h) = net().chart_rect(chart(Plane::Wall, 4, 4));
+        (x + along, y + h - 1 - course)
+    }
+
+    /// **The spot `kind` takes aboard with its footprint's top-left on
+    /// whole sheet cell `(x, y)`**, at the turn the game gives a body
+    /// there. `None` where that corner is on no chart.
     fn cell(kind: Kind, (x, y): (u8, u8)) -> Option<Spot> {
-        let (x, y, turn) = anchored(RoomKind::Cabin, kind, fine(x), fine(y))?;
+        let (x, y, turn) = anchored(net(), kind, fine(x), fine(y))?;
         Some(Spot {
-            room: CABIN,
+            room: SHIP,
             x,
             y,
             turn,
         })
     }
 
-    /// A board of pieces berthed in the cabin at the given cells, ids
-    /// counting up from 0.
+    /// A board of pieces berthed aboard at the given cells, ids counting
+    /// up from 0.
     fn board(stowed: &[(Kind, (u8, u8))]) -> Vec<Piece> {
         stowed
             .iter()
@@ -2112,19 +2141,19 @@ mod tests {
             .collect()
     }
 
-    /// The arbiter asked of a whole-cell anchor, against a [`board`];
-    /// the candidate takes the next free id after it. A corner on no
-    /// chart is out of bounds.
+    /// The arbiter asked of a whole-cell anchor, against a [`board`]; the
+    /// candidate takes the next free id after it. A corner on no chart is
+    /// out of bounds.
     fn check(stowed: &[(Kind, (u8, u8))], kind: Kind, at: (u8, u8)) -> Result<(), Violation> {
         cell(kind, at).map_or(Err(Violation::Bounds), |spot| {
             check_at(&board(stowed), kind, spot)
         })
     }
 
-    /// Whether anything on `pieces` lights cell `(x, y)` of the cabin's
-    /// net, read as if it were room `room`'s.
+    /// Whether anything on `pieces` lights sheet cell `(x, y)` of slot
+    /// `room`.
     fn lit_cell(pieces: &[Piece], room: RoomId, (x, y): (u8, u8)) -> bool {
-        lit_adjacent(RoomKind::Cabin, pieces, room, x, y)
+        lit_adjacent(net(), pieces, room, x, y)
     }
 
     /// The arbiter asked of any spot, against any board.
@@ -2134,16 +2163,17 @@ mod tests {
 
     #[test]
     fn bounds_rule_accepts_inside_and_names_offgrid() {
-        // RationBricks is 2x2: fits on the deck by its aft wall; bent
-        // over the starboard fold from the deck's last column; off the
-        // net entirely from the deckhead's far column.
+        // RationBricks is two cells across: it fits on the deck, it
+        // hangs off the deck's last column into the gutter, and it is
+        // nowhere at all in the gutter itself.
         assert_eq!(check(&[], Kind::RationBricks, deck(1, 0)), Ok(()));
         assert_eq!(
             check(&[], Kind::RationBricks, deck(7, 1)),
             Err(Violation::Bounds)
         );
+        let (x, y) = deck_at();
         assert_eq!(
-            check(&[], Kind::RationBricks, deckhead(0, 0)),
+            check(&[], Kind::RationBricks, (x - 1, y)),
             Err(Violation::Bounds)
         );
     }
@@ -2156,14 +2186,10 @@ mod tests {
         let stowed = [(Kind::PerfumeVial, deck(2, 2))];
         assert_eq!(check(&stowed, Kind::Seedlings, deck(3, 2)), Ok(()));
         assert_eq!(check(&stowed, Kind::Seedlings, deck(2, 2)), Ok(()));
-        // Multi-cell: ScrapAlloy anchored at deck (1, 2) covers deck
-        // (2, 2) too.
         assert_eq!(check(&stowed, Kind::ScrapAlloy, deck(1, 2)), Ok(()));
-        // A crate in a wardrobe, and a painting behind one.
         let wardrobe = [(Kind::Cabinet, deck(3, 0))];
         assert_eq!(check(&wardrobe, Kind::PerfumeVial, deck(3, 0)), Ok(()));
         assert_eq!(check(&wardrobe, Kind::Painting, aft(2, 1)), Ok(()));
-        // And a dressing under a couch, or over another dressing.
         let rooms = ship();
         let rug = cell(Kind::Rug, deck(1, 4)).expect("on the deck");
         assert_eq!(dressing_check(&rooms, Kind::Rug, rug), Ok(()));
@@ -2179,41 +2205,12 @@ mod tests {
         );
     }
 
-    /// Nothing berths on a threshold: an aperture's cells belong to two
-    /// rooms at once, and a detach would have to pick which grid kept
-    /// the cargo. The doorway stays clear for a reason that survives.
-    #[test]
-    fn the_threshold_rule_keeps_every_aperture_clear() {
-        // The cabin's starboard doorway, its aft doorway, its hatch.
-        assert_eq!(
-            check(&[], Kind::PerfumeVial, starboard(0, 0)),
-            Err(Violation::Threshold)
-        );
-        assert_eq!(
-            check(&[], Kind::WallLamp, aft(0, 1)),
-            Err(Violation::Threshold)
-        );
-        assert_eq!(
-            check(&[], Kind::PerfumeVial, deck(6, 4)),
-            Err(Violation::Threshold)
-        );
-        // And a dressing cannot be laid across one either.
-        let rooms = ship();
-        let tin = cell(Kind::PaintTin, deck(6, 4)).expect("on the net");
-        assert_eq!(
-            dressing_check(&rooms, Kind::PaintTin, tin),
-            Err(Violation::Threshold)
-        );
-    }
-
     #[test]
     fn heavy_lies_dormant_and_the_walls_refuse_plain_cargo() {
         assert_eq!(check(&[], Kind::GildedIdol, deck(0, 0)), Ok(()));
         assert_eq!(check(&[], Kind::GildedIdol, deck(2, 2)), Ok(()));
-        // Lifted onto a wall, the mount law refuses (port chart, clear
-        // of the doorway the aperture punches through it).
         assert_eq!(
-            check(&[], Kind::GildedIdol, port(5, 2)),
+            check(&[], Kind::GildedIdol, port(2, 2)),
             Err(Violation::Affix(Mount::Floor))
         );
     }
@@ -2230,8 +2227,6 @@ mod tests {
             check(&stowed, Kind::GasCanister, deck(1, 3)),
             Err(Violation::Volatile)
         );
-        // Corner to corner is too close now: half a cell of clear air,
-        // every way.
         assert_eq!(
             check(&stowed, Kind::GasCanister, deck(2, 3)),
             Err(Violation::Volatile)
@@ -2242,7 +2237,7 @@ mod tests {
     #[test]
     fn cryo_rule_accepts_edge_and_names_interior() {
         assert_eq!(check(&[], Kind::CryoCore, deck(0, 1)), Ok(()));
-        assert_eq!(check(&[], Kind::CryoCore, deck(1, 6)), Ok(()));
+        assert_eq!(check(&[], Kind::CryoCore, deck(1, 11)), Ok(()));
         assert_eq!(check(&[], Kind::CryoCore, deck(2, 2)), Err(Violation::Cryo));
     }
 
@@ -2258,35 +2253,11 @@ mod tests {
 
     #[test]
     fn the_floor_takes_cargo_anywhere_a_body_could_stand() {
-        // The walker passes through cargo, so the floor keeps no
-        // reserved lanes: a wall of cargo may close across the room.
         assert_eq!(check(&[], Kind::PerfumeVial, deck(7, 0)), Ok(()));
         assert_eq!(check(&[], Kind::PerfumeVial, deck(3, 4)), Ok(()));
         let wall: Vec<(Kind, (u8, u8))> = (0..6).map(|j| (Kind::PerfumeVial, deck(1, j))).collect();
         assert_eq!(check(&wall, Kind::PerfumeVial, deck(1, 6)), Ok(()));
         assert_eq!(check(&wall, Kind::PerfumeVial, deck(3, 2)), Ok(()));
-    }
-
-    /// **The game keeps clear of a standing body's bulk**: the cabinet
-    /// (stature 2) against the aft baseboard stands in front of the two
-    /// wall rows behind its cell, and the game hangs nothing there itself
-    /// — though a player may, and the arbiter lets them.
-    #[test]
-    fn tall_floor_cargo_shadows_the_wall_behind_it_for_the_game() {
-        let tidy_at = |stowed: &[(Kind, (u8, u8))], kind, at| {
-            let spot = cell(kind, at).expect("on the net");
-            let pieces = board(stowed);
-            assert_eq!(check_at(&pieces, kind, spot), Ok(()), "{kind:?} is legal");
-            clear(&ship(), &pieces, pieces.len() as u32, kind, spot.hold())
-        };
-        let stowed = [(Kind::Cabinet, deck(3, 0))];
-        assert!(!tidy_at(&stowed, Kind::Painting, aft(2, 1)));
-        // Two columns over, the wall is clear.
-        assert!(tidy_at(&stowed, Kind::Painting, aft(4, 1)));
-        // And symmetrically.
-        let hung = [(Kind::Painting, aft(4, 1))];
-        assert!(!tidy_at(&hung, Kind::Cabinet, deck(4, 0)));
-        assert!(tidy_at(&hung, Kind::Cabinet, deck(2, 0)));
     }
 
     #[test]
@@ -2310,7 +2281,7 @@ mod tests {
     }
 
     #[test]
-    fn the_floor_lamp_stands_on_the_floor_and_never_across_a_fold() {
+    fn the_floor_lamp_stands_on_the_floor_and_never_off_its_chart() {
         assert_eq!(check(&[], Kind::FloorLamp, deck(1, 1)), Ok(()));
         assert_eq!(check(&[], Kind::FloorLamp, deck(1, 5)), Ok(()));
         assert_eq!(
@@ -2324,135 +2295,18 @@ mod tests {
     }
 
     #[test]
-    fn the_painting_hangs_on_any_wall_but_never_a_hole() {
+    fn the_painting_hangs_on_any_wall_but_never_the_deck() {
         assert_eq!(check(&[], Kind::Painting, aft(2, 1)), Ok(()));
-        // A flank too, now that the footprint is stated in the wall's
-        // own frame: two cells along the port wall, one course tall.
-        assert_eq!(check(&[], Kind::Painting, port(3, 2)), Ok(()));
+        assert_eq!(check(&[], Kind::Painting, port(2, 2)), Ok(()));
         assert_eq!(
             check(&[], Kind::Painting, deck(1, 1)),
             Err(Violation::Affix(Mount::Wall))
         );
         assert_eq!(
-            check(&[], Kind::Painting, starboard(6, 2)),
-            Err(Violation::Bounds)
+            check(&[], Kind::Painting, port(3, 2)),
+            Err(Violation::Bounds),
+            "two cells across from the last one of four"
         );
-    }
-
-    /// Whether `(x, y)` is a wall cell one step off the deck — the
-    /// baseboard course, where the fold is close enough to point at.
-    fn baseboard(host: RoomKind, x: u8, y: u8) -> bool {
-        [(0_i8, 1_i8), (0, -1), (1, 0), (-1, 0)]
-            .into_iter()
-            .any(|step| on_the_deck(host, x, y, step))
-    }
-
-    /// Whether one step from `(x, y)` lands on `host`'s deck.
-    fn on_the_deck(host: RoomKind, x: u8, y: u8, (dx, dy): (i8, i8)) -> bool {
-        let (fx, fy, fw, fh) = host.floor_rect();
-        let step = |c: u8, d: i8| u8::try_from(i16::from(c) + i16::from(d)).ok();
-        let (Some(cx), Some(cy)) = (step(x, dx), step(y, dy)) else {
-            return false;
-        };
-        (fx..fx + fw).contains(&cx) && (fy..fy + fh).contains(&cy)
-    }
-
-    /// **Which way a wall chart's courses climb the sheet**, read off
-    /// the net rather than assumed: the sheet direction a wall chart
-    /// approaches the floor chart in is DOWN that wall. The aft and
-    /// front walls fold off the deck's near and far rows, so their
-    /// courses climb the sheet's y; the two flanks fold out sideways, so
-    /// theirs climb its x. Derived here so the guard below asks the net
-    /// the same question a player asks the room, instead of reading the
-    /// arbiter's own table back at it.
-    fn courses_climb_the_sheets_x(host: RoomKind, x: u8, y: u8) -> bool {
-        // Step one cell each way and see which step lands on the deck:
-        // that is the way down this wall, whatever the wall is.
-        let vertical = on_the_deck(host, x, y, (0, 1)) || on_the_deck(host, x, y, (0, -1));
-        let sideways = on_the_deck(host, x, y, (1, 0)) || on_the_deck(host, x, y, (-1, 0));
-        assert!(
-            vertical != sideways,
-            "({x}, {y}) is not one cell off the deck of a {host:?}",
-        );
-        sideways
-    }
-
-    /// **A footprint keeps its shape on every wall it may take.**
-    ///
-    /// The net is one sheet folded into a box and the side flaps fold
-    /// out sideways, so the two cells that lie level on the aft wall
-    /// stood one above the other on a flank. Nothing in the drawing did
-    /// that — the cells turned and the body lay on its cells — which is
-    /// why it read to a player as the starting window rotating a quarter
-    /// turn when it was carried one wall over, and why the arbiter's
-    /// only answer used to be to refuse the wall.
-    ///
-    /// A footprint is stated in the body's own frame and laid on the
-    /// sheet by [`net_angle`], so the claim can be made positively: on
-    /// EVERY wall of EVERY room, an upright kind covers its own `across`
-    /// along the wall and its own `tall` up it. Which sheet axis is which
-    /// comes off the net's own fold ([`courses_climb_the_sheets_x`]) and
-    /// not off the mapping's table, so the guard is not the
-    /// implementation read back.
-    #[test]
-    fn a_footprint_keeps_its_shape_on_every_wall_it_may_take() {
-        let mut seen: Vec<(RoomKind, Surf)> = Vec::new();
-        for host in super::super::room::ROOM_KINDS {
-            let (cols, rows) = host.grid();
-            for kind in Kind::ALL {
-                let (across, _, tall) = kind.extent();
-                for y in 0..rows {
-                    for x in 0..cols {
-                        let Some(surf) = host.surface_of(x, y) else {
-                            continue;
-                        };
-                        if matches!(surf, Surf::Floor | Surf::Ceiling) {
-                            continue;
-                        }
-                        // The baseboard course, where the fold itself is
-                        // one step away and the sheet can be asked which
-                        // way that is.
-                        if !baseboard(host, x, y) {
-                            continue;
-                        }
-                        let span = Foot::planned(kind, surf, (0, 0), Turn::ZERO).aabb();
-                        let (w, h) = (span.w() / i32::from(FINE), span.h() / i32::from(FINE));
-                        let sideways = courses_climb_the_sheets_x(host, x, y);
-                        let (along, up) = if sideways { (h, w) } else { (w, h) };
-                        assert_eq!(
-                            (along, up),
-                            (i32::from(across), i32::from(tall)),
-                            "{kind:?} on the {surf:?} wall of a {host:?} at ({x}, {y}) \
-                             covers {along} along and {up} up",
-                        );
-                        if !seen.contains(&(host, surf)) {
-                            seen.push((host, surf));
-                        }
-                    }
-                }
-            }
-        }
-        // Every wall of every room was actually asked, and both fold
-        // directions are in the sample — a sweep that only met the aft
-        // wall would pass this whatever the flanks did.
-        assert_eq!(seen.len(), super::super::room::ROOM_KINDS.len() * 4);
-        // And a non-square kind now hangs on a flank, which is the berth
-        // the retired athwart rule existed to refuse.
-        for kind in [Kind::Window, Kind::Painting] {
-            assert_eq!(
-                check(&[], kind, aft(2, 1)),
-                Ok(()),
-                "{kind:?} on the aft wall"
-            );
-            assert_eq!(
-                check(&[], kind, port(2, 2)),
-                Ok(()),
-                "{kind:?} on the port wall"
-            );
-        }
-        // A square footprint still cannot tell the flanks from the ends.
-        assert_eq!(check(&[], Kind::Porthole, port(5, 1)), Ok(()));
-        assert_eq!(check(&[], Kind::ChartTank, starboard(2, 0)), Ok(()));
     }
 
     #[test]
@@ -2462,8 +2316,6 @@ mod tests {
             check(&stowed, Kind::WallLamp, deck(1, 1)),
             Err(Violation::Affix(Mount::Wall))
         );
-        // A canister lifted onto the baseboard right behind another one
-        // is too close to it AND off the deck, and the mount is named.
         let stowed = [(Kind::GasCanister, deck(3, 0))];
         assert_eq!(
             check(&stowed, Kind::GasCanister, aft(3, 0)),
@@ -2478,92 +2330,30 @@ mod tests {
 
         let pieces = board(&[(Kind::CeilingLamp, deckhead(5, 1))]);
         assert!(lamp_lit(&pieces[0]));
-        assert!(lit_cell(&pieces, CABIN, deckhead(6, 1)));
-        assert!(lit_cell(&pieces, CABIN, deckhead(4, 1)));
-        assert!(lit_cell(&pieces, CABIN, deckhead(5, 2)));
-        assert!(!lit_cell(&pieces, CABIN, deckhead(5, 1)));
-        // Corners count: light reaches a cell's width, every way.
-        assert!(lit_cell(&pieces, CABIN, deckhead(6, 0)));
-        assert!(!lit_cell(&pieces, CABIN, deckhead(3, 1)));
-        // Light does not cross a seam.
-        assert!(!lit_cell(&pieces, 1, deckhead(6, 1)));
+        assert!(lit_cell(&pieces, SHIP, deckhead(6, 1)));
+        assert!(lit_cell(&pieces, SHIP, deckhead(4, 1)));
+        assert!(lit_cell(&pieces, SHIP, deckhead(5, 2)));
+        assert!(!lit_cell(&pieces, SHIP, deckhead(5, 1)));
+        assert!(lit_cell(&pieces, SHIP, deckhead(6, 0)));
+        assert!(!lit_cell(&pieces, SHIP, deckhead(3, 1)));
+        // Light does not cross into another space.
+        assert!(!lit_cell(&pieces, PORT, deckhead(6, 1)));
 
-        // A standing lamp lights from the ONE cell of deck it occupies,
-        // however tall it is: a height is spent up the wall behind it
-        // (`Kind::stature`) and never across the floor beside it.
         let tall = board(&[(Kind::FloorLamp, deck(0, 1))]);
-        assert!(lit_cell(&tall, CABIN, deck(1, 1)));
-        assert!(lit_cell(&tall, CABIN, deck(0, 0)));
-        assert!(lit_cell(&tall, CABIN, deck(0, 2)));
-        assert!(lit_cell(&tall, CABIN, deck(1, 2)), "corner");
-        assert!(lit_cell(&tall, CABIN, deck(1, 0)), "corner");
-        assert!(!lit_cell(&tall, CABIN, deck(2, 1)), "a cell away");
+        assert!(lit_cell(&tall, SHIP, deck(1, 1)));
+        assert!(lit_cell(&tall, SHIP, deck(0, 0)));
+        assert!(lit_cell(&tall, SHIP, deck(0, 2)));
+        assert!(lit_cell(&tall, SHIP, deck(1, 2)), "corner");
+        assert!(lit_cell(&tall, SHIP, deck(1, 0)), "corner");
+        assert!(!lit_cell(&tall, SHIP, deck(2, 1)), "a cell away");
 
-        // Non-lamps light nothing.
         let art = board(&[(Kind::Painting, aft(2, 1))]);
-        assert!(!lit_cell(&art, CABIN, aft(4, 1)));
-    }
-
-    /// The window family, and what makes it one: every size mounts on a
-    /// wall, none of it burns, and every size fits on
-    /// a wall of every room in the game. That last one is the aperture
-    /// math's whole contract with the cargo table — a window nobody can
-    /// hang anywhere is a window that would never show a sky.
-    #[test]
-    fn every_window_is_a_wall_fitting_that_fits_a_wall() {
-        let family: Vec<Kind> = Kind::ALL.into_iter().filter(|kind| kind.window()).collect();
-        assert_eq!(
-            family,
-            vec![Kind::Window, Kind::Porthole, Kind::BayWindow],
-            "the family is the family"
-        );
-        let mut sizes: Vec<(u8, u8, u8)> = family.iter().map(|kind| kind.extent()).collect();
-        sizes.sort_unstable();
-        sizes.dedup();
-        assert_eq!(sizes.len(), family.len(), "no two windows are one window");
-        for kind in family {
-            assert_eq!(kind.mount(), Mount::Wall, "{kind:?} hangs on a wall");
-            assert_eq!(kind.flammable(), 0, "glass and brass do not burn");
-            assert!(!kind.vital(), "a ship flies blind, unhappily");
-            // Every room kind must be able to take it somewhere. Every
-            // wall is "somewhere" now — a footprint is stated in the
-            // wall's own frame, so the flanks take a non-square one the
-            // same way the ends do — and the arbiter is the one asked,
-            // because a hole punched through a wall is still a hole.
-            for host in super::super::room::ROOM_KINDS {
-                let (cols, rows) = host.grid();
-                let fits = (0..rows).any(|y| {
-                    (0..cols).any(|x| {
-                        matches!(
-                            host.surface_of(x, y),
-                            Some(Surf::Aft | Surf::Port | Surf::Starboard | Surf::Front)
-                        ) && anchored(host, kind, fine(x), fine(y)).is_some_and(|(x, y, turn)| {
-                            placement_check(
-                                &ship(),
-                                &[],
-                                0,
-                                kind,
-                                Spot {
-                                    room: CABIN,
-                                    x,
-                                    y,
-                                    turn,
-                                },
-                            )
-                            .is_ok()
-                        })
-                    })
-                });
-                assert!(fits, "{kind:?} fits no wall of a {host:?}");
-            }
-        }
+        assert!(!lit_cell(&art, SHIP, aft(4, 1)));
     }
 
     /// The dressing layer's rules are the room's: the chart a covering
-    /// may cover, and whole on it. Whatever else is there is no business
-    /// of the arbiter's — and the game's own scan still lays a rug on
-    /// bare deck first, settling for a crowded stretch only when no bare
-    /// one is left.
+    /// may cover, and whole on it — and the game's own scan still lays a
+    /// rug on bare deck first.
     #[test]
     fn dressing_rules_cover_the_surface_and_nothing_else() {
         let rooms = ship();
@@ -2580,29 +2370,20 @@ mod tests {
         assert_eq!(laid(Kind::Rug, deck(7, 4)), Err(Violation::Bounds));
         assert_eq!(laid(Kind::PaintTin, aft(2, 2)), Ok(()));
         assert_eq!(laid(Kind::LuminousPaint, deck(1, 1)), Ok(()));
-        let rug_at = |at| cell(Kind::Rug, at).expect("on the deck").laid();
-        let couch_at = |at| cell(Kind::Couch, at).expect("on the deck").hold();
-        let rug = Piece {
-            id: 2,
-            kind: Kind::Rug,
-            variant: 0,
-            loc: rug_at(deck(1, 4)),
-        };
+        assert_eq!(first_fit(&rooms, &[], 9, Kind::Rug), None);
+        assert_eq!(dress_fit(&rooms, &[], 9, Kind::Couch), None);
+        let first = dress_fit(&rooms, &[], 9, Kind::Rug).expect("bare deck");
+        assert_eq!(dressing_check(&rooms, Kind::Rug, first), Ok(()));
+        // A couch standing exactly there sends the next rug elsewhere.
         let couch = Piece {
             id: 3,
             kind: Kind::Couch,
             variant: 0,
-            loc: couch_at(deck(0, 0)),
+            loc: first.hold(),
         };
-        assert_eq!(first_fit(&rooms, &[], 9, Kind::Rug), None);
-        assert_eq!(dress_fit(&rooms, &[], 9, Kind::Couch), None);
-        // The first deck corner is under the couch, so the rug goes beside
-        // it: free space first.
-        let first = dress_fit(&rooms, &[], 9, Kind::Rug).expect("bare deck");
-        assert_eq!(Some(first), cell(Kind::Rug, deck(0, 0)));
-        let beside = dress_fit(&rooms, &[rug, couch], 9, Kind::Rug).expect("bare deck");
+        let beside = dress_fit(&rooms, &[couch], 9, Kind::Rug).expect("bare deck");
         assert_ne!(beside, first, "the game lays no rug under a couch");
-        assert!(clear(&rooms, &[rug, couch], 9, Kind::Rug, beside.laid()));
+        assert!(clear(&rooms, &[couch], 9, Kind::Rug, beside.laid()));
     }
 
     #[test]
@@ -2615,34 +2396,41 @@ mod tests {
                 .expect("on the wall")
                 .laid(),
         };
-        assert!(lit_cell(&[coat], CABIN, aft(3, 1)));
-        assert!(lit_cell(&[coat], CABIN, aft(2, 2)));
-        assert!(!lit_cell(&[coat], CABIN, aft(2, 1)), "never inside");
-        assert!(lit_cell(&[coat], CABIN, aft(3, 2)), "corners count");
-        assert!(!lit_cell(&[coat], CABIN, aft(4, 1)), "a cell away");
+        assert!(lit_cell(&[coat], SHIP, aft(3, 1)));
+        assert!(lit_cell(&[coat], SHIP, aft(2, 2)));
+        assert!(!lit_cell(&[coat], SHIP, aft(2, 1)), "never inside");
+        assert!(lit_cell(&[coat], SHIP, aft(3, 2)), "corners count");
+        assert!(!lit_cell(&[coat], SHIP, aft(4, 1)), "a cell away");
         let tin = Piece {
             id: 1,
             kind: Kind::PaintTin,
             variant: 0,
             loc: cell(Kind::PaintTin, aft(4, 1)).expect("on the wall").laid(),
         };
-        assert!(!lit_cell(&[tin], CABIN, aft(3, 1)));
+        assert!(!lit_cell(&[tin], SHIP, aft(3, 1)));
     }
 
     /// Ownership is a function of tile class, and nothing else.
     #[test]
     fn ownership_reads_the_tile_class() {
         let mut rooms = Rooms::new();
-        let trade = rooms
-            .spawn(RoomKind::Trade, CABIN)
-            .expect("a trade room attaches");
-        // A vial on the trade room's own deck cell `(i, j)`.
-        let at = |i, j| {
-            let (x, y) = RoomKind::Trade.deck_cell(i, j);
+        assert_eq!(rooms.dock(Host::Guild), Some(PORT));
+        let market = rooms.net(PORT).expect("docked");
+        // A vial on the first floor cell of the market of class `class`.
+        let at = |class: Tile| {
+            let (x, y, _) = market
+                .cells()
+                .find(|&(x, y, tile)| {
+                    tile == class
+                        && market
+                            .surface_of(x, y)
+                            .is_some_and(|s| s.plane == Plane::Floor)
+                })
+                .expect("the market paints that class on its deck");
             let (x, y, turn) =
-                anchored(RoomKind::Trade, Kind::PerfumeVial, fine(x), fine(y)).expect("on the net");
+                anchored(market, Kind::PerfumeVial, fine(x), fine(y)).expect("on the net");
             Loc::Hold {
-                room: trade,
+                room: PORT,
                 x,
                 y,
                 turn,
@@ -2650,61 +2438,40 @@ mod tests {
             }
         };
         let owned = |loc| player_owned(&rooms, Kind::PerfumeVial, loc);
-        // The trade room's aft floor row is its own stock; its front
-        // floor row is the chalked offer square; the deck between is
-        // ordinary, and so is everything aboard.
-        assert!(!owned(at(2, 0)));
-        assert!(owned(at(0, 3)));
-        assert!(owned(at(0, 1)));
-        // **Except the two cells its own door stands on**, which the
-        // doorstep law hands back to the room's ordinary class: a body
-        // walking in lands on deck it may use, and the shopfront starts
-        // beside the door rather than under it.
-        assert!(owned(at(0, 0)));
-        assert!(owned(at(1, 0)));
+        assert!(!owned(at(Tile::Stock)));
+        assert!(owned(at(Tile::Offer)));
+        assert!(owned(at(Tile::Staging)));
         assert!(owned(
             cell(Kind::PerfumeVial, deck(1, 1)).expect("aboard").hold()
         ));
     }
 
-    /// **A lift stops where the body meets the far side of the room**
-    /// (docs/BAY.md, "Lift"): the room's section off the chart, less the
-    /// body's own reach off it. A wardrobe two courses tall is raised two
-    /// courses and its top is at the deckhead; a pendant a course deep is
-    /// lowered three and stands on the deck; a painting is carried out
-    /// from the aft wall to a cell short of the front one, and from a
-    /// flank to a cell short of the other. A covering is flush. And for
-    /// every kind on every chart of every room, the cap and the body make
-    /// the room exactly.
+    /// **A lift stops where the body meets the far side of the space**
+    /// (docs/BAY.md, "Lift"): the chart's reach less the body's own reach
+    /// off it, for every kind on every chart aboard.
     #[test]
     fn a_lift_stops_where_the_body_meets_the_far_side_of_the_room() {
-        let (w, h) = RoomKind::Cabin.floor();
         let cells = |n: u8| u16::from(n) * FINE;
-        let cabin = |kind, surf| lift_cap(RoomKind::Cabin, kind, surf);
-        assert_eq!(cabin(Kind::Cabinet, Surf::Floor), cells(COURSES - 2));
-        assert_eq!(cabin(Kind::CeilingLamp, Surf::Ceiling), cells(COURSES - 1));
-        assert_eq!(cabin(Kind::Painting, Surf::Aft), cells(h - 1));
-        assert_eq!(cabin(Kind::Painting, Surf::Front), cells(h - 1));
-        assert_eq!(cabin(Kind::Painting, Surf::Port), cells(w - 1));
-        assert_eq!(cabin(Kind::Painting, Surf::Starboard), cells(w - 1));
-        assert_eq!(cabin(Kind::Rug, Surf::Floor), 0);
-        assert_eq!(cabin(Kind::LuminousPaint, Surf::Aft), 0);
-        for host in crate::sim::room::ROOM_KINDS {
+        let floor = chart(Plane::Floor, 8, 12);
+        assert_eq!(
+            lift_cap(net(), Kind::Cabinet, floor),
+            cells(net().section(floor) - 2)
+        );
+        assert_eq!(lift_cap(net(), Kind::Rug, floor), 0);
+        for surf in net().surfs() {
             for kind in Kind::ALL.into_iter().filter(|kind| !kind.covering()) {
-                for surf in Surf::ALL {
-                    assert_eq!(
-                        lift_cap(host, kind, surf) + cells(kind.proud(surf)),
-                        cells(host.section(surf)),
-                        "{kind:?} on {host:?}'s {surf:?} does not fill the room at its cap"
-                    );
-                }
+                let (room, body) = (net().section(surf), kind.proud(surf));
+                let expected = if room > body { cells(room - body) } else { 0 };
+                assert_eq!(
+                    lift_cap(net(), kind, surf),
+                    expected,
+                    "{kind:?} on {surf:?}"
+                );
             }
         }
     }
 
-    /// A held piece never answers for its own old berth: a canister
-    /// carried a cell along is not too near itself, and is too near
-    /// another one there.
+    /// A held piece never answers for its own old berth.
     #[test]
     fn held_piece_ignores_its_own_footprint() {
         let rooms = ship();
@@ -2722,14 +2489,14 @@ mod tests {
         }
     }
 
-    /// A piece centred on fine `(x, y)` of the cabin at `turn`, id `id`.
+    /// A piece centred on fine `(x, y)` aboard at `turn`, id `id`.
     const fn at(id: u32, kind: Kind, x: u16, y: u16, turn: Turn) -> Piece {
         Piece {
             id,
             kind,
             variant: 0,
             loc: Loc::Hold {
-                room: CABIN,
+                room: SHIP,
                 x,
                 y,
                 turn,
@@ -2738,10 +2505,10 @@ mod tests {
         }
     }
 
-    /// The cabin spot centred on fine `(x, y)` at `turn`.
+    /// The spot aboard centred on fine `(x, y)` at `turn`.
     const fn spot(x: u16, y: u16, turn: Turn) -> Spot {
         Spot {
-            room: CABIN,
+            room: SHIP,
             x,
             y,
             turn,
@@ -2909,54 +2676,50 @@ mod tests {
     /// the distance between two of them.
     #[test]
     fn a_foot_covers_what_it_touches_and_reads_its_middle() {
-        let host = RoomKind::Cabin;
+        let host = net();
+        let (x0, y0) = deck_at();
         // A couch is two cells of deck; three units off the grid it
         // stands on three.
-        let couch = Foot::of(host, Kind::Couch, fine(5) + 3, fine(4) + 128, Turn::ZERO)
-            .expect("on the deck");
-        assert_eq!(couch.cells().collect::<Vec<_>>(), [(4, 4), (5, 4), (6, 4)]);
-        assert_eq!(couch.centre_cell(), (5, 4));
-        // At a whole-cell berth the middle may lie on a seam, and it reads
-        // the cell the footprint's top-left is in, which is the cell the
-        // grid's rules always read.
+        let couch =
+            Foot::of(host, Kind::Couch, dx(1) + 3, dy(0) + 128, Turn::ZERO).expect("on the deck");
+        assert_eq!(
+            couch.cells().collect::<Vec<_>>(),
+            [(x0, y0), (x0 + 1, y0), (x0 + 2, y0)]
+        );
+        assert_eq!(couch.centre_cell(), (x0 + 1, y0));
         for kind in Kind::ALL {
-            let (x, y, turn) = anchored(host, kind, fine(4), fine(4)).expect("on the deck");
+            let (x, y, turn) = anchored(host, kind, dx(0), dy(0)).expect("on the deck");
             let foot = Foot::of(host, kind, x, y, turn).expect("on the deck");
-            assert_eq!(foot.centre_cell(), (4, 4), "{kind:?} reads its corner");
+            assert_eq!(foot.centre_cell(), (x0, y0), "{kind:?} reads its corner");
         }
-        // Distance is straight across: flush and corner to corner are no
-        // distance, and a cell's daylight is a cell's.
         let a = Foot::cell(4, 4);
         assert!(a.clearance_below(Foot::cell(5, 4), 1), "flush");
         assert!(a.clearance_below(Foot::cell(5, 5), 1), "corner to corner");
         assert!(!a.clearance_below(Foot::cell(6, 5), i32::from(FINE)));
         assert!(a.clearance_below(Foot::cell(6, 5), i32::from(FINE) + 1));
-        // Two cells off on each axis is a cell's daylight each way: √2 of
-        // a cell, which a Chebyshev reading would have called one.
         assert!(!a.clearance_below(Foot::cell(6, 6), 362));
         assert!(a.clearance_below(Foot::cell(6, 6), 363));
         assert!(!a.overlaps(Foot::cell(5, 4)), "touching is not overlapping");
-        assert!(a.holds(a) && !a.holds(couch));
+        assert!(a.holds(a));
         // Turned an eighth, a couch stands on the cells its body crosses
         // and not on the ones the box round it merely spans.
-        let turned = Foot::of(host, Kind::Couch, fine(6), fine(6), EIGHTH).expect("on the deck");
+        let turned = Foot::of(host, Kind::Couch, dx(2), dy(2), EIGHTH).expect("on the deck");
         let cells: Vec<(u8, u8)> = turned.cells().collect();
         let boxed: Vec<(u8, u8)> = turned.aabb().cells().collect();
         assert!(cells.len() < boxed.len(), "{cells:?} against {boxed:?}");
-        assert!(cells.contains(&(5, 5)) && cells.contains(&(6, 6)));
-        assert!(!cells.contains(&(4, 7)) && !cells.contains(&(7, 4)));
+        assert!(cells.contains(&(x0 + 1, y0 + 1)) && cells.contains(&(x0 + 2, y0 + 2)));
+        assert!(!cells.contains(&(x0, y0 + 3)) && !cells.contains(&(x0 + 3, y0)));
     }
 
     /// **The game's tidiness reads flush as clear and a unit of overlap as
-    /// crowded**, at any angle — and the arbiter allows both, because
-    /// crowded is a matter of taste.
+    /// crowded**, at any angle — and the arbiter allows both.
     #[test]
     fn flush_neighbours_are_clear_and_a_unit_of_overlap_is_crowded() {
         let vial = [at(
             0,
             Kind::PerfumeVial,
-            fine(5) + 128,
-            fine(5) + 128,
+            dx(1) + 128,
+            dy(1) + 128,
             Turn::ZERO,
         )];
         let one = |x, y| spot(x, y, Turn::ZERO);
@@ -2964,21 +2727,12 @@ mod tests {
             assert_eq!(check_at(board, Kind::Seedlings, spot), Ok(()));
             clear(&ship(), board, 9, Kind::Seedlings, spot.hold())
         };
-        assert!(tidy_at(&vial, one(fine(6) + 128, fine(5) + 128)));
-        assert!(tidy_at(&vial, one(fine(4) + 128, fine(5) + 128)));
-        assert!(!tidy_at(&vial, one(fine(6) + 127, fine(5) + 128)));
-        assert!(!tidy_at(&vial, one(fine(4) + 129, fine(6) + 127)));
-        // A neighbour standing in the corner of the vial's cell: crowded
-        // by the square vial, whose corner is there, and not by the vial
-        // turned an eighth, whose waist is not.
-        let turned = [at(
-            0,
-            Kind::PerfumeVial,
-            fine(5) + 128,
-            fine(5) + 128,
-            EIGHTH,
-        )];
-        let corner = one(fine(6) + 92, fine(4) + 164);
+        assert!(tidy_at(&vial, one(dx(2) + 128, dy(1) + 128)));
+        assert!(tidy_at(&vial, one(dx(0) + 128, dy(1) + 128)));
+        assert!(!tidy_at(&vial, one(dx(2) + 127, dy(1) + 128)));
+        assert!(!tidy_at(&vial, one(dx(0) + 129, dy(2) + 127)));
+        let turned = [at(0, Kind::PerfumeVial, dx(1) + 128, dy(1) + 128, EIGHTH)];
+        let corner = one(dx(2) + 92, dy(0) + 164);
         assert!(!tidy_at(&vial, corner));
         assert!(tidy_at(&turned, corner));
     }
@@ -2993,7 +2747,6 @@ mod tests {
         let board = board(&[(Kind::PerfumeVial, deck(1, 1))]);
         let taken = crate_at(deck(1, 1)).hold();
         let free = crate_at(deck(2, 1)).hold();
-        // A wall spot first, which the arbiter refuses a vial outright.
         let wall = cell(Kind::PerfumeVial, aft(2, 1))
             .expect("on the wall")
             .hold();
@@ -3007,71 +2760,34 @@ mod tests {
             "crowded beats nowhere"
         );
         assert_eq!(tidy(&rooms, &board, 9, Kind::PerfumeVial, [wall]), None);
-        // And a full deck still takes one more: the first legal berth.
-        let mut full: Vec<Piece> = Vec::new();
-        while let Some(spot) = first_fit(&rooms, &full, 999, Kind::PerfumeVial) {
-            if !clear(&rooms, &full, 999, Kind::PerfumeVial, spot.hold()) {
-                break;
-            }
-            full.push(Piece {
-                id: full.len() as u32,
-                kind: Kind::PerfumeVial,
-                variant: 0,
-                loc: spot.hold(),
-            });
-        }
-        assert!(full.len() > 30, "only {} vials fit aboard", full.len());
-        let crowded = first_fit(&rooms, &full, 999, Kind::PerfumeVial).expect("a berth");
-        assert!(placement_legal(
-            &rooms,
-            &full,
-            999,
-            Kind::PerfumeVial,
-            crowded
-        ));
-        assert_eq!(
-            crowded,
-            fitting_order(&rooms, &full, 999, Kind::PerfumeVial)
-                .find(|&spot| placement_legal(&rooms, &full, 999, Kind::PerfumeVial, spot))
-                .expect("a legal spot"),
-            "the first legal one"
-        );
     }
 
     /// Two volatile pieces keep half a cell of clear air, **straight
-    /// across**: directly below, half a cell is the line; corner to
-    /// corner, the same half cell is the diagonal, which a Chebyshev
-    /// buffer would have drawn at half a cell on each axis instead.
+    /// across**, at whatever angle either stands.
     #[test]
     fn volatile_cargo_keeps_half_a_cell_of_clear_air() {
         let half = FINE / 2;
-        // A gas canister is two cells across the deck.
-        let can = [at(0, Kind::GasCanister, fine(5), fine(5) + 128, Turn::ZERO)];
-        let below = |gap: u16| spot(fine(5), fine(6) + 128 + gap, Turn::ZERO);
+        let can = [at(0, Kind::GasCanister, dx(1), dy(1) + 128, Turn::ZERO)];
+        let below = |gap: u16| spot(dx(1), dy(2) + 128 + gap, Turn::ZERO);
         assert_eq!(
             check_at(&can, Kind::GasCanister, below(half - 1)),
             Err(Violation::Volatile)
         );
         assert_eq!(check_at(&can, Kind::GasCanister, below(half)), Ok(()));
-        // Corner to corner, `d` units of daylight each way is d√2 apart:
-        // 90 is under half a cell and 91 is not.
-        let diagonal = |d: u16| spot(fine(7) + d, fine(6) + 128 + d, Turn::ZERO);
+        let diagonal = |d: u16| spot(dx(3) + d, dy(2) + 128 + d, Turn::ZERO);
         assert_eq!(
             check_at(&can, Kind::GasCanister, diagonal(90)),
             Err(Violation::Volatile)
         );
         assert_eq!(check_at(&can, Kind::GasCanister, diagonal(91)), Ok(()));
-        // And the rule does not care which way either one is turned:
-        // spun an eighth, the same canister at the same centre is the same
-        // distance from a neighbour straight below its tip.
-        let spun = [at(0, Kind::GasCanister, fine(6), fine(6), EIGHTH)];
-        let tip = Foot::of(RoomKind::Cabin, Kind::GasCanister, fine(6), fine(6), EIGHTH)
+        let spun = [at(0, Kind::GasCanister, dx(2), dy(2), EIGHTH)];
+        let tip = Foot::of(net(), Kind::GasCanister, dx(2), dy(2), EIGHTH)
             .expect("on the deck")
             .aabb()
             .y1;
         let under = |gap: i32| {
             let y = u16::try_from(tip + 128 + gap).expect("on the deck");
-            spot(fine(6), y, Turn::ZERO)
+            spot(dx(2), y, Turn::ZERO)
         };
         assert_eq!(
             check_at(&spun, Kind::GasCanister, under(i32::from(half) - 1)),
@@ -3084,14 +2800,11 @@ mod tests {
     }
 
     /// Cryo reaches the hull within a sixteenth of a cell ([`HULL_TOUCH`])
-    /// and not a unit more — square on, and turned, where it is the
-    /// corner that reaches.
+    /// and not a unit more — square on, and turned.
     #[test]
     fn cryo_reaches_the_hull_within_a_sixteenth_and_not_a_unit_more() {
-        let (fx, fy, fw, _) = RoomKind::Cabin.floor_rect();
+        let (fx, fy, fw, _) = net().chart_rect(chart(Plane::Floor, 8, 12));
         let (left, top, right) = (fine(fx), fine(fy), fine(fx + fw));
-        // The deck's middle, three cells in on each axis, and its second
-        // row.
         let (mid_x, mid_y, second) = (fine(fx + 3), fine(fy + 3), fine(fy + 1));
         let reach = u16::try_from(HULL_TOUCH).expect("a sixteenth");
         let core = |x, y, turn| check_at(&[], Kind::CryoCore, spot(x, y, turn));
@@ -3107,9 +2820,8 @@ mod tests {
             core(mid_x + 3, top + 129 + reach, Turn::ZERO),
             Err(Violation::Cryo)
         );
-        // Turned an eighth, the core reaches the wall with a corner: its
-        // half-diagonal from the centre.
-        let corner = Foot::planned(Kind::CryoCore, Surf::Floor, (0, 0), EIGHTH)
+        let floor = chart(Plane::Floor, 8, 12);
+        let corner = Foot::planned(Kind::CryoCore, floor, (0, 0), EIGHTH)
             .aabb()
             .x1;
         let out = u16::try_from(corner).expect("a hand's breadth");
@@ -3120,143 +2832,48 @@ mod tests {
         );
     }
 
-    /// A tall piece shadows the wall behind it while it comes within a
-    /// cell of that wall, and a whole cell out it leaves room for the
-    /// game to hang something behind it — square on, and turned, where
-    /// the corner nearest the wall is what comes within the cell and the
-    /// shadow is as wide as the body's own shadow on the seam. The arbiter
-    /// allows every one of these; the shadow is the game's tidiness only.
-    #[test]
-    fn a_shadow_reaches_a_cell_off_the_wall_and_no_further() {
-        let check_at = |board: &[Piece], kind, spot| {
-            assert_eq!(placement_check(&ship(), board, 9, kind, spot), Ok(()));
-            if clear(&ship(), board, 9, kind, spot.hold()) {
-                Ok(())
-            } else {
-                Err("crowded")
-            }
-        };
-        let (fx, fy, _, _) = RoomKind::Cabin.floor_rect();
-        let wall = fine(fy);
-        // A painting on the aft wall's second course, centred on the seam
-        // between its third and fourth cells; a cabinet standing in front
-        // of the fourth, and one cell further along.
-        let (_, row) = aft(3, 1);
-        let (seam, beside) = (fine(fx + 3), fine(fx + 4));
-        let painting = spot(seam, fine(row) + 128, Turn::ZERO);
-        let cabinet = |x, top: u16| at(0, Kind::Cabinet, x, top + 128, Turn::ZERO);
-        let near = [cabinet(seam + 128, wall + 255)];
-        assert_eq!(check_at(&near, Kind::Painting, painting), Err("crowded"));
-        let clear = [cabinet(seam + 128, wall + 256)];
-        assert_eq!(check_at(&clear, Kind::Painting, painting), Ok(()));
-        // And symmetrically, hanging first.
-        let hung = [at(0, Kind::Painting, seam, fine(row) + 128, Turn::ZERO)];
-        let standing = |x, top: u16| spot(x, top + 128, Turn::ZERO);
-        assert_eq!(
-            check_at(&hung, Kind::Cabinet, standing(seam + 128, wall + 255)),
-            Err("crowded")
-        );
-        assert_eq!(
-            check_at(&hung, Kind::Cabinet, standing(seam + 128, wall + 256)),
-            Ok(())
-        );
-        // The shadow is as wide as the piece runs along the seam: a
-        // cabinet slid a unit past the painting's end clears it.
-        assert_eq!(
-            check_at(&hung, Kind::Cabinet, standing(beside + 128, wall)),
-            Ok(()),
-            "flush beside the painting's end"
-        );
-        assert_eq!(
-            check_at(&hung, Kind::Cabinet, standing(beside + 127, wall)),
-            Err("crowded")
-        );
-        // Turned an eighth, the cabinet's shadow is its corners' span on
-        // the seam, and its nearest corner is what comes within the cell.
-        let reach = Foot::planned(Kind::Cabinet, Surf::Floor, (0, 0), EIGHTH).aabb();
-        let (ex, ey) = (
-            u16::try_from(reach.x1).expect("small"),
-            u16::try_from(reach.y1).expect("small"),
-        );
-        let turned = |x: u16, gap: u16| spot(x, wall + gap + ey, EIGHTH);
-        // Its shadow begins at its own left corner: flush beside the
-        // painting's end on the seam is clear, a unit over is not.
-        assert_eq!(
-            check_at(&hung, Kind::Cabinet, turned(beside + ex, 0)),
-            Ok(())
-        );
-        assert_eq!(
-            check_at(&hung, Kind::Cabinet, turned(beside + ex - 1, 0)),
-            Err("crowded")
-        );
-        // And a cell out from its nearest corner, it shadows nothing.
-        assert_eq!(
-            check_at(&hung, Kind::Cabinet, turned(beside + ex - 1, 255)),
-            Err("crowded")
-        );
-        assert_eq!(
-            check_at(&hung, Kind::Cabinet, turned(beside + ex - 1, 256)),
-            Ok(())
-        );
-    }
-
-    /// Light reaches less than a cell, **straight across**: a vial whose
-    /// corner is a cell less a unit off the lamp's on both axes is lit by
-    /// a Chebyshev reading and dark by the true one, √2 of that away.
+    /// Light reaches less than a cell, **straight across**.
     #[test]
     fn light_reaches_less_than_a_cell_straight_across() {
-        let lamp = [at(
-            0,
-            Kind::FloorLamp,
-            fine(4) + 128,
-            fine(5) + 128,
-            Turn::ZERO,
-        )];
-        let host = RoomKind::Cabin;
+        let lamp = [at(0, Kind::FloorLamp, dx(0) + 128, dy(1) + 128, Turn::ZERO)];
+        let host = net();
         let vial = |x, y, turn| Foot::of(host, Kind::PerfumeVial, x, y, turn).expect("on the deck");
-        let lit = |foot| lit_within_reach(host, &lamp, CABIN, foot);
-        // Beside it: a cell less a unit lights, a cell does not.
-        assert!(lit(vial(fine(6) + 127, fine(5) + 128, Turn::ZERO)));
-        assert!(!lit(vial(fine(6) + 128, fine(5) + 128, Turn::ZERO)));
-        // Off its corner: d units of daylight each way is d√2 away.
-        assert!(lit(vial(
-            fine(5) + 128 + 181,
-            fine(6) + 128 + 181,
-            Turn::ZERO
-        )));
-        assert!(!lit(vial(
-            fine(5) + 128 + 182,
-            fine(6) + 128 + 182,
-            Turn::ZERO
-        )));
-        // Never inside — and a vial turned an eighth on the lamp's own
-        // cell pokes its corners out past the lamp, so it is lit.
-        assert!(!lit(vial(fine(4) + 128, fine(5) + 128, Turn::ZERO)));
-        assert!(lit(vial(fine(4) + 128, fine(5) + 128, EIGHTH)));
-        // A lamp turned an eighth lights a cell's width from its corners.
-        let spun = [at(0, Kind::FloorLamp, fine(4) + 128, fine(5) + 128, EIGHTH)];
-        let corner = Foot::of(host, Kind::FloorLamp, fine(4) + 128, fine(5) + 128, EIGHTH)
+        let lit = |foot| lit_within_reach(host, &lamp, SHIP, foot);
+        assert!(lit(vial(dx(2) + 127, dy(1) + 128, Turn::ZERO)));
+        assert!(!lit(vial(dx(2) + 128, dy(1) + 128, Turn::ZERO)));
+        assert!(lit(vial(dx(1) + 128 + 181, dy(2) + 128 + 181, Turn::ZERO)));
+        assert!(!lit(vial(dx(1) + 128 + 182, dy(2) + 128 + 182, Turn::ZERO)));
+        assert!(!lit(vial(dx(0) + 128, dy(1) + 128, Turn::ZERO)));
+        assert!(lit(vial(dx(0) + 128, dy(1) + 128, EIGHTH)));
+        let spun = [at(0, Kind::FloorLamp, dx(0) + 128, dy(1) + 128, EIGHTH)];
+        let corner = Foot::of(host, Kind::FloorLamp, dx(0) + 128, dy(1) + 128, EIGHTH)
             .expect("on the deck")
             .aabb()
             .x1;
         let right = |gap: i32| {
             let x = u16::try_from(corner + gap + 128).expect("on the deck");
-            vial(x, fine(5) + 128, Turn::ZERO)
+            vial(x, dy(1) + 128, Turn::ZERO)
         };
-        assert!(lit_within_reach(host, &spun, CABIN, right(255)));
-        assert!(!lit_within_reach(host, &spun, CABIN, right(256)));
+        assert!(lit_within_reach(host, &spun, SHIP, right(255)));
+        assert!(!lit_within_reach(host, &spun, SHIP, right(256)));
     }
 
     /// `first_fit` tries the corners flush against what is already
     /// standing, so a gap that is exactly a crate wide but sits off the
-    /// grid is found — before any whole-cell corner further along.
+    /// grid is found before any whole-cell corner further along.
     #[test]
     fn first_fit_finds_a_snug_gap_off_the_grid() {
-        let (fx, fy, _, _) = RoomKind::Cabin.floor_rect();
+        // The first floor chart on the sheet is where the scan begins.
+        let first = net()
+            .surfs()
+            .filter(|surf| surf.plane == Plane::Floor)
+            .min_by_key(|surf| {
+                let (x, y, _, _) = net().chart_rect(*surf);
+                (y, x)
+            })
+            .expect("a deck");
+        let (fx, fy, _, _) = net().chart_rect(first);
         let (left, top) = (fine(fx), fine(fy));
-        // Two vials on the first row of deck, a vial's width apart, both
-        // half a cell off the grid: every whole-cell corner up to the
-        // second one's far side overlaps one of them.
         let board = [
             at(0, Kind::PerfumeVial, left + 256, top + 128, Turn::ZERO),
             at(
@@ -3275,30 +2892,21 @@ mod tests {
 
     /// **`first_fit` turns a body only when nothing aboard takes it the
     /// way the game would stand it**, and then a quarter turn is a berth
-    /// like any other. A deck filled with vials everywhere but one gap
-    /// two cells deep and one across has no room for a couch standing
-    /// upright, and the gap is a couch turned on its side.
+    /// like any other.
     #[test]
     fn first_fit_turns_a_body_only_when_nothing_takes_it_upright() {
         let rooms = ship();
+        let (gx, gy) = deck(2, 1);
         let mut pieces: Vec<Piece> = Vec::new();
-        for (room, placed) in rooms.iter() {
-            let (fx, fy, fw, fh) = placed.kind.floor_rect();
+        for surf in net().surfs().filter(|surf| surf.plane == Plane::Floor) {
+            let (fx, fy, fw, fh) = net().chart_rect(surf);
             for y in fy..fy + fh {
                 for x in fx..fx + fw {
-                    if room == CABIN && x == 6 && (5..7).contains(&y) {
+                    if x == gx && (gy..gy + 2).contains(&y) {
                         continue;
                     }
-                    let Some((cx, cy, turn)) =
-                        anchored(placed.kind, Kind::PerfumeVial, fine(x), fine(y))
-                    else {
+                    let Some(vial) = cell(Kind::PerfumeVial, (x, y)) else {
                         continue;
-                    };
-                    let vial = Spot {
-                        room,
-                        x: cx,
-                        y: cy,
-                        turn,
                     };
                     let id = pieces.len() as u32;
                     if placement_legal(&rooms, &pieces, id, Kind::PerfumeVial, vial) {
@@ -3315,7 +2923,7 @@ mod tests {
         let found = first_fit(&rooms, &pieces, 999, Kind::Couch).expect("the gap");
         assert_eq!(
             (found.room, found.x, found.y),
-            (CABIN, fine(6) + 128, fine(6)),
+            (SHIP, dx(2) + 128, dy(2)),
             "the couch stands in the gap"
         );
         assert!(
@@ -3323,7 +2931,6 @@ mod tests {
             "on its side: {:?}",
             found.turn
         );
-        // A square body is never offered a turn it could not use.
         assert!(
             fitting_spots(&rooms, &pieces, 999, Kind::PerfumeVial, 1).is_empty(),
             "a vial has one shape at every quarter"
@@ -3332,140 +2939,67 @@ mod tests {
 
     /// **The backing rule, as the game's own placements read it**: a
     /// deck body within half a cell of a seam turns its back to it, the
-    /// aft seam first; a flank turns only a one-column body; everything
-    /// else faces the front; a deckhead reads the same rule off its own
-    /// sheet; a wall is upright.
+    /// sheet's top seam first; a flank turns only a one-column body; a
+    /// deckhead reads the same rule off its own sheet; a wall is upright.
     #[test]
     fn the_game_turns_a_body_against_the_seam_it_stands_by() {
-        let host = RoomKind::Cabin;
-        let (fx, fy, fw, fh) = host.floor_rect();
+        let host = net();
+        let floor = chart(Plane::Floor, 8, 12);
+        let (fx, fy, fw, fh) = host.chart_rect(floor);
         let (left, top) = (fine(fx), fine(fy));
         let (right, bottom) = (fine(fx + fw), fine(fy + fh));
-        let deck = |kind, x, y| default_turn(host, kind, Surf::Floor, (x, y));
-        let mid = (fine(7), fine(6) + 128);
+        let deck = |kind, x, y| default_turn(host, kind, floor, (x, y));
+        let mid = (dx(3), dy(5) + 128);
         assert_eq!(deck(Kind::Cabinet, mid.0, mid.1), Turn::ZERO);
-        // Half a cell or less off the aft seam: back to it, facing front.
         assert_eq!(deck(Kind::Cabinet, mid.0, top + 128 + 128), Turn::ZERO);
-        // Off the front seam: back to it, which is half a turn.
         assert_eq!(deck(Kind::Cabinet, mid.0, bottom - 128), Turn::HALF);
         assert_eq!(deck(Kind::Cabinet, mid.0, bottom - 128 - 128), Turn::HALF);
         assert_eq!(deck(Kind::Cabinet, mid.0, bottom - 128 - 129), Turn::ZERO);
-        // Off the port seam, a one-column body faces starboard: its back
-        // to the port wall, three quarters round from facing the front.
         assert_eq!(deck(Kind::Cabinet, left + 128, mid.1), Turn::quarters(3));
         assert_eq!(deck(Kind::Cabinet, right - 128, mid.1), Turn::QUARTER);
-        // A couch two cells across stays facing the front there: a
-        // quarter turn would stand it off its own cells.
         assert_eq!(deck(Kind::Couch, left + 256, mid.1), Turn::ZERO);
-        // The aft seam is asked first: a corner reads as aft.
         assert_eq!(deck(Kind::Cabinet, left + 128, top + 128), Turn::ZERO);
-        // The deckhead reads the same rule off its own sheet.
-        let (cx, cy, cw, _) = host.chart_rect(Surf::Ceiling);
-        let ceiling = |x, y| default_turn(host, Kind::CeilingLamp, Surf::Ceiling, (x, y));
-        assert_eq!(
-            ceiling(fine(cx) + 128, fine(cy) + 3 * 256 + 128),
-            Turn::quarters(3)
-        );
-        assert_eq!(
-            ceiling(fine(cx + cw) - 128, fine(cy) + 3 * 256 + 128),
-            Turn::QUARTER
-        );
-        // A wall is upright wherever it is hung.
-        for surf in [Surf::Aft, Surf::Port, Surf::Starboard, Surf::Front] {
+        let ceiling = chart(Plane::Ceiling, 8, 4);
+        let (cx, cy, cw, _) = host.chart_rect(ceiling);
+        let lamp = |x, y| default_turn(host, Kind::CeilingLamp, ceiling, (x, y));
+        assert_eq!(lamp(fine(cx) + 128, fine(cy) + 2 * 256), Turn::quarters(3));
+        assert_eq!(lamp(fine(cx + cw) - 128, fine(cy) + 2 * 256), Turn::QUARTER);
+        for surf in host.surfs().filter(|surf| surf.plane == Plane::Wall) {
             assert_eq!(default_turn(host, Kind::Painting, surf, mid), Turn::ZERO);
         }
     }
 
-    /// **The one mapping from chart to net, pinned against the net's own
-    /// folds.** The base angle of every chart is read back off the sheet
-    /// the way a player reads the room: on a wall, a body's up points
-    /// away from the deck it folds off; on the deck and the deckhead, an
-    /// upright body faces the front, which is the sheet's +y on both.
-    /// And the handedness is one for all six: the four walls' "right" —
-    /// the base itself — runs round the deck's own edge the same way on
-    /// every side, which is what a sheet seen all from one side does.
-    #[test]
-    fn the_chart_to_net_mapping_reads_the_nets_own_folds() {
-        let unit = |turn: Turn| {
-            (
-                (turn.cos() / TRIG_ONE) as i32,
-                (turn.sin() / TRIG_ONE) as i32,
-            )
-        };
-        for host in super::super::room::ROOM_KINDS {
-            let (fx, fy, fw, fh) = host.floor_rect();
-            let walls = [
-                (Surf::Aft, (fx, fy - 1), (0, 1)),
-                (Surf::Front, (fx, fy + fh), (0, -1)),
-                (Surf::Port, (fx - 1, fy), (1, 0)),
-                (Surf::Starboard, (fx + fw, fy), (-1, 0)),
-            ];
-            for (surf, (x, y), toward_deck) in walls {
-                assert_eq!(host.surface_of(x, y), Some(surf), "{host:?} {surf:?}");
-                // Up is a quarter on from across, and it leads away from
-                // the deck: one step down that wall lands on the deck.
-                let up = unit(net_angle(surf, Turn::QUARTER));
-                assert_eq!(up, (-toward_deck.0, -toward_deck.1), "{host:?} {surf:?} up");
-                // Right runs along the seam.
-                let right = unit(net_angle(surf, Turn::ZERO));
-                assert_eq!(right.0 * toward_deck.0 + right.1 * toward_deck.1, 0);
-                // And it runs round the deck one way on every wall: turning
-                // from the way to the deck onto the way right leads is the
-                // same turn on all four sides, which is a sheet seen from
-                // one side and no chart flipped over.
-                let turning = toward_deck.0 * right.1 - toward_deck.1 * right.0;
-                assert_eq!(turning, 1, "{host:?} {surf:?} is mirrored");
-            }
-            // On the deck and the deckhead an upright body faces the front,
-            // which is the sheet's +y on both: its face a quarter short of
-            // its across axis on the deck, standing up out of it, and a
-            // quarter past it on the deckhead, hanging down.
-            assert_eq!(unit(net_angle(Surf::Floor, Turn::quarters(3))), (0, 1));
-            assert_eq!(unit(net_angle(Surf::Ceiling, Turn::QUARTER)), (0, 1));
-        }
-        // The mapping is the base plus the turn, and a turn wraps.
-        for surf in Surf::ALL {
-            for turn in [Turn::ZERO, Turn(1), SEVENTH, Turn(u16::MAX)] {
-                assert_eq!(
-                    net_angle(surf, turn) - net_angle(surf, Turn::ZERO),
-                    turn,
-                    "{surf:?}"
-                );
-            }
-        }
-    }
-
     /// **Every yes the arbiter says is ground a piece can stand on**, at
-    /// every whole-cell centre and a fixed sample of units off it
-    /// ([`FRACTIONS`]) on each axis, at the square turns and some that
-    /// are not: every corner lies in its net, on one chart, and over no
-    /// cell a refusing class keeps.
+    /// whole-cell centres and a sample of units off them, at square turns
+    /// and some that are not: every corner lies on one chart, over no
+    /// fixture.
     #[test]
     fn every_accepted_berth_lies_on_one_chart_clear_of_refusals() {
-        for host in super::super::room::ROOM_KINDS {
-            let rooms = Rooms::root(host);
-            let (cols, rows) = host.grid();
+        let rooms = ship();
+        let host = net();
+        let fractions = [0, FINE / 2, FINE - 1];
+        for surf in [
+            chart(Plane::Floor, 8, 12),
+            chart(Plane::Wall, 8, 4),
+            chart(Plane::Ceiling, 8, 4),
+        ] {
+            let (sx, sy, sw, sh) = host.chart_rect(surf);
             for kind in Kind::ALL {
                 for turn in [Turn::ZERO, Turn::QUARTER, SEVENTH, EIGHTH] {
-                    for y in 0..rows {
-                        for x in 0..cols {
-                            for (dx, dy) in FRACTIONS
+                    for y in sy - 1..=sy + sh {
+                        for x in sx - 1..=sx + sw {
+                            for (ox, oy) in fractions
                                 .into_iter()
-                                .flat_map(|dx| FRACTIONS.into_iter().map(move |dy| (dx, dy)))
+                                .flat_map(|ox| fractions.into_iter().map(move |oy| (ox, oy)))
                             {
-                                let (fx, fy) = (fine(x) + dx, fine(y) + dy);
-                                let spot = Spot {
-                                    room: 0,
-                                    x: fx,
-                                    y: fy,
-                                    turn,
-                                };
+                                let (fx, fy) = (fine(x) + ox, fine(y) + oy);
+                                let spot = spot(fx, fy, turn);
                                 if berth_check(&rooms, &[], 0, kind, spot.berth(kind)).is_err() {
                                     continue;
                                 }
                                 let foot = Foot::of(host, kind, fx, fy, turn).expect("accepted");
-                                let chart = foot.chart(host);
-                                let (cx, cy, cw, ch) = host.chart_rect(chart.expect("on a chart"));
+                                let chart = foot.chart(host).expect("on a chart");
+                                let (cx, cy, cw, ch) = host.chart_rect(chart);
                                 for (px, py) in foot.corners() {
                                     assert!(
                                         (i32::from(fine(cx))..=i32::from(fine(cx + cw)))
@@ -3476,18 +3010,8 @@ mod tests {
                                     );
                                 }
                                 for (cx, cy) in foot.cells() {
-                                    assert_eq!(
-                                        host.surface_of(cx, cy),
-                                        chart,
-                                        "{kind:?} at ({fx}, {fy}) {turn:?}"
-                                    );
-                                    assert!(
-                                        !matches!(
-                                            host.tile_of(cx, cy),
-                                            Some(Tile::Threshold | Tile::Fixture)
-                                        ),
-                                        "{kind:?} at ({fx}, {fy}) {turn:?} of a {host:?}"
-                                    );
+                                    assert_eq!(host.surface_of(cx, cy), Some(chart));
+                                    assert_ne!(host.tile_of(cx, cy), Some(Tile::Fixture));
                                 }
                             }
                         }

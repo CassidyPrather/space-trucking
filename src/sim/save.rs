@@ -146,7 +146,11 @@ pub(crate) fn serialize(sim: &Sim) -> String {
         opt_token(sim.comet_visit)
     );
     // What is docked where, and each space's switch word.
-    let docked = |id| sim.rooms.host(id).map_or("-".to_string(), |h: Host| h.token().to_string());
+    let docked = |id| {
+        sim.rooms
+            .host(id)
+            .map_or_else(|| "-".to_string(), |h: Host| h.token().to_string())
+    };
     let _ = writeln!(out, "docked {} {}", docked(PORT), docked(STARBOARD));
     let _ = writeln!(
         out,
@@ -690,19 +694,38 @@ mod tests {
     use super::super::{InputFrame, TICK_DT, Vec2, layout};
     use super::*;
     use crate::sim::cargo::{FINE, fine};
-    use crate::sim::room::Surf;
+    use crate::sim::room::{Net, Plane};
+    use crate::sim::testkit::deck;
 
-    /// The cabin's deck cell `(i, j)`, as a cell of its net. Every cell
-    /// below is named by the place in the room it is, so a wall that
-    /// grows a course moves none of them.
-    const fn deck(i: u8, j: u8) -> (u8, u8) {
-        RoomKind::Cabin.deck_cell(i, j)
+    /// The ship's net.
+    fn net() -> &'static Net {
+        crate::sim::hosts::ship()
     }
 
-    /// Course `course` of the cabin's wall `wall` (0 aft, 1 starboard,
-    /// 3 port), `along` cells from its low end.
-    const fn wall(wall: u8, along: u8, course: u8) -> (u8, u8) {
-        RoomKind::Cabin.wall_cell(wall, along, course)
+    /// The first chart of `plane` eight cells across and four tall or
+    /// deep, cell `(along, row)` of it counted from its sheet corner.
+    fn on(plane: Plane, along: u8, row: u8) -> (u8, u8) {
+        let surf = net()
+            .surfs()
+            .find(|surf| {
+                let (_, _, w, h) = net().chart_rect(*surf);
+                surf.plane == plane && (w, h) == (8, 4)
+            })
+            .expect("the ship has one");
+        let (x, y, _, _) = net().chart_rect(surf);
+        (x + along, y + row)
+    }
+
+    /// Course `course` of a wall eight long, `along` cells from its
+    /// sheet-left end.
+    fn wall(along: u8, course: u8) -> (u8, u8) {
+        on(Plane::Wall, along, 3 - course)
+    }
+
+    /// A sheet cell no chart covers: the gutter beside the well deck.
+    fn gutter() -> (u8, u8) {
+        let (x, y) = deck(0, 0);
+        (x - 1, y)
     }
 
     #[test]
@@ -740,44 +763,41 @@ mod tests {
         sim.save_string()
     }
 
-    /// The graph rides the save as its edge list, and the lattice is
-    /// re-derived: identical poses, identical mates, identical order.
+    /// What is docked rides the save by host token, and comes back
+    /// docked at the same airlocks with the same switch words.
     #[test]
-    fn the_room_graph_round_trips_through_its_edge_list() {
-        let sim = Sim::new(0x120E);
+    fn what_is_docked_round_trips() {
+        let mut sim = Sim::new(0x120E);
+        sim.switches[PORT as usize] = 0b101;
         let save = sim.save_string();
-        assert!(save.contains("\nrooms 3\n"), "cabin, burner, and the dock");
-        let restored = Sim::from_save(&save).expect("the graph parses");
-        assert_eq!(restored.rooms().order(), sim.rooms().order());
-        for (id, room) in sim.rooms().iter() {
-            let mirror = restored.rooms().get(id).expect("every room comes back");
-            assert_eq!(mirror.pose, room.pose, "room {id} landed elsewhere");
-            assert_eq!(mirror.mates, room.mates, "room {id} mated differently");
-        }
+        assert!(
+            save.contains("\ndocked 6 -\n"),
+            "the Guild at the port airlock"
+        );
+        assert!(save.contains("\nswitches 0 5 0\n"));
+        let restored = Sim::from_save(&save).expect("the dock parses");
+        assert_eq!(restored.rooms(), sim.rooms());
+        assert_eq!(restored.switches, sim.switches);
         assert_eq!(restored.save_string(), save);
     }
 
-    /// A document that lies about its own graph fails safe into a fresh
+    /// A document that lies about what is docked fails safe into a fresh
     /// run rather than constructing a ship that cannot exist.
     #[test]
-    fn lying_room_lines_fail_safe() {
+    fn lying_dock_lines_fail_safe() {
         let save = Sim::new(5).save_string();
         for (needle, bad) in [
-            // The burner mated to a port that is already in use.
-            ("room 1 1 0 1 3", "room 1 1 0 0 3"),
-            // A door mated to a hatch.
-            ("room 1 1 0 1 3", "room 1 1 0 1 5"),
-            // An anchor that does not exist yet.
-            ("room 1 1 0 1 3", "room 1 1 7 1 3"),
-            // A room kind off the end of the table.
-            ("room 1 1 0 1 3", "room 1 9 0 1 3"),
-            // A port index off the end of the six.
-            ("room 1 1 0 1 3", "room 1 1 0 9 3"),
-            // Two rooms claiming the same id.
-            ("room 2 2 0 0 0", "room 1 2 0 0 0"),
-            // The market under the cabin's ladder, by a hatch no market
-            // declares.
-            ("room 2 2 0 0 0", "room 2 2 0 4 5"),
+            // An event docked at the port airlock.
+            ("\ndocked 6 -\n", "\ndocked 12 -\n"),
+            // A market at the starboard one.
+            ("\ndocked 6 -\n", "\ndocked - 6\n"),
+            // A host off the end of the table.
+            ("\ndocked 6 -\n", "\ndocked 99 -\n"),
+            // A host that brings no space.
+            ("\ndocked 6 -\n", "\ndocked 10 -\n"),
+            // A line short of its airlocks, or of its switch words.
+            ("\ndocked 6 -\n", "\ndocked 6\n"),
+            ("\nswitches 0 0 0\n", "\nswitches 0 0\n"),
         ] {
             let mangled = save.replacen(needle, bad, 1);
             assert_ne!(mangled, save, "needle {needle:?} not found in save");
@@ -852,15 +872,15 @@ mod tests {
         // version's line.
         let middle = |(x, y): (u8, u8)| format!("{} {}", fine(x) + FINE / 2, fine(y) + FINE / 2);
         let on_deck = middle(deck(1, 1));
-        let (cols, rows) = RoomKind::Cabin.grid();
+        let (cols, rows) = net().grid();
         let off_net = format!("{} {}", fine(cols), fine(rows));
-        let doorway = middle(wall(1, 0, 0));
+        let doorway = middle(gutter());
         let overhang = format!(
             "{} {}",
             fine(cols) - FINE / 8,
             fine(deck(1, 1).1) + FINE / 2
         );
-        let past = cargo::lift_cap(RoomKind::Cabin, Kind::PerfumeVial, Surf::Floor) + 1;
+        let past = cargo::lift_cap(net(), Kind::PerfumeVial, crate::sim::testkit::well()) + 1;
         for bad in [
             format!("piece 0 99 0 hold 0 {on_deck} 0 0"),
             format!("piece 0 0 0 hold 0 {off_net} 0 0"),
@@ -886,16 +906,15 @@ mod tests {
     /// on whole cell `(x, y)`, at the turn the game gives a body there,
     /// and that berth's tokens on a save line: room, centre, turn.
     fn tokens(kind: Kind, (x, y): (u8, u8)) -> (cargo::Spot, String) {
-        let (x, y, turn) =
-            cargo::anchored(RoomKind::Cabin, kind, fine(x), fine(y)).expect("on the net");
+        let (x, y, turn) = cargo::anchored(net(), kind, fine(x), fine(y)).expect("on the net");
         (
             cargo::Spot {
-                room: CABIN,
+                room: SHIP,
                 x,
                 y,
                 turn,
             },
-            format!("{CABIN} {x} {y} {}", turn.0),
+            format!("{SHIP} {x} {y} {}", turn.0),
         )
     }
 
@@ -907,7 +926,7 @@ mod tests {
         let spot = cargo::first_fit(sim.rooms(), sim.pieces(), u32::MAX, Kind::Cabinet)
             .expect("room for a cabinet");
         let cabinet = sim.next_piece;
-        let coat = tokens(Kind::LuminousPaint, wall(0, 2, 2)).0.laid();
+        let coat = tokens(Kind::LuminousPaint, wall(2, 2)).0.laid();
         for (offset, kind, loc) in [
             (0, Kind::Cabinet, spot.hold()),
             (1, Kind::PerfumeVial, spot.hold()),
@@ -954,7 +973,7 @@ mod tests {
     #[test]
     fn a_save_from_any_other_version_is_refused() {
         let save = Sim::new(9).save_string();
-        for header in ["STV4", "STV23", "STV24", "STV26"] {
+        for header in ["STV4", "STV24", "STV25", "STV27"] {
             assert_eq!(
                 Sim::from_save(&save.replacen(MAGIC, header, 1)).err(),
                 Some(SaveError::UnsupportedVersion),
@@ -987,10 +1006,11 @@ mod tests {
             .position(|piece| piece.kind == Kind::PerfumeVial)
             .expect("the starter vial");
         let id = sim.pieces[vial].id;
+        let (dx, dy) = deck(2, 3);
         let spot = cargo::Spot {
-            room: CABIN,
-            x: fine(6) + 5,
-            y: fine(7) + 11,
+            room: SHIP,
+            x: fine(dx) + 5,
+            y: fine(dy) + 11,
             turn: cargo::Turn(9362),
         };
         assert!(
@@ -1019,15 +1039,15 @@ mod tests {
     fn a_lift_round_trips_to_the_cap_and_no_further() {
         for (kind, at) in [
             (Kind::PerfumeVial, deck(2, 2)),
-            (Kind::Painting, wall(0, 2, 1)),
-            (Kind::CeilingLamp, RoomKind::Cabin.deckhead_cell(2, 2)),
+            (Kind::Painting, wall(2, 1)),
+            (Kind::CeilingLamp, on(Plane::Ceiling, 2, 2)),
         ] {
             let mut sim = Sim::new(3);
             let (spot, _) = tokens(kind, at);
-            let surf = cargo::Foot::of(RoomKind::Cabin, kind, spot.x, spot.y, spot.turn)
-                .and_then(|foot| foot.chart(RoomKind::Cabin))
+            let surf = cargo::Foot::of(net(), kind, spot.x, spot.y, spot.turn)
+                .and_then(|foot| foot.chart(net()))
                 .expect("on a chart");
-            let cap = cargo::lift_cap(RoomKind::Cabin, kind, surf);
+            let cap = cargo::lift_cap(net(), kind, surf);
             assert!(cap > 0, "{kind:?} has nowhere to be lifted to");
             let id = sim.next_piece;
             sim.pieces.push(Piece {
@@ -1068,9 +1088,9 @@ mod tests {
     fn lying_berth_lines_fail_safe() {
         let (_, save, cabinet, at) = furnished();
         let rug = tokens(Kind::Rug, deck(0, 3)).1;
-        let coat = tokens(Kind::LuminousPaint, wall(0, 2, 2)).1;
-        let doorway = wall(1, 0, 0);
-        let (cols, rows) = RoomKind::Cabin.grid();
+        let coat = tokens(Kind::LuminousPaint, wall(2, 2)).1;
+        let doorway = gutter();
+        let (cols, rows) = net().grid();
         let vial_line = format!("piece {} 0 0 hold {at}", cabinet + 1);
         assert!(save.contains(&vial_line), "vial line changed shape");
         for (needle, bad) in [
@@ -1084,7 +1104,7 @@ mod tests {
             (
                 vial_line,
                 format!(
-                    "piece {} 0 0 hold {CABIN} {} {} 0 0",
+                    "piece {} 0 0 hold {SHIP} {} {} 0 0",
                     cabinet + 1,
                     fine(doorway.0) + FINE / 2,
                     fine(doorway.1) + FINE / 2
@@ -1101,7 +1121,7 @@ mod tests {
                 format!(
                     "piece {} 22 0 laid {}",
                     cabinet + 3,
-                    tokens(Kind::Rug, wall(0, 2, 1)).1
+                    tokens(Kind::Rug, wall(2, 1)).1
                 ),
             ),
             // A coat off the grid entirely: no chart under its centre,

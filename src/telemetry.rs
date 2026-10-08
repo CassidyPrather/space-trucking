@@ -457,7 +457,7 @@ impl<'a> Reader<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sim::{InputFrame, Kind, RoomKind, Vec2, layout, splitmix};
+    use crate::sim::{InputFrame, Kind, PORT, Tile, Vec2, Verb, layout, splitmix};
 
     /// Seed whose first Guild trade is acceptable (the sim tests' odyssey
     /// seed), so the accept lever concludes a real trade.
@@ -493,18 +493,12 @@ mod tests {
 
     /// The first offer tile of the room alongside.
     fn offer_at(sim: &Sim, room: crate::sim::RoomId) -> Vec2 {
-        let (x, y) = crate::sim::barter::tiles_of(sim.rooms(), room, crate::sim::Tile::Offer)[0];
-        rect_center(layout::cell_rect(room, x, y))
+        crate::sim::testkit::tile_point(sim, room, Tile::Offer, 0)
     }
 
     /// The room's handshake fixture.
     fn handshake_at(sim: &Sim, room: crate::sim::RoomId) -> Vec2 {
-        let (x, y) = sim
-            .rooms()
-            .kind(room)
-            .and_then(RoomKind::handshake)
-            .expect("that room has a handshake");
-        rect_center(layout::cell_rect(room, x, y))
+        crate::sim::testkit::fixture_point(sim, room, Verb::Handshake)
     }
 
     /// Fly to the Hermitage, whose economy is the karma one.
@@ -642,7 +636,8 @@ mod tests {
         let mut sim = Sim::new(SEED);
         let mut aggregate = Aggregate::default();
         travel_to_hermitage(&mut sim);
-        let room = sim.rooms().find(RoomKind::Trade).expect("a room alongside");
+        let room = PORT;
+        assert!(sim.rooms().host(room).is_some(), "a room alongside");
         let piece = *sim
             .pieces()
             .iter()
@@ -661,7 +656,8 @@ mod tests {
         // room composes, and the goods land alongside.
         let mut sim = Sim::new(SEED);
         let mut aggregate = Aggregate::default();
-        let room = sim.rooms().find(RoomKind::Trade).expect("a room alongside");
+        let room = PORT;
+        assert!(sim.rooms().host(room).is_some(), "a room alongside");
         let piece = *sim
             .pieces()
             .iter()

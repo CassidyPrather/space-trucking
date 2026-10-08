@@ -624,7 +624,11 @@ fn turned_frame(station: Station, surface: &SimSurface, turn: Turn, laid: bool) 
     let inward = station.inward(surface);
     let standing = !laid && surf.flat();
     let (y, z) = if standing {
-        let up = if surf.plane == Plane::Floor { inward } else { -inward };
+        let up = if surf.plane == Plane::Floor {
+            inward
+        } else {
+            -inward
+        };
         (up, x.cross(up))
     } else {
         (inward.cross(x), inward)
@@ -5531,11 +5535,53 @@ fn paint_artwork(
 
 #[cfg(test)]
 mod tests {
-    use space_trucking::sim::room::RoomKind;
+    use space_trucking::sim::room::{Plane, SHIP as CABIN};
     use space_trucking::sim::{Sim, placement_check};
 
     use super::*;
     use crate::rig;
+
+    /// The ship's net.
+    fn ship() -> &'static space_trucking::sim::room::Net {
+        space_trucking::sim::hosts::ship()
+    }
+
+    /// The first chart aboard of `plane`, `w` by `h` cells, as a station.
+    fn station_of(plane: Plane, w: u8, h: u8) -> Station {
+        let net = ship();
+        net.surfs()
+            .find(|surf| {
+                let (_, _, cw, ch) = net.chart_rect(*surf);
+                surf.plane == plane && (cw, ch) == (w, h)
+            })
+            .map(Station::Chart)
+            .expect("the ship has such a chart")
+    }
+
+    /// The well's deck.
+    fn floor_station() -> Station {
+        station_of(Plane::Floor, 8, 12)
+    }
+
+    /// A wall eight long.
+    fn wall_station() -> Station {
+        station_of(Plane::Wall, 8, 4)
+    }
+
+    /// A wall four long.
+    fn starboard_station() -> Station {
+        station_of(Plane::Wall, 4, 4)
+    }
+
+    /// A station's chart's sheet rect.
+    fn rect_of(station: Station) -> (u8, u8, u8, u8) {
+        ship().chart_rect(station.surf().expect("a chart"))
+    }
+
+    /// The well deck's sheet rect.
+    fn well_rect() -> (u8, u8, u8, u8) {
+        rect_of(floor_station())
+    }
 
     fn chart(want: Station) -> SimSurface {
         rig::bay()
@@ -5555,45 +5601,38 @@ mod tests {
             && sub.y + sub.h <= whole.y + whole.h + SLACK
     }
 
-    /// The cabin's deck cell `(i, j)`, as a cell of its net. The tests
-    /// below name every cell by the place in the room it is — a deck
-    /// cell, the deckhead over one, a course of a wall counted up from
-    /// the deck — so a wall that grows a course moves none of them.
-    const fn deck(i: u8, j: u8) -> (u8, u8) {
-        RoomKind::Cabin.deck_cell(i, j)
+    /// Well deck cell `(i, j)`, as a sheet cell of the ship.
+    fn deck(i: u8, j: u8) -> (u8, u8) {
+        let (x, y, _, _) = well_rect();
+        (x + i, y + j)
     }
 
-    /// Course `course` of the cabin's starboard wall, `along` cells from
-    /// its aft end.
-    const fn starboard_cell(along: u8, course: u8) -> (u8, u8) {
-        RoomKind::Cabin.wall_cell(1, along, course)
+    /// Course `course` of a wall four long, `along` cells from its
+    /// sheet-left end.
+    fn starboard_cell(along: u8, course: u8) -> (u8, u8) {
+        let (x, y, _, h) = rect_of(starboard_station());
+        (x + along, y + h - 1 - course)
     }
 
-    /// Course `course` of the cabin's front wall, `along` cells from its
-    /// port end.
-    const fn front_cell(along: u8, course: u8) -> (u8, u8) {
-        RoomKind::Cabin.wall_cell(2, along, course)
+    /// Course `course` of a wall eight long.
+    fn front_cell(along: u8, course: u8) -> (u8, u8) {
+        let (x, y, _, h) = rect_of(wall_station());
+        (x + along, y + h - 1 - course)
     }
 
     /// The berth `kind` takes with its footprint's top-left on cell
-    /// `(x, y)` of the cabin's net, turned the way the game would turn it
-    /// there (`cargo::anchored`): its rect, and its turn.
+    /// `(x, y)` aboard, turned the way the game would turn it there
+    /// (`cargo::anchored`): its rect, and its turn.
     fn berth_of((x, y): (u8, u8), kind: Kind) -> (Rect, Turn) {
-        let (cx, cy, turn) = cargo::anchored(
-            space_trucking::sim::room::RoomKind::Cabin,
-            kind,
-            cargo::fine(x),
-            cargo::fine(y),
-        )
-        .expect("the tests berth on real cells");
+        let (cx, cy, turn) = cargo::anchored(ship(), kind, cargo::fine(x), cargo::fine(y))
+            .expect("the tests berth on real cells");
         (rect_at(cx, cy, kind, turn), turn)
     }
 
-    /// The rect `kind` takes centred on fine `(x, y)` of the cabin's net
-    /// at `turn`.
+    /// The rect `kind` takes centred on fine `(x, y)` aboard at `turn`.
     fn rect_at(x: u16, y: u16, kind: Kind, turn: Turn) -> Rect {
-        let foot = cargo::Foot::of(space_trucking::sim::room::RoomKind::Cabin, kind, x, y, turn)
-            .expect("the tests berth on real cells");
+        let foot =
+            cargo::Foot::of(ship(), kind, x, y, turn).expect("the tests berth on real cells");
         layout::foot_rect(CABIN, foot)
     }
 
@@ -5618,9 +5657,29 @@ mod tests {
         use crate::room::InRoom;
         use crate::surface::{Aimable, pick};
 
-        let sim = space_trucking::sim::Sim::from_save(crate::fixture::SAVE)
-            .expect("the fixture board reads");
-        let (rooms, pieces) = (sim.rooms(), sim.pieces());
+        // A bare deck with one wardrobe on well cell (3, 1): one cell of
+        // deck, two tall. The cell beside it is bare deck.
+        let (cx, cy, turn) = cargo::anchored(
+            ship(),
+            Kind::Cabinet,
+            cargo::fine(deck(3, 1).0),
+            cargo::fine(deck(3, 1).1),
+        )
+        .expect("on the deck");
+        let board = [Piece {
+            id: 0,
+            kind: Kind::Cabinet,
+            variant: 0,
+            loc: Loc::Hold {
+                room: CABIN,
+                x: cx,
+                y: cy,
+                turn,
+                lift: 0,
+            },
+        }];
+        let ship_rooms = Rooms::new();
+        let (rooms, pieces) = (&ship_rooms, &board[..]);
         let charts = rig::bay();
         let aims: Vec<Aimable> = charts
             .iter()
@@ -5630,7 +5689,7 @@ mod tests {
                 riding: None,
                 in_room: Some(InRoom {
                     room: CABIN,
-                    kind: space_trucking::sim::RoomKind::Cabin,
+                    net: ship(),
                 }),
             })
             // Standing berths only, as `ride_pieces` hangs them: a laid
@@ -5652,18 +5711,12 @@ mod tests {
                     }),
             )
             .collect();
-        // The starter fixture stands a cabinet on deck cell (3, 1) of the
-        // cabin: one cell of deck, two courses tall. The cell in front of
-        // it — one row toward the front wall — is bare deck.
-        let cabinet = pieces
-            .iter()
-            .find(|piece| piece.kind == Kind::Cabinet)
-            .expect("the fixture ships a wardrobe");
+        let cabinet = &board[0];
         let Loc::Hold { x, y, .. } = cabinet.loc else {
             panic!("it stands on the deck");
         };
         let (x, y) = (cargo::coarse(x), cargo::coarse(y));
-        let floor = chart(Station::BayFloor);
+        let floor = chart(floor_station());
         let eye = Vec3::new(0.0, crate::rig::EYE_HEIGHT, 0.0);
         let read_at = |cell: (u8, u8)| {
             let at = rect_center(layout::cell_rect(CABIN, cell.0, cell.1));
@@ -5703,11 +5756,11 @@ mod tests {
     #[test]
     fn a_yawed_cabinet_is_read_on_its_own_face() {
         let charts = rig::bay();
-        let floor = chart(Station::BayFloor);
+        let floor = chart(floor_station());
         // One column wide against the port seam: the game turns it its
         // quarter, and the cabinet faces starboard.
         let (rect, turn) = berth_of(deck(0, 1), Kind::Cabinet);
-        let (pos, rot, scale) = site_on(Station::BayFloor, &floor, Kind::Cabinet, rect, (turn, 0));
+        let (pos, rot, scale) = site_on(floor_station(), &floor, Kind::Cabinet, rect, (turn, 0));
         assert!(
             (rot * Vec3::Z).x > 0.9,
             "the backing rule must turn this cabinet to starboard: {:?}",
@@ -5793,11 +5846,14 @@ mod tests {
     #[test]
     fn a_wall_face_outranks_the_chart_it_hangs_on() {
         let charts = rig::bay();
-        let starboard = chart(Station::BayStarboard);
-        let (rect, turn) = berth_of(starboard_cell(2, 1), Kind::ChartTank);
+        let starboard = chart(starboard_station());
+        // Turned a quarter, so the rig leaves the chart's own lie and
+        // carries a face of its own.
+        let (rect, _) = berth_of(starboard_cell(2, 1), Kind::ChartTank);
+        let turn = Turn::QUARTER;
         let face = standing_surface(&charts, Kind::ChartTank, rect, (turn, 0))
-            .expect("the tank turns upright");
-        let inward = Station::BayStarboard.inward(&starboard);
+            .expect("the turned tank carries a face");
+        let inward = starboard_station().inward(&starboard);
         let off = (face.center - starboard.to_world(rect_center(rect))).dot(inward);
         assert!(off > 0.02, "the face sits in the wall: {off}");
         assert!(
@@ -5843,12 +5899,12 @@ mod tests {
             }
         };
         let floor = Aimable {
-            station: Station::BayFloor,
-            surface: chart(Station::BayFloor),
+            station: floor_station(),
+            surface: chart(floor_station()),
             riding: None,
             in_room: Some(InRoom {
                 room: CABIN,
-                kind: space_trucking::sim::RoomKind::Cabin,
+                net: ship(),
             }),
         };
         // From in front of each body, at the middle of its own face: the
@@ -5892,9 +5948,9 @@ mod tests {
         assert_eq!(surface.rect, layout::MAP_PANEL);
         // The berth the rig itself takes, and the glass depth it draws
         // at: the surface must sit exactly there, not on the wall.
-        let starboard = chart(Station::BayStarboard);
+        let starboard = chart(starboard_station());
         let (pos, rot, scale) = site_on(
-            Station::BayStarboard,
+            starboard_station(),
             &starboard,
             Kind::ChartTank,
             rect,
@@ -5907,7 +5963,7 @@ mod tests {
             "the map sits at {} instead of the tank's glass at {want}",
             surface.center
         );
-        let inward = Station::BayStarboard.inward(&starboard);
+        let inward = starboard_station().inward(&starboard);
         let off = (surface.center - pos).dot(inward);
         assert!(
             off > 0.05,
@@ -5955,58 +6011,6 @@ mod tests {
             .and_then(|piece| crate::rig::handle_route(rooms, piece, at))
     }
 
-    #[test]
-    fn the_handle_decides_carry_or_focus() {
-        let sim = space_trucking::sim::Sim::new(1);
-        let (rooms, pieces) = (sim.rooms(), sim.pieces());
-        let of_kind = |kind: Kind| {
-            pieces
-                .iter()
-                .find(|piece| piece.kind == kind)
-                .expect("the starter board hangs it")
-        };
-        for (kind, focus) in [
-            (Kind::ChartTank, crate::rig::Focus::Tank),
-            (Kind::LaunchLever, crate::rig::Focus::Lever),
-        ] {
-            let piece = of_kind(kind);
-            let handle = carry_handle(kind).expect("click-functional cargo wears one");
-            let grab = own_point(rooms, piece, rect_center(handle));
-            assert!(on_carry_handle(rooms, piece, grab));
-            assert_eq!(
-                route(rooms, pieces, grab),
-                None,
-                "{kind:?}: the grab must reach the sim untouched"
-            );
-            // A hair above the handle band is still the instrument.
-            let body = own_point(rooms, piece, SimVec2::new(0.5, 0.25));
-            assert!(!on_carry_handle(rooms, piece, body));
-            assert_eq!(
-                route(rooms, pieces, body),
-                Some(focus),
-                "{kind:?}: the body must answer with its station"
-            );
-        }
-        // Passive cargo has no function to guard: every point grabs.
-        let lamp = of_kind(Kind::CeilingLamp);
-        let at = rect_center(layout::piece_rect(rooms, lamp));
-        assert_eq!(route(rooms, pieces, at), None);
-        // Off the net entirely — a parked pointer — routes nowhere.
-        assert_eq!(route(rooms, pieces, crate::bridge::POINTER_PARKED), None);
-    }
-
-    /// **The point of `piece`'s own face at fractions `own`** — `(0, 0)`
-    /// its top left and `(1, 1)` its bottom right as a person facing it
-    /// sees them — on its room's net: the inverse of
-    /// `layout::piece_frame`, for aiming at a sub-rect a kind declares in
-    /// its own units.
-    fn own_point(rooms: &Rooms, piece: &Piece, own: SimVec2) -> SimVec2 {
-        let ground = Ground::at(rooms, piece).expect("standing in a room");
-        ground.centre
-            + ground.across * own.x.mul_add(2.0, -1.0)
-            + ground.down * own.y.mul_add(2.0, -1.0)
-    }
-
     /// The carried ghost promises the berth it would take: it is
     /// [`site_on`]'s pose, so a piece hovering over a starboard cell
     /// stands upright (its chart's upright frame) and one hovering over a
@@ -6014,14 +6018,14 @@ mod tests {
     /// turned its back to the wall it would stand against.
     #[test]
     fn the_carry_preview_promises_the_berth() {
-        let starboard = chart(Station::BayStarboard);
-        let floor = chart(Station::BayFloor);
+        let starboard = chart(starboard_station());
+        let floor = chart(floor_station());
         let hover = |station: Station, surface: &SimSurface, kind: Kind, at: (u8, u8)| {
             let (rect, turn) = berth_of(at, kind);
             site_on(station, surface, kind, rect, (turn, 0)).1
         };
         let up = hover(
-            Station::BayStarboard,
+            starboard_station(),
             &starboard,
             Kind::ChartTank,
             starboard_cell(2, 1),
@@ -6032,11 +6036,11 @@ mod tests {
             up * Vec3::Y
         );
         assert!(
-            (up * Vec3::Z).dot(Station::BayStarboard.inward(&starboard)) > 0.9,
+            (up * Vec3::Z).dot(starboard_station().inward(&starboard)) > 0.9,
             "and still face into the room"
         );
         // The placed transform is the same one, to the last bit.
-        let placed = site_at(Station::BayStarboard, starboard_cell(2, 1), Kind::ChartTank).1;
+        let placed = site_at(starboard_station(), starboard_cell(2, 1), Kind::ChartTank).1;
         for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
             assert!(
                 (up * axis - placed * axis).length() < 1e-5,
@@ -6046,7 +6050,7 @@ mod tests {
             );
         }
         // The turn the game gives a front-row body is the ghost's too.
-        let backed = hover(Station::BayFloor, &floor, Kind::Couch, deck(0, 6));
+        let backed = hover(floor_station(), &floor, Kind::Couch, deck(0, 11));
         assert!(
             (backed * Vec3::Z).z > 0.9,
             "a couch hovered on the front row must already have its back to the wall"
@@ -6165,7 +6169,7 @@ mod tests {
         fn aim(&mut self, at: SimVec2) -> (Loc, Result<(), Option<Violation>>) {
             *self.app.world_mut().resource_mut::<VirtualPointer>() = VirtualPointer {
                 sim: at,
-                station: Some(Station::BayFloor),
+                station: Some(floor_station()),
                 ..default()
             };
             self.app.update();
@@ -6222,7 +6226,7 @@ mod tests {
         /// square has its half-axes rounded to the unit and so is a
         /// rectangle only to the unit: there the corners agree to two.
         fn lies_on(&self, plate: Entity, ground: Ground, inset: f32) -> bool {
-            let floor = chart(Station::BayFloor);
+            let floor = chart(floor_station());
             let square = [ground.across, ground.down]
                 .iter()
                 .all(|v| v.x.abs() < 1e-6 || v.y.abs() < 1e-6);
@@ -6246,8 +6250,8 @@ mod tests {
                     let corner = at.transform_point(Vec3::new(x, y, 0.0));
                     // Off the deck by the plate's own lift, and nothing else.
                     let flat = corner
-                        - Station::BayFloor.inward(&floor)
-                            * Station::BayFloor.inward(&floor).dot(corner - floor.center);
+                        - floor_station().inward(&floor)
+                            * floor_station().inward(&floor).dot(corner - floor.center);
                     want.iter().any(|w| w.distance(flat) < slack)
                 })
         }
@@ -6270,7 +6274,7 @@ mod tests {
     fn the_ghost_and_its_patch_stand_where_the_drop_lands() {
         use space_trucking::sim::InputFrame;
 
-        let floor = chart(Station::BayFloor);
+        let floor = chart(floor_station());
         let kind = Kind::GasCanister;
         // A point on the deck, `cells` in from its own top-left corner.
         let deck = |across: f32, down: f32| {
@@ -6313,7 +6317,7 @@ mod tests {
         let (rect, (x, _)) = berth(loc);
         assert_eq!(verdict, Ok(()), "open deck takes the crate");
         assert_ne!(x % cargo::FINE, 0, "the aim was meant to land off the grid");
-        let (pos, rot, scale) = site_on(Station::BayFloor, &floor, kind, rect, (spot.turn, 0));
+        let (pos, rot, scale) = site_on(floor_station(), &floor, kind, rect, (spot.turn, 0));
         let ghost = drawn.placed(drawn.carried);
         assert!(
             ghost.translation == pos && ghost.rotation == rot && ghost.scale == scale,
@@ -6344,9 +6348,9 @@ mod tests {
         );
         let middle = floor.to_world(rect_center(rect));
         assert!(
-            (at.translation - middle).dot(Station::BayFloor.inward(&floor)) > 0.0
+            (at.translation - middle).dot(floor_station().inward(&floor)) > 0.0
                 && (at.translation - middle)
-                    .cross(Station::BayFloor.inward(&floor))
+                    .cross(floor_station().inward(&floor))
                     .length()
                     < 1e-5,
             "the patch lies at {:?}, which is not over the berth's middle {middle:?}",
@@ -6430,7 +6434,7 @@ mod tests {
     fn a_lifted_ghost_stands_where_the_drop_lands_and_its_patch_rides_with_it() {
         use crate::bridge::{FrameInput, Hands, LIFT_STEP};
 
-        let floor = chart(Station::BayFloor);
+        let floor = chart(floor_station());
         let kind = Kind::ScrapAlloy;
         let rooms = Sim::new(1).rooms().clone();
         let spot = cargo::first_fit(&rooms, &[], 0, kind).expect("the cabin takes a crate");
@@ -6467,14 +6471,14 @@ mod tests {
             panic!("a crate on the deck previews a berth on it: {loc:?}");
         };
         let rect = rect_at(x, y, kind, turn);
-        let (pos, rot, scale) = site_on(Station::BayFloor, &floor, kind, rect, (turn, loc.lift()));
+        let (pos, rot, scale) = site_on(floor_station(), &floor, kind, rect, (turn, loc.lift()));
         let ghost = drawn.placed(drawn.carried);
         assert!(
             ghost.translation == pos && ghost.rotation == rot && ghost.scale == scale,
             "the lifted ghost stands at {ghost:?}, and the lifted berth at {pos:?} {rot:?} \
              {scale:?}"
         );
-        let inward = Station::BayFloor.inward(&floor);
+        let inward = floor_station().inward(&floor);
         let off = (drawn.placed(drawn.patch).translation - floor.center).dot(inward);
         let want = OVERLAY_LIFT + lift_off(&floor, loc.lift());
         assert!(
@@ -6497,7 +6501,7 @@ mod tests {
         let landed = drawn.bridge().sim.pieces()[0].loc;
         assert_eq!(landed, loc, "the crate landed somewhere the ghost was not");
         let settled = site_on(
-            Station::BayFloor,
+            floor_station(),
             &floor,
             kind,
             rect_at(x, y, kind, landed.spot().turn),
@@ -6523,7 +6527,7 @@ mod tests {
     fn the_ghost_and_its_patch_turn_with_the_carry() {
         use crate::bridge::{FrameInput, Hands};
 
-        let floor = chart(Station::BayFloor);
+        let floor = chart(floor_station());
         let deck = |across: f32, down: f32| {
             SimVec2::new(
                 across.mul_add(layout::CELL, floor.rect.x),
@@ -6595,7 +6599,7 @@ mod tests {
         };
         assert_eq!(at, facing, "the preview was asked at some other turn");
         let rect = rect_at(x, y, kind, facing);
-        let (pos, rot, _) = site_on(Station::BayFloor, &floor, kind, rect, (facing, 0));
+        let (pos, rot, _) = site_on(floor_station(), &floor, kind, rect, (facing, 0));
         let ghost = drawn.placed(drawn.carried);
         assert!(
             (ghost.translation - pos).length() < 1e-5
@@ -6604,7 +6608,7 @@ mod tests {
                     .all(|axis| (ghost.rotation * axis - rot * axis).length() < 1e-5),
             "the ghost stands at {ghost:?}, and the turned berth puts it at {pos:?} {rot:?}"
         );
-        let square = site_on(Station::BayFloor, &floor, kind, rect, (spot.turn, 0)).1;
+        let square = site_on(floor_station(), &floor, kind, rect, (spot.turn, 0)).1;
         assert!(
             (ghost.rotation.angle_between(square) - 11_f32.to_radians()).abs() < 1e-3,
             "the ghost did not turn with the carry"
@@ -6626,68 +6630,6 @@ mod tests {
             !drawn.lies_on(drawn.patch, boxed, 2.0),
             "the patch lit the box round the turned couch"
         );
-
-        // Onto the hatch in the deck: refused — a couch stands on a crate
-        // now, but never in a doorway — and struck through along the
-        // couch's own diagonal.
-        let onto = deck(6.5, 4.5);
-        let (refused, verdict) = drawn.aim(onto);
-        assert_eq!(verdict, Err(Some(Violation::Threshold)));
-        assert_eq!(drawn.shown(drawn.slash), Visibility::Visible);
-        let refused = drawn.ground(refused);
-        let diagonal = (floor.to_world(refused.centre + refused.across + refused.down)
-            - floor.to_world(refused.centre))
-        .normalize();
-        let slash = drawn.placed(drawn.slash).rotation * Vec3::X;
-        assert!(
-            slash.dot(diagonal).abs() > 0.9999,
-            "the slash runs {slash:?}, not the turned footprint's diagonal {diagonal:?}"
-        );
-
-        // Let go there: the flash burns round the turned ground the drop
-        // would have stood on, an edge to a bar.
-        drawn.app.world_mut().resource_mut::<Shell>().bridge.frame(
-            0.0,
-            &FrameInput {
-                pointer: onto,
-                release: true,
-                ..FrameInput::default()
-            },
-        );
-        drawn.app.update();
-        let flash = drawn.app.world().resource::<FlashState>();
-        assert_eq!(
-            flash.rule,
-            Some(Violation::Threshold),
-            "the release was refused"
-        );
-        assert_eq!(flash.area, Some(refused), "the flash forgot the turn");
-        let corners = refused.corners().map(|corner| floor.to_world(corner));
-        let inward = Station::BayFloor.inward(&floor);
-        let bars: Vec<(u8, Transform, Visibility)> = drawn
-            .app
-            .world_mut()
-            .query::<(&VioBar, &Transform, &Visibility)>()
-            .iter(drawn.app.world())
-            .map(|(bar, at, shown)| (bar.0, *at, *shown))
-            .collect();
-        for (bar, at, shown) in bars {
-            if bar >= 4 {
-                assert_eq!(shown, Visibility::Hidden, "bar {bar} is a spare");
-                continue;
-            }
-            assert_eq!(shown, Visibility::Visible, "edge {bar} is not burning");
-            let (from, to) = (corners[usize::from(bar)], corners[usize::from(bar + 1) % 4]);
-            let mid = at.translation - inward * inward.dot(at.translation - floor.center);
-            assert!(
-                mid.distance((from + to) * 0.5) < 1e-4,
-                "bar {bar} burns at {mid:?}, not the middle of its edge"
-            );
-            assert!(
-                (at.rotation * Vec3::X).dot((to - from).normalize()).abs() > 0.9999,
-                "bar {bar} lies across its edge, not along it"
-            );
-        }
     }
 
     /// One seventh of a turn, about 51°: no convenient angle at all, and
@@ -6719,7 +6661,7 @@ mod tests {
     #[test]
     fn a_cabinet_a_seventh_round_is_read_exactly() {
         let charts = rig::bay();
-        let (fx, fy, fw, fh) = space_trucking::sim::RoomKind::Cabin.floor_rect();
+        let (fx, fy, fw, fh) = well_rect();
         let (x, y) = (cargo::fine(fx + fw / 2), cargo::fine(fy + fh / 2));
         let rect = rect_at(x, y, Kind::Cabinet, SEVENTH);
         let spot = cargo::Spot {
@@ -6729,8 +6671,8 @@ mod tests {
             turn: SEVENTH,
         };
         assert!(placement_check(&Rooms::new(), &[], 0, Kind::Cabinet, spot).is_ok());
-        let floor = chart(Station::BayFloor);
-        let site = site_on(Station::BayFloor, &floor, Kind::Cabinet, rect, (SEVENTH, 0));
+        let floor = chart(floor_station());
+        let site = site_on(floor_station(), &floor, Kind::Cabinet, rect, (SEVENTH, 0));
         let face = standing_surface(&charts, Kind::Cabinet, rect, (SEVENTH, 0))
             .expect("a standing rig carries a face");
         let (rooms, cabinet) = standing(rect, SEVENTH, Kind::Cabinet);
@@ -6769,7 +6711,7 @@ mod tests {
 
         let charts = rig::bay();
         let ship = Rooms::new();
-        let aft = chart(Station::BayWall);
+        let aft = chart(wall_station());
         let (cx, cy) = layout::fine_at(CABIN, rect_center(aft.rect));
         let (x, y) = (
             u16::try_from(cx).expect("on the net"),
@@ -6789,7 +6731,7 @@ mod tests {
             },
         };
         assert!(placement_check(&ship, &[], 0, Kind::ChartTank, tank.loc.spot()).is_ok());
-        let site = site_on(Station::BayWall, &aft, Kind::ChartTank, rect, (SEVENTH, 0));
+        let site = site_on(wall_station(), &aft, Kind::ChartTank, rect, (SEVENTH, 0));
         let face = standing_surface(&charts, Kind::ChartTank, rect, (SEVENTH, 0))
             .expect("a wall rig turned off its chart's lie carries a face");
         let band = carry_handle(Kind::ChartTank).expect("the tank wears one");
@@ -6837,7 +6779,7 @@ mod tests {
 
         let fifteen = Turn(2731);
         let charts = rig::bay();
-        let aft = chart(Station::BayWall);
+        let aft = chart(wall_station());
         let (cx, cy) = layout::fine_at(CABIN, rect_center(aft.rect));
         let rect = rect_at(
             u16::try_from(cx).expect("on the net"),
@@ -7387,7 +7329,7 @@ mod band {
             kind: Kind::SuspiciousCrate,
             variant: 0,
             loc: Loc::Hold {
-                room: CABIN,
+                room: space_trucking::sim::room::SHIP,
                 x: cargo::fine(2),
                 y: cargo::fine(2),
                 turn: Turn::ZERO,

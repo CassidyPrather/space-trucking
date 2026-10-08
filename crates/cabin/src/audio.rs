@@ -354,7 +354,9 @@ fn update(
 /// when the sample ends.
 fn play(commands: &mut Commands, bank: &mut SoundBank, cue: Cue) {
     let (sound, volume) = match cue {
-        Cue::Select => (bank.tick_pick.clone(), SELECT_GAIN),
+        Cue::Select | Cue::Switch { .. } | Cue::Press { .. } => {
+            (bank.tick_pick.clone(), SELECT_GAIN)
+        }
         Cue::Depart => (bank.latch.clone(), DEPART_GAIN),
         Cue::Arrive => (bank.clunk.clone(), ARRIVE_GAIN),
         Cue::Pickup => (bank.tick_pick.clone(), PICKUP_GAIN),
@@ -379,7 +381,6 @@ fn play(commands: &mut Commands, bank: &mut SoundBank, cue: Cue) {
         // parting lower — something just left with its own room.
         Cue::Attached => (bank.latch.clone(), SEAM_GAIN),
         Cue::Parted => (bank.latch.clone(), PART_GAIN),
-        Cue::Switch { .. } | Cue::Press { .. } => (bank.tick_pick.clone(), SELECT_GAIN),
         // Something pulled alongside; something fell astern.
         Cue::EncounterStart => (bank.blip_up.clone(), ENCOUNTER_GAIN),
         Cue::EncounterEnd => (bank.blip_down.clone(), ENCOUNTER_GAIN),

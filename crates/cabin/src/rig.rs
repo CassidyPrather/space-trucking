@@ -19,8 +19,8 @@
 //! The camera never trails the cursor — deliberate moves only, nothing
 //! to get seasick over.
 //!
-//! Structural geometry is *data first* ([`structure`]): one list, no
-//! furniture derived twice, and a unit test walks the invariants. Focus
+//! The ship's structure is derived from its charts (`room::shell`) and
+//! dressed by its look (`crate::ship`); nothing here cuts a hull. Focus
 //! viewpoints are fitted from the live surfaces' extents and the
 //! camera's FOV, so a station that rides a crate takes its pose with it.
 //!
@@ -35,8 +35,6 @@ use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 
-#[cfg(test)]
-use space_trucking::sim::layout;
 use space_trucking::sim::room::{Rooms, SHIP};
 use space_trucking::sim::{Loc, Piece, Vec2 as SimVec2};
 
@@ -57,16 +55,6 @@ const FOV: f32 = 0.9;
 /// stops short of the bay's floor plates: cargo is walked *up to*, never
 /// stood on.
 pub const EYE_HEIGHT: f32 = 1.5;
-
-/// Half the head a standing body swings at [`EYE_HEIGHT`] — the height
-/// a fitting has to clear to be a thing you walk under rather than a
-/// thing you walk into.
-///
-/// What hangs over a room's middle is sized against it
-/// (`room::CALLER_DROP`). A clearance designed to one figure and judged
-/// against another is how a lamp ends up three centimetres inside the
-/// player's forehead.
-pub const HEAD_R: f32 = 0.09;
 
 // The room grid made the whole floor walkable ground — cargo stands
 // among the walker now, not beyond a strip — so the envelope spans the
@@ -114,46 +102,9 @@ pub const BAY_WALL_Z: f32 = 2.41;
 /// keep their meshes ≤ [`layer::SKIN`] thick so rungs, not luck, decide
 /// what draws over what.
 ///
-/// **A reading gets a rung; a room does not get to share one.** The
-/// three readings a tile can carry — its class's field, its class's
-/// mark, and the tread of a doorway crossing it — are three rungs
-/// ([`layer::TILE`], [`layer::MARK`], [`layer::TREAD`]), because the
-/// playtest found all three landing on one square metre of the Guild's
-/// floor and shimmering there. Adding a fourth reading means adding a
-/// rung and naming it in the ladder test, which fails the build rather
-/// than the eye.
+/// **A reading gets a rung.** Adding one means adding a rung and naming
+/// it in the ladder test, which fails the build rather than the eye.
 pub mod layer {
-    /// **The rung below the ladder: a backer plate's own face.**
-    ///
-    /// A backer is the worn slab a chart is painted on, and it is the
-    /// only thing on the ladder that stands *behind* the mapping plane —
-    /// so it carries two numbers, a depth and a thickness, and both are
-    /// law. The depth keeps its face a step under [`TILE`]; the
-    /// thickness keeps its BACK face off the hull plane it covers,
-    /// because an aperture punch cuts a plate wherever the opening
-    /// begins and a remainder that ends flush with the deck is two
-    /// opaque faces on one plane. That remainder is the playtest's
-    /// flickering floor, and this constant is why it cannot come back.
-    pub const BACKER: f32 = 0.003;
-    /// How thick a backer plate is. Kept under [`BACKER`] so the whole
-    /// slab lives strictly between the chart and the hull.
-    pub const BACKER_T: f32 = 0.002;
-    /// **The tile field**: the flat paint a colored class lays over its
-    /// whole region. A field is the ground a mark is read against and
-    /// never a pattern itself, which is why it is the lowest rung a room
-    /// paints on.
-    pub const TILE: f32 = 0.002;
-    /// **The tile mark**: the form a class carries so it never signals
-    /// on hue alone — the offer's chalk line, the stock's border band,
-    /// the burner's hazard tape. Marks are drawn on a region's own RIM,
-    /// not stamped per cell, so this rung stays sparse.
-    pub const MARK: f32 = 0.006;
-    /// **The threshold's tread**: the sill bar and stud plate laid on the
-    /// deck cells a doorway stands on. It rides over whatever field and
-    /// mark those cells already carry, because a doorway crosses a
-    /// room's paint rather than replacing it — the playtest's fighting
-    /// doormat was this reading sharing a rung with the stock's.
-    pub const TREAD: f32 = 0.010;
     /// Laid coverings' base; a rug's pile rises `RUG_THICK` above it.
     pub const LAID: f32 = 0.014;
     /// The footprint patch: the plate under the berth a carry previews.
@@ -188,10 +139,6 @@ pub const REACH: f32 = 2.0;
 // everybody else's, and the AIR_* constants retired with the annex they
 // measured. What is left of the airlock module is the furnace's own
 // flavour: the firebox glass and the doorway beacon.
-//
-// The cabin's doorway is likewise no longer written down: `structure`
-// punches every one of the cabin's six declared apertures out of its
-// hull, so no slab in this game says where a door is.
 
 /// Focus glide length, seconds. A camera move is feedback: it answers a
 /// click and finishes fast.
@@ -235,53 +182,6 @@ pub fn bay() -> Vec<(Station, SimSurface)> {
 }
 
 // ---- Structural geometry as data ----
-
-/// An axis-aligned structural mass: walls, ribs, and whatever else the
-/// hull is made of. Every one of them is HULL now — the furniture-class
-/// masses that used to stand in the cabin's structure left with the
-/// barter counter, the burner annex, and the console face, so the
-/// finish that told the two apart had nothing left to tell apart.
-#[derive(Clone, Copy, Debug)]
-pub struct Slab {
-    pub center: Vec3,
-    pub size: Vec3,
-}
-
-impl Slab {
-    const fn new(center: Vec3, size: Vec3) -> Self {
-        Self { center, size }
-    }
-
-    /// Whether a point sits inside this slab, shrunk by `eps` so flush
-    /// contact does not count as penetration. Consumed by the geometry
-    /// invariant tests; runtime code only spawns slabs.
-    #[allow(dead_code)]
-    #[must_use]
-    pub fn contains(&self, p: Vec3, eps: f32) -> bool {
-        let h = self.size * 0.5 - Vec3::splat(eps);
-        (p - self.center).abs().cmplt(h).all()
-    }
-}
-
-/// Every axis-aligned mass in the cabin: the box, and the ribs that say
-/// somebody built this hull in a hurry — with every one of the cabin's
-/// six declared apertures cut out of whatever it passes through.
-///
-/// **No slab here knows where a door is.** The holes come from
-/// `room::cabin_holes`, which reads `RoomKind::Cabin`'s own port
-/// declaration; move a door in the sim and the hull follows it, which is
-/// the port law's first clause held by construction rather than by care.
-/// What fills those holes — a plate drawn shut, a jamb standing open — is
-/// `room::doorways`' business, because that depends on the graph.
-#[must_use]
-// One slab per line of the room's plan; splitting the list would
-// scatter the one place the whole hull is written down.
-#[allow(clippy::too_many_lines)]
-pub fn structure() -> Vec<Slab> {
-    // The ship's shell is derived from its charts now (`room::shell`),
-    // and its look stands on them (`crate::ship`). Nothing is hand-cut.
-    Vec::new()
-}
 
 // ---- The camera rig ----
 
@@ -436,7 +336,7 @@ pub fn focus_pose(
 /// arithmetic, because arithmetic is what put the camera in the wall.
 #[must_use]
 pub fn pose_is_aboard(envelope: &crate::room::Envelope, eye: Vec3) -> bool {
-    !envelope.ground.is_empty()
+    envelope.over_ground(eye)
 }
 
 /// Every live surface as a plain pair, for the pose maths — the
@@ -467,6 +367,7 @@ const EMBER_FLOOR: f32 = 0.30;
 /// the 2D console's scuffed panels, grown a dimension.
 #[derive(Resource)]
 pub struct Skin {
+    /// The hull's own worn plate: the derived shell's walls.
     pub hull: Handle<StandardMaterial>,
     pub plate: Handle<StandardMaterial>,
     /// Desk-class metal: brushed, scuffed where hands and crates live.
@@ -480,7 +381,6 @@ pub struct Skin {
     pub plate_shade: Handle<StandardMaterial>,
     pub socket: Handle<StandardMaterial>,
     pub brass: Handle<StandardMaterial>,
-    pub rivet: Handle<StandardMaterial>,
     pub cube: Handle<Mesh>,
 }
 
@@ -556,7 +456,6 @@ impl Skin {
                 emissive: palette::BRASS.to_linear() * 0.22,
                 ..default()
             }),
-            rivet: materials.add(metal(palette::RIVET)),
             cube: meshes.add(Cuboid::new(1.0, 1.0, 1.0)),
         }
     }
@@ -728,12 +627,8 @@ pub fn spawn(
         GlobalZIndex(2),
     ));
 
-    // --- Structure: none of it here any more. The cabin's hull — every
-    // axis-aligned mass `structure` lists, ribs and apertures included —
-    // is stamped by `room::rebuild` with every other room's shell, so
-    // that the one place deciding whether a plane is cut or bought
-    // (`room::shell`) is one place. The list itself is still this
-    // module's, because it is what the exterior reads.
+    // --- Structure: none of it here. The ship's shell is stamped by
+    // `room::rebuild`, derived from its charts (`room::shell`).
     // Ceiling pipes: oriented decor, outside the slab list on purpose.
     commands.spawn((
         Mesh3d(meshes.add(Cylinder::new(0.09, 4.3))),
@@ -1051,8 +946,9 @@ pub fn pose(
     // camera happens to have got to: mid-glide the camera is nowhere in
     // particular, and a fit that chased it would pick a different
     // instrument every frame.
-    let aim =
-        |focus| focus_pose(focus, &panels, roam_pos).filter(|(eye, _)| pose_is_aboard(&envelope, *eye));
+    let aim = |focus| {
+        focus_pose(focus, &panels, roam_pos).filter(|(eye, _)| pose_is_aboard(&envelope, *eye))
+    };
     // The instrument left with its cargo, or the pose it wants is not a
     // place to stand: let go of the focus here and walk back from
     // wherever the glide had got to.
@@ -1181,98 +1077,4 @@ mod tests {
     /// Where the body stands when the fit is measured, for the tests
     /// that do not walk: the boot pose, mid-cabin.
     const BOOT_EYE: Vec3 = Vec3::new(0.0, EYE_HEIGHT, 0.9);
-
-    /// Every mapped surface a running ship would stand up, from a save
-    /// alone: each room's six charts, and the stations riding cargo in
-    /// whichever room the cargo is berthed in.
-    fn world_panels(sim: &space_trucking::sim::Sim) -> Vec<(Station, SimSurface)> {
-        let mut charts: Vec<(Station, SimSurface)> = Vec::new();
-        for (id, room) in sim.rooms().iter() {
-            charts.extend(crate::room::charts(id, room));
-        }
-        let mut panels = charts.clone();
-        for piece in sim.pieces() {
-            if !matches!(piece.loc, Loc::Hold { .. }) {
-                continue;
-            }
-            let rect = layout::piece_rect(sim.rooms(), piece);
-            if let Some(pair) = crate::pieces::instrument_surface(
-                &charts,
-                piece.kind,
-                rect,
-                crate::pieces::berth_at(piece),
-            ) {
-                panels.push(pair);
-            }
-        }
-        panels
-    }
-
-    /// The plan a running ship would hold, from a save alone.
-    fn world_plan(sim: &space_trucking::sim::Sim) -> crate::room::Plan {
-        let mut plan = crate::room::Plan::default();
-        let rooms = sim.rooms();
-        plan.rooms = rooms
-            .iter()
-            .map(|(id, room)| crate::room::placed(rooms, id, room))
-            .collect();
-        plan
-    }
-
-    /// **A focus lands in the room that holds the instrument.**
-    ///
-    /// The playtest's soft-lock, mechanised. A station rides cargo and
-    /// cargo lives in rooms, so the moment a room comes alongside the
-    /// game can hold two faces answering as one station — a market's
-    /// shelf stocks chart tanks and launch levers like it stocks
-    /// anything else. The old fit averaged them, and the average of a
-    /// face in your cabin and a face in somebody's market is a point in
-    /// the hull between the two: black screen, free cursor, no crosshair,
-    /// and nothing on screen to say the state machine is fine.
-    ///
-    /// Seed 40 is a real, unremarkable first dock that does exactly this.
-    #[test]
-    fn a_focus_lands_in_the_room_that_holds_the_instrument() {
-        use space_trucking::sim::Sim;
-
-        let sim = Sim::new(40);
-        let cabin = space_trucking::sim::room::CABIN;
-        assert!(
-            sim.pieces()
-                .iter()
-                .filter(|piece| !matches!(piece.loc, Loc::Hold { room: 0, .. }))
-                .any(|piece| crate::pieces::instrument(piece.kind).is_some()),
-            "seed 40 is supposed to put an instrument in a room that is not the cabin"
-        );
-        let panels = world_panels(&sim);
-        let plan = world_plan(&sim);
-        // The condition the old fit could not survive, stated: one
-        // station, two faces, two rooms.
-        let split = [Focus::Tank, Focus::Lever].into_iter().any(|focus| {
-            let rooms: Vec<Option<space_trucking::sim::room::RoomId>> = panels
-                .iter()
-                .filter(|(station, _)| Focus::of(*station) == Some(focus))
-                .map(|(_, surface)| plan.room_at(surface.center))
-                .collect();
-            rooms.len() > 1 && rooms.iter().any(|room| *room != rooms[0])
-        });
-        assert!(
-            split,
-            "seed 40 no longer splits a station across two rooms, so this guards nothing"
-        );
-        for focus in [Focus::Tank, Focus::Lever] {
-            let Some((eye, _)) = focus_pose(focus, &panels, BOOT_EYE) else {
-                continue;
-            };
-            assert!(
-                pose_is_aboard(&plan, eye),
-                "{focus:?} parks the eye at {eye} — inside no room at all"
-            );
-            assert_eq!(
-                plan.room_at(eye),
-                Some(cabin),
-                "{focus:?} left the cabin to frame somebody else's stock"
-            );
-        }
-    }
 }

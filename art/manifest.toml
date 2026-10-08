@@ -101,6 +101,16 @@ title = "POLYGON Dungeon Realms"
 dir = "POLYGON - Dungeon Realms"
 download = "POLYGON Dungeon Realms, the Source Files download"
 
+[pack.horror_mansion]
+title = "POLYGON Horror Mansion"
+dir = "POLYGON - Horror Mansion"
+download = "POLYGON Horror Mansion, the Source Files download"
+
+[pack.nightclubs]
+title = "POLYGON Nightclubs"
+dir = "POLYGON - Nightclubs"
+download = "POLYGON Nightclubs, the Source Files download"
+
 # ---------------------------------------------------------------------
 # Assets
 #

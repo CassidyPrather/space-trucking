@@ -130,6 +130,7 @@ pub struct Look {
     pub props: &'static [Prop],  // Prop::new("asset_id", at).yaw(r).scale(s).tilt(q)
     pub switches: &'static [Switch], // per Toggle bit: props on / off, lamps while on
     pub flashes: &'static [Flash],   // per Press n: a lamp flare and/or props that jolt
+    pub windows: &'static [Window],  // glass with the real sky behind it (at, w, h, facing)
 }
 ```
 
@@ -146,6 +147,11 @@ plate, a throwing knob and a lamp that reads the sim (lit while a
 handshake would commit, while a toggle is on); with `true`, draw your own
 hardware over the fixture's rect and make its state visible through a
 `Switch` or `Flash`.
+
+**Windows are real.** A `Window` is a pane the exterior is rendered
+through, with true parallax — stars, the planet you are docked at, the
+ship's own hull. Set one into an opening in your fabric, facing into
+your space. A place with a view out is a place; use them.
 
 **Light it.** A place you visit lights itself (the ship's own lamps are
 cargo; yours are not). Keep it to roughly 4–10 lamps, mind the colour,

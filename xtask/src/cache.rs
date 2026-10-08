@@ -51,7 +51,7 @@ pub struct Converted {
 /// inputs changing — the arguments it passes and the files it stages are
 /// as much a part of a conversion as the program that reads them, and
 /// nothing else here would notice them moving.
-const RECIPE: u32 = 1;
+const RECIPE: u32 = 2;
 
 /// How much of the recipe digest goes in the file name. Twelve hex digits
 /// distinguish the handful of recipes one machine will ever hold, and
@@ -62,15 +62,28 @@ const RECIPE_SHOWN: usize = 12;
 
 impl Converted {
     /// The identity of converting `source` with `texture` and `emissive`
-    /// beside it, under the script this binary carries.
-    pub fn of(source: &str, texture: Option<&str>, emissive: Option<&str>) -> Self {
-        Self::under(source, texture, emissive, SCRIPT)
+    /// beside it, dressed as the prefab whose recipe is `materials` says
+    /// ([`crate::unity::Dressing::recipe`]), under the script this binary
+    /// carries.
+    pub fn of(
+        source: &str,
+        texture: Option<&str>,
+        emissive: Option<&str>,
+        materials: Option<&str>,
+    ) -> Self {
+        Self::under(source, texture, emissive, materials, SCRIPT)
     }
 
     /// The same, with the script spelled out, so the guard below can ask
     /// what a different one would be addressed as. Nothing else should
     /// need it: there is exactly one script and it is compiled in.
-    fn under(source: &str, texture: Option<&str>, emissive: Option<&str>, script: &str) -> Self {
+    fn under(
+        source: &str,
+        texture: Option<&str>,
+        emissive: Option<&str>,
+        materials: Option<&str>,
+        script: &str,
+    ) -> Self {
         // A recipe is a few lines of text rather than a struct with a
         // hash of its own, because the thing that has to stay stable is
         // what the bytes ARE — a cache entry written by one build of this
@@ -82,9 +95,11 @@ impl Converted {
                  source {source}\n\
                  texture {}\n\
                  emissive {}\n\
+                 materials {}\n\
                  script {}\n",
                 texture.unwrap_or("none"),
                 emissive.unwrap_or("none"),
+                materials.unwrap_or("none"),
                 sha256::of_bytes(script.as_bytes()),
             )
             .as_bytes(),
@@ -152,6 +167,13 @@ impl Cache {
             .join(format!("{}.aabb", converted.stem()))
     }
 
+    /// What was read out of one pack's `.unitypackage` to learn its
+    /// materials — prefabs, `.mat` files and the images they name — one
+    /// directory per package. See [`crate::unity::Package`].
+    pub fn unity(&self, pack: &str, package: &str) -> PathBuf {
+        self.root.join("unity").join(pack).join(package)
+    }
+
     pub fn index(&self) -> PathBuf {
         self.root.join("index.toml")
     }
@@ -213,27 +235,40 @@ mod tests {
     /// nothing.
     #[test]
     fn a_conversion_is_addressed_by_everything_that_made_it() {
-        let plain = Converted::of(SOURCE, None, None);
-        let painted = Converted::of(SOURCE, Some("f".repeat(64).as_str()), None);
-        let repainted = Converted::of(SOURCE, Some("e".repeat(64).as_str()), None);
+        let f = "f".repeat(64);
+        let d = "d".repeat(64);
+        let plain = Converted::of(SOURCE, None, None, None);
+        let painted = Converted::of(SOURCE, Some(&f), None, None);
+        let repainted = Converted::of(SOURCE, Some("e".repeat(64).as_str()), None, None);
         // The same mesh and the same atlas, once dark and once lit: a
         // mesh converted before it glowed and a mesh converted after are
         // two different files, and a cache that could not tell them
         // apart would answer "already converted" to the run that added
         // the light.
-        let lit = Converted::of(
+        let lit = Converted::of(SOURCE, Some(&f), Some(&d), None);
+        // And once dressed by its prefab: a wall whose tiling slots wore
+        // the atlas and the same wall wearing its own tiling texture are
+        // two files — and so is that wall after the texture it reads
+        // changed, since the dressing's recipe carries every image by
+        // digest.
+        let dressed = Converted::of(SOURCE, Some(&f), Some(&d), Some("c".repeat(64).as_str()));
+        let redressed = Converted::of(SOURCE, Some(&f), Some(&d), Some("9".repeat(64).as_str()));
+        let elsewhere = Converted::of(&"b".repeat(64), None, None, None);
+        let rewritten = Converted::under(
             SOURCE,
-            Some("f".repeat(64).as_str()),
-            Some("d".repeat(64).as_str()),
+            None,
+            None,
+            None,
+            "a script that says something else",
         );
-        let elsewhere = Converted::of(&"b".repeat(64), None, None);
-        let rewritten = Converted::under(SOURCE, None, None, "a script that says something else");
 
         let names = [
             plain.relative(),
             painted.relative(),
             repainted.relative(),
             lit.relative(),
+            dressed.relative(),
+            redressed.relative(),
             elsewhere.relative(),
             rewritten.relative(),
         ];
@@ -252,8 +287,8 @@ mod tests {
     #[test]
     fn the_same_conversion_is_the_same_name_twice_running() {
         assert_eq!(
-            Converted::of(SOURCE, Some("f".repeat(64).as_str()), None).relative(),
-            Converted::of(SOURCE, Some("f".repeat(64).as_str()), None).relative()
+            Converted::of(SOURCE, Some("f".repeat(64).as_str()), None, None).relative(),
+            Converted::of(SOURCE, Some("f".repeat(64).as_str()), None, None).relative()
         );
     }
 
@@ -263,7 +298,7 @@ mod tests {
     /// still tell which mesh a file came out of without running anything.
     #[test]
     fn the_name_still_says_which_mesh_it_came_out_of() {
-        let name = Converted::of(SOURCE, None, None).relative();
+        let name = Converted::of(SOURCE, None, None, None).relative();
         let recipe = name
             .strip_prefix(&format!("glb/{SOURCE}-"))
             .and_then(|rest| rest.strip_suffix(".glb"))

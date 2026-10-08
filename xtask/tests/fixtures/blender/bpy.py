@@ -321,10 +321,11 @@ class MeshData:
 
 
 class Object:
-    def __init__(self, name, data, type="MESH"):
+    def __init__(self, name, data, type="MESH", parent=None):
         self.name = name
         self.type = type
         self.data = data
+        self.parent = parent
         self.matrix_world = Matrix()
         # A half-unit cube, so `report_bounds` has something to measure.
         self.bound_box = [
@@ -459,6 +460,23 @@ def build_scene():
         material = Material("M_Crate")
         material.wire_image(Image(os.path.basename(LOADED), LOADED))
         return [Object("SM_Prop_Crate_01", MeshData([material]))]
+    if SCENE == "dressed_wall":
+        # SM_Bld_Wall_Window_02 as Blender 5.0 imports it: a root mesh of
+        # three slots — the atlas material and two tiling ones, all naming
+        # `.psd` files from other packs, one naming nothing — and a glass
+        # child sharing the root's first material. The prefab gives slot 0
+        # the atlas and slots 1 and 2 `Wall_01.png`.
+        def broken(name):
+            return Image(name, "U:/Dropbox/SyntyStudios/" + name, has_data=True, size=(0, 0))
+
+        atlas = Material("Polygon")
+        atlas.wire_image(broken("PolygonHorrorSpace_Texture_01.psd"))
+        bare = Material("lambert2130")
+        wall = Material("A_Wall46")
+        wall.wire_image(broken("PolygonShops_Walls_Texture_01.psd"))
+        root = Object("SM_Bld_Wall_Window_02", MeshData([atlas, bare, wall]))
+        glass = Object("SM_Bld_Wall_Window_02_Glass_01", MeshData([atlas]), parent=root)
+        return [root, glass]
     if SCENE == "withheld_node_tree":
         return [
             Object(

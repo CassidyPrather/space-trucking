@@ -473,7 +473,7 @@ fn main() {
 /// the shutter when one was asked for.
 fn show_props(name: &str, shot: Option<String>) {
     let Some(props) = prop::demo(name) else {
-        eprintln!("--props: no prop set called `{name}`; `demo` is the one there is");
+        eprintln!("--props: no prop set called `{name}`; the sets are `demo` and `walls`");
         std::process::exit(2);
     };
     let mut app = App::new();

@@ -36,7 +36,7 @@ use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
 use space_trucking::sim::layout::{self, Rect};
-use space_trucking::sim::room::{CABIN, RoomId, Rooms};
+use space_trucking::sim::room::{Plane, RoomId, Rooms, SHIP};
 #[allow(unused_imports)]
 use space_trucking::sim::{};
 use space_trucking::sim::{
@@ -44,7 +44,7 @@ use space_trucking::sim::{
     lamp_lit, player_owned, splitmix,
 };
 
-use crate::poi::{Coat, Worn};
+use crate::coat::{Coat, Worn};
 use crate::rig::{Dimmable, Skin};
 use crate::surface::{SimSurface, Station, VirtualPointer};
 use crate::{Phase, Shell, canvas, glow, palette};
@@ -216,7 +216,7 @@ const SHAKE_LEN: f32 = 0.30;
 
 /// The cabinet carcass's depth in sim units (~0.2 world at bay scale):
 /// slim enough to read wardrobe.
-const CABINET_DEPTH: f32 = 14.0;
+const SHIPET_DEPTH: f32 = 14.0;
 
 /// Violation glyph arm length, sim units — the 2D console's `s = 12`.
 const GLYPH_S: f32 = 12.0;
@@ -622,9 +622,9 @@ fn turned_frame(station: Station, surface: &SimSurface, turn: Turn, laid: bool) 
     };
     let x = across_on(surf, surface, turn);
     let inward = station.inward(surface);
-    let standing = !laid && matches!(surf, Surf::Floor | Surf::Ceiling);
+    let standing = !laid && surf.flat();
     let (y, z) = if standing {
-        let up = if surf == Surf::Floor { inward } else { -inward };
+        let up = if surf.plane == Plane::Floor { inward } else { -inward };
         (up, x.cross(up))
     } else {
         (inward.cross(x), inward)
@@ -674,12 +674,12 @@ fn site_on(
     let base =
         surface.to_world(rect_center(rect)) + station.inward(surface) * lift_off(surface, lift);
     match station {
-        Station::BayFloor => (
+        Station::Chart(surf) if surf.plane == Plane::Floor => (
             base + Vec3::Y * (tall * 0.5 * scale.y) - onto_plan,
             rot,
             scale,
         ),
-        Station::BayCeiling => (
+        Station::Chart(surf) if surf.plane == Plane::Ceiling => (
             base - Vec3::Y * (tall * 0.5 * scale.y) - onto_plan,
             rot,
             scale,
@@ -1030,7 +1030,7 @@ pub fn drawn_box(kind: Kind) -> (Vec3, Vec3) {
         kind,
         variant: 0,
         loc: Loc::Hold {
-            room: CABIN,
+            room: SHIP,
             x: 0,
             y: 0,
             turn: Turn::ZERO,
@@ -1338,7 +1338,7 @@ pub fn standing_surface(
 ) -> Option<SimSurface> {
     let (station, surface) = chart_at(charts, rect_center(rect))?;
     let surf = station.surf()?;
-    let stands = matches!(station, Station::BayFloor | Station::BayCeiling);
+    let stands = surf.flat();
     if !(stands || lift > 0 || off_its_chart(station, &surface, turn)) {
         return None;
     }
@@ -1721,7 +1721,7 @@ fn sync_fixtures(
                 && matches!(piece.loc, Loc::Hold { .. })
                 && cargo::Foot::at(rooms, piece).is_some_and(|(room, foot)| {
                     rooms
-                        .kind(room)
+                        .net(room)
                         .is_some_and(|host| cargo::lit_within_reach(host, pieces, room, foot))
                 })
         });
@@ -2294,22 +2294,6 @@ fn glyph_spec(rule: Option<Violation>, centre: SimVec2) -> Vec<(Vec2, Vec2, f32)
             }
             bars
         }
-        // The doormat: three stripes across the way through. An
-        // aperture belongs to two rooms at once, so nothing berths on
-        // it, and the refusal wears the stripes that say why.
-        Some(Violation::Threshold) => vec![
-            bar_between(
-                Vec2::new(-s * 0.9, s * 0.55),
-                Vec2::new(s * 0.9, s * 0.55),
-                s * 0.2,
-            ),
-            bar_between(Vec2::new(-s * 0.9, 0.0), Vec2::new(s * 0.9, 0.0), s * 0.2),
-            bar_between(
-                Vec2::new(-s * 0.9, -s * 0.55),
-                Vec2::new(s * 0.9, -s * 0.55),
-                s * 0.2,
-            ),
-        ],
         // Off the net, the violet objection, the last vital instrument
         // refusing its exit, and a cell the room's own hardware already
         // fills: the frame alone. (Vital and Fixture are rules still owed
@@ -4403,7 +4387,7 @@ pub fn parts(piece: &Piece, screens: Screens) -> Vec<Part> {
         // go, its front open on a rack of shelves. It stores nothing;
         // whatever stands in it was set there at full size.
         Kind::Cabinet => {
-            let deep = CABINET_DEPTH;
+            let deep = SHIPET_DEPTH;
             let rack = shaded(0.25);
             // Carcass: the back sheet alone owns the rear plane, and
             // every part meeting it starts INSIDE it — joints between

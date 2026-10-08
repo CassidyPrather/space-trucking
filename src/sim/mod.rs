@@ -39,6 +39,7 @@ mod encounter;
 mod event;
 pub mod layout;
 pub mod map;
+pub mod hosts;
 pub mod room;
 pub mod save;
 
@@ -56,7 +57,9 @@ pub use map::{
     COMET, GUILD, HERMITAGE, INNER_RING, POI_COUNT, POIS, Poi, PoiId, SATURN, SHIP_SPEED, SUN,
     Ship, ShipState, Track, UMBRA, WANDERER, comet_visible, leg_endpoints, poi_pos,
 };
-pub use room::{CABIN, MAX_ROOMS, PortId, Refusal, RoomId, RoomKind, Rooms, Surf, Tile};
+pub use room::{
+    Host, MAX_ROOMS, Net, PORT, Plane, Refusal, Role, RoomId, Rooms, SHIP, STARBOARD, Surf, Tile, Verb,
+};
 pub use save::SaveError;
 
 /// Length of one simulation step. Ticks are always exactly this long.
@@ -135,65 +138,32 @@ fn home_familiar() -> [u32; POI_COUNT] {
     familiar
 }
 
-/// Starter cargo and where it is stowed in the cabin: trade goods low in
-/// the room, and the ship's fittings — light and instruments alike — hung
-/// at their traditional berths, every one a movable piece.
-///
-/// Each is the net cell its footprint's top-left corner stands in, named
-/// by the place in the room it is — a deck cell, the deckhead over one, a
-/// course of a wall counted up from the deck — and never by a row of the
-/// net, which moves whenever the walls do. That is what kept every one of
-/// them where it hung when the walls grew a course to meet the deckhead.
-const STARTER_CARGO: [(Kind, (u8, u8)); 11] = {
-    const CABIN_NET: RoomKind = RoomKind::Cabin;
-    // The walls by their port slots (`room::Port::Door`).
-    const STARBOARD: u8 = 1;
-    const FRONT: u8 = 2;
-    const PORT: u8 = 3;
-    [
-        (Kind::ScrapAlloy, CABIN_NET.deck_cell(1, 2)),
-        (Kind::PerfumeVial, CABIN_NET.deck_cell(0, 0)),
-        (Kind::BrinePearls, CABIN_NET.deck_cell(3, 0)),
-        // The ship's two lights. Every lumen aboard is cargo — lights-out
-        // is a legal state and the emissive fittings carry it
-        // (docs/BAY.md, "Lights are cargo") — so both hang where losing
-        // them is a choice and not an accident. The pendant hangs over
-        // deck cell (3, 3), the middle of the wider room.
-        (Kind::CeilingLamp, CABIN_NET.deckhead_cell(3, 3)),
-        // And a sconce high on the port flank, over the porthole. A hull
-        // that launched with one lamp launched with one *kind* of lamp,
-        // and a crew that never saw a second one has no reason to believe
-        // a wall takes light at all; the pendant lights the middle of the
-        // deck and leaves the flanks to the starlight floor, which is
-        // where the playtest read black. It hangs on the third course —
-        // what was the cornice until the walls reached the deckhead —
-        // clear of the doorway two cells aft and clear of the baseboard
-        // that standing floor cargo shadows.
-        (Kind::WallLamp, CABIN_NET.wall_cell(PORT, 5, 2)),
-        // The instruments (BAY.md, "Instruments are cargo"): the window
-        // at its old cornice punch-out, the gauges and the lever
-        // clustered on the front wall beside it, and the chart tank on
-        // the starboard wall by the burner doorway — off the baseboard
-        // ring, and behind the floor cells flanking the doorway, where
-        // tall furniture rarely stands, so cargo and the tank's housing
-        // seldom fight over the wall. Every one of them clears the
-        // cabin's four doorways, which the threshold rule keeps empty.
-        (Kind::Window, CABIN_NET.wall_cell(FRONT, 1, 2)),
-        // And the porthole every hull of this class was launched with,
-        // mid-course on the port flank where a bunk would be. It is not
-        // an instrument — nobody hangs one to fly by — but a working ship
-        // has more than one hole in it, and a starter board with exactly
-        // one window is a starter board that never exercises the case
-        // the exterior was rebuilt for (docs/ART_DIRECTION_3D.md, "One
-        // wall, one sky"). Two windows, two walls, two skies, from the
-        // first boot.
-        (Kind::Porthole, CABIN_NET.wall_cell(PORT, 5, 1)),
-        (Kind::ChartTank, CABIN_NET.wall_cell(STARBOARD, 2, 1)),
-        (Kind::EtaGauge, CABIN_NET.wall_cell(FRONT, 2, 1)),
-        (Kind::DestPreview, CABIN_NET.wall_cell(FRONT, 0, 2)),
-        (Kind::LaunchLever, CABIN_NET.wall_cell(FRONT, 2, 0)),
-    ]
-};
+/// **What a hull of this class comes out of the yard holding**
+/// (docs/SHIP.md): the junk the last owner left in every corner of it,
+/// rolled from the seed. Weighted by repetition.
+const JUNK: [Kind; 9] = [
+    Kind::ScrapAlloy,
+    Kind::ScrapAlloy,
+    Kind::ScrapAlloy,
+    Kind::Couch,
+    Kind::Cabinet,
+    Kind::RationBricks,
+    Kind::Rug,
+    Kind::PaintTin,
+    Kind::GasCanister,
+];
+
+/// Floor cells per piece of junk the yard leaves.
+const JUNK_SPREAD: usize = 7;
+
+/// Ceiling cells per lamp the yard hangs.
+const LAMP_SPREAD: usize = 24;
+
+/// Wall cells per painting the last owner did not bother to take.
+const ART_SPREAD: usize = 60;
+
+/// The trade goods a contractor starts with, wherever they fit.
+const STARTER_GOODS: [Kind; 3] = [Kind::PerfumeVial, Kind::BrinePearls, Kind::ScrapAlloy];
 
 /// A 2D vector, kept deliberately tiny: the sim needs four operations and a
 /// length, and pulling in a math crate for that would be silly.
@@ -292,19 +262,6 @@ pub const MAX_CREW: usize = 6;
 /// One sealed tick's input for the whole crew; absent players are default.
 pub type CrewFrame = [InputFrame; MAX_CREW];
 
-/// An attach request: four small integers.
-///
-/// The only thing about the room graph that ever crosses the interface
-/// (docs/ROOMS.md, "The attachment interface"). Poses, boxes, and lattice
-/// occupancy never do — every replica computes its own, identically.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Attach {
-    pub anchor: RoomId,
-    pub anchor_port: PortId,
-    pub kind: RoomKind,
-    pub port: PortId,
-}
-
 /// Everything the sim is allowed to know about the outside world for one
 /// frame. The sim never reads global input state, which is what makes replay
 /// and testing possible.
@@ -379,11 +336,9 @@ pub struct InputFrame {
     /// and `facing`, no tick ever reads it, so sparse recordings stay
     /// exact.
     pub aim: Option<u32>,
-    /// Attach a room this frame — the multiplayer interface, written now
-    /// and wired later (a crewmate joining is an attach).
-    pub attach: Option<Attach>,
-    /// Detach a room this frame. Shutting the door on an event room is
-    /// this, and it is always available: disengagement is participation.
+    /// Cast off a docked space this frame. Shutting the airlock on an
+    /// event is this, and it is always available: disengagement is
+    /// participation.
     pub detach: Option<RoomId>,
     /// Restart with a new seed.
     pub reseed: Option<u64>,
@@ -420,9 +375,20 @@ pub enum Cue {
     Attached,
     /// A room parted.
     Parted,
-    /// An attach or detach was refused, and the law that refused it.
+    /// A cast-off was refused, and the law that refused it.
     Refit {
         refusal: Refusal,
+    },
+    /// A toggle was thrown: bit `bit` of `room`'s switch word is now `on`.
+    Switch {
+        room: RoomId,
+        bit: u8,
+        on: bool,
+    },
+    /// A momentary fixture was pressed.
+    Press {
+        room: RoomId,
+        n: u8,
     },
     /// A press marked (or unmarked) a piece of a room's stock: *I want
     /// that one*. A hint to the offer, never a demand.
@@ -582,9 +548,72 @@ pub struct Sim {
     /// every application round. Transient for the same reason `night` is:
     /// the gates consult it inside press handlers only.
     occupied: [RoomId; MAX_CREW],
+    /// Each space's switch word: bit `n` is `Verb::Toggle(n)`'s state.
+    /// Reset when a space docks or casts off; the ship's keeps.
+    switches: [u16; MAX_ROOMS],
     /// The rule behind the most recent hard reject, for the renderer's
     /// icon flash. Transient UI feedback: never serialized.
     last_violation: Option<Violation>,
+}
+
+/// **The ship as the yard hands it over** (docs/SHIP.md): the starter
+/// goods wherever they first fit, then every chart littered from the
+/// seed — junk on the decks, a lamp or two under the deckheads, the odd
+/// painting nobody took. Every piece is set down legally and clear of
+/// the ones before it; a chart too crowded to take another simply
+/// takes fewer.
+fn yard(rng: &mut fastrand::Rng, rooms: &Rooms) -> Vec<Piece> {
+    let net = rooms.net(SHIP).expect("the ship is always there");
+    let mut pieces: Vec<Piece> = Vec::new();
+    let set = |pieces: &mut Vec<Piece>, rng: &mut fastrand::Rng, kind: Kind, loc: Loc| {
+        let id = u32::try_from(pieces.len()).expect("a yard of pieces");
+        pieces.push(Piece {
+            id,
+            kind,
+            variant: rng.u8(..cargo::VARIANTS),
+            loc,
+        });
+    };
+    for kind in STARTER_GOODS {
+        let id = u32::try_from(pieces.len()).expect("a yard of pieces");
+        if let Some(spot) = first_fit(rooms, &pieces, id, kind) {
+            set(&mut pieces, rng, kind, spot.hold());
+        }
+    }
+    for surf in net.surfs() {
+        let (cx, cy, w, h) = net.chart_rect(surf);
+        let cells = usize::from(w) * usize::from(h);
+        let (want, pool): (usize, &[Kind]) = match surf.plane {
+            Plane::Floor => (cells / JUNK_SPREAD, &JUNK),
+            Plane::Ceiling => ((cells / LAMP_SPREAD).max(1), &[Kind::CeilingLamp]),
+            Plane::Wall => (cells / ART_SPREAD, &[Kind::Painting, Kind::WallLamp]),
+        };
+        for _ in 0..want {
+            for _ in 0..12 {
+                let kind = pool[rng.usize(..pool.len())];
+                let spot = Spot {
+                    room: SHIP,
+                    x: cargo::fine(cx) + rng.u16(..cargo::fine(w)),
+                    y: cargo::fine(cy) + rng.u16(..cargo::fine(h)),
+                    turn: if surf.flat() {
+                        Turn(rng.u16(..))
+                    } else {
+                        Turn::ZERO
+                    },
+                };
+                let loc = spot.berth(kind);
+                let id = u32::try_from(pieces.len()).expect("a yard of pieces");
+                if cargo::berth_check(rooms, &pieces, id, kind, loc).is_ok()
+                    && cargo::clear(rooms, &pieces, id, kind, loc)
+                    && cargo::berth_tile(rooms, kind, loc) == Some(Tile::Plain)
+                {
+                    set(&mut pieces, rng, kind, loc);
+                    break;
+                }
+            }
+        }
+    }
+    pieces
 }
 
 impl Sim {
@@ -594,38 +623,9 @@ impl Sim {
     #[must_use]
     pub fn new(seed: u64) -> Self {
         let mut rng = fastrand::Rng::with_seed(seed);
-        let mut next_piece = 0_u32;
         let rooms = Rooms::new();
-        // Each set out with its footprint's top-left on its traditional
-        // cell, at the turn the game gives a body there.
-        let pieces: Vec<Piece> = STARTER_CARGO
-            .iter()
-            .filter_map(|&(kind, (x, y))| {
-                let (x, y, turn) =
-                    cargo::anchored(RoomKind::Cabin, kind, cargo::fine(x), cargo::fine(y))?;
-                let piece = Piece {
-                    id: next_piece,
-                    kind,
-                    variant: rng.u8(..cargo::VARIANTS),
-                    loc: Loc::Hold {
-                        room: CABIN,
-                        x,
-                        y,
-                        turn,
-                        lift: 0,
-                    },
-                };
-                next_piece += 1;
-                Some(piece)
-            })
-            .collect();
-        debug_assert!(
-            pieces.len() == STARTER_CARGO.len()
-                && pieces.iter().all(|piece| {
-                    placement_legal(&rooms, &pieces, piece.id, piece.kind, piece.loc.spot())
-                }),
-            "starter cargo must be stowed legally"
-        );
+        let pieces = yard(&mut rng, &rooms);
+        let next_piece = u32::try_from(pieces.len()).expect("a yard of pieces");
 
         let mut visits = [0_u32; POI_COUNT];
         visits[usize::from(GUILD)] = 1;
@@ -663,7 +663,8 @@ impl Sim {
             karma: 0,
             familiar: home_familiar(),
             night: false,
-            occupied: [CABIN; MAX_CREW],
+            occupied: [SHIP; MAX_CREW],
+            switches: [0; MAX_ROOMS],
             last_violation: None,
         };
         sim.open_trade(GUILD, 1);
@@ -671,6 +672,17 @@ impl Sim {
         // before anybody was listening.
         sim.cues.clear();
         sim
+    }
+
+    /// **Dev tooling: arrive at `poi` as though a leg had just ended
+    /// there** — the dock's whole ceremony, run by the sim's own code, so
+    /// a board moored anywhere is a board the game could have reached.
+    /// `--docked n` is the one caller; nothing in play may call it.
+    pub fn moor(&mut self, poi: PoiId) {
+        if usize::from(poi) < POI_COUNT {
+            self.dock(poi);
+            self.cues.clear();
+        }
     }
 
     /// Consume one frame's worth of real time as player 0, returning how
@@ -681,7 +693,7 @@ impl Sim {
         // Cues describe this frame only; last frame's have been consumed.
         self.cues.clear();
         self.night = input.night;
-        self.occupied = [CABIN; MAX_CREW];
+        self.occupied = [SHIP; MAX_CREW];
         self.occupied[0] = input.occupied;
         self.apply_input(0, input);
         if self.paused {
@@ -771,9 +783,6 @@ impl Sim {
         }
         if self.paused {
             return;
-        }
-        if let Some(attach) = input.attach {
-            self.request_attach(attach);
         }
         if let Some(room) = input.detach {
             self.request_detach(room);
@@ -869,8 +878,7 @@ impl Sim {
         &self.ship
     }
 
-    /// The room graph: every attached room, its pose on the lattice, and
-    /// its mates. The presentation derives its whole floor plan from this.
+    /// What is docked where: the ship, and the hosts at its airlocks.
     #[must_use]
     pub const fn rooms(&self) -> &Rooms {
         &self.rooms
@@ -1149,25 +1157,13 @@ impl Sim {
         cargo::berth_tile(&self.rooms, piece.kind, piece.loc)
     }
 
-    /// The attached trade room, if a counterparty is alongside.
+    /// The docked trade space, if a counterparty is alongside.
     #[must_use]
     fn trade_room(&self) -> Option<RoomId> {
-        self.rooms.find(RoomKind::Trade)
+        (self.rooms.role(PORT) == Some(Role::Trade)).then_some(PORT)
     }
 
-    /// An attach asked for over the input schedule. Every refusal is
-    /// named and nothing else happens.
-    fn request_attach(&mut self, attach: Attach) {
-        match self
-            .rooms
-            .attach(attach.anchor, attach.anchor_port, attach.kind, attach.port)
-        {
-            Ok(_) => self.cues.push(Cue::Attached),
-            Err(refusal) => self.cues.push(Cue::Refit { refusal }),
-        }
-    }
-
-    /// A detach asked for over the input schedule — shutting the door.
+    /// A detach asked for over the input schedule — shutting the airlock.
     fn request_detach(&mut self, room: RoomId) {
         match self.part_check(room) {
             Ok(()) => self.part(room),
@@ -1175,37 +1171,21 @@ impl Sim {
         }
     }
 
-    /// The gangway law's detach gates: **a seam that could strand anything
-    /// refuses to part.** Nothing detaches while it holds something of
-    /// yours; nothing of yours detaches while it holds you.
-    ///
-    /// **And a room that rides is not a room you leave.** Detaching is
-    /// how you walk out of somewhere you called at: the seam shuts and
-    /// the place goes on without you. A riding room came with the ship
-    /// and travels in it, so there is nothing on the far side of its
-    /// seam to be left behind — parting one is not leaving it, it is
-    /// throwing it away, and the fire, the hopper and the stoke go with
-    /// it in one press that nothing undoes. The rest of this file's
-    /// gates refuse what a detach would *strand*; this one refuses what
-    /// it would *destroy*.
+    /// The gangway law's gates: **an airlock that could strand anything
+    /// refuses to shut.** Nothing casts off while it holds something of
+    /// yours, or you; and the ship is not a place you leave.
     fn part_check(&self, room: RoomId) -> Result<(), Refusal> {
-        if room == CABIN {
-            return Err(Refusal::Root);
-        }
-        if self.rooms.get(room).is_none() {
-            return Err(Refusal::Absent);
-        }
-        if self.rooms.riding(room) {
+        if room == SHIP {
             return Err(Refusal::Riding);
         }
-        if self.occupied.iter().any(|&at| self.rooms.beyond(room, at)) {
+        if self.rooms.host(room).is_none() {
+            return Err(Refusal::Absent);
+        }
+        if self.occupied.contains(&room) {
             return Err(Refusal::Aboard);
         }
         for piece in &self.pieces {
-            if !self.rooms.beyond(room, piece.loc.room()) {
-                continue;
-            }
-            if player_owned(&self.rooms, piece.kind, piece.loc) {
+            if piece.loc.room() == room && player_owned(&self.rooms, piece.kind, piece.loc) {
                 return Err(Refusal::Cargo);
             }
         }
@@ -1219,18 +1199,18 @@ impl Sim {
     fn offer_pending(&self, room: RoomId) -> bool {
         self.pieces.iter().any(|piece| {
             matches!(piece.loc, Loc::Hold { room: at, .. }
-                if self.rooms.beyond(room, at) && self.tile_of(piece) == Some(Tile::Offer))
+                if at == room && self.tile_of(piece) == Some(Tile::Offer))
         })
     }
 
-    /// Cut a room loose and let whatever is still the room's own go with
-    /// it. Only ever called through [`Sim::part_check`], so nothing of the
-    /// player's is ever in there.
+    /// Cast a docked space off and let whatever is still its own go with
+    /// it. Only ever called through [`Sim::part_check`] or after a walk
+    /// aboard, so nothing of the player's is ever in there.
     fn part(&mut self, room: RoomId) {
         let doomed: Vec<u32> = self
             .pieces
             .iter()
-            .filter(|piece| self.rooms.beyond(room, piece.loc.room()))
+            .filter(|piece| piece.loc.room() == room)
             .map(|piece| piece.id)
             .collect();
         self.pieces.retain(|piece| !doomed.contains(&piece.id));
@@ -1240,52 +1220,36 @@ impl Sim {
                 *held = None;
             }
         }
-        let gone: Vec<RoomId> = self
-            .rooms
-            .iter()
-            .map(|(id, _)| id)
-            .filter(|&id| self.rooms.beyond(room, id))
-            .collect();
-        for id in gone {
-            let _ = self.rooms.detach(id);
-        }
+        let _ = self.rooms.undock(room);
+        self.switches[usize::from(room)] = 0;
         if self.trade_room().is_none() {
             self.barter = None;
         }
         self.cues.push(Cue::Parted);
     }
 
-    /// Attach a room the game itself asked for — a dock, an event — through
-    /// the spawn contract's deterministic walk.
-    fn call_room(&mut self, kind: RoomKind) -> Option<RoomId> {
-        match self.rooms.spawn(kind, CABIN) {
-            Ok(id) => {
-                self.cues.push(Cue::Attached);
-                Some(id)
-            }
-            Err(refusal) => {
-                self.cues.push(Cue::Refit { refusal });
-                None
-            }
+    /// Dock a host the game itself asked for — a dock, an event — at its
+    /// airlock, casting off whatever was there first.
+    fn call_room(&mut self, host: Host) -> Option<RoomId> {
+        let slot = Rooms::slot_for(host.role());
+        if self.rooms.host(slot).is_some() {
+            self.walk_aboard(slot);
+            self.part(slot);
         }
+        let slot = self.rooms.dock(host)?;
+        self.switches[usize::from(slot)] = 0;
+        self.cues.push(Cue::Attached);
+        Some(slot)
     }
 
-    /// Detach every calling room, walking anything of the player's back
+    /// Cast off everything docked, walking anything of the player's back
     /// aboard first. Departure and arrival both do this; the launch gate
     /// has already run by the time cast-off calls it, so the walk-back is
     /// belt and braces at a dock and a no-op at a launch.
     fn dismiss_callers(&mut self) {
-        let callers: Vec<RoomId> = self
-            .rooms
-            .iter()
-            .filter(|(_, room)| !room.kind.riding())
-            .map(|(id, _)| id)
-            .collect();
-        for room in &callers {
-            self.walk_aboard(*room);
-        }
-        for room in callers {
-            if self.rooms.get(room).is_some() {
+        for room in [PORT, STARBOARD] {
+            if self.rooms.host(room).is_some() {
+                self.walk_aboard(room);
                 self.part(room);
             }
         }
@@ -1365,8 +1329,8 @@ impl Sim {
         if self.held(player).is_some() {
             return;
         }
-        if let Some(room) = self.handshake_at(p) {
-            self.work_handshake(room);
+        if let Some((room, verb)) = self.fixture_at(p) {
+            self.work_fixture(room, verb);
             return;
         }
         if shift && self.quick_move(p, aim) {
@@ -1414,13 +1378,45 @@ impl Sim {
         }
     }
 
-    /// Which room's handshake fixture `p` landed on, if any. The fixture
-    /// is set into the room's own fabric, so its cell is not a berth and
-    /// no cargo can ever cover it.
-    fn handshake_at(&self, p: Vec2) -> Option<RoomId> {
+    /// Which space's fixture `p` landed on, if any, and its verb. A
+    /// fixture is set into its space's own fabric, so its cells are not
+    /// berths and no cargo can ever cover them.
+    fn fixture_at(&self, p: Vec2) -> Option<(RoomId, Verb)> {
         let (room, x, y) = layout::cell_at(p)?;
-        let kind = self.rooms.kind(room)?;
-        (kind.handshake() == Some((x, y))).then_some(room)
+        let (_, fixture) = self.rooms.net(room)?.fixture_at(x, y)?;
+        Some((room, fixture.verb))
+    }
+
+    /// Work one fixture.
+    fn work_fixture(&mut self, room: RoomId, verb: Verb) {
+        match verb {
+            Verb::Handshake => self.work_handshake(room),
+            Verb::Toggle(bit) => {
+                let word = &mut self.switches[usize::from(room)];
+                *word ^= 1 << (bit % 16);
+                let on = *word & (1 << (bit % 16)) != 0;
+                self.cues.push(Cue::Switch { room, bit, on });
+            }
+            Verb::Press(n) => self.cues.push(Cue::Press { room, n }),
+            Verb::Latch => {
+                // The latch is the ship's, and it shuts the starboard
+                // airlock on whatever is alongside.
+                if self.rooms.host(STARBOARD).is_some() {
+                    self.request_detach(STARBOARD);
+                } else {
+                    self.cues.push(Cue::Reject { hard: false });
+                }
+            }
+        }
+    }
+
+    /// **Bit `bit` of `room`'s switch word**: whether that toggle is
+    /// thrown. The presentation animates every toggle from this.
+    #[must_use]
+    pub fn switch(&self, room: RoomId, bit: u8) -> bool {
+        self.switches
+            .get(usize::from(room))
+            .is_some_and(|word| word & (1 << (bit % 16)) != 0)
     }
 
     /// **Whether working `room`'s handshake right now would commit
@@ -1437,14 +1433,14 @@ impl Sim {
     /// commits — the two cannot disagree, because they are one question.
     #[must_use]
     pub fn handshake_ready(&self, room: RoomId) -> bool {
-        match self.rooms.kind(room) {
-            Some(RoomKind::Trade | RoomKind::Parlor) => !self.proposal(room).is_empty(),
-            Some(RoomKind::Wreck) => self
+        match self.rooms.role(room) {
+            Some(Role::Trade | Role::Parlor) => !self.proposal(room).is_empty(),
+            Some(Role::Wreck) => self
                 .stock_of(room)
                 .into_iter()
                 .any(|id| self.marks.contains(&id)),
             // Fuel, once, while the forecourt is still alongside.
-            Some(RoomKind::Pump) => self.encounters.current.is_some_and(|enc| {
+            Some(Role::Pump) => self.encounters.current.is_some_and(|enc| {
                 enc.kind == EncounterKind::GasStation && enc.open() && !enc.used
             }),
             _ => false,
@@ -1453,12 +1449,12 @@ impl Sim {
 
     /// Work a room's handshake: the one physical act that commits.
     fn work_handshake(&mut self, room: RoomId) {
-        match self.rooms.kind(room) {
-            Some(RoomKind::Trade) => self.strike_deal(room),
-            Some(RoomKind::Wreck) => self.claim_salvage(room),
-            Some(RoomKind::Parlor) => self.spin_wager(room),
-            Some(RoomKind::Pump) => self.gas_top_up(),
-            _ => self.cues.push(Cue::Reject { hard: false }),
+        match self.rooms.role(room) {
+            Some(Role::Trade) => self.strike_deal(room),
+            Some(Role::Wreck) => self.claim_salvage(room),
+            Some(Role::Parlor) => self.spin_wager(room),
+            Some(Role::Pump) => self.gas_top_up(),
+            None => self.cues.push(Cue::Reject { hard: false }),
         }
     }
 
@@ -1737,7 +1733,7 @@ impl Sim {
     /// its own ordinary deck first, then its offer area, so a cramped
     /// room still hands over what it agreed to.
     fn deck_berth(&self, room: RoomId, id: u32, kind: Kind) -> Option<Loc> {
-        let ordinary = self.rooms.kind(room)?.ordinary();
+        let ordinary = self.rooms.ordinary(room);
         self.free_berth_in(room, Some(id), kind, ordinary)
             .or_else(|| self.free_berth_in(room, Some(id), kind, Tile::Offer))
     }
@@ -1773,10 +1769,8 @@ impl Sim {
         class: Tile,
     ) -> Option<Loc> {
         let id = ignore.unwrap_or(u32::MAX);
-        let doorstep = self.rooms.kind(room)?;
         let tiles = barter::tiles_of(&self.rooms, room, class)
             .into_iter()
-            .filter(|&(x, y)| !doorstep.doorstep(x, y))
             .filter_map(|(x, y)| self.cell_spot(room, kind, x, y))
             .map(Spot::hold);
         cargo::tidy(&self.rooms, &self.pieces, id, kind, tiles)
@@ -1785,7 +1779,7 @@ impl Sim {
     /// The spot `kind` takes in `room` with its footprint's top-left on
     /// whole cell `(x, y)`, at the turn the game gives a body there.
     fn cell_spot(&self, room: RoomId, kind: Kind, x: u8, y: u8) -> Option<Spot> {
-        let host = self.rooms.kind(room)?;
+        let host = self.rooms.net(room)?;
         let (x, y, turn) = cargo::anchored(host, kind, cargo::fine(x), cargo::fine(y))?;
         Some(Spot { room, x, y, turn })
     }
@@ -1820,10 +1814,7 @@ impl Sim {
             return true;
         }
         let target = if self.rooms.riding(piece.loc.room()) {
-            self.rooms
-                .iter()
-                .find(|(_, room)| !room.kind.riding())
-                .map(|(id, _)| id)
+            self.trade_room()
                 .filter(|_| !cargo::last_vital_aboard(&self.rooms, &self.pieces, &piece))
                 .and_then(|room| self.free_berth_in(room, Some(piece.id), piece.kind, Tile::Offer))
         } else {
@@ -1986,7 +1977,7 @@ impl Sim {
     #[must_use]
     pub fn chart_at(&self, p: Vec2) -> Option<(RoomId, Surf)> {
         let (room, cx, cy) = self.cell_at(p)?;
-        Some((room, self.rooms.kind(room)?.surface_of(cx, cy)?))
+        Some((room, self.rooms.net(room)?.surface_of(cx, cy)?))
     }
 
     /// **The drop, whole**: where `piece` released at `p` and carried at
@@ -2029,7 +2020,7 @@ impl Sim {
         lift: u16,
     ) -> Option<(Loc, Result<(), Option<Violation>>)> {
         let (room, surf) = self.chart_at(p)?;
-        let host = self.rooms.kind(room)?;
+        let host = self.rooms.net(room)?;
         let lift = lift.min(cargo::lift_cap(host, piece.kind, surf));
         let berth = self
             .aim(piece.kind, room, surf, layout::fine_at(room, p), turn)?
@@ -2052,7 +2043,7 @@ impl Sim {
         (px, py): (i32, i32),
         turn: Turn,
     ) -> Option<Spot> {
-        let host = self.rooms.kind(room)?;
+        let host = self.rooms.net(room)?;
         // The box round the footprint, centred on the chart's own origin:
         // its reach on each of the sheet's axes at this turn.
         let reach = Foot::planned(kind, surf, (0, 0), turn).aabb();
@@ -2087,7 +2078,7 @@ impl Sim {
             // A room's own goods do not move: they cross at the handshake.
             return Err(None);
         }
-        let host = self.rooms.kind(spot.room).ok_or(None)?;
+        let host = self.rooms.net(spot.room).ok_or(None)?;
         let foot = cargo::Foot::of(host, piece.kind, spot.x, spot.y, spot.turn);
         // **Which classes refuse a drop outright is
         // [`Tile::takes_your_cargo`]'s answer**, and it is asked here
@@ -2104,9 +2095,7 @@ impl Sim {
             .filter(|tile| !tile.takes_your_cargo())
             .collect();
         if !refused.is_empty() {
-            return Err(if refused.contains(&Tile::Threshold) {
-                Some(Violation::Threshold)
-            } else if refused.contains(&Tile::Fixture) {
+            return Err(if refused.contains(&Tile::Fixture) {
                 // The counter's deck and the pendant's ceiling: the
                 // room's own hardware is already standing there.
                 Some(Violation::Fixture)
@@ -2165,7 +2154,7 @@ impl Sim {
         let vital = cargo::last_vital_aboard(&self.rooms, &self.pieces, piece);
         Some(DropTargets {
             berth: ours,
-            offer: ours && !vital && self.rooms.iter().any(|(_, room)| !room.kind.riding()),
+            offer: ours && !vital && self.rooms.host(PORT).is_some(),
             consume: ours && !vital && piece.kind != Kind::SuspiciousCrate,
         })
     }
@@ -2199,17 +2188,17 @@ impl Sim {
         if self.pieces.iter().any(|piece| self.detained(piece)) {
             return Err(Refusal::Cargo);
         }
-        for (id, room) in self.rooms.iter() {
-            match room.kind {
-                RoomKind::Cabin | RoomKind::Burner => {}
-                RoomKind::Trade => {
+        for (id, _) in self.rooms.iter() {
+            match self.rooms.role(id) {
+                None => {}
+                Some(Role::Trade) => {
                     if self.offer_pending(id) {
                         return Err(Refusal::Pending);
                     }
                 }
                 // An unresolved event blocks the next takeoff — and the
-                // free way out is always there: shut the door.
-                RoomKind::Wreck | RoomKind::Parlor | RoomKind::Pump => {
+                // free way out is always there: shut the airlock.
+                Some(Role::Wreck | Role::Parlor | Role::Pump) => {
                     return Err(Refusal::Pending);
                 }
             }
@@ -2324,7 +2313,7 @@ impl Sim {
         if opened {
             match self.encounters.current.as_ref().map(|enc| enc.kind) {
                 Some(EncounterKind::Derelict) => {
-                    if let Some(room) = self.call_room(RoomKind::Wreck) {
+                    if let Some(room) = self.call_room(Host::Wreck) {
                         for &kind in salvage {
                             self.stock_in(room, kind);
                         }
@@ -2332,10 +2321,10 @@ impl Sim {
                     }
                 }
                 Some(EncounterKind::Casino) => {
-                    self.call_room(RoomKind::Parlor);
+                    self.call_room(Host::Parlor);
                 }
                 Some(EncounterKind::GasStation) => {
-                    self.call_room(RoomKind::Pump);
+                    self.call_room(Host::Pump);
                 }
                 // The meteor shower and the whale are weather: schedules
                 // hashed off the seed, with cues, and nothing to attach.
@@ -2374,7 +2363,7 @@ impl Sim {
             COMET => self.harvest_comet(visit),
             // ??? brings its room but stocks nothing and asks in crates.
             WANDERER => {
-                self.call_room(RoomKind::Trade);
+                self.call_room(Host::Wanderer);
             }
             _ => self.open_trade(poi, visit),
         }
@@ -2383,7 +2372,7 @@ impl Sim {
 
     /// Bring a trading POI's own room alongside and put its goods out.
     fn open_trade(&mut self, poi: PoiId, visit: u32) {
-        let Some(room) = self.call_room(RoomKind::Trade) else {
+        let Some(room) = Host::at(poi).and_then(|host| self.call_room(host)) else {
             return;
         };
         self.values = barter::visit_values(self.seed, poi, visit);
@@ -2419,9 +2408,10 @@ impl Sim {
 
     /// Drop a fresh piece onto a room's ordinary deck, if there is room.
     fn spawn_in(&mut self, room: RoomId, kind: Kind) {
-        let Some(ordinary) = self.rooms.kind(room).map(RoomKind::ordinary) else {
+        if self.rooms.net(room).is_none() {
             return;
-        };
+        }
+        let ordinary = self.rooms.ordinary(room);
         let Some(loc) = self.free_berth_in(room, None, kind, ordinary) else {
             return;
         };
@@ -2547,9 +2537,7 @@ impl Sim {
         if watching {
             return;
         }
-        let Some(burner) = self.rooms.find(RoomKind::Burner) else {
-            return;
-        };
+        let burner = SHIP;
         let fed = self
             .pieces
             .iter()
@@ -2606,7 +2594,7 @@ impl Sim {
             (x, y.wrapping_sub(cargo::FINE)),
             (x, y + cargo::FINE),
         ];
-        let Some(host) = self.rooms.kind(room) else {
+        let Some(host) = self.rooms.net(room) else {
             return;
         };
         let buds = neighbours.into_iter().filter_map(|(nx, ny)| {

@@ -14,8 +14,8 @@
 use std::path::PathBuf;
 
 use space_trucking::replay::Recording;
-use space_trucking::sim::room::{CABIN, RoomId};
-use space_trucking::sim::{Cue, InputFrame, Mount, RoomKind, Sim, Surf, Turn, Vec2, cargo};
+use space_trucking::sim::room::{Net, RoomId, SHIP};
+use space_trucking::sim::{Cue, InputFrame, Mount, Sim, Surf, Turn, Vec2, cargo};
 // `std::time` on native, `Date.now()` on wasm32, where std's clock is a
 // panic rather than a number. The market hours below ask chrono instead,
 // which the manifest routes the same way for wasm32 (`wasmbind`).
@@ -144,7 +144,7 @@ impl Default for FrameInput {
             menu_warp: false,
             menu_mute: false,
             menu_reseed: false,
-            occupied: CABIN,
+            occupied: SHIP,
             detach: None,
             hands: Hands::default(),
         }
@@ -338,7 +338,6 @@ impl Bridge {
             // the crosshair met them: the frontend's to know, consulted
             // by the sim only in the press handler.
             aim: input.aim,
-            attach: None,
             // The detach gesture is the door's own amber latch, and it
             // rides the input schedule exactly like a pointer press: the
             // sim decides, and refuses with a cue if the seam would
@@ -455,9 +454,10 @@ impl Bridge {
             return;
         };
         if let Some((room, surf)) = self.sim.chart_at(pointer)
-            && let Some(host) = self.sim.rooms().kind(room)
+            && let Some(host) = self.sim.rooms().net(room)
         {
-            let class = |chart: Option<(RoomKind, Surf)>| chart.map(|(_, surf)| Mount::of(surf));
+            let class =
+                |chart: Option<(&'static Net, Surf)>| chart.map(|(_, surf)| Mount::of(surf));
             if class(self.carry.chart) != class(Some((host, surf))) {
                 self.carry.lift = 0;
             }
@@ -507,7 +507,7 @@ pub const LIFT_STEP: u16 = cargo::FINE / 16;
 /// berth it was lifted from, which the sim keeps as the carry's origin —
 /// and the chart that berth stands on; the upright frame, the surface and
 /// no chart while nothing is held.
-fn lifted_at(sim: &Sim) -> (Turn, u16, Option<(RoomKind, Surf)>) {
+fn lifted_at(sim: &Sim) -> (Turn, u16, Option<(&'static Net, Surf)>) {
     let Some(held) = sim.held(0) else {
         return (Turn::ZERO, 0, None);
     };
@@ -517,7 +517,7 @@ fn lifted_at(sim: &Sim) -> (Turn, u16, Option<(RoomKind, Surf)>) {
         .iter()
         .find(|piece| piece.id == held.piece)
         .and_then(|piece| {
-            let host = sim.rooms().kind(origin.room())?;
+            let host = sim.rooms().net(origin.room())?;
             let spot = origin.spot();
             let foot = cargo::Foot::of(host, piece.kind, spot.x, spot.y, spot.turn)?;
             Some((host, foot.chart(host)?))
@@ -534,7 +534,7 @@ struct Carry {
     piece: Option<u32>,
     facing: Facing,
     lift: u16,
-    chart: Option<(RoomKind, Surf)>,
+    chart: Option<(&'static Net, Surf)>,
     wheel: f32,
 }
 

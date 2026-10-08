@@ -1480,7 +1480,7 @@ mod tests {
     /// rests on nothing, so an edge the menu throws is the only thing
     /// that can change the world between two frames.
     fn played() -> App {
-        let mut bridge = Bridge::boot_fixture(crate::fixture::SAVE);
+        let mut bridge = Bridge::boot_fixture(&crate::fixture::SAVE);
         bridge.steady();
         let mut app = App::new();
         app.insert_resource(Shell {
@@ -1745,7 +1745,7 @@ mod tests {
     // those loops harder to read and not one case safer.
     #[allow(clippy::fn_params_excessive_bools)]
     fn built(open: bool, muted: bool, paused: bool, warping: bool) -> App {
-        let mut bridge = Bridge::boot_fixture(crate::fixture::SAVE);
+        let mut bridge = Bridge::boot_fixture(&crate::fixture::SAVE);
         // Toggles, not settings: the sim owns pause and warp, so the
         // only honest way to ask for a state is to work the control.
         let input = InputFrame {

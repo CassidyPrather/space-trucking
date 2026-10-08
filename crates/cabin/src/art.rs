@@ -77,8 +77,32 @@
 #![cfg_attr(feature = "whitebox", allow(dead_code))]
 use bevy::prelude::*;
 use space_trucking::sim::cargo::KIND_COUNT;
-use space_trucking::sim::room::{ROOM_KINDS, RoomKind};
 use space_trucking::sim::{Kind, layout};
+
+/// **The six room kinds the `fabric/` namespace was written for.** The
+/// room graph is gone (docs/SHIP.md) and the props replace this
+/// namespace (docs/ART_PIPELINE.md, "Props"); it is kept, local, so a
+/// manifest that still says `room = "cabin"` reads as it always did
+/// until the fabric bindings are retired with it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RoomKind {
+    Cabin,
+    Burner,
+    Trade,
+    Wreck,
+    Parlor,
+    Pump,
+}
+
+/// Every legacy room kind, in the order the fabric table is slotted.
+pub const ROOM_KINDS: [RoomKind; 6] = [
+    RoomKind::Cabin,
+    RoomKind::Burner,
+    RoomKind::Trade,
+    RoomKind::Wreck,
+    RoomKind::Parlor,
+    RoomKind::Pump,
+];
 
 /// **The parts of a room's shell a purchased module can stand in for.**
 ///
@@ -185,7 +209,7 @@ pub fn room_snake(kind: RoomKind) -> String {
 /// is derived from `Host`'s own `Debug` for the reason [`kind_named`]
 /// derives its half: a second table is a table that falls out of step.
 #[must_use]
-pub fn piece_binding(host: crate::poi::Host, piece: &str) -> String {
+pub fn piece_binding(host: space_trucking::sim::room::Host, piece: &str) -> String {
     format!("{}_{piece}", snake_case(&format!("{host:?}")))
 }
 
@@ -198,13 +222,11 @@ pub fn piece_binding(host: crate::poi::Host, piece: &str) -> String {
 /// the stations actually declare is the list, so it is the list that
 /// answers.
 #[must_use]
-pub fn piece_named(name: &str) -> Option<(crate::poi::Host, &'static str)> {
-    crate::poi::HOSTS.into_iter().find_map(|host| {
-        crate::poi::pieces(host)
-            .into_iter()
-            .find(|piece| piece_binding(host, piece) == name)
-            .map(|piece| (host, piece))
-    })
+pub fn piece_named(name: &str) -> Option<(space_trucking::sim::room::Host, &'static str)> {
+    // Station furniture is props now, bound by id; no station declares
+    // a piece by name any more.
+    let _ = name;
+    None
 }
 
 /// **One purchased body, as declared**: which kind it dresses, and the
@@ -384,7 +406,7 @@ pub struct Dressings {
 const fn room_slot(room: Option<RoomKind>) -> usize {
     match room {
         None => 0,
-        Some(kind) => 1 + kind.token() as usize,
+        Some(kind) => 1 + kind as usize,
     }
 }
 
@@ -663,7 +685,7 @@ mod loading {
     use space_trucking::sim::Kind;
     use space_trucking::sim::cargo::KIND_COUNT;
 
-    use space_trucking::sim::room::{ROOM_KINDS, RoomKind};
+    use super::{ROOM_KINDS, RoomKind};
 
     use super::{Dressing, Dressings, FABRIC_COUNT, Fabric, ROOM_SLOTS, room_slot};
     use crate::Phase;

@@ -72,28 +72,16 @@ pub enum Station {
     /// `layout::LAUNCH_LEVER`, carried by the `LaunchLever` piece so
     /// the pull gesture never learns the handle moved.
     Lever,
-    /// A room net's aft wall chart (docs/BAY.md, "The room grid").
-    ///
-    /// The six chart roles belong to the NET, not to the cabin: every
-    /// attached room folds its own box the same way (`crate::room`), so
-    /// several of each stand at once and each carries a `room::InRoom`
-    /// saying whose it is. Nothing looks a chart up by station alone.
-    BayWall,
-    /// The net's floor chart — the room's walkable deck.
-    BayFloor,
-    /// The net's port wall chart.
-    BayPort,
-    /// The net's starboard wall chart.
-    BayStarboard,
-    /// The net's front wall chart.
-    BayFront,
-    /// The net's ceiling chart.
-    BayCeiling,
-    /// A room's handshake fixture: the one click-functional thing set
-    /// into a room's own fabric (docs/ROOMS.md, beat five). Its face is
-    /// bound to its declared cell and stands proud of the chart behind
-    /// it, so the crosshair meets the brass rather than the wall.
-    Handshake,
+    /// One chart of a space's net (docs/SHIP.md): a floor, a wall or a
+    /// ceiling, named by the sim's own [`Surf`]. Every space folds its own
+    /// charts (`crate::room::charts`), so many stand at once, and each
+    /// carries a `room::InRoom` saying whose it is.
+    Chart(Surf),
+    /// A fixture's own face: click-functional hardware set into a chart
+    /// (docs/SHIP.md, "Interactive hardware"). Its face is bound to its
+    /// declared cells and stands proud of the chart behind it, so the
+    /// crosshair meets the hardware rather than the wall.
+    Fixture,
     /// A rig's own face, bound to that piece's own ground and riding the
     /// pose the rig actually took — its chart's upright frame, turned by
     /// the piece's own turn. The standing rule (docs/BAY.md): where a
@@ -126,17 +114,7 @@ impl Station {
     /// the other's ray (see [`track_pointer`]).
     #[must_use]
     pub const fn roamable(self) -> bool {
-        matches!(
-            self,
-            Self::BayWall
-                | Self::BayFloor
-                | Self::BayPort
-                | Self::BayStarboard
-                | Self::BayFront
-                | Self::BayCeiling
-                | Self::Handshake
-                | Self::Standing
-        )
+        matches!(self, Self::Chart(_) | Self::Fixture | Self::Standing)
     }
 
     /// Whether this surface is one of the net's six charts, whose quad
@@ -148,15 +126,7 @@ impl Station {
     /// cared which way a normal points.
     #[must_use]
     pub const fn chart_flipped(self) -> bool {
-        matches!(
-            self,
-            Self::BayWall
-                | Self::BayFloor
-                | Self::BayPort
-                | Self::BayStarboard
-                | Self::BayFront
-                | Self::BayCeiling
-        )
+        matches!(self, Self::Chart(_))
     }
 
     /// **Which of the sim's chart classes this station is**, for one of
@@ -165,15 +135,10 @@ impl Station {
     /// sim's mapping from chart to net (`cargo::net_angle`). `None` for
     /// everything that is not a chart.
     #[must_use]
-    pub const fn surf(self) -> Option<Surf> {
+    pub const fn surf(&self) -> Option<Surf> {
         match self {
-            Self::BayWall => Some(Surf::Aft),
-            Self::BayFloor => Some(Surf::Floor),
-            Self::BayPort => Some(Surf::Port),
-            Self::BayStarboard => Some(Surf::Starboard),
-            Self::BayFront => Some(Surf::Front),
-            Self::BayCeiling => Some(Surf::Ceiling),
-            Self::Map | Self::Lever | Self::Handshake | Self::Standing => None,
+            Self::Chart(surf) => Some(*surf),
+            Self::Map | Self::Lever | Self::Fixture | Self::Standing => None,
         }
     }
 

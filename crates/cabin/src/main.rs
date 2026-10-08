@@ -18,6 +18,7 @@ mod art;
 mod audio;
 mod bridge;
 mod canvas;
+mod coat;
 mod console;
 mod crt;
 mod fixture;
@@ -25,13 +26,16 @@ mod fx;
 mod gesture;
 mod glow;
 mod keys;
+mod look;
 mod menu;
 mod outline;
 mod palette;
 mod pieces;
 mod poi;
+mod prop;
 mod rig;
 mod room;
+mod ship;
 mod surface;
 mod viewport;
 mod wear;
@@ -43,7 +47,7 @@ use bevy::prelude::*;
 use bevy::render::RenderPlugin;
 use bevy::time::{TimeSystems, Virtual};
 use bevy::window::PresentMode;
-use space_trucking::sim::room::RoomKind;
+use space_trucking::sim::room::Host;
 
 use bridge::{Bridge, FrameInput, FrameOutcome};
 use surface::VirtualPointer;
@@ -174,36 +178,13 @@ const GAUGE_SETTLE: u32 = 60;
 /// meant to frame.
 fn cabin_preset(name: &str, rig: &mut rig::CameraRig) {
     match name {
-        "bay" => {
-            rig.pos.z = -0.85;
-            rig.yaw = std::f32::consts::PI;
-            rig.pitch = -0.22;
-        }
-        // The front wall — bare metal since the console face came off,
-        // and worth a preset precisely so it can be checked.
-        "front" => {
-            rig.pos = Vec3::new(0.0, 1.35, 0.85);
-            rig.yaw = 0.0;
-            rig.pitch = -0.06;
-        }
-        // The starboard wall by the doorway — the starter chart tank berth.
-        "starboard" => {
-            rig.pos = Vec3::new(-0.60, 1.40, 0.76);
-            rig.yaw = -std::f32::consts::FRAC_PI_2;
-            rig.pitch = -0.10;
-        }
-        // Outside, off a caller's own outboard face. The pose is derived
-        // from the graph (`room::preset`); all this arm does is let the
-        // cabin camera see the void layer, which is the half of `drydock`
-        // that is not a position.
+        // Outside, off whatever is docked: the camera sees the void layer.
         "berth" => rig.drydock = true,
-        // Outside, in dry dock: the one view that is not from aboard.
-        // Dev tooling for the ship's own exterior shells (`viewport`),
-        // which are otherwise only ever seen through a window. It stands
-        // off the port bow, high enough to read the whole graph of rooms.
+        // Outside, in dry dock: the one view that is not from aboard. It
+        // stands off the port bow, high enough to read the whole ship.
         "drydock" => {
-            let eye = Vec3::new(7.6, 4.2, -8.2);
-            let at = Vec3::new(0.6, 1.1, 1.9);
+            let eye = Vec3::new(-14.0, 9.0, -16.0);
+            let at = Vec3::new(0.0, 2.0, -1.0);
             let d = at - eye;
             rig.pos = eye;
             rig.yaw = (-d.x).atan2(-d.z);
@@ -318,31 +299,29 @@ fn main() {
     // its shell with `--view berth` (`fixture::alongside`).
     let met = flag_value("--alongside")
         .and_then(|name| match name.as_str() {
-            "wreck" => Some(RoomKind::Wreck),
-            "parlor" => Some(RoomKind::Parlor),
-            "pump" => Some(RoomKind::Pump),
+            "wreck" => Some(Host::Wreck),
+            "parlor" => Some(Host::Parlor),
+            "pump" => Some(Host::Pump),
             _ => None,
         })
         .and_then(fixture::alongside);
-    let mut bridge = panes.map_or_else(
-        || {
-            met.as_deref().map_or_else(
-                || {
-                    if underway {
-                        Bridge::boot_fixture(&cast_off(7, 0.75))
-                    } else if let Some(poi) = docked {
-                        Bridge::boot_fixture(&fixture::docked_at(poi))
-                    } else if fixture {
-                        Bridge::boot_fixture(fixture::SAVE)
-                    } else {
-                        Bridge::boot(dev)
-                    }
-                },
-                Bridge::boot_fixture,
-            )
-        },
-        |n| Bridge::boot_fixture(&fixture::panes_board(7, n)),
-    );
+    let _ = panes;
+    let mut bridge = (|| {
+        met.as_deref().map_or_else(
+            || {
+                if underway {
+                    Bridge::boot_fixture(&cast_off(7, 0.75))
+                } else if let Some(poi) = docked {
+                    Bridge::boot_fixture(&fixture::docked_at(poi))
+                } else if fixture {
+                    Bridge::boot_fixture(&fixture::SAVE)
+                } else {
+                    Bridge::boot(dev)
+                }
+            },
+            Bridge::boot_fixture,
+        )
+    })();
     // A run that judges a picture — the screenshot — must give
     // the same answer twice, so it counts its clock instead of measuring
     // it: the frames come off a fixed step ([`FRAME_STEP`]) and the world
@@ -582,23 +561,13 @@ fn advance(
     camera: Res<rig::CameraRig>,
     grips: Res<gesture::Grips>,
     occupancy: Res<room::Occupancy>,
-    latch: Res<room::AimedLatch>,
     bindings: Res<keys::Bindings>,
     mut menu: ResMut<menu::Menu>,
     mut shell: ResMut<Shell>,
 ) {
     let live = camera.interactive();
     let holding = shell.bridge.sim.held(0).is_some();
-    // The detach gesture: a roam click on a door's amber latch asks the
-    // input schedule to part that seam, and consumes the click so it
-    // never doubles as a grab. Empty-handed only — a hand full of cargo
-    // is exactly the hand the gangway law refuses. The latch has already
-    // lost to anything standing nearer along the same ray
-    // (`room::aim_latch`), so the click spent here is a click that was
-    // aimed at the latch and at nothing else.
-    let parting = (!holding && camera.roaming() && buttons.just_pressed(MouseButton::Left))
-        .then_some(latch.0)
-        .flatten();
+    let parting: Option<space_trucking::sim::RoomId> = None;
     let (at, press, held, release) = if parting.is_some() {
         (bridge::POINTER_PARKED, false, false, false)
     } else if camera.roaming() {
@@ -781,11 +750,11 @@ fn keep_aboard(
     mut rig: ResMut<rig::CameraRig>,
     mut was_aboard: Local<bool>,
 ) {
-    if rig.drydock || envelope.rooms.is_empty() {
+    if rig.drydock || envelope.ground.is_empty() {
         return;
     }
     if !envelope.holds(rig.pos) && *was_aboard {
-        rig.pos = envelope.nearest(rig.pos);
+        rig.pos = envelope.nearest(rig.pos, rig::EYE_HEIGHT);
     }
     *was_aboard = envelope.holds(rig.pos);
 }
@@ -1944,7 +1913,7 @@ mod session {
     /// schedule and asks whether the world it had is the world it kept.
     #[test]
     fn r_is_only_a_letter_now() {
-        let mut cabin = Cabin::new(crate::fixture::SAVE);
+        let mut cabin = Cabin::new(&crate::fixture::SAVE);
         let seed = cabin.sim().seed();
         let tick = cabin.sim().tick();
         cabin.hold_keys(&[KeyCode::KeyR]);

@@ -17,7 +17,7 @@ use std::ops::Range;
 use super::guild::{ClusterReporter, GuildServer};
 use super::protocol::Message;
 use super::session::{Client, Helm, INPUT_DELAY, Outbound};
-use crate::sim::room::{CABIN, RoomId, RoomKind};
+use crate::sim::room::{Host, Net, PORT, Plane, RoomId, SHIP, Verb};
 use crate::sim::{CrewFrame, InputFrame, MAX_CREW, PlayerId, Sim, Vec2, layout, map, splitmix};
 
 /// Sealed ticks per virtual step while the crew warps. Lockstep realises
@@ -258,13 +258,17 @@ pub fn cell_center(room: RoomId, x: u8, y: u8) -> Vec2 {
     rect_center(layout::cell_rect(room, x, y))
 }
 
-/// Centre of the cabin's deck cell `(i, j)` — where most of the
-/// choreography happens. Named by its place on the deck rather than by
-/// a cell of the net, so a wall that grows a course moves none of it.
+/// Centre of cell `(i, j)` of the ship's first floor chart — where most
+/// of the choreography happens.
 #[must_use]
 pub fn cabin_deck(i: u8, j: u8) -> Vec2 {
-    let (x, y) = RoomKind::Cabin.deck_cell(i, j);
-    cell_center(CABIN, x, y)
+    let net = crate::sim::hosts::ship();
+    let surf = net
+        .surfs()
+        .find(|surf| surf.plane == Plane::Floor)
+        .expect("the ship has a deck");
+    let (x0, y0, _, _) = net.chart_rect(surf);
+    cell_center(SHIP, x0 + i, y0 + j)
 }
 
 /// Scripted player inputs: sealed tick → per-player frames.
@@ -396,8 +400,9 @@ impl Script {
 /// choreography be written down at all.
 #[must_use]
 pub fn delivery_voyage(crew: usize) -> (Script, u64) {
-    /// The room the dock brings alongside.
-    const CALLER: RoomId = 2;
+    /// The airlock the dock comes alongside.
+    const CALLER: RoomId = PORT;
+    let saturn = Host::Saturn.net().expect("Saturn trades");
 
     assert!(
         (3..=MAX_CREW).contains(&crew),
@@ -408,15 +413,15 @@ pub fn delivery_voyage(crew: usize) -> (Script, u64) {
     let role = |k: usize| (k % crew) as PlayerId;
     let launch = rect_center(layout::LAUNCH_LEVER);
     let stock_deck = |n: usize| {
-        let (x, y) = deck_of(RoomKind::Trade, crate::sim::Tile::Stock)[n];
+        let (x, y) = deck_of(saturn, crate::sim::Tile::Stock)[n];
         cell_center(CALLER, x, y)
     };
     let offer = |n: usize| {
-        let (x, y) = tiles_of_kind(RoomKind::Trade, crate::sim::Tile::Offer)[n];
+        let (x, y) = tiles_of_kind(saturn, crate::sim::Tile::Offer)[n];
         cell_center(CALLER, x, y)
     };
     let shake = {
-        let (x, y) = RoomKind::Trade.handshake().expect("a trade room shakes");
+        let (x, y) = saturn.fixture_cell(saturn.fixture(Verb::Handshake).expect("a trade room shakes"));
         cell_center(CALLER, x, y)
     };
 
@@ -443,7 +448,7 @@ pub fn delivery_voyage(crew: usize) -> (Script, u64) {
     // gate will not let anything of ours ride out there. Sweep its deck
     // with quick-moves: each pops one piece back to its first legal berth
     // aboard, and a sweep over an empty tile costs nothing.
-    let deck = deck_of(RoomKind::Trade, crate::sim::Tile::Staging);
+    let deck = deck_of(saturn, crate::sim::Tile::Staging);
     for (i, &(x, y)) in deck.iter().enumerate() {
         script.quick_move(a + 10 + i as u64, role(5 + i), cell_center(CALLER, x, y));
     }
@@ -461,26 +466,20 @@ pub fn delivery_voyage(crew: usize) -> (Script, u64) {
 
 /// The deck half of one room kind's band of `class` — the floor cells,
 /// where cargo that stands ends up.
-fn deck_of(kind: RoomKind, class: crate::sim::Tile) -> Vec<(u8, u8)> {
-    tiles_of_kind(kind, class)
+fn deck_of(net: &Net, class: crate::sim::Tile) -> Vec<(u8, u8)> {
+    tiles_of_kind(net, class)
         .into_iter()
-        .filter(|&(x, y)| matches!(kind.surface_of(x, y), Some(crate::sim::room::Surf::Floor)))
+        .filter(|&(x, y)| net.surface_of(x, y).is_some_and(|surf| surf.plane == Plane::Floor))
         .collect()
 }
 
 /// Every cell of one room kind's net that reads `class`, row-major — the
 /// same order the sim fills its own tiles in.
-fn tiles_of_kind(kind: RoomKind, class: crate::sim::Tile) -> Vec<(u8, u8)> {
-    let (cols, rows) = kind.grid();
-    let mut cells = Vec::new();
-    for y in 0..rows {
-        for x in 0..cols {
-            if kind.tile_of(x, y) == Some(class) {
-                cells.push((x, y));
-            }
-        }
-    }
-    cells
+fn tiles_of_kind(net: &Net, class: crate::sim::Tile) -> Vec<(u8, u8)> {
+    net.cells()
+        .filter(|&(_, _, tile)| tile == class)
+        .map(|(x, y, _)| (x, y))
+        .collect()
 }
 
 // ---------------------------------------------------------------- convoy --

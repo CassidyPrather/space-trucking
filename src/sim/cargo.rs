@@ -24,7 +24,7 @@
 //! vocabulary"): the room's own goods sit on `Stock` tiles, and
 //! everything else aboard or alongside is the player's.
 
-use super::room::{COURSES, RoomId, RoomKind, Rooms, Surf, Tile};
+use super::room::{Net, Plane, RoomId, Rooms, SHIP, Surf, Tile};
 
 /// Everything haulable. Declaration order is the stable [`Kind::index`]
 /// order that the barter value table is written in.
@@ -149,7 +149,7 @@ pub enum Tag {
 
 /// The plane class a kind stands on.
 ///
-/// Under the room net (`room::RoomKind::surface_of`), every placement
+/// Under the space's net (`room::Net::surface_of`), every placement
 /// lies wholly in one chart and that chart's class must match the kind's
 /// mount — the room-grid placement law (BAY.md): floor unless otherwise
 /// specified, walls for paintings and instruments, ceilings for hanging
@@ -186,10 +186,10 @@ impl Mount {
     /// a height off the deck means nothing on a wall.
     #[must_use]
     pub const fn of(surf: Surf) -> Self {
-        match surf {
-            Surf::Floor => Self::Floor,
-            Surf::Ceiling => Self::Ceiling,
-            Surf::Aft | Surf::Port | Surf::Starboard | Surf::Front => Self::Wall,
+        match surf.plane {
+            Plane::Floor => Self::Floor,
+            Plane::Ceiling => Self::Ceiling,
+            Plane::Wall => Self::Wall,
         }
     }
 }
@@ -338,10 +338,7 @@ impl Kind {
     #[must_use]
     pub const fn face_on(self, surf: Surf) -> (u8, u8) {
         let (across, deep, tall) = self.extent();
-        match surf {
-            Surf::Floor | Surf::Ceiling => (across, deep),
-            Surf::Aft | Surf::Front | Surf::Port | Surf::Starboard => (across, tall),
-        }
+        if surf.flat() { (across, deep) } else { (across, tall) }
     }
 
     /// **How far a body of this kind reaches off a chart of class
@@ -353,10 +350,7 @@ impl Kind {
     #[must_use]
     pub const fn proud(self, surf: Surf) -> u8 {
         let (_, deep, tall) = self.extent();
-        match surf {
-            Surf::Floor | Surf::Ceiling => tall,
-            Surf::Aft | Surf::Front | Surf::Port | Surf::Starboard => deep,
-        }
+        if surf.flat() { tall } else { deep }
     }
 
     /// Stowage constraint, if any.
@@ -662,7 +656,7 @@ pub const FRACTIONS: [u16; 5] = [0, 1, FINE / 2 - 1, FINE / 2, FINE - 1];
 /// **The highest a body of `kind` may stand off chart `surf` of `host`**,
 /// in [`FINE`] units.
 ///
-/// The room's section off that chart ([`RoomKind::section`]) less the
+/// The space's section off that chart ([`Net::section`]) less the
 /// body's own reach off it ([`Kind::proud`]), so a lifted body stays
 /// inside the room's box. A
 /// wardrobe raised as far as it goes meets the deckhead with its top, a
@@ -676,7 +670,7 @@ pub const FRACTIONS: [u16; 5] = [0, 1, FINE / 2 - 1, FINE / 2, FINE - 1];
 /// the lift it keeps never climbs where the drop will not follow. Whole
 /// cells, because a room's section and a kind's extent both are.
 #[must_use]
-pub const fn lift_cap(host: RoomKind, kind: Kind, surf: Surf) -> u16 {
+pub fn lift_cap(host: &Net, kind: Kind, surf: Surf) -> u16 {
     let room = host.section(surf);
     let body = kind.proud(surf);
     if kind.covering() || room <= body {
@@ -916,13 +910,7 @@ const fn fix(v: i64) -> i32 {
 ///   chart_flipped`.)
 #[must_use]
 pub const fn net_angle(surf: Surf, turn: Turn) -> Turn {
-    let base = match surf {
-        Surf::Front | Surf::Ceiling => Turn::ZERO,
-        Surf::Port => Turn::QUARTER,
-        Surf::Aft | Surf::Floor => Turn::HALF,
-        Surf::Starboard => Turn::quarters(3),
-    };
-    Turn(base.0.wrapping_add(turn.0))
+    Turn(surf.base_turn().0.wrapping_add(turn.0))
 }
 
 /// Half of `cells` cells, in fine units: a footprint's half-extent.
@@ -1117,7 +1105,7 @@ impl Foot {
     /// one cell of deck or two courses of wall, and which it is doing is
     /// the chart's answer, not the kind's.
     #[must_use]
-    pub const fn of(host: RoomKind, kind: Kind, x: u16, y: u16, turn: Turn) -> Option<Self> {
+    pub fn of(host: &Net, kind: Kind, x: u16, y: u16, turn: Turn) -> Option<Self> {
         let (cx, cy) = (cell_of(x as i32 - 1), cell_of(y as i32 - 1));
         match host.surface_of(cx, cy) {
             Some(surf) => Some(Self::planned(kind, surf, (x as i32, y as i32), turn)),
@@ -1146,7 +1134,7 @@ impl Foot {
     #[must_use]
     pub fn at(rooms: &Rooms, piece: &Piece) -> Option<(RoomId, Self)> {
         let spot = piece.loc.spot();
-        let host = rooms.kind(spot.room)?;
+        let host = rooms.net(spot.room)?;
         Some((
             spot.room,
             Self::of(host, piece.kind, spot.x, spot.y, spot.turn)?,
@@ -1209,7 +1197,7 @@ impl Foot {
     /// The chart this footprint is planned against: the one under its
     /// centre. The arbiter insists it lie wholly in that chart anyway.
     #[must_use]
-    pub const fn chart(self, host: RoomKind) -> Option<Surf> {
+    pub fn chart(self, host: &Net) -> Option<Surf> {
         let (cx, cy) = self.centre_cell();
         host.surface_of(cx, cy)
     }
@@ -1347,7 +1335,7 @@ impl Foot {
 #[must_use]
 pub fn berth_tile(rooms: &Rooms, kind: Kind, loc: Loc) -> Option<Tile> {
     let spot = loc.spot();
-    let (cx, cy) = Foot::of(rooms.kind(spot.room)?, kind, spot.x, spot.y, spot.turn)?.centre_cell();
+    let (cx, cy) = Foot::of(rooms.net(spot.room)?, kind, spot.x, spot.y, spot.turn)?.centre_cell();
     rooms.tile(spot.room, cx, cy)
 }
 
@@ -1411,13 +1399,9 @@ pub enum Violation {
     /// that cannot chart or launch is a soft-lock, so the last of each
     /// stays.
     Vital,
-    /// An aperture's footprint was asked to hold cargo. A threshold
-    /// belongs to two rooms at once, so nothing berths there: the
-    /// doorway stays clear because it is shared space.
-    Threshold,
     /// A cell the room's own hardware already fills was asked to hold
     /// cargo. The counter's deck and the pendant's ceiling are the
-    /// room's, not the net's (`RoomKind::fixture`).
+    /// room's, not the net's (`room::Fixture`).
     Fixture,
 }
 
@@ -1452,8 +1436,8 @@ pub enum Violation {
 /// axes, so one reading in sheet terms serves the deck and the deckhead
 /// alike: away from the near edge, every time.
 #[must_use]
-pub fn default_turn(host: RoomKind, kind: Kind, surf: Surf, centre: (u16, u16)) -> Turn {
-    if !matches!(surf, Surf::Floor | Surf::Ceiling) {
+pub fn default_turn(host: &Net, kind: Kind, surf: Surf, centre: (u16, u16)) -> Turn {
+    if !surf.flat() {
         return Turn::ZERO;
     }
     let (across, deep) = kind.face_on(surf);
@@ -1506,7 +1490,7 @@ const fn square_reach(kind: Kind, surf: Surf, turn: Turn) -> (i32, i32) {
 /// body. The backing rule turns only a body whose plan is one cell
 /// across, which no quarter turn moves off its corner.
 #[must_use]
-pub fn anchored(host: RoomKind, kind: Kind, x: u16, y: u16) -> Option<(u16, u16, Turn)> {
+pub fn anchored(host: &Net, kind: Kind, x: u16, y: u16) -> Option<(u16, u16, Turn)> {
     let surf = host.surface_of(coarse(x), coarse(y))?;
     let (hw, hh) = square_reach(kind, surf, Turn::ZERO);
     let centre = (
@@ -1519,7 +1503,7 @@ pub fn anchored(host: RoomKind, kind: Kind, x: u16, y: u16) -> Option<(u16, u16,
 
 /// Whether fine `centre` of `host`'s net lies on chart `surf`, read the
 /// way [`Foot::of`] reads the chart a footprint is planned on.
-fn centred_on(host: RoomKind, surf: Surf, centre: (u16, u16)) -> bool {
+fn centred_on(host: &Net, surf: Surf, centre: (u16, u16)) -> bool {
     let middle = (
         cell_of(i32::from(centre.0) - 1),
         cell_of(i32::from(centre.1) - 1),
@@ -1562,7 +1546,7 @@ pub fn placement_check(
     kind: Kind,
     spot: Spot,
 ) -> Result<(), Violation> {
-    let Some(host) = rooms.kind(spot.room) else {
+    let Some(host) = rooms.net(spot.room) else {
         return Err(Violation::Bounds);
     };
     // The CENTRE's chart first, because the footprint is a function of
@@ -1574,9 +1558,6 @@ pub fn placement_check(
     let Some(surf) = footprint_surface(host, foot) else {
         return Err(Violation::Bounds);
     };
-    if footprint_tiles(host, foot).any(|tile| tile == Tile::Threshold) {
-        return Err(Violation::Threshold);
-    }
     if footprint_tiles(host, foot).any(|tile| tile == Tile::Fixture) {
         return Err(Violation::Fixture);
     }
@@ -1646,7 +1627,7 @@ pub fn berth_check(
 /// fold, crossing a hole, or leaving the net is nowhere. Every corner
 /// lies in the chart's rect (edges included: a footprint flush with a
 /// fold is on its chart), and no cell its interior covers is a hole.
-fn footprint_surface(host: RoomKind, foot: Foot) -> Option<Surf> {
+fn footprint_surface(host: &Net, foot: Foot) -> Option<Surf> {
     let chart = foot.chart(host)?;
     let (cx, cy, cw, ch) = host.chart_rect(chart);
     let (left, top) = (i32::from(fine(cx)), i32::from(fine(cy)));
@@ -1664,105 +1645,45 @@ fn footprint_surface(host: RoomKind, foot: Foot) -> Option<Surf> {
 
 /// Every tile class a footprint covers, any part of a cell's interior
 /// counting.
-fn footprint_tiles(host: RoomKind, foot: Foot) -> impl Iterator<Item = Tile> + use<> {
+fn footprint_tiles(host: &Net, foot: Foot) -> impl Iterator<Item = Tile> + use<'_> {
     foot.cells()
         .filter_map(move |(cx, cy)| host.tile_of(cx, cy))
 }
 
-/// The floor chart as a fine box.
-const fn floor_box(host: RoomKind) -> Aabb {
-    let (fx, fy, fw, fh) = host.floor_rect();
+/// A chart's rect on the sheet as a fine box.
+fn chart_box(host: &Net, surf: Surf) -> Aabb {
+    let (fx, fy, fw, fh) = host.chart_rect(surf);
     Aabb {
-        x0: fine(fx) as i32,
-        y0: fine(fy) as i32,
-        x1: fine(fx + fw) as i32,
-        y1: fine(fy + fh) as i32,
+        x0: i32::from(fine(fx)),
+        y0: i32::from(fine(fy)),
+        x1: i32::from(fine(fx + fw)),
+        y1: i32::from(fine(fy + fh)),
     }
 }
 
 /// **How near the floor's hull edge a cryo piece must reach**: a
-/// sixteenth of a cell (about 3 cm), in fine units.
+/// sixteenth of a cell (about 4 cm), in fine units.
 ///
-/// The cold is in the plating, so the rule is "on the hull edge", and it
-/// used to be exactly that — flush, to the unit. A hand is not exact,
-/// and a body turned a degree off square touches a wall at one corner a
-/// hair later than its neighbour does, so the rule allows the hair: an
-/// edge within a sixteenth of the hull is on it. More would be cheating
-/// the plating — the drop's wall snap slides a footprint flush from an
-/// eighth of a cell out (`Sim::drop_preview`), so a deliberate placement
-/// never needs the allowance at all.
+/// The cold is in the plating, so the rule is "on the hull edge". A hand
+/// is not exact, and a body turned a degree off square touches a wall at
+/// one corner a hair later than its neighbour does, so the rule allows
+/// the hair.
 pub const HULL_TOUCH: i32 = FINE as i32 / 16;
 
-/// Whether a floor footprint reaches the floor's hull edge (any side of
-/// the floor chart — every side of a room is hull), within
-/// [`HULL_TOUCH`]. A convex footprint is nearest a straight edge at one
-/// of its corners, so the box round it says exactly how near.
-const fn near_hull(host: RoomKind, foot: Foot) -> bool {
-    let floor = floor_box(host);
+/// Whether a floor footprint reaches an edge of the floor chart it
+/// stands on, within [`HULL_TOUCH`]. A convex footprint is nearest a
+/// straight edge at one of its corners, so the box round it says exactly
+/// how near.
+fn near_hull(host: &Net, foot: Foot) -> bool {
+    let Some(surf) = foot.chart(host) else {
+        return false;
+    };
+    let floor = chart_box(host, surf);
     let span = foot.aabb();
     span.x0 - floor.x0 <= HULL_TOUCH
         || span.y0 - floor.y0 <= HULL_TOUCH
         || floor.x1 - span.x1 <= HULL_TOUCH
         || floor.y1 - span.y1 <= HULL_TOUCH
-}
-
-/// The wall a standing floor footprint shadows: for each floor edge the
-/// piece comes within a cell of, the band of wall directly behind it — as
-/// wide as the piece's shadow on that seam, rising from the baseboard
-/// through the piece's stature ([`COURSES`] at most, which is all the
-/// wall there is). A piece a whole cell or more off the wall leaves room
-/// to hang something behind it.
-///
-/// No rule reads it any more: a player may hang a painting behind their
-/// own wardrobe. It is half of what a standing body occupies, and so
-/// half of what the game's own tidiness steers clear of ([`clear`]).
-///
-/// A footprint is nearest a seam at a corner and its shadow on the seam
-/// is the span of its corners along it, so both are read off the box
-/// round it — exactly, at any angle.
-fn shadows(host: RoomKind, foot: Foot, stature: u8) -> Vec<Foot> {
-    let floor = floor_box(host);
-    let span = foot.aabb();
-    let rise = i32::from(fine(stature.min(COURSES)));
-    let cell = i32::from(FINE);
-    let mut walls = Vec::new();
-    if rise == 0 {
-        return Vec::new();
-    }
-    if span.y0 - floor.y0 < cell {
-        // The aft wall's baseboard row sits just above the floor's aft edge.
-        walls.push(Aabb {
-            x0: span.x0,
-            y0: floor.y0 - rise,
-            x1: span.x1,
-            y1: floor.y0,
-        });
-    }
-    if floor.y1 - span.y1 < cell {
-        walls.push(Aabb {
-            x0: span.x0,
-            y0: floor.y1,
-            x1: span.x1,
-            y1: floor.y1 + rise,
-        });
-    }
-    if span.x0 - floor.x0 < cell {
-        walls.push(Aabb {
-            x0: floor.x0 - rise,
-            y0: span.y0,
-            x1: floor.x0,
-            y1: span.y1,
-        });
-    }
-    if floor.x1 - span.x1 < cell {
-        walls.push(Aabb {
-            x0: floor.x1,
-            y0: span.y0,
-            x1: floor.x1 + rise,
-            y1: span.y1,
-        });
-    }
-    walls.into_iter().map(Aabb::foot).collect()
 }
 
 /// **The corners a fitting scan sets footprints down at in `room`**,
@@ -1777,16 +1698,10 @@ fn shadows(host: RoomKind, foot: Foot, stature: u8) -> Vec<Foot> {
 /// their own: a chart is whole cells and so is every footprint at a
 /// quarter turn, so the corner flush against one is already a whole-cell
 /// corner.
-fn anchors(
-    rooms: &Rooms,
-    pieces: &[Piece],
-    id: u32,
-    room: RoomId,
-    host: RoomKind,
-) -> Vec<(u16, u16)> {
-    let (cols, rows) = host.grid();
-    let mut xs: Vec<u16> = (0..cols).map(fine).collect();
-    let mut ys: Vec<u16> = (0..rows).map(fine).collect();
+fn anchors(rooms: &Rooms, pieces: &[Piece], id: u32, room: RoomId, host: &Net) -> Vec<(u16, u16)> {
+    // Every edge some other piece in this space ends at.
+    let mut edges_x: Vec<u16> = Vec::new();
+    let mut edges_y: Vec<u16> = Vec::new();
     for other in pieces {
         if other.id == id {
             continue;
@@ -1794,20 +1709,29 @@ fn anchors(
         if let Some((at, foot)) = Foot::at(rooms, other) {
             if at == room {
                 let span = foot.aabb();
-                xs.extend(u16::try_from(span.x1));
-                ys.extend(u16::try_from(span.y1));
+                edges_x.extend(u16::try_from(span.x1));
+                edges_y.extend(u16::try_from(span.y1));
             }
         }
     }
-    for axis in [&mut xs, &mut ys] {
-        axis.sort_unstable();
-        axis.dedup();
+    let mut out = Vec::new();
+    // Chart by chart, so the scan never walks a gutter.
+    for surf in host.surfs() {
+        let (cx, cy, cw, ch) = host.chart_rect(surf);
+        let (x0, x1) = (fine(cx), fine(cx + cw));
+        let (y0, y1) = (fine(cy), fine(cy + ch));
+        let mut xs: Vec<u16> = (cx..cx + cw).map(fine).collect();
+        let mut ys: Vec<u16> = (cy..cy + ch).map(fine).collect();
+        xs.extend(edges_x.iter().filter(|&&x| x >= x0 && x < x1));
+        ys.extend(edges_y.iter().filter(|&&y| y >= y0 && y < y1));
+        for axis in [&mut xs, &mut ys] {
+            axis.sort_unstable();
+            axis.dedup();
+        }
+        out.extend(ys.iter().flat_map(|&y| xs.iter().map(move |&x| (x, y))));
     }
-    xs.retain(|&x| x < fine(cols));
-    ys.retain(|&y| y < fine(rows));
-    ys.iter()
-        .flat_map(|&y| xs.iter().map(move |&x| (x, y)))
-        .collect()
+    out.sort_unstable_by_key(|&(x, y)| (y, x));
+    out
 }
 
 /// **The spots a fitting scan offers `kind`, in the order it offers
@@ -1824,11 +1748,11 @@ fn anchors(
 fn fitting_spots(rooms: &Rooms, pieces: &[Piece], id: u32, kind: Kind, pass: u8) -> Vec<Spot> {
     let mut spots = Vec::new();
     for (room, host) in rooms.iter() {
-        if !host.kind.riding() {
+        if room != SHIP {
             continue;
         }
-        for (x, y) in anchors(rooms, pieces, id, room, host.kind) {
-            let Some((cx, cy, turn)) = anchored(host.kind, kind, x, y) else {
+        for (x, y) in anchors(rooms, pieces, id, room, host) {
+            let Some((cx, cy, turn)) = anchored(host, kind, x, y) else {
                 continue;
             };
             if pass == 0 {
@@ -1840,7 +1764,7 @@ fn fitting_spots(rooms: &Rooms, pieces: &[Piece], id: u32, kind: Kind, pass: u8)
                 });
                 continue;
             }
-            let Some(surf) = host.kind.surface_of(coarse(x), coarse(y)) else {
+            let Some(surf) = host.surface_of(coarse(x), coarse(y)) else {
                 continue;
             };
             let (across, span) = kind.face_on(surf);
@@ -1855,7 +1779,7 @@ fn fitting_spots(rooms: &Rooms, pieces: &[Piece], id: u32, kind: Kind, pass: u8)
             ) else {
                 continue;
             };
-            if !centred_on(host.kind, surf, (cx, cy)) {
+            if !centred_on(host, surf, (cx, cy)) {
                 continue;
             }
             spots.push(Spot {
@@ -1914,7 +1838,7 @@ pub fn first_fit(rooms: &Rooms, pieces: &[Piece], id: u32, kind: Kind) -> Option
 /// which is why none is passed.
 pub fn dressing_check(rooms: &Rooms, kind: Kind, spot: Spot) -> Result<(), Violation> {
     debug_assert!(kind.covering(), "dressing_check is for coverings only");
-    let Some(host) = rooms.kind(spot.room) else {
+    let Some(host) = rooms.net(spot.room) else {
         return Err(Violation::Bounds);
     };
     let Some(foot) = Foot::of(host, kind, spot.x, spot.y, spot.turn) else {
@@ -1925,9 +1849,6 @@ pub fn dressing_check(rooms: &Rooms, kind: Kind, spot: Spot) -> Result<(), Viola
     let Some(surf) = footprint_surface(host, foot) else {
         return Err(Violation::Bounds);
     };
-    if footprint_tiles(host, foot).any(|tile| tile == Tile::Threshold) {
-        return Err(Violation::Threshold);
-    }
     if footprint_tiles(host, foot).any(|tile| tile == Tile::Fixture) {
         return Err(Violation::Fixture);
     }
@@ -1957,50 +1878,26 @@ pub fn dress_fit(rooms: &Rooms, pieces: &[Piece], id: u32, kind: Kind) -> Option
 /// its room** — the free space the game looks for when it sets something
 /// down itself ([`tidy`]), and no rule's.
 ///
-/// A body is its footprint, in either layer, and — for a piece standing
-/// on the deck — the wall it shadows behind it ([`shadows`]), because a
-/// wardrobe's bulk stands in front of that wall whether or not anything
-/// refuses a painting there. Two bodies meet where one's footprint shares
-/// ground with the other's footprint or shadow; two shadows on one wall
-/// are two bodies one in front of the other, which is not a meeting.
-/// Touching is clear, so the game still sets things flush. Both layers
+/// A body is its footprint, in either layer, and two bodies meet where
+/// their footprints share ground. Touching is clear, so the game still sets things flush. Both layers
 /// count, because free space is space nothing is in: a rug the game lays
 /// goes on bare deck, and a crate it sets down goes beside the rug rather
 /// than on it.
 #[must_use]
 pub fn clear(rooms: &Rooms, pieces: &[Piece], id: u32, kind: Kind, berth: Loc) -> bool {
     let spot = berth.spot();
-    let Some(host) = rooms.kind(spot.room) else {
+    let Some(host) = rooms.net(spot.room) else {
         return false;
     };
     let Some(foot) = Foot::of(host, kind, spot.x, spot.y, spot.turn) else {
         return false;
     };
-    let mine = cast(host, kind, berth, foot);
-    let on_wall = !matches!(foot.chart(host), Some(Surf::Floor | Surf::Ceiling));
     pieces.iter().filter(|other| other.id != id).all(|other| {
         let Some((at, theirs)) = Foot::at(rooms, other) else {
             return true;
         };
-        if at != spot.room {
-            return true;
-        }
-        let theirs_cast = || cast(host, other.kind, other.loc, theirs);
-        !(foot.overlaps(theirs)
-            || mine.iter().any(|shade| shade.overlaps(theirs))
-            || (on_wall && theirs_cast().iter().any(|shade| shade.overlaps(foot))))
+        at != spot.room || !foot.overlaps(theirs)
     })
-}
-
-/// The wall a body standing in `loc` with footprint `foot` shadows: its
-/// [`shadows`] when it stands on the deck, and nothing for a body on a
-/// wall or a deckhead, or for anything laid.
-fn cast(host: RoomKind, kind: Kind, loc: Loc, foot: Foot) -> Vec<Foot> {
-    if matches!(loc, Loc::Hold { .. }) && foot.chart(host) == Some(Surf::Floor) {
-        shadows(host, foot, kind.stature())
-    } else {
-        Vec::new()
-    }
 }
 
 /// **The game's own tidiness**: the first of `candidates` that stands
@@ -2100,7 +1997,7 @@ pub const fn lamp_room(piece: &Piece) -> Option<RoomId> {
 /// Whether cell `(room, x, y)` sits in light: [`lit_within_reach`],
 /// asked of one cell.
 #[must_use]
-pub fn lit_adjacent(host: RoomKind, pieces: &[Piece], room: RoomId, x: u8, y: u8) -> bool {
+pub fn lit_adjacent(host: &Net, pieces: &[Piece], room: RoomId, x: u8, y: u8) -> bool {
     lit_within_reach(host, pieces, room, Foot::cell(x, y))
 }
 
@@ -2129,7 +2026,7 @@ pub fn lit_adjacent(host: RoomKind, pieces: &[Piece], room: RoomId, x: u8, y: u8
 /// question about the chart it stands on ([`Foot::of`]) and the caller
 /// already knows whose room this is.
 #[must_use]
-pub fn lit_within_reach(host: RoomKind, pieces: &[Piece], room: RoomId, target: Foot) -> bool {
+pub fn lit_within_reach(host: &Net, pieces: &[Piece], room: RoomId, target: Foot) -> bool {
     pieces.iter().any(|piece| {
         let source = match piece.loc {
             Loc::Hold { .. } => lamp_lit(piece),

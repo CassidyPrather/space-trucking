@@ -59,7 +59,7 @@ use crate::sim::{CrewFrame, InputFrame, SaveError, Sim, Turn, Vec2};
 
 /// Magic-plus-version header of every recording this build writes. Bump on
 /// any breaking change; older versions fail safe as unsupported.
-const MAGIC: &str = "RPL8";
+const MAGIC: &str = "RPL9";
 
 /// Rolling cap on recorded entries.
 ///
@@ -134,7 +134,6 @@ const fn active(frame: &InputFrame) -> bool {
         || frame.release
         || frame.toggle_pause
         || frame.toggle_warp
-        || frame.attach.is_some()
         || frame.detach.is_some()
         || frame.reseed.is_some()
 }

@@ -379,6 +379,7 @@ fn play(commands: &mut Commands, bank: &mut SoundBank, cue: Cue) {
         // parting lower — something just left with its own room.
         Cue::Attached => (bank.latch.clone(), SEAM_GAIN),
         Cue::Parted => (bank.latch.clone(), PART_GAIN),
+        Cue::Switch { .. } | Cue::Press { .. } => (bank.tick_pick.clone(), SELECT_GAIN),
         // Something pulled alongside; something fell astern.
         Cue::EncounterStart => (bank.blip_up.clone(), ENCOUNTER_GAIN),
         Cue::EncounterEnd => (bank.blip_down.clone(), ENCOUNTER_GAIN),

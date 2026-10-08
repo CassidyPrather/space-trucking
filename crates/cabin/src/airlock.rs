@@ -25,11 +25,10 @@
 
 use bevy::prelude::*;
 
-use space_trucking::sim::room::RoomKind;
-use space_trucking::sim::{Cue, Loc, STOKE_PER_FLAM};
+use space_trucking::sim::room::{Plane, SHIP, Tile};
+use space_trucking::sim::{Cue, STOKE_PER_FLAM, cargo};
 
 use crate::room::{InRoom, Placed};
-use crate::surface::Station;
 use crate::{Phase, Shell, glow, palette};
 
 /// The beacon's answer to a room parting, seconds: feedback, inside the
@@ -117,17 +116,22 @@ pub fn fittings(
     placed: &Placed,
     tag: InRoom,
 ) {
-    if placed.kind != RoomKind::Burner {
+    if placed.id != SHIP {
         return;
     }
-    // The firebox lives in the outer wall — the one opposite the door the
-    // room came in by — and its plane is that chart's, not a number.
-    let Some(outer) = placed.chart(Station::BayStarboard) else {
+    // The firebox stands at the hopper's far edge — the top edge of the
+    // floor chart painted `Consume`, which is the furnace's back wall —
+    // facing back across the hopper.
+    let Some(hopper) = placed.net.charts.iter().find(|chart| {
+        chart.plane == Plane::Floor && chart.paint.iter().any(|p| p.tile == Tile::Consume)
+    }) else {
         return;
     };
-    let inward = Station::BayStarboard.inward(outer);
-    let hearth = outer.center - inward * 0.02;
+    let (corner, u, v) = crate::room::chart_frame(&placed.frame, hopper);
+    let inward = v.normalize();
+    let hearth = corner + u * 0.5 + Vec3::Y * 0.9 + inward * 0.02;
     let face = Quat::from_rotation_arc(Vec3::Z, inward);
+    let _ = cube;
     commands.spawn((
         Mesh3d(meshes.add(Cylinder::new(0.30, 0.02))),
         MeshMaterial3d(skin.hazard.clone()),
@@ -144,9 +148,6 @@ pub fn fittings(
         Firebox { mat: fire },
         tag,
     ));
-    // What the fire actually does to the room. Spawned dark, like every
-    // lamp aboard: [`sync`] writes the banked stoke into its `Dimmable`
-    // base each frame, and `fx::dim_cabin` scales that by the omen.
     commands.spawn((
         PointLight {
             color: palette::EMBER,
@@ -160,30 +161,23 @@ pub fn fittings(
         Hearth,
         tag,
     ));
-    // The beacon: a housing hung just under the doorway's lintel, INSIDE
-    // the furnace — the room whose business it reports — and low enough
-    // in the opening to be read from the cabin as well. It used to lean
-    // across the seam and sit above the lintel on the cabin's side,
-    // which is a room reaching into a room it does not own; the eye that
-    // stages fuel walks under it either way.
-    let Some(door) = placed.ports.iter().find(|site| site.mate.is_some()) else {
-        return;
-    };
-    let over = door.leaf - door.out * 0.03 + Vec3::Y * (door.half_b.length() - 0.08);
-    let dir_a = door.half_a.normalize_or_zero().abs();
+    // The beacon over the firebox: amber while fuel is staged.
+    let over = hearth + Vec3::Y * 0.7;
     commands.spawn((
-        Mesh3d(cube.clone()),
+        Mesh3d(skin.cube.clone()),
         MeshMaterial3d(skin.plate_shade.clone()),
         Transform::from_translation(over)
-            .with_scale(door.out.abs() * 0.03 + dir_a * 0.22 + Vec3::Y * 0.10),
+            .with_rotation(face)
+            .with_scale(Vec3::new(0.22, 0.10, 0.03)),
         tag,
     ));
     let lamp = glow::phosphor(materials, palette::AMBER, 0.0);
     commands.spawn((
         Mesh3d(cube.clone()),
         MeshMaterial3d(lamp.clone()),
-        Transform::from_translation(over - door.out * 0.025)
-            .with_scale(door.out.abs() * 0.02 + dir_a * 0.14 + Vec3::Y * 0.06),
+        Transform::from_translation(over + inward * 0.02)
+            .with_rotation(face)
+            .with_scale(Vec3::new(0.14, 0.06, 0.02)),
         Beacon { mat: lamp },
         tag,
     ));
@@ -222,12 +216,10 @@ fn sync(
     // the burner takes whatever dense id the yard gave it, and if the
     // crew ever sells it there is simply no room to read.
     let sim = &shell.bridge.sim;
-    let furnace = sim.rooms().find(RoomKind::Burner);
-    let staged = furnace.is_some_and(|room| {
-        sim.pieces()
-            .iter()
-            .any(|piece| matches!(piece.loc, Loc::Hold { room: at, .. } if at == room))
-    });
+    let staged = sim
+        .pieces()
+        .iter()
+        .any(|piece| cargo::berth_tile(sim.rooms(), piece.kind, piece.loc) == Some(Tile::Consume));
     let t = time.elapsed_secs();
     for beacon in &beacons {
         if let Some(mut mat) = materials.get_mut(&beacon.mat) {

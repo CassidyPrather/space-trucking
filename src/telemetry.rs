@@ -235,6 +235,8 @@ impl Aggregate {
                 | Cue::Attached
                 | Cue::Parted
                 | Cue::Refit { .. }
+                | Cue::Switch { .. }
+                | Cue::Press { .. }
                 | Cue::Mark { .. }
                 | Cue::EncounterStart
                 | Cue::EncounterEnd

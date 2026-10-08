@@ -243,7 +243,7 @@ fn well_lit(rooms: &Rooms, piece: &Piece, pieces: &[Piece]) -> bool {
         return false;
     };
     rooms
-        .kind(room)
+        .net(room)
         .is_some_and(|host| super::cargo::lit_within_reach(host, pieces, room, foot))
 }
 
@@ -349,19 +349,13 @@ fn stock_kind(station: PoiId, roll: u64) -> Kind {
 /// the hopper in.
 #[must_use]
 pub fn tiles_of(rooms: &Rooms, room: RoomId, class: Tile) -> Vec<(u8, u8)> {
-    let Some(kind) = rooms.kind(room) else {
+    let Some(net) = rooms.net(room) else {
         return Vec::new();
     };
-    let (cols, rows) = kind.grid();
-    let mut cells = Vec::new();
-    for y in 0..rows {
-        for x in 0..cols {
-            if kind.tile_of(x, y) == Some(class) {
-                cells.push((x, y));
-            }
-        }
-    }
-    cells
+    net.cells()
+        .filter(|&(_, _, tile)| tile == class)
+        .map(|(x, y, _)| (x, y))
+        .collect()
 }
 
 #[cfg(test)]

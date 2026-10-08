@@ -1,0 +1,859 @@
+# The default economy
+
+> **Status: draft for owner and Cor review.** Nothing here is implemented
+> yet. It replaces the arbitrary prototype kinds with an explicit list
+> built from [cargo.md](cargo.md), the lore in [DESIGN.md](../DESIGN.md),
+> and the committed mesh catalogue (`art/dex/*.toml`). Every place this
+> draft departs from cargo.md is marked **⚑** and collected in §4.4.
+
+## 1. Principles
+
+- **A kind is a rule-bearing thing.** It has one row of station values,
+  one extent, one mount, one flammability and one set of tags. It must
+  read by **shape and colour alone**, because the game has no text. Two
+  things that a player cannot tell apart at a glance are one kind. Two
+  things that trade differently are two kinds.
+- **A variant is how a kind looks.** It can be a tint *or a different
+  mesh*. The 33 military rugs are 33 variants of one `Rug`. A bland
+  Earth couch, a Saturn mess bench and a casino sofa are all `Couch`.
+  Variants are where the breadth lives, so the kind count stays small.
+  Every variant of a kind is drawn into the kind's extent (the art
+  binding's `fill` already scales meshes this way).
+- **Keep the kind count sensible.** This draft has **63 kinds** with
+  **335 catalogued variants**. That is above today's ceiling of 32,
+  because the discovery mask is a `u32`. 63 fits a `u64` (see §5).
+- **Cargo is conserved and there is no currency.** A trade moves pieces
+  and never creates or deletes them. Values are internal 0–6 weights,
+  never shown. The only sinks are the furnace and the Guild hangar. The
+  sources are station stock, the comet, derelicts, events and the
+  starting hold.
+- **A zero is produce.** As in today's `VALUE`, a station values its own
+  exports at 0, and that zero is what makes it stock them. Junk has no
+  zero anywhere: no station makes rubbish, so it only enters play
+  through the starting hold, derelicts and events.
+- **Furniture doubles as cosmetics.** Lights, rugs, paintings, couches
+  and cabinets stay cargo. The **instruments and windows stop being
+  cargo**: `Window`, `Porthole`, `BayWindow`, `ChartTank`, `EtaGauge`,
+  `DestPreview` and `LaunchLever` become fixed ship fixtures.
+- **Cell = 0.55 m.** "Extent" is across × deep × tall in cells, and
+  everything is one cell deep (`Kind::extent`). The appendix gives each
+  mesh's true size as `ceil(m / 0.55)` along each of the file's own axes
+  (most packs are Y-up, so the middle number is usually height). Where
+  the true size is bigger than the extent, the mesh is drawn scaled
+  down. Today's `Couch` already does this: it is 2.3 m of sofa drawn
+  into 1.1 m.
+
+## 2. The kinds
+
+Flam is 0–3, the stoke a piece gives the furnace. Tags use the existing
+`Tag` names. "Was" maps each kind to today's `Kind`. Variants are listed
+in Appendix A.
+
+| # | Kind | Category | Mount | Extent | Flam | Tags | Was |
+|--:|---|---|---|---|--:|---|---|
+| 1 | ProduceCrate | food | floor | 2×1×1 | 2 | | new |
+| 2 | GrainSack | food (cheap) | floor | 1×1×1 | 2 | | new |
+| 3 | RationBricks | food (cheap) | floor | 2×1×1 | 2 | | keep |
+| 4 | CheeseWheel | food (fancy) | floor | 1×1×1 | 1 | | new |
+| 5 | FineWine | drink / luxury | floor | 1×1×1 | 2 | | new (takes PerfumeVial's role) |
+| 6 | WaterDrum | water | floor | 1×1×2 | 0 | Heavy | new |
+| 7 | CometIce | water / mystery | floor | 1×1×1 | 0 | Cryo | keep |
+| 8 | MetalIngots | metal | floor | 1×1×1 | 0 | Heavy | new |
+| 9 | StoneSlabs | building material | floor | 2×1×1 | 0 | Heavy | new |
+| 10 | ScrapAlloy | metal / salvage | floor | 2×1×1 | 0 | Heavy | keep |
+| 11 | Gemstones | gems | floor | 1×1×1 | 0 | | rename BrinePearls (was 1×1×2) |
+| 12 | Salt | chemical | floor | 1×1×1 | 0 | | new |
+| 13 | ChemicalDrum | chemical | floor | 1×1×2 | 2 | Volatile | new |
+| 14 | OilDrum | fuel | floor | 1×1×2 | 3 | | new |
+| 15 | OxygenTank | fuel / gas | floor | 2×1×1 | 3 | Volatile | rename GasCanister |
+| 16 | ReactorCell | fuel (nuclear) | floor | 1×1×1 | 0 | Cryo | rename CryoCore |
+| 17 | PaintTin | chemical | covering (any) | 1×1×1 | 1 | Covering(None) | keep |
+| 18 | LuminousPaint | chemical | covering (any) | 1×1×1 | 2 | Covering(None) | keep, rehomed ⚑ |
+| 19 | CircuitBoards | electronics | floor | 1×1×1 | 1 | | new |
+| 20 | Computer | electronics | floor | 1×1×1 | 1 | | new |
+| 21 | Monitor | electronics | floor | 1×1×1 | 1 | | new |
+| 22 | ShipPart | ship components | floor | 1×1×1 | 0 | | new |
+| 23 | LabGlassware | science | floor | 1×1×1 | 1 | | new (gets PerfumeVial's beaker) |
+| 24 | LabCabinet | science | floor | 1×1×2 | 1 | | new |
+| 25 | Toolbox | tools | floor | 1×1×1 | 0 | | new |
+| 26 | PowerTool | tools | floor | 1×1×2 | 0 | | new |
+| 27 | ToolCabinet | tools | floor | 2×1×2 | 0 | Heavy | new |
+| 28 | Couch | furniture | floor | 2×1×1 | 3 | | keep |
+| 29 | Chair | furniture | floor | 1×1×2 | 2 | | new |
+| 30 | Table | furniture | floor | 2×1×1 | 2 | | new |
+| 31 | Cabinet | furniture | floor | 1×1×2 | 2 | | keep |
+| 32 | WallShelf | furniture | wall | 2×1×1 | 2 | Affix(Wall) | new |
+| 33 | Bed | furniture | floor | 2×1×1 | 3 | | new |
+| 34 | CeilingLamp | light | ceiling | 1×1×1 | 1 | Affix(Ceiling) | keep |
+| 35 | WallLamp | light | wall | 1×1×1 | 1 | Affix(Wall) | keep |
+| 36 | FloorLamp | light | floor | 1×1×2 | 1 | Affix(Floor) | keep |
+| 37 | Chandelier | light (luxury) | ceiling | 2×1×2 | 1 | Affix(Ceiling) | new, lit like a lamp |
+| 38 | Painting | decor | wall | 2×1×1 | 2 | Affix(Wall) | keep (well-lit-art bonus kept) |
+| 39 | Poster | decor | covering (wall) | 1×1×2 | 3 | Covering(Some(Wall)) | new ⚑ |
+| 40 | Rug | decor | covering (floor) | 2×1×1 | 3 | Covering(Some(Floor)) | keep |
+| 41 | GildedIdol | decor (tack) | floor | 1×1×2 | 0 | Heavy | keep |
+| 42 | PottedPlant | plant | floor | 1×1×1 | 2 | | rename Seedlings (bloom + whale kept) |
+| 43 | Medicine | medicine | floor | 1×1×1 | 1 | | new |
+| 44 | Firearm | weapon | wall | 2×1×1 | 0 | Affix(Wall) | new ⚑ |
+| 45 | AmmoCrate | weapon | floor | 1×1×1 | 3 | Volatile | new |
+| 46 | Letters | mail | floor | 1×1×1 | 3 | addressed | new |
+| 47 | Parcel | mail | floor | 1×1×1 | 2 | addressed | new |
+| 48 | AuthChip | guild | floor | 1×1×1 | 1 | | rename TransitChit (behaviour kept) |
+| 49 | SuspiciousCrate | mystery | floor | 2×1×2 | 0 | Suspicious | keep |
+| 50 | MysteriousCrate | mystery | floor | 1×1×1 | 1 | | keep |
+| 51 | VeryMysteriousCrate | mystery | floor | 2×1×2 | 0 | Suspicious | keep |
+| 52 | Specimen | mystery / science | floor | 1×1×1 | 1 | | new ⚑ |
+| 53 | Fluff | critter | floor | 1×1×1 | 3 | | keep (multiplies) |
+| 54 | CasinoChip | casino | floor | 1×1×1 | 1 | | keep |
+| 55 | SlotMachine | casino | floor | 1×1×3 | 1 | | new |
+| 56 | TrashBag | junk | floor | 1×1×1 | 3 | | new |
+| 57 | RuinedArmchair | junk | floor | 1×1×2 | 3 | | new |
+| 58 | OldMattress | junk | floor | 2×1×1 | 3 | | new |
+| 59 | EmptyBoxes | junk | floor | 1×1×1 | 3 | | new |
+| 60 | CablePile | junk | floor | 1×1×1 | 1 | | new |
+| 61 | BrokenPanel | junk | floor | 1×1×1 | 0 | | new |
+| 62 | EWaste | junk | floor | 1×1×1 | 1 | | new |
+| 63 | ScrapWood | junk | floor | 2×1×1 | 3 | | new |
+
+### 2.1 How the look-alikes stay apart
+
+With no text, a few pairs need a deliberate visual split:
+
+- **WaterDrum, ChemicalDrum and OilDrum** are all barrels. Water is a
+  blue drum or a water-cooler jug. Chemicals are hazard yellow or green,
+  or Cyber City's tall crates. Oil is a black or rust drum.
+- **Salt and GrainSack** are both sacks. Salt is white or pale, with
+  lumpy crystals at the mouth. Grain is tan and tied off.
+- **MetalIngots** are stacked bars, re-tinted from the military gold
+  stacks to steel, copper and nickel. cargo.md suggested plain crates,
+  but a crate does not read as metal, so a crate is kept only as one
+  variant.
+- **Monitor vs EWaste.** A Monitor is a working Sci-Fi Horror console
+  screen with emissive glass. EWaste is a CRT, a printer, a keyboard or
+  a dead radio, unlit.
+- **ShipPart vs BrokenPanel.** A ShipPart is whole and clean (greeble,
+  generator, extinguisher). A BrokenPanel is a torn panel, a cracked
+  pipe or a bent vent.
+- **Letters and Parcel** are coloured by addressee (§4.3), not by
+  variant roll.
+
+### 2.2 Every existing kind, accounted for
+
+| Today | Fate | Why |
+|---|---|---|
+| PerfumeVial | **drop** | It doesn't read without a label. FineWine takes the Venus-luxury role and LabGlassware gets its beaker mesh. |
+| GildedIdol | keep | Venus tack ⚑, and the casino's payout. |
+| RationBricks | keep | Mars's cheap food. |
+| ScrapAlloy | keep | Salvage. No station stocks it (it comes from the meteor shower, derelicts and the starting hold), and Saturn pays 6. |
+| Seedlings | rename **PottedPlant** | cargo.md's decorative plants. Keeps the lamp bloom and the whale's interest. |
+| GasCanister | rename **OxygenTank** | Jupiter's ring oxygen. Keeps Volatile. |
+| CryoCore | rename **ReactorCell** | Uranus fuel, and the nuclear fuel Earth imports. Keeps Cryo. |
+| BrinePearls | rename **Gemstones** | Uranus gems. The egg-sack pearl mesh stays as one variant. |
+| SuspiciousCrate, MysteriousCrate, VeryMysteriousCrate | keep | Behaviour unchanged. Venus now also exports suspicious crates (cargo.md). |
+| CometIce | keep | Comet only, and it is also water (Earth pays 5). |
+| BottledMidnight | **drop** | Umbra goods, and the Umbra Market is retconned away. Its bottle mesh becomes a FineWine variant. |
+| Fluff | keep | |
+| TransitChit | rename **AuthChip** | Cor's name for it. The inner-ring charter behaviour is unchanged. |
+| CasinoChip | keep | |
+| CeilingLamp, WallLamp, FloorLamp | keep | Earth's bland lights and Saturn's ship lights, as variants. |
+| Couch, Painting, Cabinet, Rug, PaintTin | keep | |
+| LuminousPaint | keep, **rehome to Uranus** ⚑ | Its maker was the Umbra Market. Uranus makes the complex chemicals, and "strained from something that should not be strained" fits a chemical world. |
+| Window, Porthole, BayWindow | **leave cargo** and become fixtures | Owner direction. Saturn's bay-window journey goes with them. |
+| ChartTank, EtaGauge, DestPreview, LaunchLever | **leave cargo** and become fixtures | Owner direction. `Kind::vital` and `Violation::Vital` have nothing left to guard. |
+
+## 3. Junk and the starting hold
+
+The ship starts full of rubbish: old damaged furniture, bags of trash
+and broken ship components. Each piece can go in the furnace for speed
+or be sold, cheaply, to someone who wants it.
+
+| Kind | Flam | Reads as | Who takes it (value) |
+|---|--:|---|---|
+| TrashBag | 3 | black or green bin bags, 14 shapes | Mars 2 (compost), Saturn 2 |
+| RuinedArmchair | 3 | a faded, torn armchair or a splintered chair | Saturn 3, Mars 2, Hermitage 2 |
+| OldMattress | 3 | a stained mattress or sleeping bag | Saturn 2, Neptune 2, Hermitage 2 |
+| EmptyBoxes | 3 | collapsed cardboard | Earth 2 (recycling), Mars 2, Saturn 2 |
+| CablePile | 1 | a tangle of cable or a hose coil | Saturn 3, several 2s |
+| BrokenPanel | 0 | a torn panel, a cracked pipe, a bent vent | **Saturn 4** |
+| EWaste | 1 | a CRT, a printer, a keyboard, a dead radio | **Saturn 4**, Jupiter 3 (silicon) |
+| ScrapWood | 3 | pallets and planks | Mars 3 (fence posts) |
+
+ScrapAlloy (§2) is the ninth piece of rubbish already in the game.
+
+The design tension is this: **what burns well sells badly, and what
+sells is slag.** Bags, boxes, mattresses and wood are flammability 3 and
+worth 1–3. Panels and e-waste push nothing in the furnace and are worth
+4 at Saturn. That gives the crew the decision DESIGN.md asks the engine
+for.
+
+**Proposed starting hold** (replacing `Sim::new`'s current cabin, which
+holds ScrapAlloy, PerfumeVial, BrinePearls, the lamps, the windows and
+the instruments): 3 TrashBag, 2 EmptyBoxes, 1 RuinedArmchair,
+1 OldMattress, 1 ScrapWood, 2 BrokenPanel, 1 CablePile, 1 EWaste,
+1 ScrapAlloy, plus the two lamps it has today. That is 15 pieces with
+28 stoke, against about 4 today.
+
+## 4. The per-POI economy
+
+### 4.1 The value matrix
+
+Rows are kinds in §2 order. Columns follow the map order with the Umbra
+Market removed: **Ve**nus, **Ea**rth, **Ma**rs, **Ju**piter,
+**Ur**anus, **Ne**ptune, **Gu**ild, **Sa**turn, **He**rmitage,
+**Co**met, **??**. That makes `POI_COUNT` 11. Values are 0–6, and a
+**0 means it exports the kind** (stocks it). The Comet and ??? never
+open a trade room, so their columns are placeholders that keep the
+invariants: 2 for goods, 1 for junk and the chip, 4 for the crates.
+Transpose it and it is `VALUE`.
+
+| Kind | Ve | Ea | Ma | Ju | Ur | Ne | Gu | Sa | He | Co | ?? |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| ProduceCrate | 4 | 1 | **0** | 4 | 3 | 3 | 3 | 3 | 3 | 2 | 2 |
+| GrainSack | 1 | 1 | **0** | 3 | 4 | 4 | 2 | 4 | 2 | 2 | 2 |
+| RationBricks | 1 | 1 | **0** | 3 | 4 | 5 | 3 | 5 | 1 | 2 | 2 |
+| CheeseWheel | 5 | 1 | **0** | 4 | 2 | 2 | 3 | 2 | 4 | 2 | 2 |
+| FineWine | **0** | 3 | 1 | 3 | 2 | 2 | 4 | 3 | 2 | 2 | 2 |
+| WaterDrum | 4 | 6 | 5 | 4 | **0** | 3 | 3 | **0** | 3 | 2 | 2 |
+| CometIce | 3 | 5 | 4 | 3 | 1 | 2 | 4 | 1 | 4 | 2 | 2 |
+| MetalIngots | 1 | 5 | 5 | 5 | 2 | **0** | 4 | 2 | 1 | 2 | 2 |
+| StoneSlabs | 1 | 5 | 3 | 2 | 1 | **0** | 1 | 1 | 2 | 2 | 2 |
+| ScrapAlloy | 1 | 3 | 3 | 2 | 1 | 1 | 2 | 6 | 1 | 2 | 2 |
+| Gemstones | 6 | 3 | 1 | 2 | **0** | 2 | 3 | 3 | 2 | 2 | 2 |
+| Salt | 2 | 3 | 4 | 3 | **0** | **0** | 2 | 2 | 3 | 2 | 2 |
+| ChemicalDrum | 2 | 3 | 5 | 3 | **0** | 2 | 4 | 2 | 1 | 2 | 2 |
+| OilDrum | 1 | 4 | 3 | **0** | 2 | 3 | 3 | 3 | 1 | 2 | 2 |
+| OxygenTank | 2 | 3 | 3 | **0** | 2 | 4 | 2 | 3 | 2 | 2 | 2 |
+| ReactorCell | 1 | 6 | 3 | 3 | **0** | 3 | 3 | 4 | 1 | 2 | 2 |
+| PaintTin | 3 | **0** | 4 | 2 | 2 | 2 | 1 | 3 | 2 | 2 | 2 |
+| LuminousPaint | 5 | 3 | 2 | 2 | **0** | 4 | 1 | 3 | 4 | 2 | 2 |
+| CircuitBoards | 1 | 5 | 3 | **0** | 2 | 2 | 5 | 3 | 1 | 2 | 2 |
+| Computer | 2 | 5 | 3 | **0** | 3 | 3 | 4 | 3 | 1 | 2 | 2 |
+| Monitor | 2 | 4 | 3 | 1 | 3 | 3 | 4 | **0** | 1 | 2 | 2 |
+| ShipPart | 1 | 3 | 4 | 2 | 3 | 4 | 3 | **0** | 2 | 2 | 2 |
+| LabGlassware | 5 | 2 | 2 | 3 | 3 | 1 | 2 | **0** | 1 | 2 | 2 |
+| LabCabinet | 4 | 2 | 1 | 2 | 3 | 1 | 1 | **0** | 2 | 2 | 2 |
+| Toolbox | 1 | **0** | 3 | 3 | 5 | 5 | 2 | 3 | 3 | 2 | 2 |
+| PowerTool | 1 | **0** | 3 | 3 | 5 | 5 | 2 | 3 | 2 | 2 | 2 |
+| ToolCabinet | 1 | **0** | 3 | 2 | 4 | 4 | 1 | 4 | 3 | 2 | 2 |
+| Couch | 3 | **0** | 2 | 3 | 3 | 3 | 2 | **0** | 6 | 2 | 2 |
+| Chair | 2 | **0** | 3 | 3 | 3 | 3 | 2 | 2 | 4 | 2 | 2 |
+| Table | 2 | **0** | 3 | 3 | 3 | 3 | 2 | **0** | 4 | 2 | 2 |
+| Cabinet | 2 | **0** | 3 | 3 | 3 | 3 | 2 | 3 | 4 | 2 | 2 |
+| WallShelf | 2 | **0** | 3 | 2 | 3 | 3 | 1 | 3 | 4 | 2 | 2 |
+| Bed | 2 | 3 | 3 | 3 | 4 | 4 | 2 | **0** | 5 | 2 | 2 |
+| CeilingLamp | 4 | **0** | 3 | 3 | 3 | 4 | 1 | **0** | 3 | 2 | 2 |
+| WallLamp | 4 | **0** | 3 | 3 | 3 | 4 | 1 | **0** | 3 | 2 | 2 |
+| FloorLamp | 4 | **0** | 3 | 3 | 3 | 4 | 1 | 3 | 3 | 2 | 2 |
+| Chandelier | **0** | 4 | 1 | 4 | 3 | 3 | 2 | 3 | 3 | 2 | 2 |
+| Painting | **0** | 4 | 2 | 4 | 3 | 3 | 2 | 3 | 5 | 2 | 2 |
+| Poster | 2 | **0** | 4 | 2 | 2 | 2 | 1 | **0** | 2 | 2 | 2 |
+| Rug | **0** | 3 | 2 | 3 | 3 | 4 | 1 | 3 | 5 | 2 | 2 |
+| GildedIdol | **0** | 3 | 1 | 3 | 2 | 2 | 3 | 4 | 2 | 2 | 2 |
+| PottedPlant | 5 | 4 | **0** | 3 | 2 | 3 | 1 | 3 | **0** | 2 | 2 |
+| Medicine | **0** | 5 | 4 | 3 | 3 | 3 | 3 | 4 | 2 | 2 | 2 |
+| Firearm | 2 | 5 | 6 | 2 | 2 | 2 | **0** | 2 | 1 | 2 | 2 |
+| AmmoCrate | 1 | 4 | 5 | 2 | 2 | 2 | **0** | 2 | 1 | 2 | 2 |
+| Letters † | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| Parcel † | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 |
+| AuthChip | 3 | 3 | 3 | 1 | 1 | 1 | **0** | 1 | 1 | 2 | 2 |
+| SuspiciousCrate | **0** | 4 | 4 | 4 | 4 | 4 | 0‡ | 4 | 4 | 4 | 4 |
+| MysteriousCrate | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 2 | 2 | 2 |
+| VeryMysteriousCrate | 4 | 4 | 4 | 4 | 4 | 4 | 0‡ | 4 | 4 | 4 | 4 |
+| Specimen | 6 | 3 | 2 | 4 | 4 | 3 | 5 | 3 | 2 | 2 | 2 |
+| Fluff | 4 | 2 | 1 | 1 | 1 | 2 | 1 | 1 | 3 | 2 | 2 |
+| CasinoChip | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| SlotMachine | 5 | 3 | 1 | 3 | 2 | 2 | 2 | 3 | 1 | 2 | 2 |
+| TrashBag | 1 | 1 | 2 | 1 | 1 | 1 | 1 | 2 | 1 | 1 | 1 |
+| RuinedArmchair | 1 | 1 | 2 | 1 | 1 | 1 | 1 | 3 | 2 | 1 | 1 |
+| OldMattress | 1 | 1 | 1 | 1 | 1 | 2 | 1 | 2 | 2 | 1 | 1 |
+| EmptyBoxes | 1 | 2 | 2 | 1 | 1 | 1 | 1 | 2 | 1 | 1 | 1 |
+| CablePile | 1 | 2 | 2 | 2 | 1 | 2 | 2 | 3 | 1 | 1 | 1 |
+| BrokenPanel | 1 | 2 | 2 | 1 | 1 | 2 | 1 | 4 | 1 | 1 | 1 |
+| EWaste | 1 | 2 | 1 | 3 | 1 | 1 | 2 | 4 | 1 | 1 | 1 |
+| ScrapWood | 1 | 1 | 3 | 1 | 1 | 1 | 1 | 1 | 2 | 1 | 1 |
+
+† **Mail is priced by address, not by row.** The row is the value
+anywhere else. At the addressee the value is **5**. Mail found on a
+derelict (a "dead letter") counts as **two deliveries** there, in the
+same way the Guild counts a VeryMysteriousCrate four times. That is how
+"worth an extra bunch" fits under the 0–6 cap.
+‡ The Guild seizes these at the dock. They are pinned to 0 in
+`visit_values` as today, and they are not produce.
+
+The invariants hold. Every trading row keeps at least three kinds at 2
+or more, and every non-junk kind has at least one importer at 4 or
+more. The exceptions are AuthChip, MysteriousCrate and CasinoChip,
+whose worth is their behaviour. Exports per station: Venus 7, Earth 13, Mars 5, Jupiter 4,
+Uranus 6, Neptune 3, Guild 3, Saturn 11, Hermitage 1.
+
+### 4.2 Each station in a sentence
+
+| POI | Exports (value 0) | Imports (4–6) | What the hold should say |
+|---|---|---|---|
+| **Venus** | FineWine, Chandelier, Painting, Rug, GildedIdol, Medicine, SuspiciousCrate | Gemstones 6, Specimen 6, CheeseWheel, PottedPlant, LabGlassware, LuminousPaint, SlotMachine 5; ProduceCrate, WaterDrum, LabCabinet, lamps, Fluff 4 | Gold, crystal, pills in bottles and 33 rugs. Tacky beyond reason. |
+| **Earth** | Toolbox, PowerTool, ToolCabinet, Couch, Chair, Table, Cabinet, WallShelf, the three lamps, Poster, PaintTin | WaterDrum 6, ReactorCell 6; MetalIngots, StoneSlabs, CircuitBoards, Computer, Medicine, Firearm, CometIce 5; Chandelier, Painting, PottedPlant, OilDrum, Monitor, AmmoCrate 4 | Grey office furniture and propaganda posters out; water and concrete in. A megastructure that drinks. No food either way. |
+| **Mars** | ProduceCrate, GrainSack, RationBricks, CheeseWheel, PottedPlant | Firearm 6; WaterDrum, MetalIngots, ChemicalDrum, AmmoCrate 5; Salt, PaintTin, ShipPart, Medicine, Poster, CometIce 4 | Wooden crates of carrots. A republic arming itself. |
+| **Jupiter** | CircuitBoards, Computer, OxygenTank, OilDrum | MetalIngots 5; ProduceCrate, CheeseWheel, WaterDrum, Chandelier, Painting, Specimen 4 | Green boards and beige towers, sold to buy lunch. |
+| **Uranus** | WaterDrum, Salt, ChemicalDrum, ReactorCell, Gemstones, LuminousPaint | Toolbox, PowerTool 5; GrainSack, RationBricks, ToolCabinet, Bed, Specimen 4 | Hazard drums and crystals off broken moons. |
+| **Neptune** | MetalIngots, StoneSlabs, Salt | RationBricks, Toolbox, PowerTool 5; GrainSack, OxygenTank, ShipPart, ToolCabinet, Bed, lamps, LuminousPaint, Rug 4 | Ingot stacks and slab piles; dark, cold, and wants light. |
+| **Guild** | AuthChip, Firearm, AmmoCrate (seizes the crates) | CircuitBoards, Specimen 5; FineWine, CometIce, MetalIngots, ChemicalDrum, Computer, Monitor 4 | Guns and keycards. Pays poorly and asks nothing. |
+| **Saturn** | WaterDrum, Monitor, ShipPart, LabGlassware, LabCabinet, Couch (benches), Table (desks), Bed, CeilingLamp, WallLamp, Poster (Sci-Fi Horror) | ScrapAlloy 6; RationBricks 5; GrainSack, ReactorCell, ToolCabinet, GildedIdol, Medicine, **BrokenPanel, EWaste** 4 | Everything off a dead research ship, refurbished. Buys your rubbish. |
+| **Hermitage** | PottedPlant (gift stock only, as today) | Couch 6; Bed, Painting, Rug 5; CheeseWheel, Chair, Table, Cabinet, WallShelf, CometIce, LuminousPaint 4 | Comfort for one lit window. Grows plants for people who gave first. |
+| **Comet** | (no room) It spawns CometIce, sometimes a MysteriousCrate (as today), and rarely a Specimen ⚑ | — | "Sometimes there is something else in the ice." |
+| **???** | (no room) It trades three MysteriousCrates for one VeryMysteriousCrate (as today) | — | |
+
+### 4.3 Event places
+
+These have no `VALUE` row. They place pieces through their own rooms.
+
+| Place | What it puts out | What it takes | Notes |
+|---|---|---|---|
+| **Derelict** (Wreck room) | Letters and Parcel as dead letters, always 1–2. Salvage that overlaps Saturn's exports: ShipPart, Monitor, CeilingLamp/WallLamp, Bed, LabGlassware, RationBricks, ScrapAlloy, plus junk (TrashBag, BrokenPanel, CablePile). A MysteriousCrate 1 time in 3 (as today), and a Specimen rarely. | — | Fixtures spawn on their own surfaces, so the lamps are on its ceiling and the posters on its walls. "Everything in its original place." This replaces today's draw of GildedIdol, CryoCore or BrinePearls. |
+| **Casino** (Parlor) | On a loss, the stake becomes CasinoChip (as today). On a win, each staked piece comes back with a **casino-themed variant**: Couch becomes Sofa_01, Painting becomes Wall_Decor, CeilingLamp becomes Lights_03/05, GildedIdol becomes CasinoSculpture. When the staked kind has no casino variant, the win is a SlotMachine or a casino GildedIdol. ⚑ | anything | cargo.md: "only place to get casino-themed variants". Today a win pays a plain GildedIdol. |
+| **Gas station** (Pump) | A small vending shelf: RationBricks (snack variants) and OilDrum. ⚑ | TrashBag and EmptyBoxes at 1, into its bins as a trade | DESIGN.md says "fuel, snacks". It gives junk a no-questions-asked outlet without breaking conservation. |
+
+**Mail everywhere.** cargo.md says every location may hold mail for
+specific destinations. Every trading station's stock roll gets a third
+channel next to produce and crates: **one visit in four, one Letters or
+Parcel addressed to another POI.** Since nothing can be written, the
+address is the **stamp or seal colour, matched to the destination's
+colour on the chart.** This needs a per-piece `addressee: PoiId` that
+saves and syncs (see §5).
+
+### 4.4 Where this departs from cargo.md (⚑)
+
+1. **The Umbra Market is gone, and Mercury with it** (the cargo.md
+   retcon). BottledMidnight is dropped. LuminousPaint moves to Uranus.
+   The "pays zero for every lamp" lore goes, along with the Umbra
+   porthole source.
+2. **Venus now exports SuspiciousCrate** (cargo.md). That breaks the
+   current comment's invariant that suspicious crates are 4 everywhere
+   but the Guild. The far-station crate roll should keep working, with
+   Venus added as a regular source.
+3. **Venus exports Painting** (cargo.md's "simple wall decor"). Today
+   Venus *buys* paintings at 6. The well-lit-art +1 still applies
+   everywhere else.
+4. **Earth exports lights** (cargo.md's "bland lights"). Today's VALUE
+   says "Earth rations light". cargo.md wins.
+5. **Saturn exports furniture and lights** (cargo.md's NASA-punk lines).
+   Today's VALUE says Saturn "treasures working fixtures". Saturn
+   instead **buys scrap and junk**, from DESIGN.md's ring-baron lore
+   ("scrap trades like treasure"). cargo.md lists only food as a Saturn
+   import.
+6. **GildedIdol is a Venus export.** cargo.md doesn't mention it. It is
+   kept as tack, and it is the casino's fallback prize.
+7. **Science equipment has an exporter**: Saturn, salvaged off research
+   wrecks. That matches the Sci-Fi Horror inspiration. cargo.md lists it
+   only as a Venus import.
+8. **Specimen is new.** It covers the comet's "something else in the
+   ice" and the derelicts' research-ship salvage.
+9. **Earth imports StoneSlabs** as megastructure material. cargo.md
+   lists the slab pile under Neptune's exports without saying who buys
+   it.
+10. **Salt importers are invented**: Mars (livestock, curing), Earth,
+    Jupiter and the Hermitage.
+11. **Earth buys FineWine at 3**, reading it as one of "a few luxuries
+    from Venus" rather than food.
+12. **Hermitage stock is PottedPlant**, after "shelves slowly grow
+    things".
+13. **Firearm hangs on a wall**, like a trophy or rack. That makes it
+    read differently from a crate. Poster becomes a wall covering, the
+    wall's version of a rug.
+14. **Mesh substitutions.** These cargo.md meshes are missing or unusable:
+    - **Not in the dex** (the pack isn't catalogued):
+      `AI_Prop_Painting_01–05` and `AI_Item_Scrap_Electronics_01–02`
+      from SimpleApocalypseInteriors. Replaced by Horror Mansion
+      paintings and Office server nodes.
+    - **Wrong scale for hand cargo:** `SM_Wep_Shotgun_01` in
+      `polygon_mech_pack` is a 3.3 m mech weapon. Replaced by the
+      Battle Royale and Military shotguns.
+    - **Broken dex size (about 0.01, a unit or scale quirk):**
+      `SM_Wep_American_MachineGun_01` (`polygon_war_pack`),
+      `SM_Prop_Couch_01` (`polygon_city_pack`) and
+      `SM_Prop_Crate_Metal_01` (`polygon_dungeon_pack`). Replaced by
+      other meshes. Verify before using anything from `polygon_city_pack`,
+      `polygon_dungeon_pack`, `polygon_heist_pack`, `polygon_war_pack`,
+      `polygon_samurai` or `simple_fantasy*`.
+    - **Path mismatch:** cargo.md's "PolygonMilitary … Pills_02" is a
+      flat blister pack. The bottle variants come from Gang Warfare.
+    - **No sci-fi chandelier exists,** so Venus's chandeliers are the
+      Casino, Fantasy Kingdom and Elven ones.
+15. **The casino pays out variants rather than plain idols.** The gas
+    station gets a shelf. Both are new.
+
+## 5. Open questions (owner and Cor)
+
+1. **Variant provenance.** The lore is mostly in variants: Earth's bland
+   couch versus Saturn's bench versus the casino sofa. Should a
+   station's stock roll draw variants from its *own* pool? That means
+   per-kind, per-origin variant lists instead of today's flat
+   `VARIANTS = 4` run-RNG roll, a variant index wide enough for 34 rugs,
+   and a save-format change.
+2. **Kind count.** 63 needs the `familiar` mask widened from u32 to u64.
+   Is 63 right, or should junk fold down? A pair to merge would be
+   EmptyBoxes into TrashBag.
+3. **Mail.** Is a per-piece `addressee` acceptable (save and lockstep
+   state)? Is stamp colour enough to read an address? Should
+   undelivered mail go stale?
+4. **Fixtures retirement.** With the instruments out of cargo, can a
+   ship still lose its chart tank or lever (theft, events), or is that
+   whole game over?
+5. **Food.** Should food spoil, or be gnawed by the rats event? That
+   would make Mars's produce a time pressure.
+6. **Does the Chandelier and SlotMachine light the room**, as the three
+   lamps do? The SlotMachine as a weak lamp would be very casino.
+7. **Specimen.** Keep it, or let the comet keep only ice and crates?
+   Cor's mysteries may want this slot for something specific.
+8. **The Guild's three exports.** Is "guns and keycards" the Guild, or
+   should it also fence something shadier?
+9. **ScrapAlloy has no producer.** Is that fine (meteor, derelicts and
+   start only), or should Neptune or Saturn stock it?
+10. **Scale-down.** Couches, beds and slot machines draw at well under
+    their real size, because everything is one cell deep and at most 2
+    across. Is that whimsy, or should the deep limit become 2?
+11. **Pack declarations.** Most of the packs named here (farm, office,
+    military, gang warfare, street racer and so on) need `[pack.*]`
+    entries in `art/manifest.toml` before anything can be bound. Is the
+    download budget (85 MB) fine with about 20 more atlases?
+
+## Appendix A: variant catalogue
+
+This is generated from `art/dex/*.toml`. Each line gives the dex id,
+the pack, the source path, the measured size per file axis in metres,
+and the cells per axis (`ceil(m / 0.55)`). The first variant listed is
+the default and keeps today's binding where one exists. Runs of five or
+more meshes from one pack are collapsed into one line with their size
+range. Look at every mesh before binding it, because the descriptions
+are a vision model's guesses.
+
+#### ProduceCrate (6)
+
+- `sm_prop_box_apple_01` … `sm_prop_box_peach_01` (6 meshes) · polygon_farm_pack · `SourceFiles/FBX/SM_Prop_Box_Apple_01.fbx` … `SM_Prop_Box_Peach_01.fbx` · 0.76–1.14 × 0.39–0.58 × 0.45–0.53 m
+
+#### GrainSack (3)
+
+- `sm_prop_grainbag_01` · polygon_farm_pack · `SourceFiles/FBX/SM_Prop_GrainBag_01.fbx` · 0.85 × 0.32 × 0.57 m → 2×1×2
+- `sm_prop_sack_01` · polygon_adventure_pack · `SourceFiles/FBX/SM_Prop_Sack_01.fbx` · 0.50 × 0.46 × 0.35 m → 1×1×1
+- `sm_prop_sack_03` · polygon_adventure_pack · `SourceFiles/FBX/SM_Prop_Sack_03.fbx` · 0.50 × 0.24 × 0.58 m → 1×1×2
+
+#### RationBricks (4)
+
+- `sm_prop_ration_hub_insert_01` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Ration_Hub_Insert_01.fbx` · 0.54 × 1.13 × 0.25 m → 1×3×1
+- `sm_prop_food_ration_03` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Food_Ration_03.fbx` · 0.28 × 0.11 × 0.61 m → 1×1×2
+- `sm_prop_food_box_01` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Food_Box_01.fbx` · 0.12 × 0.47 × 0.40 m → 1×1×1
+- `sm_prop_foodpacket_01` · scifi_space · `SourceFiles/FBX/SM_Prop_FoodPacket_01.fbx` · 0.32 × 0.05 × 0.23 m → 1×1×1
+
+#### CheeseWheel (4)
+
+- `sm_prop_cheese_01` · polygon_adventure_pack · `SourceFiles/FBX/SM_Prop_Cheese_01.fbx` · 0.63 × 0.21 × 0.59 m → 2×1×2
+- `sm_item_cheese_wheel_01` · polygon_fantasy_kingdom_pack · `Source_Files/FBX/SM_Item_Cheese_Wheel_01.fbx` · 0.25 × 0.12 × 0.27 m → 1×1×1
+- `sm_prop_food_cheese_stack_01` · polygon_shops_pack · `SourceFiles/FBX/SM_Prop_Food_Cheese_Stack_01.fbx` · 0.22 × 0.13 × 0.23 m → 1×1×1
+- `sm_prop_cheese_01` · polygon_town_pack · `Source_Files/FBX/SM_Prop_Cheese_01.fbx` · 0.55 × 0.08 × 0.53 m → 2×1×1
+
+#### FineWine (6)
+
+- `sm_item_wine_01` · polygon_adventure_pack · `SourceFiles/FBX/SM_Item_Wine_01.fbx` · 0.14 × 0.30 × 0.14 m → 1×1×1
+- `sm_item_wine_02` · polygon_adventure_pack · `SourceFiles/FBX/SM_Item_Wine_02.fbx` · 0.14 × 0.47 × 0.14 m → 1×1×1
+- `sm_prop_bar_bottle_01` · polygon_casino · `SourceFiles/FBX/Props/SM_Prop_Bar_Bottle_01.fbx` · 0.09 × 0.34 × 0.09 m → 1×1×1
+- `sm_prop_bar_bottle_02` · polygon_casino · `SourceFiles/FBX/Props/SM_Prop_Bar_Bottle_02.fbx` · 0.11 × 0.46 × 0.11 m → 1×1×1
+- `sm_prop_champagne_bucket_02` · polygon_casino · `SourceFiles/FBX/Props/SM_Prop_Champagne_Bucket_02.fbx` · 0.62 × 0.71 × 0.61 m → 2×2×2
+- `sm_prop_bottle_01` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Bottle_01.fbx` · 0.23 × 0.41 × 0.23 m → 1×1×1
+
+#### WaterDrum (3)
+
+- `sm_prop_barrel_water_01` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_Barrel_Water_01.fbx` · 0.76 × 1.05 × 0.79 m → 2×2×2
+- `sm_prop_watercooler_01` · polygon_apocalypse · `Source_Files/FBX/SM_Prop_WaterCooler_01.fbx` · 0.45 × 1.63 × 0.43 m → 1×3×1
+- `sm_prop_watertank_01` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_Watertank_01.fbx` · 1.45 × 1.42 × 1.45 m → 3×3×3
+
+#### CometIce (1)
+
+- `sm_prop_artifact_01` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Artifact_01.fbx` · 0.47 × 0.91 × 0.43 m → 1×2×1
+
+#### MetalIngots (4)
+
+- `sm_prop_gold_plates_preset_02` · polygon_military_pack · `SourceFiles/Fbx/SM_Prop_Gold_Plates_Preset_02.fbx` · 0.75 × 0.33 × 0.67 m → 2×1×2
+- `sm_prop_gold_plates_preset_03` · polygon_military_pack · `SourceFiles/Fbx/SM_Prop_Gold_Plates_Preset_03.fbx` · 0.71 × 0.54 × 0.71 m → 2×1×2
+- `sm_prop_gold_plates_preset_04` · polygon_military_pack · `SourceFiles/Fbx/SM_Prop_Gold_Plates_Preset_04.fbx` · 0.75 × 0.86 × 0.75 m → 2×2×2
+- `sm_prop_crate_large_01` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_Crate_Large_01.fbx` · 1.08 × 0.95 × 1.46 m → 2×2×3
+
+#### StoneSlabs (4)
+
+- `sm_prop_concrete_slab_pile_02` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_Concrete_Slab_Pile_02.fbx` · 3.34 × 2.14 × 2.83 m → 7×4×6
+- `sm_prop_concrete_slab_pile_01` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_Concrete_Slab_Pile_01.fbx` · 3.51 × 1.15 × 2.80 m → 7×3×6
+- `sm_prop_brick_stack_01` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_Brick_Stack_01.fbx` · 1.48 × 1.05 × 1.42 m → 3×2×3
+- `sm_prop_rubble_concrete_02` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_Rubble_Concrete_02.fbx` · 1.09 × 0.43 × 1.16 m → 2×1×3
+
+#### ScrapAlloy (3)
+
+- `sm_prop_scav_scrap_11` · polygon_sci_fi_worlds_pack · `Sourcefiles/FBX/SM_Prop_Scav_Scrap_11.fbx` · 6.41 × 5.64 × 4.62 m → 12×11×9
+- `sm_prop_junk_stack_07` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_Junk_Stack_07.fbx` · 2.02 × 1.59 × 2.45 m → 4×3×5
+- `sm_prop_iron_sheet_01` · polygon_apocalypse · `Source_Files/FBX/SM_Prop_Iron_Sheet_01.fbx` · 1.81 × 0.19 × 0.89 m → 4×1×2
+
+#### Gemstones (5)
+
+- `sm_prop_crystal_rock_a_02` · polygon_dungeon_realms · `SourceFiles/FBX/SM_Prop_Crystal_Rock_A_02.fbx` · 0.73 × 0.84 × 0.88 m → 2×2×2
+- `sm_prop_crystal_rock_c_02` · polygon_dungeon_realms · `SourceFiles/FBX/SM_Prop_Crystal_Rock_C_02.fbx` · 0.65 × 0.69 × 0.65 m → 2×2×2
+- `sm_prop_crystal_03` · polygon_dark_fortress · `SourceFiles/DarkFortress/FBX/SM_Prop_Crystal_03.fbx` · 0.39 × 0.72 × 0.44 m → 1×2×1
+- `sm_prop_diamond_01` · polygon_spy_kit · `SourceFiles/FBX/SM_Prop_Diamond_01.fbx` · 0.15 × 0.10 × 0.15 m → 1×1×1
+- `sm_env_eggsack_01` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Environment/SM_Env_EggSack_01.fbx` · 0.56 × 1.18 × 0.62 m → 2×3×2
+
+#### Salt (3)
+
+- `sm_prop_sack_03` · polygon_dark_fantasy · `SourceFiles/FBX/Props/SM_Prop_Sack_03.fbx` · 0.56 × 0.53 × 0.56 m → 2×1×2
+- `sm_prop_sack_05` · polygon_military_pack · `SourceFiles/Fbx/SM_Prop_Sack_05.fbx` · 0.46 × 0.53 × 0.48 m → 1×1×1
+- `sm_prop_concretebag_01` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_ConcreteBag_01.fbx` · 0.80 × 0.25 × 0.48 m → 2×1×1
+
+#### ChemicalDrum (7)
+
+- `sm_prop_barrel_01` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Barrel_01.fbx` · 0.67 × 1.01 × 0.70 m → 2×2×2
+- `sm_prop_barrel_03` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Barrel_03.fbx` · 0.73 × 1.05 × 0.75 m → 2×2×2
+- `sm_prop_barrel_coloured_01` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_Barrel_Coloured_01.fbx` · 0.73 × 1.05 × 0.71 m → 2×2×2
+- `sm_prop_crate_08` · polygon_sci_fi_cyber_city · `SourceFiles/FBX/Props/SM_Prop_Crate_08.fbx` · 0.83 × 1.18 × 0.78 m → 2×3×2
+- `sm_prop_crate_09` · polygon_sci_fi_cyber_city · `SourceFiles/FBX/Props/SM_Prop_Crate_09.fbx` · 0.63 × 0.91 × 0.57 m → 2×2×2
+- `sm_prop_crate_10` · polygon_sci_fi_cyber_city · `SourceFiles/FBX/Props/SM_Prop_Crate_10.fbx` · 0.66 × 1.12 × 0.60 m → 2×3×2
+- `sm_prop_barrelstack_01` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_BarrelStack_01.fbx` · 1.47 × 1.28 × 1.44 m → 3×3×3
+
+#### OilDrum (3)
+
+- `sm_prop_barrel_oil_01` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_Barrel_Oil_01.fbx` · 0.73 × 1.05 × 0.71 m → 2×2×2
+- `sm_prop_rusted_drum_01` · polygon_farm_pack · `SourceFiles/FBX/SM_Prop_Rusted_Drum_01.fbx` · 0.70 × 1.05 × 0.71 m → 2×2×2
+- `sm_prop_barrel_01` · scifi_space · `SourceFiles/FBX/SM_Prop_Barrel_01.fbx` · 0.36 × 0.67 × 0.36 m → 1×2×1
+
+#### OxygenTank (4)
+
+- `sm_prop_oxygen_tank` · scifi_space · `SourceFiles/FBX/SM_Prop_Oxygen_Tank.fbx` · 0.34 × 1.04 × 0.34 m → 1×2×1
+- `sm_prop_oxygen_tank_large` · scifi_space · `SourceFiles/FBX/SM_Prop_Oxygen_Tank_Large.fbx` · 0.34 × 1.59 × 0.34 m → 1×3×1
+- `sm_prop_oxygen_tank_small` · scifi_space · `SourceFiles/FBX/SM_Prop_Oxygen_Tank_Small.fbx` · 0.34 × 0.78 × 0.34 m → 1×2×1
+- `sm_prop_propane_01` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_Propane_01.fbx` · 0.45 × 0.62 × 0.45 m → 1×2×1
+
+#### ReactorCell (2)
+
+- `sm_prop_generator_powercell_01` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Generator_PowerCell_01.fbx` · 0.76 × 0.98 × 0.76 m → 2×2×2
+- `sm_prop_battery_02` · scifi_space · `SourceFiles/FBX/SM_Prop_Battery_02.fbx` · 1.10 × 0.44 × 1.38 m → 2×1×3
+
+#### PaintTin (3)
+
+- `sm_prop_paint_can_closed_alt_02` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_Paint_Can_Closed_Alt_02.fbx` · 0.36 × 0.36 × 0.31 m → 1×1×1
+- `sm_prop_paint_can_closed_alt_01` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_Paint_Can_Closed_Alt_01.fbx` · 0.36 × 0.36 × 0.31 m → 1×1×1
+- `sm_prop_paint_bucket_closed_01` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_Paint_Bucket_Closed_01.fbx` · 0.47 × 0.55 × 0.45 m → 1×2×1
+
+#### LuminousPaint (2)
+
+- `sm_prop_paint_can_closed_black_01` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_Paint_Can_Closed_Black_01.fbx` · 0.36 × 0.36 × 0.31 m → 1×1×1
+- `sm_prop_paint_can_closed_white_01` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_Paint_Can_Closed_White_01.fbx` · 0.36 × 0.36 × 0.31 m → 1×1×1
+
+#### CircuitBoards (3)
+
+- `sm_prop_server_node_03` · polygon_office_pack · `SourceFiles/FBX/SM_Prop_Server_Node_03.fbx` · 0.41 × 0.08 × 0.70 m → 1×1×2
+- `sm_prop_server_node_01` · polygon_office_pack · `SourceFiles/FBX/SM_Prop_Server_Node_01.fbx` · 0.80 × 0.20 × 0.70 m → 2×1×2
+- `sm_prop_handheld_02` · polygon_sci_fi_cyber_city · `SourceFiles/FBX/Props/SM_Prop_Handheld_02.fbx` · 0.66 × 0.04 × 0.37 m → 2×1×1
+
+#### Computer (3)
+
+- `sm_prop_computer_tower_02` · polygon_office_pack · `SourceFiles/FBX/SM_Prop_Computer_Tower_02.fbx` · 0.26 × 0.56 × 0.53 m → 1×2×1
+- `sm_prop_computer_tower_flat_01` · polygon_office_pack · `SourceFiles/FBX/SM_Prop_Computer_Tower_Flat_01.fbx` · 0.56 × 0.16 × 0.53 m → 2×1×1
+- `sm_prop_computer_tower_modern_01` · polygon_office_pack · `SourceFiles/FBX/SM_Prop_Computer_Tower_Modern_01.fbx` · 0.23 × 0.64 × 0.71 m → 1×2×2
+
+#### Monitor (5)
+
+- `sm_prop_monitor_01` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Monitor_01.fbx` · 0.81 × 0.53 × 0.82 m → 2×1×2
+- `sm_prop_monitor_02` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Monitor_02.fbx` · 0.79 × 0.60 × 0.48 m → 2×2×1
+- `sm_prop_monitor_03` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Monitor_03.fbx` · 0.64 × 0.51 × 0.71 m → 2×1×2
+- `sm_prop_monitor_04` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Monitor_04.fbx` · 1.03 × 0.79 × 0.46 m → 2×2×1
+- `sm_prop_screen_small_01` · scifi_space · `SourceFiles/FBX/SM_Prop_Screen_Small_01.fbx` · 0.48 × 0.57 × 0.13 m → 1×2×1
+
+#### ShipPart (6)
+
+- `sm_prop_greeble_02` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Greeble_02.fbx` · 0.29 × 0.89 × 0.26 m → 1×2×1
+- `sm_prop_greeble_04` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Greeble_04.fbx` · 0.52 × 0.82 × 0.15 m → 1×2×1
+- `sm_prop_generator_small_01` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_Generator_Small_01.fbx` · 0.43 × 0.56 × 0.64 m → 1×2×2
+- `sm_prop_radio_02` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Radio_02.fbx` · 0.68 × 0.34 × 0.57 m → 2×1×2
+- `sm_prop_extinguisher_02` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Extinguisher_02.fbx` · 0.53 × 1.06 × 0.30 m → 1×2×1
+- `sm_prop_wall_panel_small_01` · scifi_space · `SourceFiles/FBX/SM_Prop_Wall_Panel_Small_01.fbx` · 0.50 × 0.50 × 0.21 m → 1×1×1
+
+#### LabGlassware (5)
+
+- `sm_prop_lab_beakers_01` · polygon_gang_warfare_pack · `SourceFiles/FBX/Props/SM_Prop_Lab_Beakers_01.fbx` · 0.40 × 0.25 × 0.13 m → 1×1×1
+- `sm_prop_beaker_01` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Beaker_01.fbx` · 0.24 × 0.37 × 0.24 m → 1×1×1
+- `sm_prop_microscope_01` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Microscope_01.fbx` · 0.34 × 0.38 × 0.49 m → 1×1×1
+- `sm_prop_testtube_rack_01` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_TestTube_Rack_01.fbx` · 0.74 × 0.38 × 0.31 m → 2×1×1
+- `sm_prop_testtubes_01` · scifi_space · `SourceFiles/FBX/SM_Prop_TestTubes_01.fbx` · 0.52 × 0.31 × 0.52 m → 1×1×1
+
+#### LabCabinet (2)
+
+- `sm_prop_lab_cabinet_01` · polygon_police_station · `SourceFiles/FBX/SM_Prop_Lab_Cabinet_01.fbx` · 0.87 × 1.86 × 0.64 m → 2×4×2
+- `sm_prop_lab_cabinet_02` · polygon_police_station · `SourceFiles/FBX/SM_Prop_Lab_Cabinet_02.fbx` · 1.56 × 1.54 × 0.89 m → 3×3×2
+
+#### Toolbox (3)
+
+- `sm_prop_toolbox_01` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_ToolBox_01.fbx` · 0.66 × 0.14 × 0.26 m → 2×1×1
+- `sm_prop_toolbox_01` · polygon_farm_pack · `SourceFiles/FBX/SM_Prop_ToolBox_01.fbx` · 0.27 × 0.33 × 0.72 m → 1×1×2
+- `sm_prop_tool_bucket_01` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_Tool_Bucket_01.fbx` · 0.48 × 0.51 × 0.47 m → 1×1×1
+
+#### PowerTool (3)
+
+- `sm_tool_concrete_saw_01` · polygon_construction_pack · `SourceFiles/FBX/SM_Tool_Concrete_Saw_01.fbx` · 0.35 × 0.31 × 0.86 m → 1×1×2
+- `sm_tool_concrete_breaker_jackhammer_01` · polygon_construction_pack · `SourceFiles/FBX/SM_Tool_Concrete_Breaker_Jackhammer_01.fbx` · 0.73 × 0.77 × 0.15 m → 2×2×1
+- `sm_prop_survey_tool_01` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_Survey_Tool_01.fbx` · 1.05 × 1.61 × 0.92 m → 2×3×2
+
+#### ToolCabinet (2)
+
+- `sm_prop_toolcabinet_01` · polygon_street_racer · `SourceFiles/FBX/SM_Prop_ToolCabinet_01.fbx` · 0.96 × 1.25 × 0.55 m → 2×3×1
+- `sm_prop_drawers_01` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Drawers_01.fbx` · 0.74 × 0.84 × 0.60 m → 2×2×2
+
+#### Couch (5)
+
+- `sm_prop_bench_01` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Bench_01.fbx` · 2.21 × 1.21 × 0.77 m → 5×3×2
+- `sm_prop_bench_03` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Bench_03.fbx` · 2.96 × 1.05 × 0.90 m → 6×2×2
+- `sm_prop_couch_03` · polygon_office_pack · `SourceFiles/FBX/SM_Prop_Couch_03.fbx` · 2.30 × 0.95 × 0.81 m → 5×2×2
+- `sm_prop_couch_01` · polygon_office_pack · `SourceFiles/FBX/SM_Prop_Couch_01.fbx` · 1.16 × 1.00 × 0.90 m → 3×2×2
+- `sm_prop_sofa_01` · polygon_casino · `SourceFiles/FBX/Props/SM_Prop_Sofa_01.fbx` · 2.71 × 0.94 × 0.91 m → 5×2×2
+
+#### Chair (6)
+
+- `sm_prop_chair_01` · polygon_office_pack · `SourceFiles/FBX/SM_Prop_Chair_01.fbx` · 0.53 × 0.97 × 0.63 m → 1×2×2
+- `sm_prop_chair_02` · polygon_office_pack · `SourceFiles/FBX/SM_Prop_Chair_02.fbx` · 0.68 × 1.01 × 0.69 m → 2×2×2
+- `sm_prop_chair_03` · polygon_office_pack · `SourceFiles/FBX/SM_Prop_Chair_03.fbx` · 0.68 × 1.06 × 0.72 m → 2×2×2
+- `sm_prop_chair_02` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Chair_02.fbx` · 0.83 × 1.57 × 0.86 m → 2×3×2
+- `sm_prop_chair_suite_02` · polygon_casino · `SourceFiles/FBX/Props/SM_Prop_Chair_Suite_02.fbx` · 1.02 × 1.09 × 0.93 m → 2×2×2
+- `sm_prop_chair_folding_01` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_Chair_Folding_01.fbx` · 0.74 × 1.13 × 0.61 m → 2×3×2
+
+#### Table (7)
+
+- `sm_prop_coffeetable_02` · polygon_office_pack · `SourceFiles/FBX/SM_Prop_CoffeeTable_02.fbx` · 0.97 × 0.51 × 0.69 m → 2×1×2
+- `sm_prop_table_01` · polygon_military_pack · `SourceFiles/Fbx/SM_Prop_Table_01.fbx` · 2.05 × 0.69 × 0.95 m → 4×2×2
+- `sm_prop_table_15` · polygon_nightclubs · `SourceFiles/FBX/Props/SM_Prop_Table_15.fbx` · 1.81 × 1.10 × 0.91 m → 4×3×2
+- `sm_prop_table_01` · polygon_sci_fi_city_pack · `Source_Files/FBX/SM_Prop_table_01.fbx` · 2.79 × 0.94 × 2.20 m → 6×2×5
+- `sm_prop_table_01` · polygon_police_station · `SourceFiles/FBX/SM_Prop_Table_01.fbx` · 1.54 × 0.78 × 1.05 m → 3×2×2
+- `sm_prop_desk_01` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Desk_01.fbx` · 2.28 × 0.79 × 2.27 m → 5×2×5
+- `sm_prop_coffee_table_01` · polygon_casino · `SourceFiles/FBX/Props/SM_Prop_Coffee_Table_01.fbx` · 0.94 × 0.44 × 0.94 m → 2×1×2
+
+#### Cabinet (6)
+
+- `sm_prop_shelf_02` · polygon_sci_fi_cyber_city · `SourceFiles/FBX/Props/SM_Prop_Shelf_02.fbx` · 0.96 × 2.15 × 0.57 m → 2×4×2
+- `sm_prop_shelves_01` · polygon_fantasy_kingdom_pack · `Source_Files/FBX/SM_Prop_Shelves_01.fbx` · 1.60 × 2.19 × 0.44 m → 3×4×1
+- `sm_prop_shelves_medium_02` · polygon_street_racer · `SourceFiles/FBX/SM_Prop_Shelves_Medium_02.fbx` · 1.25 × 1.79 × 0.63 m → 3×4×2
+- `sm_prop_shelves_short_02` · polygon_street_racer · `SourceFiles/FBX/SM_Prop_Shelves_Short_02.fbx` · 1.24 × 1.06 × 0.63 m → 3×2×2
+- `sm_prop_shelves_tall_02` · polygon_street_racer · `SourceFiles/FBX/SM_Prop_Shelves_Tall_02.fbx` · 1.25 × 2.54 × 0.63 m → 3×5×2
+- `sm_prop_shelf_01` · polygon_office_pack · `SourceFiles/FBX/SM_Prop_Shelf_01.fbx` · 1.18 × 1.81 × 0.48 m → 3×4×1
+
+#### WallShelf (3)
+
+- `sm_prop_shelf_wall_01` · polygon_office_pack · `SourceFiles/FBX/SM_Prop_Shelf_Wall_01.fbx` · 1.46 × 0.53 × 0.34 m → 3×1×1
+- `sm_prop_wallshelves_01` · polygon_street_racer · `SourceFiles/FBX/SM_Prop_WallShelves_01.fbx` · 2.18 × 0.43 × 0.62 m → 4×1×2
+- `sm_prop_shelf_wall_01` · polygon_gang_warfare_pack · `SourceFiles/FBX/Props/SM_Prop_Shelf_Wall_01.fbx` · 1.53 × 0.53 × 0.34 m → 3×1×1
+
+#### Bed (3)
+
+- `sm_prop_bed_01` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Bed_01.fbx` · 1.52 × 0.92 × 2.67 m → 3×2×5
+- `sm_prop_bed_02` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Bed_02.fbx` · 1.47 × 0.72 × 2.66 m → 3×2×5
+- `sm_prop_bed_01` · scifi_space · `SourceFiles/FBX/SM_Prop_Bed_01.fbx` · 3.37 × 0.97 × 1.91 m → 7×2×4
+
+#### CeilingLamp (5)
+
+- `sm_prop_lights_06` · polygon_casino · `SourceFiles/FBX/Props/SM_Prop_Lights_06.fbx` · 0.85 × 1.14 × 0.85 m → 2×3×2
+- `sm_prop_light_04` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Light_04.fbx` · 1.25 × 1.25 × 0.18 m → 3×3×1
+- `sm_prop_warehouse_light_01` · polygon_gang_warfare_pack · `SourceFiles/FBX/Props/SM_Prop_Warehouse_Light_01.fbx` · 0.73 × 1.63 × 0.73 m → 2×3×2
+- `sm_prop_lights_03` · polygon_casino · `SourceFiles/FBX/Props/SM_Prop_Lights_03.fbx` · 0.57 × 0.95 × 0.49 m → 2×2×1
+- `sm_prop_lights_05` · polygon_casino · `SourceFiles/FBX/Props/SM_Prop_Lights_05.fbx` · 1.41 × 1.05 × 0.98 m → 3×2×2
+
+#### WallLamp (8)
+
+- `sm_prop_lighting_wall_05` · polygon_shops_pack · `SourceFiles/FBX/SM_Prop_Lighting_Wall_05.fbx` · 0.29 × 0.59 × 0.38 m → 1×2×1
+- `sm_prop_light_panel_01` … `sm_prop_light_panel_05` (5 meshes) · scifi_space · `SourceFiles/FBX/SM_Prop_Light_Panel_01.fbx` … `SM_Prop_Light_Panel_05.fbx` · 0.40–0.58 × 0.10–0.14 × 1.11–1.24 m
+- `sm_prop_light_02` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Light_02.fbx` · 0.37 × 1.48 × 0.13 m → 1×3×1
+- `sm_prop_warehouse_light_03` · polygon_gang_warfare_pack · `SourceFiles/FBX/Props/SM_Prop_Warehouse_Light_03.fbx` · 0.44 × 0.19 × 0.12 m → 1×1×1
+
+#### FloorLamp (4)
+
+- `sm_prop_lamp_01` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Lamp_01.fbx` · 0.17 × 0.86 × 0.17 m → 1×2×1
+- `sm_prop_lampstanding_01` · polygon_town_pack · `Source_Files/FBX/SM_Prop_LampStanding_01.fbx` · 0.36 × 1.69 × 0.42 m → 1×4×1
+- `sm_prop_desklamp_06` · polygon_office_pack · `SourceFiles/FBX/SM_Prop_DeskLamp_06.fbx` · 0.21 × 0.49 × 0.25 m → 1×1×1
+- `sm_prop_desklamp_07` · polygon_office_pack · `SourceFiles/FBX/SM_Prop_DeskLamp_07.fbx` · 0.17 × 0.49 × 0.20 m → 1×1×1
+
+#### Chandelier (3)
+
+- `sm_prop_chandelier_01` · polygon_casino · `SourceFiles/FBX/Props/SM_Prop_Chandelier_01.fbx` · 1.15 × 2.74 × 1.16 m → 3×5×3
+- `sm_prop_chandelier_01` · polygon_fantasy_kingdom_pack · `Source_Files/FBX/SM_Prop_Chandelier_01.fbx` · 1.62 × 1.92 × 1.62 m → 3×4×3
+- `sm_prop_chandelier_01` · polygon_elven_realm · `SourceFiles/FBX/Props/SM_Prop_Chandelier_01.fbx` · 1.73 × 2.76 × 1.54 m → 4×6×3
+
+#### Painting (10)
+
+- `sm_prop_picture_05` · polygon_casino · `SourceFiles/FBX/Props/SM_Prop_Picture_05.fbx` · 2.49 × 1.87 × 0.18 m → 5×4×1
+- `sm_prop_painting_01` … `sm_prop_paintingframe_01` (6 meshes) · polygon_horror_mansion · `SourceFiles/FBX/SM_Prop_Painting_01.fbx` … `SM_Prop_PaintingFrame_01.fbx` · 0.62–1.05 × 0.86–1.27 × 0.00–0.08 m
+- `sm_prop_picture_03` · polygon_casino · `SourceFiles/FBX/Props/SM_Prop_Picture_03.fbx` · 1.42 × 1.02 × 0.12 m → 3×2×1
+- `sm_prop_wall_decor_01` · polygon_casino · `SourceFiles/FBX/Props/SM_Prop_Wall_Decor_01.fbx` · 2.25 × 2.06 × 0.28 m → 5×4×1
+- `sm_prop_wall_decor_02` · polygon_casino · `SourceFiles/FBX/Props/SM_Prop_Wall_Decor_02.fbx` · 1.31 × 1.20 × 0.21 m → 3×3×1
+
+#### Poster (11)
+
+- `sm_prop_poster_01` · polygon_office_pack · `SourceFiles/FBX/SM_Prop_Poster_01.fbx` · 0.83 × 1.11 × 0.08 m → 2×3×1
+- `sm_prop_poster_02` · polygon_office_pack · `SourceFiles/FBX/SM_Prop_Poster_02.fbx` · 0.96 × 0.56 × 0.08 m → 2×2×1
+- `sm_prop_poster_03` · polygon_office_pack · `SourceFiles/FBX/SM_Prop_Poster_03.fbx` · 0.79 × 0.56 × 0.06 m → 2×2×1
+- `sm_prop_poster_04` · polygon_office_pack · `SourceFiles/FBX/SM_Prop_Poster_04.fbx` · 0.65 × 0.46 × 0.05 m → 2×1×1
+- `sm_prop_poster_01` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Poster_01.fbx` · 0.72 × 1.17 × 0.01 m → 2×3×1
+- `sm_prop_poster_02` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Poster_02.fbx` · 0.72 × 1.17 × 0.05 m → 2×3×1
+- `sm_prop_poster_03` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Poster_03.fbx` · 0.72 × 1.17 × 0.03 m → 2×3×1
+- `sm_prop_poster_04` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Poster_04.fbx` · 0.72 × 1.17 × 0.09 m → 2×3×1
+- `sm_prop_poster_01` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_Poster_01.fbx` · 0.85 × 1.20 × 0.11 m → 2×3×1
+- `sm_prop_poster_02` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_Poster_02.fbx` · 0.83 × 1.21 × 0.05 m → 2×3×1
+- `sm_prop_poster_03` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_Poster_03.fbx` · 0.76 × 1.20 × 0.10 m → 2×3×1
+
+#### Rug (34)
+
+- `sm_prop_rug_01` · polygon_apocalypse · `Source_Files/FBX/SM_Prop_Rug_01.fbx` · 1.93 × 0.10 × 2.82 m → 4×1×6
+- `sm_prop_rug_01` … `sm_prop_rug_33` (33 meshes) · polygon_military_pack · `SourceFiles/Fbx/SM_Prop_Rug_01.fbx` … `SM_Prop_Rug_33.fbx` · 0.71–3.09 × 0.09–0.14 × 1.53–5.64 m
+
+#### GildedIdol (6)
+
+- `sm_prop_bust_01` · polygon_ancient_egypt · `SourceFiles/FBX/Props/SM_Prop_Bust_01.fbx` · 0.38 × 0.83 × 0.42 m → 1×2×1
+- `sm_prop_statue_01` · polygon_ancient_egypt · `SourceFiles/FBX/Props/SM_Prop_Statue_01.fbx` · 0.75 × 1.93 × 0.75 m → 2×4×2
+- `sm_prop_trophy_01` · polygon_office_pack · `SourceFiles/FBX/SM_Prop_Trophy_01.fbx` · 0.32 × 0.47 × 0.24 m → 1×1×1
+- `sm_prop_trophy_01` · polygon_nightclubs · `SourceFiles/FBX/Props/SM_Prop_Trophy_01.fbx` · 0.44 × 0.52 × 0.31 m → 1×1×1
+- `sm_prop_casinosculpture_02` · polygon_casino · `SourceFiles/FBX/Props/SM_Prop_CasinoSculpture_02.fbx` · 0.80 × 2.80 × 0.77 m → 2×6×2
+- `sm_prop_casinosculpture_04` · polygon_casino · `SourceFiles/FBX/Props/SM_Prop_CasinoSculpture_04.fbx` · 0.92 × 2.30 × 0.91 m → 2×5×2
+
+#### PottedPlant (7)
+
+- `sm_prop_plant_vase_01` · scifi_space · `SourceFiles/FBX/SM_Prop_Plant_Vase_01.fbx` · 0.92 × 1.15 × 0.90 m → 2×3×2
+- `sm_prop_pot_plants_01` · polygon_casino · `SourceFiles/FBX/Props/SM_Prop_Pot_Plants_01.fbx` · 1.52 × 1.48 × 1.46 m → 3×3×3
+- `sm_prop_pot_plants_03` · polygon_casino · `SourceFiles/FBX/Props/SM_Prop_Pot_Plants_03.fbx` · 0.96 × 1.84 × 1.00 m → 2×4×2
+- `sm_prop_pot_plant_01` · polygon_elven_realm · `SourceFiles/FBX/Props/SM_Prop_Pot_Plant_01.fbx` · 0.92 × 1.04 × 0.92 m → 2×2×2
+- `sm_prop_pot_plant_02` · polygon_elven_realm · `SourceFiles/FBX/Props/SM_Prop_Pot_Plant_02.fbx` · 0.64 × 1.81 × 0.63 m → 2×4×2
+- `sm_prop_plant_01` · polygon_office_pack · `SourceFiles/FBX/SM_Prop_Plant_01.fbx` · 0.68 × 1.01 × 0.74 m → 2×2×2
+- `sm_prop_plant_04` · polygon_office_pack · `SourceFiles/FBX/SM_Prop_Plant_04.fbx` · 0.75 × 1.16 × 0.58 m → 2×3×2
+
+#### Medicine (10)
+
+- `sm_prop_pills_01` … `sm_prop_pills_07` (7 meshes) · polygon_gang_warfare_pack · `SourceFiles/FBX/Props/SM_Prop_Pills_01.fbx` … `SM_Prop_Pills_07.fbx` · 0.10–0.15 × 0.17–0.32 × 0.10–0.15 m
+- `sm_prop_pills_01` · polygon_military_pack · `SourceFiles/Fbx/SM_Prop_Pills_01.fbx` · 0.15 × 0.23 × 0.15 m → 1×1×1
+- `sm_prop_med_kit_02` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Med_Kit_02.fbx` · 0.50 × 0.49 × 0.20 m → 1×1×1
+- `sm_prop_crate_health_01` · scifi_space · `SourceFiles/FBX/SM_Prop_Crate_health_01.fbx` · 0.52 × 0.40 × 0.32 m → 1×1×1
+
+#### Firearm (5)
+
+- `sm_wep_shotgun_01` · polygon_battle_royale_pack · `Source Files/FBX/SM_Wep_Shotgun_01.fbx` · 0.08 × 0.23 × 1.21 m → 1×1×3
+- `sm_wep_laser_gun_01` · polygon_sci_fi_cyber_city · `SourceFiles/FBX/Weapons/SM_Wep_Laser_Gun_01.fbx` · 0.12 × 0.43 × 1.04 m → 1×1×2
+- `sm_wep_rifle_01` · scifi_space · `SourceFiles/FBX/SM_Wep_Rifle_01.fbx` · 0.26 × 0.38 × 0.75 m → 1×1×2
+- `sm_wep_smg_01` · polygon_sci_fi_worlds_pack · `Sourcefiles/FBX/SM_Wep_SMG_01.fbx` · 0.16 × 0.37 × 0.82 m → 1×1×2
+- `sm_wep_rifle_01` · polygon_military_pack · `SourceFiles/Fbx/SM_Wep_Rifle_01.fbx` · 0.05 × 0.20 × 1.44 m → 1×1×3
+
+#### AmmoCrate (4)
+
+- `sm_prop_ammobox_01` · polygon_military_pack · `SourceFiles/Fbx/SM_Prop_AmmoBox_01.fbx` · 0.54 × 0.30 × 0.24 m → 1×1×1
+- `sm_prop_ammobox_01` · polygon_battle_royale_pack · `Source Files/FBX/SM_Prop_AmmoBox_01.fbx` · 0.45 × 0.30 × 0.20 m → 1×1×1
+- `sm_prop_crate_ammo_01` · scifi_space · `SourceFiles/FBX/SM_Prop_Crate_Ammo_01.fbx` · 0.52 × 0.40 × 0.32 m → 1×1×1
+- `sm_prop_crate_ammo_02` · scifi_space · `SourceFiles/FBX/SM_Prop_Crate_Ammo_02.fbx` · 1.33 × 0.50 × 0.56 m → 3×1×2
+
+#### Letters (22)
+
+- `sm_item_envelope_01` · polygon_fantasy_kingdom_pack · `Source_Files/FBX/SM_Item_Envelope_01.fbx` · 0.21 × 0.02 × 0.15 m → 1×1×1
+- `sm_prop_alien_letter_01` … `sm_prop_alien_letter_20` (20 meshes) · polygon_sci_fi_worlds_pack · `Sourcefiles/FBX/SM_Prop_Alien_Letter_01.fbx` … `SM_Prop_Alien_Letter_20.fbx` · 0.26–0.27 × 0.04–0.04 × 0.35–0.35 m
+- `sm_prop_paper_pile_02` · polygon_office_pack · `SourceFiles/FBX/SM_Prop_Paper_Pile_02.fbx` · 0.27 × 0.19 × 0.36 m → 1×1×1
+
+#### Parcel (4)
+
+- `sm_prop_package_01` · polygon_police_station · `SourceFiles/FBX/SM_Prop_Package_01.fbx` · 0.32 × 0.17 × 0.44 m → 1×1×1
+- `sm_prop_package_pile_01` · polygon_police_station · `SourceFiles/FBX/SM_Prop_Package_Pile_01.fbx` · 0.69 × 0.33 × 0.56 m → 2×1×2
+- `sm_prop_package_pile_02` · polygon_police_station · `SourceFiles/FBX/SM_Prop_Package_Pile_02.fbx` · 1.04 × 0.88 × 1.29 m → 2×2×3
+- `sm_prop_cardboard_box_04` · polygon_sci_fi_worlds_pack · `Sourcefiles/FBX/SM_Prop_Cardboard_Box_04.fbx` · 0.19 × 0.28 × 0.19 m → 1×1×1
+
+#### AuthChip (3)
+
+- `sm_prop_keycard_01` · scifi_space · `SourceFiles/FBX/SM_Prop_Keycard_01.fbx` · 0.30 × 0.39 × 0.07 m → 1×1×1
+- `sm_prop_keycard_02` · scifi_space · `SourceFiles/FBX/SM_Prop_Keycard_02.fbx` · 0.24 × 0.39 × 0.06 m → 1×1×1
+- `sm_prop_keycard_03` · scifi_space · `SourceFiles/FBX/SM_Prop_Keycard_03.fbx` · 0.24 × 0.39 × 0.06 m → 1×1×1
+
+#### SuspiciousCrate (2)
+
+- `sm_prop_crate_01_alt_01` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Crate_01_Alt_01.fbx` · 1.03 × 0.73 × 0.72 m → 2×2×2
+- `sm_prop_crate_02` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Crate_02.fbx` · 1.19 × 0.52 × 0.67 m → 3×1×2
+
+#### MysteriousCrate (1)
+
+- `sm_prop_crate_01` · scifi_space · `SourceFiles/FBX/SM_Prop_Crate_01.fbx` · 0.73 × 0.61 × 0.67 m → 2×2×2
+
+#### VeryMysteriousCrate (1)
+
+- `sm_prop_specimen_chamber_01` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Specimen_Chamber_01.fbx` · 0.84 × 1.34 × 0.94 m → 2×3×2
+
+#### Specimen (6)
+
+- `sm_prop_alien_specimen_01` … `sm_prop_specimen_chamber_02` (6 meshes) · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Alien_Specimen_01.fbx` … `SM_Prop_Specimen_Chamber_02.fbx` · 0.22–1.24 × 0.11–0.77 × 0.24–0.87 m
+
+#### Fluff (1)
+
+- `sm_prop_plushie_01` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Plushie_01.fbx` · 0.83 × 0.34 × 0.78 m → 2×1×2
+
+#### CasinoChip (2)
+
+- `sm_item_casino_chip_pile_02` · polygon_casino · `SourceFiles/FBX/Items/SM_Item_Casino_Chip_Pile_02.fbx` · 0.12 × 0.16 × 0.12 m → 1×1×1
+- `sm_item_casino_chip_pile_01` · polygon_casino · `SourceFiles/FBX/Items/SM_Item_Casino_Chip_Pile_01.fbx` · 0.11 × 0.09 × 0.11 m → 1×1×1
+
+#### SlotMachine (5)
+
+- `sm_prop_slot_machine_01` … `sm_prop_arcade_machine_01` (5 meshes) · polygon_casino · `SourceFiles/FBX/Props/SM_Prop_Slot_Machine_01.fbx` … `SM_Prop_Arcade_Machine_01.fbx` · 0.52–1.09 × 0.70–3.79 × 0.47–1.27 m
+
+#### TrashBag (14)
+
+- `sm_prop_trashbag_01` … `sm_prop_trashbag_09` (9 meshes) · polygon_apocalypse · `Source_Files/FBX/SM_Prop_TrashBag_01.fbx` … `SM_Prop_TrashBag_09.fbx` · 0.66–0.88 × 0.38–0.77 × 0.67–1.15 m
+- `sm_prop_trashbag_01` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_TrashBag_01.fbx` · 0.67 × 0.72 × 0.67 m → 2×2×2
+- `sm_prop_trashbag_02` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_TrashBag_02.fbx` · 0.76 × 0.77 × 0.68 m → 2×2×2
+- `sm_prop_trashbag_01` · polygon_sci_fi_city_pack · `Source_Files/FBX/SM_Prop_TrashBag_01.fbx` · 0.61 × 0.90 × 0.83 m → 2×2×2
+- `sm_prop_trashbag_02` · polygon_sci_fi_city_pack · `Source_Files/FBX/SM_Prop_TrashBag_02.fbx` · 0.79 × 0.98 × 0.81 m → 2×2×2
+- `sm_prop_trashbag_03` · polygon_sci_fi_city_pack · `Source_Files/FBX/SM_Prop_TrashBag_03.fbx` · 0.71 × 0.77 × 0.85 m → 2×2×2
+
+#### RuinedArmchair (4)
+
+- `sm_prop_chair_soft_damaged_01` · polygon_apocalypse · `Source_Files/FBX/SM_Prop_Chair_Soft_Damaged_01.fbx` · 0.95 × 1.23 × 1.01 m → 2×3×2
+- `sm_prop_couch_02` · polygon_apocalypse · `Source_Files/FBX/SM_Prop_Couch_02.fbx` · 0.90 × 1.15 × 1.01 m → 2×3×2
+- `sm_prop_chair_broken_01` · polygon_dungeon_realms · `SourceFiles/FBX/SM_Prop_Chair_Broken_01.fbx` · 0.75 × 0.87 × 0.85 m → 2×2×2
+- `sm_prop_rubbish_03` · polygon_farm_pack · `SourceFiles/FBX/SM_Prop_Rubbish_03.fbx` · 0.52 × 1.21 × 0.56 m → 1×3×2
+
+#### OldMattress (5)
+
+- `sm_prop_bedmatress_01` · polygon_apocalypse · `Source_Files/FBX/SM_Prop_BedMatress_01.fbx` · 1.90 × 0.20 × 0.95 m → 4×1×2
+- `sm_prop_bedmatress_02` · polygon_apocalypse · `Source_Files/FBX/SM_Prop_BedMatress_02.fbx` · 2.19 × 0.10 × 0.78 m → 4×1×2
+- `sm_prop_mattress_01` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Mattress_01.fbx` · 1.16 × 0.23 × 2.31 m → 3×1×5
+- `sm_prop_mattress_03` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Mattress_03.fbx` · 1.21 × 0.47 × 1.50 m → 3×1×3
+- `sm_prop_sleeping_bag_01` · polygon_apocalypse · `Source_Files/FBX/SM_Prop_Sleeping_Bag_01.fbx` · 2.01 × 0.21 × 0.82 m → 4×1×2
+
+#### EmptyBoxes (8)
+
+- `sm_prop_cardboardbox_01` … `sm_prop_cardboardbox_05` (5 meshes) · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_CardboardBox_01.fbx` … `SM_Prop_CardboardBox_05.fbx` · 0.50–1.08 × 0.35–0.48 × 0.50–0.73 m
+- `sm_prop_cardboard_box_01` · polygon_sci_fi_cyber_city · `SourceFiles/FBX/Props/SM_Prop_Cardboard_Box_01.fbx` · 0.47 × 0.32 × 0.72 m → 1×1×2
+- `sm_prop_cardboard_box_03` · polygon_sci_fi_cyber_city · `SourceFiles/FBX/Props/SM_Prop_Cardboard_Box_03.fbx` · 0.80 × 0.52 × 0.60 m → 2×1×2
+- `sm_prop_cardboard_junk_01` · polygon_police_station · `SourceFiles/FBX/SM_Prop_Cardboard_Junk_01.fbx` · 1.24 × 0.06 × 0.97 m → 3×1×2
+
+#### CablePile (5)
+
+- `sm_prop_cable_pile_07` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Cable_Pile_07.fbx` · 1.04 × 0.10 × 1.58 m → 2×1×3
+- `sm_prop_cable_pile_08` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Cable_Pile_08.fbx` · 1.63 × 0.18 × 1.60 m → 3×1×3
+- `sm_prop_cable_pile_09` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Cable_Pile_09.fbx` · 1.36 × 0.35 × 2.04 m → 3×1×4
+- `sm_prop_wirespool_01` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_Wirespool_01.fbx` · 1.56 × 1.02 × 1.56 m → 3×2×3
+- `sm_prop_hose_01` · scifi_space · `SourceFiles/FBX/SM_Prop_Hose_01.fbx` · 1.39 × 0.29 × 1.40 m → 3×1×3
+
+#### BrokenPanel (6)
+
+- `sm_prop_detail_panel_broken_01` · scifi_space · `SourceFiles/FBX/SM_Prop_Detail_Panel_Broken_01.fbx` · 1.00 × 0.33 × 1.00 m → 2×1×2
+- `sm_prop_detail_pipe_broken_01` · scifi_space · `SourceFiles/FBX/SM_Prop_Detail_Pipe_Broken_01.fbx` · 0.39 × 0.34 × 1.45 m → 1×1×3
+- `sm_prop_pipe_damaged_01` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Pipe_Damaged_01.fbx` · 0.42 × 0.34 × 0.95 m → 1×1×2
+- `sm_prop_pipe_damaged_02` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Pipe_Damaged_02.fbx` · 0.63 × 0.80 × 1.16 m → 2×2×3
+- `sm_prop_vent_03` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Vent_03.fbx` · 1.45 × 0.24 × 1.45 m → 3×1×3
+- `sm_prop_floor_panel_01` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Floor_Panel_01.fbx` · 1.42 × 0.04 × 1.42 m → 3×1×3
+
+#### EWaste (5)
+
+- `sm_prop_monitor_crt_01` · polygon_office_pack · `SourceFiles/FBX/SM_Prop_Monitor_Crt_01.fbx` · 0.51 × 0.53 × 0.55 m → 1×1×1
+- `sm_prop_printer_01` · polygon_office_pack · `SourceFiles/FBX/SM_Prop_Printer_01.fbx` · 1.10 × 0.27 × 0.32 m → 3×1×1
+- `sm_prop_keyboard_01` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Keyboard_01.fbx` · 0.64 × 0.11 × 0.32 m → 2×1×1
+- `sm_prop_radio_03` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Radio_03.fbx` · 0.62 × 0.19 × 0.49 m → 2×1×1
+- `sm_prop_communicator_01` · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Communicator_01.fbx` · 0.25 × 0.14 × 0.86 m → 1×1×2
+
+#### ScrapWood (5)
+
+- `sm_prop_pallet_01` · polygon_construction_pack · `SourceFiles/FBX/SM_Prop_Pallet_01.fbx` · 1.44 × 0.23 × 1.42 m → 3×1×3
+- `sm_prop_rubbish_02` · polygon_farm_pack · `SourceFiles/FBX/SM_Prop_Rubbish_02.fbx` · 0.46 × 0.09 × 1.04 m → 1×1×2
+- `sm_prop_rubbish_06` · polygon_farm_pack · `SourceFiles/FBX/SM_Prop_Rubbish_06.fbx` · 0.68 × 0.62 × 0.18 m → 2×2×1
+- `sm_prop_rubbish_07` · polygon_farm_pack · `SourceFiles/FBX/SM_Prop_Rubbish_07.fbx` · 0.17 × 1.64 × 0.04 m → 1×3×1
+- `sm_prop_rubbish_pile_04` · polygon_farm_pack · `SourceFiles/FBX/SM_Prop_Rubbish_Pile_04.fbx` · 2.26 × 0.97 × 2.16 m → 5×2×4

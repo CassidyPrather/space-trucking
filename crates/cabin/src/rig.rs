@@ -37,7 +37,7 @@ use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 
 #[cfg(test)]
 use space_trucking::sim::layout;
-use space_trucking::sim::room::{CABIN, Rooms};
+use space_trucking::sim::room::{Rooms, SHIP};
 use space_trucking::sim::{Loc, Piece, Vec2 as SimVec2};
 
 use crate::palette;
@@ -83,15 +83,12 @@ pub const HEAD_R: f32 = 0.09;
 // with the front wall, so this reaches the front row with the same
 // clearance the aft row gets, and `walk_envelope_covers_the_floor` now
 // asserts the whole deck is standable rather than merely near.
-pub const WALK_MIN: Vec3 = Vec3::new(-1.85, EYE_HEIGHT, -1.30);
-pub const WALK_MAX: Vec3 = Vec3::new(1.85, EYE_HEIGHT, 2.27);
 const WALK_SPEED: f32 = 1.3;
 
 /// Eye height while passing a doorway, and how fast the body bends into
 /// it. The stoop is a whole cell of clearance under the lintel, and it
 /// finishes inside the half-second law like every other camera move.
-pub const DUCK_HEIGHT: f32 = 0.82;
-const DUCK_RATE: f32 = 3.4;
+const CLIMB_RATE: f32 = 3.4;
 const LOOK_SPEED: f32 = 0.0026;
 pub const PITCH_LIMIT: f32 = 1.35;
 
@@ -100,7 +97,7 @@ pub const PITCH_LIMIT: f32 = 1.35;
 /// Bay cell edge, world units — square cells at furniture scale. One
 /// lattice cell, shared by every room because the lattice is shared
 /// (docs/ROOMS.md, "The lattice").
-pub const BAY_CELL: f32 = 0.55;
+pub const BAY_CELL: f32 = 0.625;
 /// Bay width: eight columns flush toward the side walls (the columns
 /// beyond them are the walls, exactly where the wall-affix rule points).
 const BAY_W: f32 = 8.0 * BAY_CELL;
@@ -233,8 +230,8 @@ const PLATE_MARGIN: f32 = 0.03;
 /// simply the room you start in, at the lattice origin. This wrapper is
 /// what the geometry tests and the fittings measure against.
 #[must_use]
-pub fn bay() -> [(Station, SimSurface); 6] {
-    crate::room::charts(CABIN, &crate::room::cabin_room())
+pub fn bay() -> Vec<(Station, SimSurface)> {
+    crate::room::charts(SHIP, space_trucking::sim::hosts::ship())
 }
 
 // ---- Structural geometry as data ----
@@ -281,73 +278,9 @@ impl Slab {
 // scatter the one place the whole hull is written down.
 #[allow(clippy::too_many_lines)]
 pub fn structure() -> Vec<Slab> {
-    // **The box: floor, ceiling, four walls — derived, like everybody
-    // else's.**
-    //
-    // These six were measured by hand before the lattice existed and
-    // they were never quite it: the side walls' inner faces stood at
-    // 2.22 against a box face of 2.20, the aft wall's at 2.42 against
-    // 2.41, and the ceiling slab hung a centimetre clear of the ceiling
-    // it was the ceiling of. Two centimetres is invisible in a
-    // screenshot and it is not invisible to a passage that has to butt
-    // against it, which is how the cabin came to be the only room in the
-    // game still drawing four coplanar faces once every other room had
-    // stopped. The cabin's exception is its RIBS now, and nothing else.
-    let cabin = crate::room::lone_cabin();
-    let mut slabs: Vec<Slab> = crate::room::shell_boxes(&cabin, &[])
-        .into_iter()
-        .map(|(center, size, _)| Slab::new(center, size))
-        .collect();
-    // Wall ribs: the junk that says somebody built this hull in a hurry.
-    // The port wall runs its full set again — the chart tank that used
-    // to be bolted through them is cargo now, hung in front of whatever
-    // wall it is carried to, so the hull has nothing to make room for.
-    // Neither wall dodges a doorway by hand any more; the punch below
-    // takes the ribs out of every aperture the cabin declares.
-    //
-    // A rib straddles the wall face it is bolted to and runs the whole
-    // height of the fabric, ending inside the deck and the deckhead
-    // rather than on the one plane the ladder's coaming also ends on.
-    // They stand on the cell lines, a cell apart, two notches of the
-    // grid in each direction: a rib is fabric, and fabric is built out
-    // of the grid. Their spacing was 0.7 m off a start of -1.20, which
-    // is 1.27 cells off no line in particular, and their girth 0.06 and
-    // 0.08 — the sort of numbers a hull gets when nothing is asking.
-    let flank = (cabin.hi.x - cabin.lo.x) * 0.5;
-    let rise = 2.0f32.mul_add(crate::room::WALL_T, crate::room::CEIL_Y);
-    let girth = 2.0 * crate::room::NOTCH;
-    for i in 0..6 {
-        // On the cell CENTRES, not the cell lines. An aperture's edges
-        // land on the lines and a doorway's frame straddles them, so a
-        // rib standing on one is a rib sharing two faces with a stile —
-        // which is what happened the moment the ribs came onto the grid
-        // at all. Half a cell over is still the grid, and it is nowhere
-        // a doorway can be.
-        let z = BAY_CELL.mul_add(i as f32 + 1.5, cabin.lo.z);
-        for sx in [-flank, flank] {
-            slabs.push(Slab::new(
-                Vec3::new(sx, crate::room::CEIL_Y * 0.5, z),
-                Vec3::new(girth, rise, girth),
-            ));
-        }
-    }
-    // No derived furniture: the counter's support came out with the
-    // counter (docs/ROOMS.md), and the console face's plate came out
-    // with the face. Nothing in the cabin is measured off a panel any
-    // more, because there are no panels.
-    // Every declared aperture, cut. Doors, ladder, and hatch alike: the
-    // opening is architecture, and what stands in it is hardware.
-    for (lo, hi) in crate::room::cabin_holes() {
-        slabs = slabs
-            .into_iter()
-            .flat_map(|slab| {
-                crate::room::punch(slab.center, slab.size, lo, hi)
-                    .into_iter()
-                    .map(|(center, size)| Slab::new(center, size))
-            })
-            .collect();
-    }
-    slabs
+    // The ship's shell is derived from its charts now (`room::shell`),
+    // and its look stands on them (`crate::ship`). Nothing is hand-cut.
+    Vec::new()
 }
 
 // ---- The camera rig ----
@@ -372,14 +305,7 @@ impl Focus {
         match station {
             Station::Map => Some(Self::Tank),
             Station::Lever => Some(Self::Lever),
-            Station::BayWall
-            | Station::BayFloor
-            | Station::BayPort
-            | Station::BayStarboard
-            | Station::BayFront
-            | Station::BayCeiling
-            | Station::Handshake
-            | Station::Standing => None,
+            Station::Chart(_) | Station::Fixture | Station::Standing => None,
         }
     }
 }
@@ -509,8 +435,8 @@ pub fn focus_pose(
 /// The law is stated here rather than assumed by [`focus_pose`]'s
 /// arithmetic, because arithmetic is what put the camera in the wall.
 #[must_use]
-pub fn pose_is_aboard(plan: &crate::room::Plan, eye: Vec3) -> bool {
-    plan.room_at(eye).is_some()
+pub fn pose_is_aboard(envelope: &crate::room::Envelope, eye: Vec3) -> bool {
+    !envelope.ground.is_empty()
 }
 
 /// Every live surface as a plain pair, for the pose maths — the
@@ -1035,29 +961,16 @@ pub fn steer(
                 // walking into a jamb glances off instead of stopping —
                 // and walking THROUGH one carries you into the next room.
                 let want = rig.pos + step.normalize() * WALK_SPEED * time.delta_secs();
-                rig.pos = if envelope.holds(want) {
-                    want
-                } else {
-                    let slid = [
-                        Vec3::new(want.x, want.y, rig.pos.z),
-                        Vec3::new(rig.pos.x, want.y, want.z),
-                    ];
-                    slid.into_iter()
-                        .find(|p| envelope.holds(*p))
-                        .unwrap_or_else(|| envelope.nearest(rig.pos))
-                };
+                // The floor the body stands on decides the eye's height;
+                // the step keeps the plan and the height together, and
+                // the eye eases toward it below so a stair is a climb.
+                let next = envelope.step(rig.pos, want, EYE_HEIGHT);
+                let target = next.y;
+                rig.pos.x = next.x;
+                rig.pos.z = next.z;
+                let bend = CLIMB_RATE * time.delta_secs();
+                rig.pos.y += (target - rig.pos.y).clamp(-bend, bend);
             }
-            // The eye ducks through a doorway and stands up again in the
-            // room beyond: an aperture is two courses of the CARGO grid,
-            // which makes it a hatch rather than a hall, and the sim's
-            // declaration is not going to bend for a neck.
-            let stance = if envelope.ducking(rig.pos) {
-                DUCK_HEIGHT
-            } else {
-                EYE_HEIGHT
-            };
-            let bend = DUCK_RATE * time.delta_secs();
-            rig.pos.y += (stance - rig.pos.y).clamp(-bend, bend);
             // Focus what the crosshair rests on, with an empty hand.
             // Because this runs before `advance`, the click that starts
             // a glide never doubles as a grab.
@@ -1126,7 +1039,7 @@ pub fn steer(
 /// never anywhere the body could not be.
 pub fn pose(
     time: Res<Time>,
-    plan: Res<crate::room::Plan>,
+    envelope: Res<crate::room::Envelope>,
     surfaces: Query<(&Station, &SimSurface), Without<CabinCamera>>,
     mut rig: ResMut<CameraRig>,
     mut camera: Single<&mut Transform, With<CabinCamera>>,
@@ -1139,7 +1052,7 @@ pub fn pose(
     // particular, and a fit that chased it would pick a different
     // instrument every frame.
     let aim =
-        |focus| focus_pose(focus, &panels, roam_pos).filter(|(eye, _)| pose_is_aboard(&plan, *eye));
+        |focus| focus_pose(focus, &panels, roam_pos).filter(|(eye, _)| pose_is_aboard(&envelope, *eye));
     // The instrument left with its cargo, or the pose it wants is not a
     // place to stand: let go of the focus here and walk back from
     // wherever the glide had got to.

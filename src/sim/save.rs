@@ -23,7 +23,7 @@ use super::cargo::{self, Kind, Loc, Piece};
 use super::encounter::{Encounter, EncounterKind, Encounters};
 use super::event::{Omen, Phase};
 use super::map::{POI_COUNT, PoiId, Ship, ShipState};
-use super::room::{CABIN, MAX_ROOMS, PORTS, PortId, RoomId, RoomKind, Rooms, Tile};
+use super::room::{Host, MAX_ROOMS, PORT, RoomId, Rooms, SHIP, STARBOARD, Tile};
 use super::{KIND_COUNT, MAX_CREW, Sim, barter};
 
 /// Magic-plus-version header of every save this build writes, and the
@@ -37,7 +37,7 @@ use super::{KIND_COUNT, MAX_CREW, Sim, barter};
 /// or tape starts a new run"). Bump it whenever what a line MEANS
 /// changes, not only its grammar: a save read under the wrong rules
 /// loads a board the player never built.
-const MAGIC: &str = "STV25";
+const MAGIC: &str = "STV26";
 
 /// Why a save string was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -145,27 +145,14 @@ pub(crate) fn serialize(sim: &Sim) -> String {
         opt_token(sim.parade_at),
         opt_token(sim.comet_visit)
     );
-    // The graph, as its edge list in attach order. Every pose is a pure
-    // function of these four small integers, so the lattice is re-derived
-    // on load rather than stored.
-    let _ = writeln!(out, "rooms {}", sim.rooms.order().len());
-    for &id in sim.rooms.order() {
-        let Some(room) = sim.rooms.get(id) else {
-            continue;
-        };
-        match room.anchor {
-            None => {
-                let _ = writeln!(out, "room {id} {} - - -", room.kind.token());
-            }
-            Some((anchor, anchor_port, port)) => {
-                let _ = writeln!(
-                    out,
-                    "room {id} {} {anchor} {anchor_port} {port}",
-                    room.kind.token()
-                );
-            }
-        }
-    }
+    // What is docked where, and each space's switch word.
+    let docked = |id| sim.rooms.host(id).map_or("-".to_string(), |h: Host| h.token().to_string());
+    let _ = writeln!(out, "docked {} {}", docked(PORT), docked(STARBOARD));
+    let _ = writeln!(
+        out,
+        "switches {} {} {}",
+        sim.switches[0], sim.switches[1], sim.switches[2]
+    );
     let _ = write!(out, "marks {}", sim.marks.len());
     for id in &sim.marks {
         let _ = write!(out, " {id}");
@@ -222,6 +209,7 @@ pub(crate) fn parse(s: &str) -> Result<Sim, SaveError> {
     let encounters = parse_encounter(&mut reader)?;
     let (parade_at, comet_visit) = parse_parade(&mut reader)?;
     let rooms = parse_rooms(&mut reader)?;
+    let switches = parse_switches(&mut reader)?;
     let marks = parse_marks(&mut reader)?;
     let (pieces, next_piece) = parse_pieces(&mut reader, &rooms)?;
     let marks = marks
@@ -241,7 +229,7 @@ pub(crate) fn parse(s: &str) -> Result<Sim, SaveError> {
         ShipState::Docked(at)
             if at != super::map::COMET
                 && at != super::map::WANDERER
-                && rooms.find(RoomKind::Trade).is_some() =>
+                && rooms.host(PORT).is_some() =>
         {
             Some(barter::open(seed, at, visits[usize::from(at)]))
         }
@@ -278,52 +266,44 @@ pub(crate) fn parse(s: &str) -> Result<Sim, SaveError> {
         karma,
         familiar,
         night: false,
-        occupied: [CABIN; MAX_CREW],
+        occupied: [SHIP; MAX_CREW],
+        switches,
         last_violation: None,
     })
 }
 
-/// The `rooms` block: a count, then that many `room` lines in attach
-/// order. Each is replayed through the same validated attach the game
-/// uses, so a document that lies about its own graph fails safe.
+/// The `docked` line: the port airlock's host token and the starboard's,
+/// `-` for nothing. A host docked at the wrong airlock is a lie.
 fn parse_rooms(reader: &mut Reader<'_>) -> Result<Rooms, SaveError> {
-    let count: usize = reader.kv("rooms")?;
-    if count == 0 || count > MAX_ROOMS {
+    let line = reader.next_line()?;
+    let mut tokens = line.split_whitespace();
+    if tokens.next() != Some("docked") {
         return Err(reader.err());
     }
-    let mut rooms: Option<Rooms> = None;
-    for _ in 0..count {
-        let line = reader.next_line()?;
-        let mut tokens = line.split_whitespace();
-        if tokens.next() != Some("room") {
-            return Err(reader.err());
-        }
-        let id: RoomId = reader.token(tokens.next())?;
-        if usize::from(id) >= MAX_ROOMS {
-            return Err(reader.err());
-        }
-        let kind = reader
-            .token::<u8>(tokens.next())
-            .ok()
-            .and_then(RoomKind::from_token)
-            .ok_or_else(|| reader.err())?;
-        let anchor = reader.opt_token::<RoomId>(tokens.next())?;
-        let anchor_port = reader.opt_token::<PortId>(tokens.next())?;
-        let port = reader.opt_token::<PortId>(tokens.next())?;
-        match (&mut rooms, anchor, anchor_port, port) {
-            (None, None, None, None) if id == CABIN => rooms = Some(Rooms::root(kind)),
-            (Some(rooms), Some(anchor), Some(anchor_port), Some(port)) => {
-                if usize::from(anchor_port) >= PORTS || usize::from(port) >= PORTS {
-                    return Err(reader.err());
-                }
-                rooms
-                    .replay(id, anchor, anchor_port, kind, port)
-                    .map_err(|_| reader.err())?;
+    let mut rooms = Rooms::new();
+    for slot in [PORT, STARBOARD] {
+        if let Some(token) = reader.opt_token::<u8>(tokens.next())? {
+            let host = Host::from_token(token).ok_or_else(|| reader.err())?;
+            if rooms.dock(host) != Some(slot) {
+                return Err(reader.err());
             }
-            _ => return Err(reader.err()),
         }
     }
-    rooms.ok_or_else(|| reader.err())
+    Ok(rooms)
+}
+
+/// The `switches` line: one word per slot.
+fn parse_switches(reader: &mut Reader<'_>) -> Result<[u16; MAX_ROOMS], SaveError> {
+    let line = reader.next_line()?;
+    let mut tokens = line.split_whitespace();
+    if tokens.next() != Some("switches") {
+        return Err(reader.err());
+    }
+    let mut words = [0; MAX_ROOMS];
+    for word in &mut words {
+        *word = reader.token(tokens.next())?;
+    }
+    Ok(words)
 }
 
 /// The `marks` line: a count, then that many piece ids.
@@ -561,7 +541,7 @@ fn parse_loc<'a>(
         let x: u16 = reader.token(tokens.next())?;
         let y: u16 = reader.token(tokens.next())?;
         let turn = cargo::Turn(reader.token(tokens.next())?);
-        let host = rooms.kind(room).ok_or_else(|| reader.err())?;
+        let host = rooms.net(room).ok_or_else(|| reader.err())?;
         let (cols, rows) = host.grid();
         // Bounded before any arithmetic, so a lying document cannot
         // overflow the footprint's far edge.
@@ -584,14 +564,12 @@ fn parse_loc<'a>(
         Some("hold") => {
             let spot = spot(reader, tokens)?;
             let lift: u16 = reader.token(tokens.next())?;
-            let host = rooms.kind(spot.room).ok_or_else(|| reader.err())?;
+            let host = rooms.net(spot.room).ok_or_else(|| reader.err())?;
             let cap = cargo::Foot::of(host, kind, spot.x, spot.y, spot.turn)
                 .and_then(|foot| foot.chart(host))
                 .map_or(0, |surf| cargo::lift_cap(host, kind, surf));
             let berth = spot.lifted(lift);
-            if lift > cap
-                || cargo::berth_tile(rooms, kind, berth).is_none_or(|tile| tile == Tile::Threshold)
-            {
+            if lift > cap || cargo::berth_tile(rooms, kind, berth).is_none() {
                 return Err(reader.err());
             }
             Ok(berth)

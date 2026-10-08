@@ -60,7 +60,6 @@ use bevy::prelude::*;
 use bevy::render::render_resource::TextureFormat;
 use bevy::transform::TransformSystems;
 
-use space_trucking::sim::room::RoomKind;
 use space_trucking::sim::{
     COMET, Cue, EncounterKind, GUILD, PoiId, SATURN, ShipState, Sim, Vec2 as SimVec2, WANDERER,
     WARP_FACTOR, splitmix,
@@ -1264,57 +1263,6 @@ fn callers(
 
 // ------------------------------------------------------- the ship, outside --
 
-/// The exterior kit for one room: the plate its shell wears and the
-/// running lights it burns.
-///
-/// **This is one of the two seams a per-station design agent works
-/// through**, and it is no longer keyed by room kind — one `Trade` kind
-/// serves twelve stations, and twelve identical shells was the defect
-/// this pass exists to fix. The ship's own two rooms keep their kind's
-/// kit; everything alongside wears its station's
-/// ([`crate::poi::Character::outfit`]). The other seam is [`dress`].
-#[must_use]
-pub const fn outfit(kind: RoomKind, host: Option<crate::poi::Host>) -> crate::poi::Outfit {
-    crate::poi::outfit(kind, host)
-}
-
-/// The second seam: whatever a station bolts to its shell BEYOND the
-/// neutral plate — a mast, a hangar maw, a refinery's flare stack, a
-/// planet-side POI's space-elevator ribbon.
-///
-/// The hardware is **data** ([`crate::poi::Character::dress`]) rather than
-/// a spawn callback, which is what lets the containment laws be arithmetic
-/// a test can run instead of a habit a reviewer has to notice. It is
-/// measured off the shell's own half-extents in the room's own axes, so a
-/// retuned lattice carries the dressing with it — and **the dressing may
-/// not move the room**, because the shell's box is derived from the pose
-/// and the pose is the sim's.
-fn dress(
-    commands: &mut Commands,
-    shapes: &crate::poi::Shapes,
-    materials: &mut Assets<StandardMaterial>,
-    fittings: &[crate::poi::Fitting],
-    root: Entity,
-    frame: crate::poi::Frame,
-) {
-    for fitting in fittings {
-        commands.spawn((
-            Mesh3d(shapes.of(fitting.shape)),
-            MeshMaterial3d(fitting.coat.material(materials, None)),
-            // The root already stands at the shell's centre, so the
-            // fitting's placement is taken relative to a frame at the
-            // origin and inherited from there.
-            crate::poi::Frame {
-                mid: Vec3::ZERO,
-                ..frame
-            }
-            .place(fitting),
-            outside(),
-            ChildOf(root),
-        ));
-    }
-}
-
 /// Grow the ship's outside from the plan, whenever the graph changes
 /// shape. One shell per attached room, straight off `room::hull_box` —
 /// the same pose its interior is built from, which is the whole point:
@@ -1335,12 +1283,13 @@ fn hull_outside(
     }
     let cube = meshes.add(Cuboid::new(1.0, 1.0, 1.0));
     let bulb = meshes.add(Sphere::new(LAMP_R).mesh().ico(1).expect("ico in range"));
-    let shapes = crate::poi::Shapes::new(&mut meshes);
     for placed in &plan.rooms {
-        let (lo, hi) = crate::room::hull_box(placed);
+        let (lo, hi) = placed.bounds();
+        let (lo, hi) = (lo - Vec3::splat(0.15), hi + Vec3::splat(0.15));
         let mid = (lo + hi) * 0.5;
         let span = hi - lo;
-        let kit = outfit(placed.kind, placed.host);
+        // Every shell wears the plain plate until its look dresses it.
+        let kit = (palette::PLATE, palette::AMBER, 2_u32);
         let root = commands
             .spawn((
                 Transform::from_translation(mid),
@@ -1355,7 +1304,7 @@ fn hull_outside(
         // is a room that vanished. Plate you cannot see past is the
         // honest reading of "there is a room bolted here".
         let plate = materials.add(StandardMaterial {
-            base_color: kit.plate,
+            base_color: kit.0,
             perceptual_roughness: 0.95,
             metallic: 0.12,
             double_sided: true,
@@ -1404,10 +1353,10 @@ fn hull_outside(
         // Running lights, at the top corners the kit pays for.
         let lamp = materials.add(StandardMaterial {
             base_color: palette::GLASS,
-            emissive: kit.lamp.to_linear() * 6.0,
+            emissive: kit.1.to_linear() * 6.0,
             ..default()
         });
-        for i in 0..kit.lamps {
+        for i in 0..kit.2 {
             let sx = if i % 2 == 0 { -1.0 } else { 1.0 };
             commands.spawn((
                 Mesh3d(bulb.clone()),
@@ -1417,14 +1366,6 @@ fn hull_outside(
                 ChildOf(root),
             ));
         }
-        dress(
-            &mut commands,
-            &shapes,
-            &mut materials,
-            crate::poi::character_of(placed.host).dress,
-            root,
-            crate::poi::Frame::of(lo, hi, placed.yaw),
-        );
     }
 }
 
@@ -2097,7 +2038,7 @@ type GlassChart = (
 );
 
 fn glass_charts(sim: &Sim) -> Vec<GlassChart> {
-    use space_trucking::sim::room::CABIN;
+    use space_trucking::sim::room::SHIP as CABIN;
     let pieces = sim.pieces();
     let mut glass: Vec<_> = pieces
         .iter()

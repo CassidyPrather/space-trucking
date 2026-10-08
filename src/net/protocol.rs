@@ -8,7 +8,8 @@
 //! the deckhead, docs/ROOMS.md "One storey, everywhere": not a token
 //! moved, but every room's net and lane grew, so the same pointer names
 //! another cell to a peer on the old geometry, and `SNP7` when it grew the
-//! carry's lift, docs/BAY.md "Lift"), whitespace-separated tokens,
+//! carry's lift, docs/BAY.md "Lift", and `SNP8` when the attach request
+//! went with the room graph, docs/SHIP.md), whitespace-separated tokens,
 //! and parsing that never panics —
 //! every malformed message maps to a [`WireError`] with its 1-based line
 //! number (line 0 means the text ended too early). Floats travel as hex bit
@@ -23,12 +24,12 @@
 use std::fmt;
 use std::fmt::Write as _;
 
-use crate::sim::room::{MAX_ROOMS, PORTS, RoomKind};
-use crate::sim::{Attach, CrewFrame, InputFrame, MAX_CREW, PlayerId, Turn, Vec2};
+use crate::sim::room::MAX_ROOMS;
+use crate::sim::{CrewFrame, InputFrame, MAX_CREW, PlayerId, Turn, Vec2};
 
 /// Magic-plus-version header of every message this build writes. Bump on
 /// any breaking change; older versions fail safe as unsupported.
-const MAGIC: &str = "SNP7";
+const MAGIC: &str = "SNP8";
 
 /// Why a wire payload was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -192,28 +193,15 @@ impl Message {
     }
 }
 
-/// One frame as sixteen tokens plus a newline: pointer x/y as f32 bit
+/// One frame as fifteen tokens plus a newline: pointer x/y as f32 bit
 /// patterns (exact), the seven buttons/modifiers as 0/1, the occupied
 /// room as a small integer, the carry's facing as its turn in decimal,
-/// the carry's lift in fine units in decimal, the aimed piece as `-` or its id in decimal, the attach request as
-/// `-` or four dot-separated small integers, the detach as `-` or a room
+/// the carry's lift in fine units in decimal, the aimed piece as `-` or its id in decimal, the detach as `-` or a room
 /// id, and reseed as `-` or 16 hex digits.
 fn write_frame(out: &mut String, frame: &InputFrame) {
     let reseed = frame
         .reseed
         .map_or_else(|| "-".to_owned(), |seed| format!("{seed:016x}"));
-    let attach = frame.attach.map_or_else(
-        || "-".to_owned(),
-        |a| {
-            format!(
-                "{}.{}.{}.{}",
-                a.anchor,
-                a.anchor_port,
-                a.kind.token(),
-                a.port
-            )
-        },
-    );
     let detach = frame
         .detach
         .map_or_else(|| "-".to_owned(), |room| room.to_string());
@@ -222,7 +210,7 @@ fn write_frame(out: &mut String, frame: &InputFrame) {
         .map_or_else(|| "-".to_owned(), |piece| piece.to_string());
     let _ = writeln!(
         out,
-        "{:08x} {:08x} {} {} {} {} {} {} {} {} {} {} {aim} {attach} {detach} {reseed}",
+        "{:08x} {:08x} {} {} {} {} {} {} {} {} {} {} {aim} {detach} {reseed}",
         frame.pointer.x.to_bits(),
         frame.pointer.y.to_bits(),
         u8::from(frame.press),
@@ -238,7 +226,7 @@ fn write_frame(out: &mut String, frame: &InputFrame) {
     );
 }
 
-/// The sixteen frame tokens back into an [`InputFrame`].
+/// The fifteen frame tokens back into an [`InputFrame`].
 fn parse_frame<'a>(
     at: &At,
     tokens: &mut impl Iterator<Item = &'a str>,
@@ -259,7 +247,6 @@ fn parse_frame<'a>(
         facing: Turn(at.token(tokens.next())?),
         lift: at.token(tokens.next())?,
         aim: at.opt_token(tokens.next())?,
-        attach: at.attach(tokens.next())?,
         detach: at.opt_room(tokens.next())?,
         reseed: at.opt_hex64(tokens.next())?,
     })
@@ -327,36 +314,6 @@ impl At {
         }
     }
 
-    /// An attach request: `-`, or anchor.port.kind.port, every field
-    /// bounds-checked so a hostile frame cannot index off the end.
-    fn attach(&self, token: Option<&str>) -> Result<Option<Attach>, WireError> {
-        let Some(token) = token else {
-            return Err(self.err());
-        };
-        if token == "-" {
-            return Ok(None);
-        }
-        let mut parts = token.split('.');
-        let anchor = self.room(parts.next())?;
-        let anchor_port: u8 = self.token(parts.next())?;
-        let kind = self
-            .token::<u8>(parts.next())
-            .ok()
-            .and_then(RoomKind::from_token)
-            .ok_or_else(|| self.err())?;
-        let port: u8 = self.token(parts.next())?;
-        if parts.next().is_some() || usize::from(anchor_port) >= PORTS || usize::from(port) >= PORTS
-        {
-            return Err(self.err());
-        }
-        Ok(Some(Attach {
-            anchor,
-            anchor_port,
-            kind,
-            port,
-        }))
-    }
-
     /// One token of hex digits, as raw f32 bits.
     fn hex32(&self, token: Option<&str>) -> Result<u32, WireError> {
         token
@@ -396,7 +353,6 @@ mod tests {
         assert_eq!(a.facing, b.facing);
         assert_eq!(a.lift, b.lift);
         assert_eq!(a.aim, b.aim);
-        assert_eq!(a.attach, b.attach);
         assert_eq!(a.detach, b.detach);
         assert_eq!(a.reseed, b.reseed);
     }
@@ -416,12 +372,6 @@ mod tests {
             facing: Turn(u16::MAX),
             lift: u16::MAX,
             aim: Some(u32::MAX),
-            attach: Some(Attach {
-                anchor: 0,
-                anchor_port: (PORTS - 1) as u8,
-                kind: RoomKind::Pump,
-                port: 0,
-            }),
             detach: Some(1),
             reseed: Some(u64::MAX),
         }

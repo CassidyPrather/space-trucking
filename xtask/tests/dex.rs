@@ -63,6 +63,7 @@ fn xtask(arguments: &[&str], environment: &[(&str, &Path)]) -> (bool, String) {
         "ART_MANIFEST",
         "ART_CACHE",
         "ART_DEX",
+        "ART_BOUNDS",
         "ART_CONVERTER",
         "ART_PREVIEW",
         "ART_DESCRIBER",

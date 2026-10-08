@@ -55,6 +55,7 @@ fn xtask(arguments: &[&str], environment: &[(&str, &Path)]) -> (bool, String) {
     command.env_remove("SYNTY_STORE");
     command.env_remove("ART_MANIFEST");
     command.env_remove("ART_CACHE");
+    command.env_remove("ART_BOUNDS");
     command.env_remove("ART_CONVERTER");
     command.env_remove("BLENDER");
     for (key, value) in environment {

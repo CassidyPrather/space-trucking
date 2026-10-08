@@ -1,0 +1,272 @@
+# Written by `cargo xtask art resolve` and `cargo xtask art bounds`. In git,
+# because these are measurements and not art: one table per asset the
+# manifest (and art/manifest.d/) names, holding the tight box the converter
+# measured round the converted mesh.
+#
+#   mid   the middle of that box
+#   half  its half-extent on each axis
+#
+# Both are in the glb's own units and axes, unscaled and unturned: glTF is
+# Y-up, and Synty's FBX files arrive in metres. The cabin embeds this file
+# (`prop::bounds`), so a build with no art cache draws a box of exactly this
+# size wherever a prop is placed. Do not edit by hand; resolve again.
+
+[asset.beaker_small]
+mid = [0.0, 0.187356, 0.0]
+half = [0.12025, 0.187356, 0.12025]
+
+[asset.bench_padded]
+mid = [0.0, 0.6071385, -0.0000005066395]
+half = [1.107141, 0.6071385, 0.3867755]
+
+[asset.bottle_small]
+mid = [0.0, 0.2032025, 0.0]
+half = [0.114558, 0.2032025, 0.114558]
+
+[asset.bust_pharaoh]
+mid = [0.0, 0.4130685, -0.000057011843]
+half = [0.191333, 0.4130685, 0.212223]
+
+[asset.ceiling_pipes_earth]
+mid = [2.500001, 3.7323303, 2.5]
+half = [1.4399881, 0.2768016, 2.5]
+
+[asset.ceiling_pipes_mars]
+mid = [2.500001, 3.7323303, 2.5]
+half = [1.4399881, 0.2768016, 2.5]
+
+[asset.ceiling_pipes_uranus]
+mid = [2.500001, 3.7323303, 2.5]
+half = [1.4399881, 0.2768016, 2.5]
+
+[asset.cell_grille]
+mid = [1.2499965, 1.499999, 0.0001424998]
+half = [1.2499965, 1.499999, 0.0642495]
+
+[asset.chip_stack]
+mid = [-0.0030150004, 0.0815855, 0.0006265007]
+half = [0.058179, 0.0815855, 0.0589055]
+
+[asset.crate_open]
+mid = [0.0, 0.08454, -0.0000004991889]
+half = [0.052231, 0.08454, 0.1149595]
+
+[asset.crate_open_umbra]
+mid = [0.0, 0.08454, -0.0000004991889]
+half = [0.052231, 0.08454, 0.1149595]
+
+[asset.crate_ribbed]
+mid = [0.0, 0.349018, 0.0]
+half = [0.512917, 0.365351, 0.358996]
+
+[asset.crate_small]
+mid = [0.0, 0.306597, -0.0000075101852]
+half = [0.363755, 0.306597, 0.3363635]
+
+[asset.crystal_shard]
+mid = [0.0, 0.457361, 0.0]
+half = [0.233963, 0.457361, 0.213874]
+
+[asset.deck_tile]
+mid = [1.25, -0.1020345, 1.25]
+half = [1.25, 0.1047745, 1.25]
+
+[asset.deckhead_tile]
+mid = [2.5, 4.2146955, 2.5]
+half = [2.5, 0.27454138, 2.5]
+
+[asset.door_frame]
+mid = [2.5000014, 1.5, 0.0]
+half = [2.5000014, 2.5, 0.43553]
+
+[asset.door_frame_open]
+mid = [2.5000014, 1.5, 0.0]
+half = [2.5000014, 2.5, 0.43553]
+
+[asset.egg_sack]
+mid = [-0.021290004, 0.57194847, -0.0016419888]
+half = [0.278408, 0.5918525, 0.311141]
+
+[asset.framed_art]
+mid = [0.0, 0.0, 0.087687]
+half = [1.244201, 0.937121, 0.087687]
+
+[asset.grab_rail]
+mid = [0.0000029988587, 0.080267, -0.0000014901161]
+half = [0.051523, 0.080267, 0.5186165]
+
+[asset.hangar_strip]
+mid = [0.0, 0.05, 0.0]
+half = [0.505012, 0.05, 0.145871]
+
+[asset.hatch_cover]
+mid = [1.2500005, -0.084626496, 1.2499981]
+half = [1.2499995, 0.1474085, 1.25]
+
+[asset.hose_coil_jupiter]
+mid = [0.0, 0.13702, -0.00000047683716]
+half = [0.692575, 0.14272399, 0.6986445]
+
+[asset.hose_coil_pump]
+mid = [0.0, 0.13702, -0.00000047683716]
+half = [0.692575, 0.14272399, 0.6986445]
+
+[asset.hose_coil_saturn]
+mid = [0.0, 0.13702, -0.00000047683716]
+half = [0.692575, 0.14272399, 0.6986445]
+
+[asset.junction_box]
+mid = [0.0, -0.450109, 0.0]
+half = [0.627744, 0.450109, 0.627744]
+
+[asset.keycard]
+mid = [0.09564151, 0.17532349, 0.0]
+half = [0.1488625, 0.1929695, 0.033297]
+
+[asset.lamp_column]
+mid = [0.0, 0.4283145, 0.0]
+half = [0.083319, 0.4283145, 0.083319]
+
+[asset.oxygen_tank]
+mid = [0.0000014901161, 0.513357, 0.0000030100346]
+half = [0.16871351, 0.517916, 0.16871199]
+
+[asset.paint_can]
+mid = [0.000022500753, 0.1797815, 0.009638995]
+half = [0.1811195, 0.1797815, 0.156139]
+
+[asset.paint_tin_big]
+mid = [0.000022500753, 0.1797815, 0.009638995]
+half = [0.1811195, 0.1797815, 0.156139]
+
+[asset.paint_tin_small]
+mid = [0.000022500753, 0.1797815, 0.009638995]
+half = [0.1811195, 0.1797815, 0.156139]
+
+[asset.pendant_shade]
+mid = [0.0, -0.568218, 0.0]
+half = [0.424162, 0.568218, 0.424162]
+
+[asset.pickaxe]
+mid = [-0.01681599, 0.19623351, 0.0]
+half = [0.265396, 0.3687005, 0.044024]
+
+[asset.plant_vase]
+mid = [-0.017982483, 0.575495, -0.0653525]
+half = [0.4615975, 0.575495, 0.44992548]
+
+[asset.plinth_stepped]
+mid = [0.0, 0.32440948, 0.0]
+half = [0.406106, 0.3543085, 0.406106]
+
+[asset.plush_crab]
+mid = [0.0, 0.16691351, 0.0]
+half = [0.415834, 0.1704855, 0.390764]
+
+[asset.pool_ring]
+mid = [-0.0010730028, 0.0131975, -0.00013053417]
+half = [0.585303, 0.0434075, 0.59987354]
+
+[asset.power_cell]
+mid = [0.0, 0.0, 0.0]
+half = [0.380947, 0.490735, 0.380947]
+
+[asset.rack_open]
+mid = [-0.011502981, 1.0828235, 0.0002104938]
+half = [0.929842, 1.0828235, 0.2543875]
+
+[asset.ration_stack]
+mid = [0.0035650134, 0.84280604, 0.148606]
+half = [0.270837, 0.562653, 0.124026]
+
+[asset.rope_cord]
+mid = [-0.0017139986, 0.78040546, 0.880846]
+half = [0.046940997, 0.22431248, 0.792873]
+
+[asset.rope_post_port]
+mid = [0.000001013279, 0.587878, -0.00000047683716]
+half = [0.32231998, 0.588068, 0.32232052]
+
+[asset.rope_post_starboard]
+mid = [0.000001013279, 0.587878, -0.00000047683716]
+half = [0.32231998, 0.588068, 0.32232052]
+
+[asset.rug_woven]
+mid = [0.0, 0.042839997, -0.0000009536743]
+half = [0.965682, 0.052189, 1.4096639]
+
+[asset.sconce_arm]
+mid = [0.0, -0.1518825, 0.191464]
+half = [0.144516, 0.2963975, 0.191464]
+
+[asset.scrap_plate]
+mid = [0.21091294, 0.303087, -0.0000009536743]
+half = [3.203037, 2.817956, 2.310615]
+
+[asset.shelf_tall]
+mid = [0.0, 1.076614, 0.0]
+half = [0.477936, 1.076614, 0.283714]
+
+[asset.sm_bld_bridge_chair_01]
+mid = [0.0, 0.7004725, -0.06602949]
+half = [0.450519, 0.7108705, 0.4475435]
+
+[asset.sm_prop_barrel_01]
+mid = [0.0, 0.3328585, 0.0000005066395]
+half = [0.182405, 0.3328585, 0.18240449]
+
+[asset.sm_prop_chair_02]
+mid = [-0.000001013279, 0.7852435, 0.03354001]
+half = [0.416121, 0.7852435, 0.42880398]
+
+[asset.sm_prop_console_01]
+mid = [0.017358482, -0.3696265, 0.0337075]
+half = [0.40378052, 0.3696265, 0.4589345]
+
+[asset.sm_prop_desk_small_01]
+mid = [0.0, 0.402646, -0.00000047683716]
+half = [0.773395, 0.402646, 0.47479248]
+
+[asset.sm_prop_locker_01]
+mid = [0.0, 0.924337, 0.2925475]
+half = [0.432332, 0.924337, 0.31217548]
+
+[asset.sm_prop_specimen_tank_02]
+mid = [0.0, 1.3601425, 0.0]
+half = [0.853337, 1.3601425, 0.861803]
+
+[asset.sm_prop_stool_01]
+mid = [0.0, 0.3300485, 0.0]
+half = [0.268487, 0.3300485, 0.232517]
+
+[asset.specimen_chamber]
+mid = [0.0, 0.670631, 0.0]
+half = [0.419782, 0.670631, 0.472035]
+
+[asset.torch_bottle]
+mid = [0.0014695004, 0.019488007, -0.002387002]
+half = [0.1191085, 0.406551, 0.122701004]
+
+[asset.wall_panel]
+mid = [2.499999, 1.5022795, 0.4459105]
+half = [2.500001, 2.4977205, 0.4459105]
+
+[asset.wall_panel_burner]
+mid = [2.499999, 1.5022795, 0.4459105]
+half = [2.500001, 2.4977205, 0.4459105]
+
+[asset.wall_panel_parlor]
+mid = [2.499999, 1.5022795, 0.4459105]
+half = [2.500001, 2.4977205, 0.4459105]
+
+[asset.wall_panel_pump]
+mid = [2.499999, 1.5022795, 0.4459105]
+half = [2.500001, 2.4977205, 0.4459105]
+
+[asset.wall_panel_trade]
+mid = [2.499999, 1.5022795, 0.4459105]
+half = [2.500001, 2.4977205, 0.4459105]
+
+[asset.wall_panel_wreck]
+mid = [2.499999, 1.5022795, 0.4459105]
+half = [2.500001, 2.4977205, 0.4459105]

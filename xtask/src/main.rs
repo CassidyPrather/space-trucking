@@ -29,6 +29,7 @@
 //!
 //! See `docs/ART_PIPELINE.md`.
 
+mod adopt;
 mod archive;
 mod cache;
 mod convert;
@@ -67,6 +68,14 @@ cargo xtask art <command>
   describe [text]  render each mesh, measure it, and write down what it looks like
   dex [text]       read that catalogue back, searching what it says as well as what things
                    are called
+  bounds           rewrite art/bounds.toml from the cache's index (resolve does this too)
+  adopt <mesh>...  add a catalogued mesh to the manifest as a prop: looks it up in art/dex
+                   (by id or name, `pack/id` where two packs share one), declares its pack
+                   if need be, and appends an [asset.*] to art/manifest.d/<fragment>.toml
+
+Options for `adopt`:
+  --into <name>    the fragment to append to (default `props`)
+  --as <id>        the asset id, for one mesh (default: the mesh name in snake case)
 
 Options for `describe`:
   --pack <id>      one whole pack, by the id art/manifest.toml gives it or by its own
@@ -83,6 +92,8 @@ Environment:
   ART_MANIFEST     a manifest other than art/manifest.toml
   ART_CACHE        a cache other than art/cache
   ART_DEX          a catalogue directory other than art/dex
+  ART_BOUNDS       where resolve and bounds write the measured boxes; by default
+                   art/bounds.toml, and nowhere at all when ART_MANIFEST is set
   BLENDER          the Blender executable, if it is not on PATH
   ART_CONVERTER    a program run as `<program> <source> <destination.glb> [texture]`,
                    instead of Blender
@@ -113,6 +124,8 @@ fn main() {
         ["art", "find", needle @ ..] if !needle.is_empty() => find(&needle.join(" ")),
         ["art", "describe", rest @ ..] => describe(rest),
         ["art", "dex", rest @ ..] => catalogue(rest),
+        ["art", "bounds"] => bounds(),
+        ["art", "adopt", rest @ ..] if !rest.is_empty() => adopt::run(rest),
         _ => {
             eprint!("{}", usage());
             std::process::exit(2);
@@ -236,7 +249,84 @@ fn report(converting: bool) -> Result<(), String> {
         println!("art: every asset found. `cargo xtask art resolve` converts them.");
         return Ok(());
     }
-    convert_all(&cache, &sourced)
+    convert_all(&cache, &sourced)?;
+    write_bounds_file(&manifest, &cache)
+}
+
+/// **Where the bounds go**: `$ART_BOUNDS` if it is set, and otherwise
+/// `art/bounds.toml` — but only for the repository's own manifest. A run
+/// over another (`$ART_MANIFEST`: the fixture pack, a guard's scratch
+/// directory) writes none unless asked, so neither can overwrite the
+/// committed file or leave a stray one beside a fixture.
+fn bounds_path() -> Option<PathBuf> {
+    if let Some(path) = std::env::var_os("ART_BOUNDS") {
+        return Some(PathBuf::from(path));
+    }
+    std::env::var_os("ART_MANIFEST")
+        .is_none()
+        .then(|| repo().join("art").join("bounds.toml"))
+}
+
+/// **Refresh `art/bounds.toml` from the index the cache holds.**
+///
+/// Read off the index rather than off this run's own list, so `resolve`
+/// and `bounds` are one code path. An asset the manifest names and the
+/// index has no measurement for keeps whatever the file already said
+/// about it — a machine missing one pack should not erase the numbers a
+/// machine with it wrote — and an id the manifest no longer names is
+/// dropped, because a box for nothing is a stale promise.
+fn write_bounds_file(manifest: &Manifest, cache: &Cache) -> Result<(), String> {
+    let Some(path) = bounds_path() else {
+        println!("art: $ART_MANIFEST is set and $ART_BOUNDS is not, so no bounds file was written");
+        return Ok(());
+    };
+    let index = cache.index();
+    let measured: BTreeMap<String, Bounds> = match std::fs::read_to_string(&index) {
+        Ok(text) => manifest::read_index(&index, &text)
+            .map_err(|complaint| complaint.to_string())?
+            .into_iter()
+            .filter_map(|entry| entry.measured.map(|bounds| (entry.id, bounds)))
+            .collect(),
+        Err(_) => BTreeMap::new(),
+    };
+    let mut kept: BTreeMap<String, Bounds> = std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|text| manifest::read_bounds(&path, &text).ok())
+        .unwrap_or_default();
+    kept.retain(|id, _| manifest.assets.contains_key(id));
+    let mut missing = Vec::new();
+    for id in manifest.assets.keys() {
+        if let Some(bounds) = measured.get(id) {
+            kept.insert(id.clone(), *bounds);
+        } else if !kept.contains_key(id) {
+            missing.push(id.as_str());
+        }
+    }
+    let text = manifest::render_bounds(&kept);
+    manifest::read_bounds(&path, &text).map_err(|complaint| {
+        format!("the bounds this run would write cannot be read back: {complaint}")
+    })?;
+    fsx::write(&path, &text)?;
+    println!(
+        "art: wrote {} ({})",
+        path.display(),
+        many(kept.len(), "box", "boxes")
+    );
+    if !missing.is_empty() {
+        println!(
+            "art: no measurement anywhere for {}; they draw as a marker until a resolve \
+             with a measuring converter covers them",
+            missing.join(", ")
+        );
+    }
+    Ok(())
+}
+
+/// `cargo xtask art bounds`: the same refresh, with nothing converted.
+fn bounds() -> Result<(), String> {
+    let manifest = read_manifest()?;
+    let cache = Cache::open(&repo());
+    write_bounds_file(&manifest, &cache)
 }
 
 /// Find one asset's bytes and its atlas, and check the bytes against the
@@ -265,7 +355,7 @@ fn source(
             found.path().display(),
             asset.sha256,
             digest,
-            manifest.path.display(),
+            asset.file.display(),
             asset.line,
             asset.id,
         ));
@@ -561,7 +651,7 @@ fn hashes(ids: &[&str]) -> Result<(), String> {
                 println!(
                     "# [asset.{}], {}:{}",
                     asset.id,
-                    manifest.path.display(),
+                    asset.file.display(),
                     asset.line
                 );
                 println!("sha256 = \"{digest}\"");

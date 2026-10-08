@@ -1,0 +1,204 @@
+# Hosts: designing a place the ship docks at
+
+The brief for whoever designs one host — one of the points of interest
+on the chart, or one of the event places met in transit. Read
+[SHIP.md](SHIP.md) first for what a space is; this file is the working
+contract.
+
+The owner's ask, verbatim: *"Every single one of the POIs looks and feels
+samey, cramped, and generally under-designed. I would much prefer each of
+those scenes be given a lot more detail… Just needs a way for the player
+ship to dock with them, and a minimum of about three interactive
+components. The interactive components don't even need to look the same
+between POIs. Three is a minimum — can always do more. The POIs can have
+much more than just three or four items available, and stuff can be
+spread around."*
+
+So: **go big, go strange, go detailed.** A host is a level. It may be a
+two-storey bazaar, a chapel, a ruin, a refinery gantry over a drop, a
+flooded salon. The provisional box every host wears today is the floor
+you are designing up from, not a shape you are dressing.
+
+## What you own
+
+Exactly three files, all created for you as stubs:
+
+| File | What it is |
+| --- | --- |
+| `src/sim/hosts/<host>.rs` | the **net**: charts, paint, fixtures, walks (`fn net() -> &'static Net`) |
+| `crates/cabin/src/poi/<host>.rs` | the **look**: props, lamps, switches, flashes (`fn look() -> &'static Look`) |
+| `art/manifest.d/<host>.toml` | the meshes you adopted (`cargo xtask art adopt … --into <host>`) |
+
+Plus `art/bounds.toml`, which `art resolve` rewrites; commit it with your
+fragment (merge conflicts there are expected and are fixed by re-running
+`cargo xtask art bounds` after the merge).
+
+Do not edit anything else. If you need a change outside your files — a
+new verb, a sim rule, a shared helper — **say so in your report**, with
+the reason; do not make it.
+
+## The frame
+
+- A host's **mouth** is its origin: the point on its floor where the
+  ship's airlock lets a body in. The ship lies at **+Z**; the host's
+  depth runs to **−Z**. **Y is up.** A host has no idea which airlock it
+  docks at — the presentation turns it.
+- Ports dock trading POIs; starboard docks the events. Either way, the
+  host frame is the same.
+- The sim works in **fine units**: 256 to a cell, a cell is 0.625 m
+  (`rig::BAY_CELL`), so a metre is 409.6 fine. `hosts::c(n)` is `n`
+  cells in fine units; `hosts::CELL` is one cell.
+- The look works in **metres**, in the same frame.
+- The structural kit most hosts will want (POLYGON Sci-Fi Horror's
+  `Generic/FBX/Base` set) is a **2.5 m module = 4 cells**, with a
+  **3 m storey**. The ship is built on it (`crates/cabin/src/ship.rs`
+  shows how to tile a net's charts with it automatically — copy that
+  function freely).
+
+## The net (`src/sim/hosts/<host>.rs`)
+
+Build it with `hosts::Build` (see `provisional.rs` and `ship.rs` for
+worked examples):
+
+- `b.chart(Chart::floor(lo, w, d, reach))`, `Chart::ceiling(…)`,
+  `Chart::wall(facing, lo, w, h, reach)` — `lo` is the chart's least
+  corner in fine units; `facing` is the wall's **inward** normal; `reach`
+  is how many cells of clear air stand in front of it (a lifted piece
+  stops there).
+- `b.wall(facing, lo, w, h, reach, &[Gap { along, w, h }])` — a wall with
+  doorways, split into charts round them.
+- `.based(Tile::Staging)` on every chart: a host's ordinary fabric is
+  **staging** (nothing of the player's may stay on it at launch).
+- `b.paint(chart, Rect::new(x, y, w, h), Tile::Stock | Tile::Offer)` —
+  the shelf and the counter. Chart cell `(0, 0)` of a floor is its
+  **+Z, −X** corner (nearest the mouth, port side); of a wall, its top
+  left as seen from *behind* the wall; of a ceiling, its −Z, −X corner.
+  When in doubt, screenshot it: the paint is drawn.
+- `b.fixture(chart, Rect, Verb)` — click-functional hardware (below).
+- `b.walk(lo, hi, rise)` — ground a body may stand on that no cargo
+  does: stairs (`rise: Some(dir)`, rising along `dir`), gangways,
+  thresholds between floor charts at different heights.
+
+Where a body may walk is **derived**: floor charts and walks are the
+ground, wall charts are what it bumps into, and a step of more than
+0.45 m is not a step. So a mezzanine needs a walk ramp up to it, and a
+doorway is simply a gap in the wall charts.
+
+### The laws (tested in `src/sim/hosts/mod.rs` over every host)
+
+1. **The mouth**: a floor chart at `y = 0` touches the mouth (its +Z edge
+   within a cell of `z = 0`, spanning `x = 0`).
+2. **Trade hosts trade**: at least two `Stock` cells, at least two
+   `Offer` cells, exactly one `Handshake`. A wreck has `Stock` and a
+   handshake; a parlor `Offer` and a handshake; a pump a handshake.
+3. **Three or more interactive things**, counting the handshake, a stock
+   shelf and an offer counter. Toggles and presses count one each.
+4. **Charts are honest**: every frame keeps the handedness law (the
+   constructors do it for you), fixtures lie inside their charts, and
+   the packed sheet fits a 128×128-cell lane — a few hundred square
+   metres of charts is fine, a stadium is not.
+
+Run them: `cargo test -p space-trucking hosts`.
+
+### Interactive hardware
+
+| Verb | What a press does |
+| --- | --- |
+| `Handshake` | the role's commit: strike the deal (trade), claim marked salvage (wreck), spin the wager (parlor), top up (pump) |
+| `Toggle(n)` | flips bit `n` (0–15) of your space's switch word, `Cue::Switch`; reset when you dock |
+| `Press(n)` | momentary: `Cue::Press`, no state |
+| `Latch` | the ship's — do not use |
+
+Toggles and presses carry **no economy**: they are things a crew can do
+together and see each other do. A bell, a jukebox, a lamp that blacks out
+the room, a conveyor that clanks, a vending machine that thunks, a
+shutter over a window, a hologram that flickers on. Make them delightful
+and make them *visible* (below). Stock (marked by pressing a piece) and
+the offer area (cargo set down on it) are the economic interactions; the
+handshake commits them.
+
+A fixture's cells refuse cargo, so put fixtures on walls or out of the
+way of the deck the crew needs.
+
+## The look (`crates/cabin/src/poi/<host>.rs`)
+
+```rust
+pub struct Look {
+    pub hides_shell: bool,       // true once your props ARE the walls/floors
+    pub hides_fixtures: bool,    // true if you draw your own fixture hardware
+    pub lamps: &'static [Lamp],  // Lamp::new(at, color, lumens, range)
+    pub props: &'static [Prop],  // Prop::new("asset_id", at).yaw(r).scale(s).tilt(q)
+    pub switches: &'static [Switch], // per Toggle bit: props on / off, lamps while on
+    pub flashes: &'static [Flash],   // per Press n: a lamp flare and/or props that jolt
+}
+```
+
+Everything is in your frame, in metres. A `Prop`'s `at` is where the
+mesh's **own origin** lands (Synty pivots are usually at the base, often
+at a corner — `Prop::extent()` and `art/bounds.toml` tell you the real
+box). Build with `const` arrays, or at runtime once (`OnceLock`, then
+`Box::leak`) as `ship.rs` does — loops are welcome.
+
+With `hides_shell: false` the derived whitebox plate stands behind every
+chart; with `true` your props are the fabric, so cover every chart a
+player can see. With `hides_fixtures: false` each fixture gets a brass
+plate, a throwing knob and a lamp that reads the sim (lit while a
+handshake would commit, while a toggle is on); with `true`, draw your own
+hardware over the fixture's rect and make its state visible through a
+`Switch` or `Flash`.
+
+**Light it.** A place you visit lights itself (the ship's own lamps are
+cargo; yours are not). Keep it to roughly 4–10 lamps, mind the colour,
+and remember the 480×270 pixel crunch flattens subtlety — contrast
+reads, gradients do not.
+
+**No text.** The game has no rendered words; Synty signs with English on
+them are out. Icons, colour, shape, motion, light.
+
+## Art
+
+- Search the catalogue: `cargo xtask art dex <words>` (it searches the
+  vision-model descriptions as well as names; ~48k meshes across ~100
+  packs). Name the pack when a name is shared: `pack/id`.
+- Adopt: `cargo xtask art adopt <pack/id>... --into <host>`, then
+  `cargo xtask art resolve` (Blender converts, measures, and writes
+  `art/bounds.toml`). Read `art/bounds.toml` for each mesh's true box.
+- An adopted mesh you place but did not resolve shows as a magenta cube;
+  the whitebox build (and CI) draws every prop as its measured box.
+- Pick a coherent palette of packs for your place; mixing packs is fine
+  when it is on purpose. `docs/cargo.md` and `docs/ECONOMY.md` name the
+  meshes the economy uses — a market can show its own goods as set
+  dressing.
+
+## Looking at it
+
+```bash
+# Docked at POI n (0 Venus, 1 Earth, 2 Mars, 3 Jupiter, 4 Uranus,
+# 5 Neptune, 6 Guild, 7 Saturn, 8 Umbra, 9 Hermitage, 11 ???):
+cargo run --release -p cabin -- --docked 7 --view trade --shot out.png
+cargo run --release -p cabin -- --docked 7 --view deep --shot out.png
+# An event alongside:
+cargo run --release -p cabin -- --alongside wreck --view wreck --shot out.png
+# Anywhere, in your own frame (metres): eye, look-at point, which airlock.
+cargo run --release -p cabin -- --docked 7 --eye 0,1.6,-1 --at 0,1,-8 --in port --shot out.png
+cargo run --release -p cabin -- --alongside pump --eye 2,4,2 --at 0,0,-4 --in starboard --shot out.png
+# The whitebox build, which is what CI sees:
+cargo run --release -p cabin --features whitebox -- --docked 7 --view trade --shot out.png
+```
+
+Look at every screenshot you take. Judge it the way a player would:
+can you tell what the place is, where to put your cargo, where the goods
+are, what you can press? Is it lit? Is anything floating, buried,
+clipping through a wall, or hanging in the doorway?
+
+## Lore
+
+The world is in [DESIGN.md](../DESIGN.md) (Lore, Tidbits) and
+[cargo.md](cargo.md) (what each place makes and wants). The previous
+pass wrote a short design note for every station — what its ledger row
+says and what each visual choice meant — at the top of its old look
+file: `git show 83058f1:crates/cabin/src/poi/<host>.rs`. Read yours;
+keep what still holds, throw away the box it was written for.
+
+Whimsy is the first requirement. Junky and scrappy is the house style;
+each place is its own genre inside it.

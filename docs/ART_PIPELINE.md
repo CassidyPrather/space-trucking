@@ -150,7 +150,9 @@ cargo xtask art dex [text]     # read that catalogue back, searching what it say
 The last two are [the catalogue](#the-catalogue-searching-art-by-what-it-looks-like),
 and they are the only ones that write outside the cache: `art/dex/` is in
 git, because what it holds is names, numbers and English rather than
-anything derived from a mesh.
+anything derived from a mesh. Two more, `bounds` and `adopt`, came later
+with [props](#props-placed-by-id-boxed-by-bounds) and write to git for
+the same reason.
 
 Everything else they write goes under `art/cache/`, which is gitignored
 and disposable:
@@ -267,6 +269,58 @@ cargo xtask art resolve
 The numbers that put the mesh in its berth come last, and for now they
 are typed by hand into this very table (see "Adjusting the numbers",
 below).
+
+## Props: placed by id, boxed by bounds
+
+Everything above binds a mesh to a body the game already describes — a
+cargo kind, a wall, a station's fitting — and scales the mesh into the
+box that description claims. That is two implementations of every
+object, kept in step by hand. A room furnished with two hundred bought
+props cannot be kept that way, so a prop works the other way round: the
+mesh is the description, and the whitebox is derived from it.
+
+**`art/bounds.toml` is the derivation.** `resolve` writes it (and
+`cargo xtask art bounds` rewrites it from the index without converting
+anything): one `[asset.<id>]` per manifest asset, `mid` and `half` of
+the box the converter measured, in the glb's own units and axes —
+metres, Y up, unscaled. It is committed, because it is numbers about a
+mesh and not the mesh, and the cabin embeds it at compile time. A
+machine missing a pack keeps the numbers another machine wrote; an id
+the manifest drops is dropped. With `$ART_MANIFEST` set nothing is
+written unless `$ART_BOUNDS` says where.
+
+**`art/manifest.d/*.toml` are fragments**: `[asset.*]` tables in the
+same dialect, read after `art/manifest.toml` in name order. One id
+namespace — an id declared twice is refused naming both files — and no
+packs, which are declared once, in the main file. A fragment per scene
+is what lets several people place props without editing one file.
+
+**`cargo xtask art adopt <mesh>... [--into <fragment>] [--as <id>]`**
+writes those tables. It finds the mesh in `art/dex` (by id or by name;
+`scifi_space/sm_prop_crate_01` where several packs share a name, which
+they often do), maps the catalogue's pack to the manifest's — the same id,
+or the pack whose `dir` slugs to it — and declares a `[pack.*]` in the
+main file when there is none. The entry it appends is the minimum:
+`pack`, `source`, `texture`, `sha256`. The texture is the catalogue's
+atlas guess, found in the pack; a guess the pack does not carry (one in
+another pack, or a name the pack no longer uses) is replaced by the
+pack's main atlas, and the swap is said. It is idempotent: an id already
+declared, or a file already declared under another id, is skipped.
+
+**The cabin places them with `prop::Prop`** — an asset id, `at` (where
+the mesh's origin lands), `yaw`, uniform `scale`, and an optional `tilt`
+— and `prop::spawn_props(commands, parent, &[Prop])`. The art build
+draws the converted mesh, loaded the first time anything places it
+(`art::Shelf`); without the file — whitebox build, no cache, CI — it
+draws the measured box in `palette::whitebox_prop`, a grey nudged per id
+so neighbours read apart. An id with no bounds is a magenta marker and a
+line on stderr, never a panic. Synty puts a prop's origin at its base, so
+`at` on the deck stands it on the deck; a few are pivoted on a face
+instead (the horror locker sits on its back edge), and `mid` says so.
+
+`cargo run -p cabin -- --props demo --shot out.png` is the check: ten
+props on a bare deck, shot once in each build, and the boxes stand where
+the meshes do.
 
 ## The catalogue: searching art by what it looks like
 

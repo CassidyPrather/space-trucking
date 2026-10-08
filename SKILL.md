@@ -56,7 +56,9 @@ cabin's art rules live in `docs/ART_DIRECTION_3D.md`.
   builds the room, camera (roam + focus), and the 480×270 pixel-crunch
   pipeline, `gesture.rs` synthesizes pointer frames (lever pulls, carry),
   `palette.rs` holds every frontend color, `art.rs` loads purchased art
-  from the local cache (whitebox fallback), `canvas.rs`+`crt.rs` are the software
+  from the local cache (whitebox fallback), `prop.rs` places bought props
+  by asset id (boxed from the committed `art/bounds.toml` where the art is
+  absent; docs/ART_PIPELINE.md, "Props"), `canvas.rs`+`crt.rs` are the software
   rasterizer behind the phosphor screens, and the view modules
   (`room`, `pieces`, `viewport`, `fx`, `audio`) read sim accessors onto
   geometry. `menu` is the one surface that is not in the room: the Esc

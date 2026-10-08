@@ -249,6 +249,36 @@ pub const fn kind_color(kind: Kind) -> Color {
     }
 }
 
+/// **A placed prop with no art behind it** (`crate::prop`): the box its
+/// measured bounds claim, in a light primer grey a step above [`PLATE`]
+/// so the stand-ins read as objects standing in a room and not as more
+/// room.
+pub const WHITEBOX_PROP: Color = hex(0x6f7a72);
+
+/// **A prop nobody measured**: the marker cube drawn where an id has no
+/// bounds. Loud on purpose — it is a defect to be seen and fixed, and the
+/// one colour no role in this file comes near.
+pub const PROP_MISSING: Color = hex(0xd83ad8);
+
+/// [`WHITEBOX_PROP`], nudged by a stable hash of the asset id, so two
+/// different boxes side by side read as two things. The same id is the
+/// same grey on every run and every machine.
+#[must_use]
+pub fn whitebox_prop(asset: &str) -> Color {
+    // FNV-1a: stable across builds, which `std`'s hasher does not promise.
+    let hash = asset.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+    });
+    let nudge = |shift: u32| f32::from(((hash >> shift) & 0xff) as u8) / 255.0 - 0.5;
+    let base = WHITEBOX_PROP.to_srgba();
+    let lift = nudge(0) * 0.16;
+    Color::srgb(
+        nudge(8).mul_add(0.05, base.red + lift).clamp(0.0, 1.0),
+        nudge(16).mul_add(0.05, base.green + lift).clamp(0.0, 1.0),
+        nudge(24).mul_add(0.05, base.blue + lift).clamp(0.0, 1.0),
+    )
+}
+
 /// Ship enamel by the paint tin's variant roll, canon: oxide red, teal,
 /// mustard, slate blue — the muted register, so a coated cell reads as
 /// paintwork on a working hull rather than a highlight.

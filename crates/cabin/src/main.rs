@@ -30,6 +30,7 @@ mod outline;
 mod palette;
 mod pieces;
 mod poi;
+mod prop;
 mod rig;
 mod room;
 mod surface;
@@ -260,6 +261,14 @@ fn main() {
             .and_then(|at| args.get(at + 1).cloned())
     };
     let shot = flag_value("--shot");
+    // `--props <name>`: a bare stage with one named prop set on it
+    // (`prop::demo`) and nothing of the game — no save read, no sim — so
+    // a prop's box and its mesh can be shot standing in the same place,
+    // once per build.
+    if let Some(name) = flag_value("--props") {
+        show_props(&name, shot);
+        return;
+    }
     // `--menu`: boot with the `Esc` menu standing open. Dev tooling for
     // screenshot runs (the menu is a click away otherwise), kept because
     // a shot of the meta-controls is exactly the kind of thing that
@@ -368,98 +377,53 @@ fn main() {
     }
 
     let mut app = App::new();
-    app.add_plugins(
-        DefaultPlugins
-            .set(WindowPlugin {
-                primary_window: Some(Window {
-                    // The one place the game says its own name.
-                    title: "space trucking".into(),
-                    resolution: (1280, 720).into(),
-                    present_mode: PresentMode::AutoVsync,
-                    ..default()
-                }),
-                ..default()
-            })
-            // Nearest sampling everywhere: small textures, hard edges.
-            .set(ImagePlugin::default_nearest())
-            // **A judged run waits for its shaders.** Bevy builds
-            // pipelines off the frame loop and DRAWS WITHOUT THE MESHES
-            // whose pipelines are not built yet, which is the right
-            // trade for a game — a stutter beats a freeze — and the
-            // wrong one for a shutter: on a busy machine the settle runs
-            // out first and the picture is the clear colour with the
-            // scene missing. Compiling in the frame that needs it costs
-            // a judged run a slower start and nothing else.
-            .set(RenderPlugin {
-                synchronous_pipeline_compilation: judged,
-                ..default()
-            })
-            // **The art cache is the asset root**, and only under the
-            // feature that has an asset to load. Nothing else in this
-            // game reads a file through the asset server — every mesh and
-            // texture is cut in code — so there is no `assets/` directory
-            // to share, and pointing the server straight at
-            // `cargo xtask art resolve`'s output means a path out of the
-            // index is a path the server takes verbatim.
-            .set({
-                #[cfg(not(feature = "whitebox"))]
-                {
-                    AssetPlugin {
-                        file_path: art::cache_root().display().to_string(),
-                        ..default()
-                    }
-                }
-                #[cfg(feature = "whitebox")]
-                {
-                    AssetPlugin::default()
-                }
-            }),
-    )
-    .insert_resource(Shell {
-        bridge,
-        outcome: FrameOutcome::default(),
-        muted: false,
-    })
-    .insert_resource(boot_rig)
-    .init_resource::<VirtualPointer>()
-    .configure_sets(Update, (Phase::Input, Phase::Advance, Phase::View).chain())
-    .insert_resource(menu::Menu::boot(open_menu).on(menu_page))
-    // The carry's keys, as the player last left them: read from the file
-    // beside the save, defaults where there is none (`crate::keys`).
-    .insert_resource(keys::Bindings::boot())
-    .insert_resource(grouping)
-    .add_plugins((
-        airlock::AirlockPlugin,
-        audio::AudioPlugin,
-        crt::CrtPlugin,
-        fx::FxPlugin,
-        gesture::GesturePlugin,
-        menu::MenuPlugin,
-        outline::OutlinePlugin,
-        pieces::PiecesPlugin,
-        room::RoomsPlugin,
-        viewport::ViewportPlugin,
-    ))
-    .add_systems(Startup, rig::spawn)
-    .add_systems(
-        Update,
-        (
-            // After the survey, so the body is put back aboard against
-            // the envelope this frame's graph actually has, and before
-            // anything walks, aims or glides from where it stands.
-            keep_aboard.after(room::survey),
-            // The menu takes the keyboard first: an `Esc` it answers is
-            // an `Esc` the camera must never also act on.
-            menu::keys,
-            rig::steer,
-            rig::pose,
-            rig::present_mode,
-            surface::track_pointer,
+    app.add_plugins(engine(judged))
+        .insert_resource(Shell {
+            bridge,
+            outcome: FrameOutcome::default(),
+            muted: false,
+        })
+        .insert_resource(boot_rig)
+        .init_resource::<VirtualPointer>()
+        .configure_sets(Update, (Phase::Input, Phase::Advance, Phase::View).chain())
+        .insert_resource(menu::Menu::boot(open_menu).on(menu_page))
+        // The carry's keys, as the player last left them: read from the file
+        // beside the save, defaults where there is none (`crate::keys`).
+        .insert_resource(keys::Bindings::boot())
+        .insert_resource(grouping)
+        .add_plugins((
+            airlock::AirlockPlugin,
+            audio::AudioPlugin,
+            crt::CrtPlugin,
+            fx::FxPlugin,
+            gesture::GesturePlugin,
+            menu::MenuPlugin,
+            outline::OutlinePlugin,
+            pieces::PiecesPlugin,
+            prop::PropPlugin,
+            room::RoomsPlugin,
+            viewport::ViewportPlugin,
+        ))
+        .add_systems(Startup, rig::spawn)
+        .add_systems(
+            Update,
+            (
+                // After the survey, so the body is put back aboard against
+                // the envelope this frame's graph actually has, and before
+                // anything walks, aims or glides from where it stands.
+                keep_aboard.after(room::survey),
+                // The menu takes the keyboard first: an `Esc` it answers is
+                // an `Esc` the camera must never also act on.
+                menu::keys,
+                rig::steer,
+                rig::pose,
+                rig::present_mode,
+                surface::track_pointer,
+            )
+                .chain()
+                .in_set(Phase::Input),
         )
-            .chain()
-            .in_set(Phase::Input),
-    )
-    .add_systems(Update, advance.in_set(Phase::Advance));
+        .add_systems(Update, advance.in_set(Phase::Advance));
     // **The seam.** Off in the default build and not merely inert there:
     // the half of `art` that reads a cache does not exist without the
     // feature, so a whitebox build has no line of code that could open a
@@ -490,6 +454,81 @@ fn main() {
     if let AppExit::Error(code) = app.run() {
         std::process::exit(i32::from(code.get()));
     }
+}
+
+/// The `--props` stage: the engine, the prop plugin, the named set, and
+/// the shutter when one was asked for.
+fn show_props(name: &str, shot: Option<String>) {
+    let Some(props) = prop::demo(name) else {
+        eprintln!("--props: no prop set called `{name}`; `demo` is the one there is");
+        std::process::exit(2);
+    };
+    let mut app = App::new();
+    app.add_plugins(engine(shot.is_some()))
+        .add_plugins(prop::PropPlugin);
+    prop::stage(&mut app, props);
+    if let Some(path) = shot {
+        pin_clock(&mut app);
+        app.insert_resource(ShotMode {
+            path,
+            frames: 0,
+            fired: false,
+        })
+        .add_systems(Update, shoot);
+    }
+    if let AppExit::Error(code) = app.run() {
+        std::process::exit(i32::from(code.get()));
+    }
+}
+
+/// **The engine, as every window of this game is configured**: the
+/// game's own boot and the `--props` stage alike.
+fn engine(judged: bool) -> impl PluginGroup {
+    DefaultPlugins
+        .set(WindowPlugin {
+            primary_window: Some(Window {
+                // The one place the game says its own name.
+                title: "space trucking".into(),
+                resolution: (1280, 720).into(),
+                present_mode: PresentMode::AutoVsync,
+                ..default()
+            }),
+            ..default()
+        })
+        // Nearest sampling everywhere: small textures, hard edges.
+        .set(ImagePlugin::default_nearest())
+        // **A judged run waits for its shaders.** Bevy builds
+        // pipelines off the frame loop and DRAWS WITHOUT THE MESHES
+        // whose pipelines are not built yet, which is the right
+        // trade for a game — a stutter beats a freeze — and the
+        // wrong one for a shutter: on a busy machine the settle runs
+        // out first and the picture is the clear colour with the
+        // scene missing. Compiling in the frame that needs it costs
+        // a judged run a slower start and nothing else.
+        .set(RenderPlugin {
+            synchronous_pipeline_compilation: judged,
+            ..default()
+        })
+        // **The art cache is the asset root**, and only under the
+        // feature that has an asset to load. Nothing else in this
+        // game reads a file through the asset server — every mesh and
+        // texture is cut in code — so there is no `assets/` directory
+        // to share, and pointing the server straight at
+        // `cargo xtask art resolve`'s output means a path out of the
+        // index is a path the server takes verbatim.
+        .set({
+            #[cfg(not(feature = "whitebox"))]
+            {
+                AssetPlugin {
+                    file_path: art::cache_root().display().to_string(),
+                    ..default()
+                }
+            }
+            #[cfg(feature = "whitebox")]
+            {
+                AssetPlugin::default()
+            }
+        })
 }
 
 /// Time the settled frame loop and report once. One line, parseable,
@@ -527,6 +566,7 @@ fn shoot(
     capturing: Query<(), With<bevy::render::view::screenshot::Capturing>>,
     mut exit: MessageWriter<AppExit>,
     #[cfg(not(feature = "whitebox"))] dressed: Option<Res<art::Dressed>>,
+    #[cfg(not(feature = "whitebox"))] shelf: Option<Res<art::Shelf>>,
     #[cfg(not(feature = "whitebox"))] assets: Res<AssetServer>,
 ) {
     mode.frames += 1;
@@ -537,16 +577,24 @@ fn shoot(
     // way in is a picture of the void. The whitebox build has nothing to
     // wait for, and a scene that failed stops nobody: it is already a
     // sentence on stderr and a whitebox in its place.
+    // Placed props (`prop`) are waited on the same way, off the shelf
+    // they were loaded through.
     #[cfg(not(feature = "whitebox"))]
-    let settled = dressed.as_deref().is_none_or(|dressed| {
-        dressed.scenes().all(|scene| {
+    let settled = {
+        let landed = |scene: &Handle<bevy::world_serialization::WorldAsset>| {
             !matches!(
                 assets.recursive_dependency_load_state(scene),
                 bevy::asset::RecursiveDependencyLoadState::NotLoaded
                     | bevy::asset::RecursiveDependencyLoadState::Loading
             )
-        })
-    });
+        };
+        dressed
+            .as_deref()
+            .is_none_or(|dressed| dressed.scenes().all(landed))
+            && shelf
+                .as_deref()
+                .is_none_or(|shelf| shelf.scenes().all(landed))
+    };
     #[cfg(feature = "whitebox")]
     let settled = true;
     if !mode.fired && mode.frames > SHOT_SETTLE && settled {

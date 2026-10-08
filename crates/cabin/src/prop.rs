@@ -1,0 +1,405 @@
+//! **Props: placed by id, boxed by bounds.**
+//!
+//! Until this module, every object had two hand-kept implementations: a
+//! whitebox somebody cut in code, and a bought mesh scaled to fit it. A
+//! scene of a few hundred bought props cannot be kept that way — every
+//! prop would be two edits, and the two would drift.
+//!
+//! So a prop is written once, as an asset id and a transform ([`Prop`]),
+//! and the build decides what to draw:
+//!
+//! - **the mesh**, in the default build, where the art cache has the
+//!   converted file (`art::Shelf`);
+//! - **its box** everywhere else — `--features whitebox`, no cache, CI —
+//!   cut from the measured bounds in `art/bounds.toml`, which is
+//!   committed and embedded here at compile time, so the box is the
+//!   mesh's own extent with nothing typed by hand;
+//! - **a magenta marker** where an id has no bounds at all, with a line
+//!   on stderr naming it. Never a panic.
+//!
+//! The frame is the mesh's own. `at` is where the converted file's
+//! origin lands, and Synty put that at the base of a prop (a barrel's box
+//! runs from `y = 0` up), so `at` on the deck stands the prop on the
+//! deck. A few meshes are pivoted on a face instead — the horror pack's
+//! locker sits on its back edge, for wall mounting — and [`bounds`] says
+//! which, since `mid` is then off-centre.
+
+use bevy::prelude::*;
+
+use crate::palette;
+
+/// **One placed prop**: which asset, and where its origin goes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Prop {
+    /// The manifest id (`art/manifest.toml` or `art/manifest.d/*.toml`).
+    pub asset: &'static str,
+    /// Where the mesh's own origin lands, in the parent's frame.
+    pub at: Vec3,
+    /// Turn about +Y, in radians, applied after [`Prop::tilt`].
+    pub yaw: f32,
+    /// Uniform scale. Synty props arrive in metres, so `1.0` is life size.
+    pub scale: f32,
+    /// Any further turn, applied in the mesh's own frame before the yaw:
+    /// a crate on its side, a panel leant on a wall.
+    pub tilt: Quat,
+}
+
+impl Prop {
+    /// The asset, life size and unturned, with its origin at `at`.
+    #[must_use]
+    pub const fn new(asset: &'static str, at: Vec3) -> Self {
+        Self {
+            asset,
+            at,
+            yaw: 0.0,
+            scale: 1.0,
+            tilt: Quat::IDENTITY,
+        }
+    }
+
+    /// Turned `radians` about +Y.
+    #[must_use]
+    pub const fn yaw(mut self, radians: f32) -> Self {
+        self.yaw = radians;
+        self
+    }
+
+    /// Scaled uniformly.
+    #[must_use]
+    pub const fn scale(mut self, scale: f32) -> Self {
+        self.scale = scale;
+        self
+    }
+
+    /// Turned in its own frame before the yaw.
+    #[must_use]
+    pub const fn tilt(mut self, tilt: Quat) -> Self {
+        self.tilt = tilt;
+        self
+    }
+
+    /// The transform the prop's root stands at: origin, turn, scale.
+    #[must_use]
+    pub fn transform(&self) -> Transform {
+        Transform {
+            translation: self.at,
+            rotation: Quat::from_rotation_y(self.yaw) * self.tilt,
+            scale: Vec3::splat(self.scale),
+        }
+    }
+
+    /// The prop's measured box in its parent's frame, as an axis-aligned
+    /// `(min, max)` round the turned box — for laying props out against
+    /// walls and each other without the art on the machine.
+    #[must_use]
+    #[allow(dead_code)]
+    pub fn extent(&self) -> Option<(Vec3, Vec3)> {
+        let (mid, half) = bounds(self.asset)?;
+        let pose = self.transform();
+        let mut low = Vec3::splat(f32::INFINITY);
+        let mut high = Vec3::splat(f32::NEG_INFINITY);
+        for corner in 0..8 {
+            let sign = Vec3::new(
+                if corner & 1 == 0 { -1.0 } else { 1.0 },
+                if corner & 2 == 0 { -1.0 } else { 1.0 },
+                if corner & 4 == 0 { -1.0 } else { 1.0 },
+            );
+            let point = pose.transform_point(mid + half * sign);
+            low = low.min(point);
+            high = high.max(point);
+        }
+        Some((low, high))
+    }
+}
+
+/// `art/bounds.toml`, as committed. Embedded so that the whitebox build
+/// and a machine with no art cache draw the same boxes the art build
+/// would have measured.
+const BOUNDS: &str = include_str!("../../../art/bounds.toml");
+
+/// **The measured box of one asset**, `(mid, half)`, in the converted
+/// file's own units and axes (metres, Y up), unscaled and unturned.
+/// `None` for an id `cargo xtask art resolve` has never measured.
+#[must_use]
+pub fn bounds(asset: &str) -> Option<(Vec3, Vec3)> {
+    static TABLE: std::sync::OnceLock<std::collections::HashMap<String, (Vec3, Vec3)>> =
+        std::sync::OnceLock::new();
+    TABLE
+        .get_or_init(|| read_bounds(BOUNDS))
+        .get(asset)
+        .copied()
+}
+
+/// Parse a bounds file. A file that does not read is every prop a marker
+/// and one line on stderr — the committed file is written by a tool and
+/// read back by it before it lands, so this is a hand edit gone wrong.
+fn read_bounds(text: &str) -> std::collections::HashMap<String, (Vec3, Vec3)> {
+    match crate::art::tables(text) {
+        Ok(tables) => tables
+            .into_iter()
+            .filter(|table| table.table == "asset")
+            .filter_map(|table| {
+                let mid = table.triple("mid")?;
+                let half = table.triple("half")?;
+                Some((table.id, (mid, half)))
+            })
+            .collect(),
+        Err(why) => {
+            eprintln!("prop: art/bounds.toml does not read ({why}); every prop is a marker");
+            std::collections::HashMap::new()
+        }
+    }
+}
+
+/// **A prop's root**, waiting for [`dress`] to hang the mesh or the box
+/// under it. The root carries the prop's transform; what hangs under it
+/// is in the mesh's own frame, so the two drawings stand in one place.
+#[derive(Component, Clone, Copy, Debug)]
+pub struct Placed(pub Prop);
+
+/// Marks a root [`dress`] has already answered, so it is answered once.
+#[derive(Component)]
+struct Dressed;
+
+/// **Spawn each prop under `parent`.** Returns the roots, in order. What
+/// hangs under each is decided in this frame's `PostUpdate` by [`dress`],
+/// so a caller needs nothing but `Commands`.
+pub fn spawn_props(commands: &mut Commands, parent: Entity, props: &[Prop]) -> Vec<Entity> {
+    props
+        .iter()
+        .map(|prop| {
+            commands
+                .spawn((
+                    Placed(*prop),
+                    prop.transform(),
+                    Visibility::default(),
+                    Name::new(prop.asset),
+                    ChildOf(parent),
+                ))
+                .id()
+        })
+        .collect()
+}
+
+/// Meshes and materials for the boxes, one of each per asset id.
+#[derive(Resource, Default)]
+struct Kit {
+    boxes: std::collections::HashMap<&'static str, (Handle<Mesh>, Handle<StandardMaterial>)>,
+    marker: Option<(Handle<Mesh>, Handle<StandardMaterial>)>,
+    /// Ids already named on stderr, so a missing one is said once.
+    said: std::collections::HashSet<&'static str>,
+}
+
+/// The marker's edge, in metres.
+const MARKER: f32 = 0.25;
+
+/// **Hang the mesh or its box under every new prop root.**
+#[allow(clippy::needless_pass_by_value, clippy::too_many_arguments)] // a system: its arguments are its queries
+fn dress(
+    mut commands: Commands,
+    fresh: Query<(Entity, &Placed), Without<Dressed>>,
+    mut kit: ResMut<Kit>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    #[cfg(not(feature = "whitebox"))] mut shelf: ResMut<crate::art::Shelf>,
+    #[cfg(not(feature = "whitebox"))] cache: Res<crate::art::Cache>,
+    #[cfg(not(feature = "whitebox"))] assets: Res<AssetServer>,
+) {
+    for (root, Placed(prop)) in &fresh {
+        commands.entity(root).insert(Dressed);
+        #[cfg(not(feature = "whitebox"))]
+        if let Some(scene) = shelf.scene(prop.asset, &cache, &assets) {
+            commands.spawn((
+                bevy::world_serialization::WorldAssetRoot(scene),
+                Transform::IDENTITY,
+                ChildOf(root),
+            ));
+            continue;
+        }
+        if let Some((mid, half)) = bounds(prop.asset) {
+            let (mesh, material) = kit
+                .boxes
+                .entry(prop.asset)
+                .or_insert_with(|| {
+                    (
+                        meshes.add(Cuboid::from_size(half * 2.0)),
+                        materials.add(StandardMaterial {
+                            base_color: palette::whitebox_prop(prop.asset),
+                            perceptual_roughness: 0.9,
+                            ..default()
+                        }),
+                    )
+                })
+                .clone();
+            commands.spawn((
+                Mesh3d(mesh),
+                MeshMaterial3d(material),
+                Transform::from_translation(mid),
+                ChildOf(root),
+            ));
+            continue;
+        }
+        if kit.said.insert(prop.asset) {
+            eprintln!(
+                "prop: `{}` has no bounds in art/bounds.toml — drawn as a marker. \
+                 `cargo xtask art adopt` declares it and `cargo xtask art resolve` measures it.",
+                prop.asset
+            );
+        }
+        let (mesh, material) = kit
+            .marker
+            .get_or_insert_with(|| {
+                (
+                    meshes.add(Cuboid::from_length(MARKER)),
+                    materials.add(StandardMaterial {
+                        base_color: palette::PROP_MISSING,
+                        unlit: true,
+                        ..default()
+                    }),
+                )
+            })
+            .clone();
+        // The marker is not scaled with the prop: it is a fixed-size flag
+        // standing on the spot, whatever size the prop was meant to be.
+        commands.spawn((
+            Mesh3d(mesh),
+            MeshMaterial3d(material),
+            Transform::from_translation(Vec3::Y * MARKER * 0.5 / prop.scale.max(1e-3))
+                .with_scale(Vec3::splat(1.0 / prop.scale.max(1e-3))),
+            ChildOf(root),
+        ));
+    }
+}
+
+/// **Props, in any app**: the box kit, the art shelf where the build has
+/// one, and [`dress`] — run before transforms propagate, so a prop
+/// spawned in `Update` is drawn in the same frame.
+pub struct PropPlugin;
+
+impl Plugin for PropPlugin {
+    fn build(&self, app: &mut App) {
+        #[cfg(not(feature = "whitebox"))]
+        crate::art::shelf_plugin(app);
+        app.init_resource::<Kit>().add_systems(
+            PostUpdate,
+            dress.before(bevy::transform::TransformSystems::Propagate),
+        );
+    }
+}
+
+// ------------------------------------------------------------ the demo --
+
+/// **`--props demo`**: ten props off two packs on a bare deck, one of them
+/// again smaller and laid on its side, and one id nobody declared — every
+/// drawing and every builder. Shot in both builds, the boxes should stand
+/// exactly where the meshes do.
+const DEMO: [Prop; 12] = [
+    Prop::new("crate_small", Vec3::new(-3.0, 0.0, 0.0)),
+    Prop::new("sm_prop_barrel_01", Vec3::new(-2.0, 0.0, 0.0)),
+    Prop::new("sm_bld_bridge_chair_01", Vec3::new(-1.0, 0.0, 0.0)).yaw(0.5),
+    Prop::new("sm_prop_desk_small_01", Vec3::new(0.5, 0.0, 0.0)),
+    Prop::new("sm_prop_stool_01", Vec3::new(2.0, 0.0, 0.0)),
+    Prop::new("plant_vase", Vec3::new(3.2, 0.0, 0.0)),
+    Prop::new("sm_prop_locker_01", Vec3::new(-2.5, 0.0, -2.0)),
+    Prop::new("sm_prop_console_01", Vec3::new(-1.0, 0.0, -2.0)).yaw(-0.6),
+    Prop::new("sm_prop_specimen_tank_02", Vec3::new(1.0, 0.0, -2.4)),
+    Prop::new("sm_prop_chair_02", Vec3::new(3.0, 0.0, -2.0)).yaw(std::f32::consts::PI),
+    Prop::new("no_such_prop", Vec3::new(0.5, 0.0, 1.4)),
+    // A quarter turn about z lays the crate's base against -x; lifted by
+    // its scaled half-width so it rests on the deck.
+    Prop::new("crate_small", Vec3::new(-2.6, 0.218, 1.3))
+        .scale(0.6)
+        .tilt(Quat::from_xyzw(
+            0.0,
+            0.0,
+            std::f32::consts::FRAC_1_SQRT_2,
+            std::f32::consts::FRAC_1_SQRT_2,
+        )),
+];
+
+/// The prop sets `--props` knows by name.
+#[must_use]
+pub fn demo(name: &str) -> Option<&'static [Prop]> {
+    match name {
+        "demo" => Some(&DEMO),
+        _ => None,
+    }
+}
+
+/// The set the stage spawns.
+#[derive(Resource)]
+struct Showing(&'static [Prop]);
+
+/// **A bare stage for a prop set**: a deck, a light, a camera standing
+/// back and above, and the props. Dev tooling, for `--props <name>`.
+pub fn stage(app: &mut App, props: &'static [Prop]) {
+    app.insert_resource(Showing(props))
+        .insert_resource(ClearColor(palette::VOID))
+        .insert_resource(GlobalAmbientLight {
+            color: palette::GLINT,
+            brightness: 400.0,
+            ..default()
+        })
+        .add_systems(Startup, set_stage);
+}
+
+#[allow(clippy::needless_pass_by_value)]
+fn set_stage(
+    mut commands: Commands,
+    showing: Res<Showing>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    let deck = commands
+        .spawn((
+            Mesh3d(meshes.add(Plane3d::default().mesh().size(9.0, 7.0))),
+            MeshMaterial3d(materials.add(StandardMaterial {
+                base_color: palette::PLATE,
+                perceptual_roughness: 1.0,
+                ..default()
+            })),
+            Transform::from_xyz(0.0, 0.0, -0.8),
+        ))
+        .id();
+    let anchor = commands
+        .spawn((Transform::IDENTITY, Visibility::default()))
+        .id();
+    spawn_props(&mut commands, anchor, showing.0);
+    let _ = deck;
+    commands.spawn((
+        DirectionalLight {
+            color: palette::GLINT,
+            illuminance: 6000.0,
+            shadow_maps_enabled: false,
+            ..default()
+        },
+        Transform::from_xyz(2.0, 6.0, 4.0).looking_at(Vec3::ZERO, Vec3::Y),
+    ));
+    commands.spawn((
+        Camera3d::default(),
+        Transform::from_xyz(0.0, 3.4, 5.6).looking_at(Vec3::new(0.0, 0.6, -0.9), Vec3::Y),
+    ));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// **The committed bounds file reads, and a prop's box is its own.**
+    /// The file is the whole of what the whitebox build knows about a
+    /// prop; one that stopped parsing would turn every prop in every
+    /// scene into a marker with no compile error to say so.
+    #[test]
+    fn the_committed_bounds_read_and_a_box_follows_its_prop() {
+        let table = read_bounds(BOUNDS);
+        assert!(!table.is_empty(), "art/bounds.toml holds no boxes");
+        let parsed = read_bounds(
+            "# a comment\n[asset.thing]\nmid = [0.0, 0.5, 0.0]\nhalf = [0.25, 0.5, 1.0]\n",
+        );
+        assert_eq!(
+            parsed.get("thing"),
+            Some(&(Vec3::new(0.0, 0.5, 0.0), Vec3::new(0.25, 0.5, 1.0)))
+        );
+        assert!(bounds("no_such_prop").is_none());
+    }
+}

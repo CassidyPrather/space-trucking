@@ -10,8 +10,8 @@
 //! invites from `drop_targets` — and no refusal rides on hue alone:
 //! illegality always carries a slash, shapes over colors.
 //!
-//! **A body is a bought prop, fitted from its bounds** (docs/ECONOMY.md,
-//! Appendix A; docs/ART_PIPELINE.md, "Props"). Each kind lists its looks
+//! **A body is a bought prop, fitted from its bounds** (`docs/ECONOMY.md`,
+//! Appendix A; `docs/ART_PIPELINE.md`, "Props"). Each kind lists its looks
 //! by asset id (`crate::wares`), a piece draws the one its variant rolls,
 //! and [`fit`] scales it uniformly into the kind's berth box and stands
 //! it on its surface — the mesh in the art build, its measured box in the
@@ -763,7 +763,14 @@ fn riding_face(
 #[must_use]
 pub fn drawn_box(kind: Kind, variant: u8) -> (Vec3, Vec3) {
     let fit = fitted(kind, variant, Lie::of(kind, false));
-    (fit.mid, fit.half)
+    // Held to the kind's own cells across and up, as a face that reached
+    // past them would read a neighbour's berth: the sole's step into the
+    // deck is drawing, not ground.
+    let (across, tall) = kind.upright();
+    let cells = Vec2::new(f32::from(across), f32::from(tall)) * (layout::CELL * 0.5);
+    let lo = (fit.mid - fit.half).max(Vec3::new(-cells.x, -cells.y, f32::NEG_INFINITY));
+    let hi = (fit.mid + fit.half).min(Vec3::new(cells.x, cells.y, f32::INFINITY));
+    ((lo + hi) * 0.5, (hi - lo) * 0.5)
 }
 
 /// The pick body a rig carries over its OWN: [`drawn_box`], bound to the
@@ -2141,28 +2148,24 @@ impl Lie {
 #[must_use]
 pub fn berth_box(kind: Kind, lie: Lie) -> (Vec3, Vec3) {
     let cells = |n: u8| f32::from(n) * layout::CELL * 0.5;
-    match lie {
-        Lie::Laid { flat } => {
-            let (across, span) = if flat {
-                let (across, deep, _) = kind.extent();
-                (across, deep)
-            } else {
-                kind.upright()
-            };
-            let rise = layout::CELL * 0.25;
-            (
-                Vec3::new(0.0, 0.0, rise),
-                Vec3::new(cells(across), cells(span), rise),
-            )
-        }
-        _ => {
-            let (across, tall) = kind.upright();
-            (
-                Vec3::new(0.0, 0.0, rig_mid()),
-                Vec3::new(cells(across), cells(tall), (RIG_FAR - RIG_NEAR) * 0.5),
-            )
-        }
+    if let Lie::Laid { flat } = lie {
+        let (across, span) = if flat {
+            let (across, deep, _) = kind.extent();
+            (across, deep)
+        } else {
+            kind.upright()
+        };
+        let rise = layout::CELL * 0.25;
+        return (
+            Vec3::new(0.0, 0.0, rise),
+            Vec3::new(cells(across), cells(span), rise),
+        );
     }
+    let (across, tall) = kind.upright();
+    (
+        Vec3::new(0.0, 0.0, rig_mid()),
+        Vec3::new(cells(across), cells(tall), (RIG_FAR - RIG_NEAR) * 0.5),
+    )
 }
 
 /// **A prop fitted to a berth**: the transform its root stands at in the
@@ -2278,18 +2281,19 @@ fn ware(rig: &mut RigParts<'_, '_, '_>, piece: &Piece, parent: Entity, lie: Lie)
 /// `outline::paint` cuts each mask proxy as a CHILD of the body it
 /// copies, so marking one would make a body with a copy of its own,
 /// every frame, forever.
+/// A body a prop has hung that carries no mark yet, and is not one of
+/// the outline's own copies.
+type Unmarked = (
+    With<Mesh3d>,
+    Without<crate::outline::MaskBody>,
+    Without<crate::outline::MaskProxy>,
+);
+
 fn mask_wares(
     mut commands: Commands,
     roots: Query<(Entity, &crate::outline::MaskBody), With<WareBody>>,
     kin: Query<&Children>,
-    bare: Query<
-        (),
-        (
-            With<Mesh3d>,
-            Without<crate::outline::MaskBody>,
-            Without<crate::outline::MaskProxy>,
-        ),
-    >,
+    bare: Query<(), Unmarked>,
 ) {
     for (root, mark) in &roots {
         for part in kin.iter_descendants(root) {

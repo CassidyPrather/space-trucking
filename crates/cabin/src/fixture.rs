@@ -51,7 +51,7 @@ pub fn alongside(host: Host) -> Option<String> {
     };
     let here = |sim: &Sim| sim.rooms().host(space_trucking::sim::STARBOARD) == Some(host);
     for seed in 0..SEED_SWEEP {
-        for there in 0..12_u8 {
+        for there in 0..space_trucking::sim::map::POI_COUNT as u8 {
             let mut sim = Sim::new(seed);
             let ShipState::Docked(from) = sim.ship().state else {
                 continue;

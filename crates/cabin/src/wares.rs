@@ -45,6 +45,7 @@ const fn won(looks: &'static [&'static str], casino: &'static str) -> Ware {
 
 /// **The table**: every kind's looks, in `Kind` order.
 #[must_use]
+#[allow(clippy::too_many_lines)] // a table, one line a kind
 pub const fn ware(kind: Kind) -> Ware {
     match kind {
         Kind::ProduceCrate => plain(&[

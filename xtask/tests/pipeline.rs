@@ -1505,6 +1505,160 @@ fn a_declared_texture_is_handed_to_the_converter_and_silence_is_handed_as_silenc
     );
 }
 
+/// A pack whose Source Files carry a wall and a colourway of its atlas,
+/// and whose `.unitypackage` carries the wall's prefab: slot 0 the pack
+/// atlas, slot 1 a tiling `Wall_01.png` whose bytes are `wall`.
+fn prefab_store(dir: &Path, wall: &str) -> PathBuf {
+    const MESH: &str = "0123456789abcdef0123456789abcdef";
+    const ATLAS_MAT: &str = "11111111111111111111111111111111";
+    const WALL_MAT: &str = "22222222222222222222222222222222";
+    const ATLAS: &str = "33333333333333333333333333333333";
+    const WALL: &str = "44444444444444444444444444444444";
+    const PREFAB: &str = "55555555555555555555555555555555";
+    let store = dir.join("store");
+    write(
+        &store.join("demo/SourceFiles/FBX/SM_Wall.fbx"),
+        "a wall whose materials name .psd files from another pack",
+    );
+    write(
+        &store.join("demo/SourceFiles/Textures/Demo_02_B.png"),
+        "the colourway the manifest chose",
+    );
+    let slot = |index: usize, material: &str| {
+        format!(
+            "    - target: {{fileID: -7511558181221131132, guid: {MESH},\n        type: 3}}\n      \
+             propertyPath: m_Materials.Array.data[{index}]\n      value: \n      \
+             objectReference: {{fileID: 2100000, guid: {material}, type: 2}}\n"
+        )
+    };
+    let prefab = format!(
+        "%YAML 1.1\n--- !u!1001 &1\nPrefabInstance:\n  m_Modification:\n    m_Modifications:\n\
+         {}{}    m_RemovedComponents: []\n  m_SourcePrefab: {{fileID: 100100000, guid: {MESH}, type: 3}}\n",
+        slot(0, ATLAS_MAT),
+        slot(1, WALL_MAT)
+    );
+    let material = |name: &str, texture: &str| {
+        format!(
+            "%YAML 1.1\n--- !u!21 &2100000\nMaterial:\n  m_Name: {name}\n  m_SavedProperties:\n    \
+             m_TexEnvs:\n    - _Albedo_Map:\n        m_Texture: {{fileID: 2800000, guid: {texture}, type: 3}}\n"
+        )
+    };
+    unitypackage(
+        &store.join("demo/Demo.unitypackage"),
+        &[
+            (
+                MESH,
+                "Assets/Demo/Models/SM_Wall.fbx",
+                Some("the Unity mesh"),
+            ),
+            (PREFAB, "Assets/Demo/Prefabs/SM_Wall.prefab", Some(&prefab)),
+            (
+                ATLAS_MAT,
+                "Assets/Demo/Materials/Demo_01_A.mat",
+                Some(&material("Demo_01_A", ATLAS)),
+            ),
+            (
+                WALL_MAT,
+                "Assets/Demo/Materials/Wall_01.mat",
+                Some(&material("Wall_01", WALL)),
+            ),
+            (
+                ATLAS,
+                "Assets/Demo/Textures/Demo_01_A.png",
+                Some("the pack atlas"),
+            ),
+            (WALL, "Assets/Demo/Textures/Wall_01.png", Some(wall)),
+        ],
+    );
+    store
+}
+
+/// **A wall's slots are painted as its prefab paints them, and the
+/// textures that reads are part of what names the conversion.**
+///
+/// A Synty wall's FBX names `.psd` files from other packs for every
+/// slot, so every slot used to get the declared atlas and the tiling
+/// panels came out as atlas noise. The pack's `.unitypackage` says which
+/// material each slot wears; the resolver reads it, stages the images,
+/// and hands the converter a plan in `$ART_MATERIALS` — with the
+/// manifest's colourway on the atlas slot and the prefab's `Wall_01.png`
+/// on the tiling one. And because the converter now reads `Wall_01.png`,
+/// a pack whose `Wall_01.png` changed converts again, to another file.
+#[test]
+fn a_walls_slots_are_painted_as_its_prefab_paints_them() {
+    let dir = scratch("dressed");
+    let store = prefab_store(&dir, "bricks");
+    let cache = dir.join("cache");
+    let plan = dir.join("plan.json");
+    let converter = stand_in_converter(
+        &dir,
+        "dressed",
+        &format!("cp \"$ART_MATERIALS\" '{}'\n", plan.display()),
+        &format!(
+            "copy /y \"%ART_MATERIALS%\" \"{}\" >nul\r\n",
+            plan.display()
+        ),
+    );
+    let manifest = dir.join("manifest.toml");
+    write(
+        &manifest,
+        &format!(
+            "{PACK}\n[asset.wall]\npack = \"demo\"\nsource = \"SourceFiles/FBX/SM_Wall.fbx\"\n\
+             texture = \"SourceFiles/Textures/Demo_02_B.png\"\n"
+        ),
+    );
+    let run = || {
+        xtask(
+            &["art", "resolve"],
+            &[
+                ("ART_MANIFEST", &manifest),
+                ("SYNTY_STORE", &store),
+                ("ART_CACHE", &cache),
+                ("ART_CONVERTER", &converter),
+            ],
+        )
+    };
+    let (ok, said) = run();
+    assert!(ok, "{said}");
+    assert!(
+        said.contains("dressing wall") && said.contains("Assets/Demo/Prefabs/SM_Wall.prefab"),
+        "{said}"
+    );
+    let handed = std::fs::read_to_string(&plan).expect("the converter was handed a plan");
+    let albedos: Vec<PathBuf> = handed
+        .split("\"albedo\": \"")
+        .skip(1)
+        .filter_map(|rest| rest.split('"').next())
+        .map(|path| PathBuf::from(path.replace("\\\\", "\\")))
+        .collect();
+    let names: Vec<String> = albedos
+        .iter()
+        .filter_map(|path| path.file_name())
+        .map(|name| name.to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(names, ["Demo_02_B.png", "Wall_01.png"], "{handed}");
+    for albedo in &albedos {
+        assert!(
+            albedo.is_file(),
+            "{} was not staged:\n{handed}",
+            albedo.display()
+        );
+    }
+    let first = indexed_glb(&cache);
+
+    // The same pack, its tiling texture repainted: the mesh, the atlas
+    // and the script are all unchanged, and the conversion is not.
+    prefab_store(&dir, "bricks, second edition");
+    let (ok, said) = run();
+    assert!(ok, "{said}");
+    assert!(said.contains("converting 1 of 1"), "{said}");
+    assert_ne!(
+        indexed_glb(&cache),
+        first,
+        "a changed texture the conversion reads left the cache saying `already converted`"
+    );
+}
+
 /// **A mesh converted before its atlas was declared is converted
 /// again.**
 ///

@@ -1,13 +1,261 @@
-//! The ship's look (docs/SHIP.md, "The ship"). Its net is
+//! **The ship's look** (docs/SHIP.md, "The ship"). Its net is
 //! `space_trucking::sim::hosts::ship`; this is what stands on it.
+//!
+//! Two halves, and the first is derived. **The fabric comes off the
+//! net**: every floor, ceiling and full-height wall chart is tiled with
+//! the structural kit's own modules (POLYGON Sci-Fi Horror's base set, a
+//! 2.5 m module — four cells — and a 3 m storey), so the shape the sim
+//! rules on and the shape you see are one declaration. Move a wall in
+//! the net and its plating moves with it. **The rest is placed by hand**:
+//! the helm's furniture, the furnace, the airlocks, the stair, the
+//! railings round the well, and the clutter that says somebody has lived
+//! in this hull too long.
+//!
+//! Every prop is in the ship's frame, in metres: Y up, the bow at −Z,
+//! starboard at +X.
+
+use std::f32::consts::{FRAC_PI_2, PI};
+use std::sync::OnceLock;
+
+use bevy::prelude::*;
+
+use space_trucking::sim::hosts::ship::STOREY;
+use space_trucking::sim::room::{Chart, Plane};
 
 use crate::look::Look;
+use crate::prop::Prop;
+use crate::rig::BAY_CELL;
+use crate::room::{chart_frame, metres};
 
-/// The ship's look. Every lamp aboard is cargo, so it burns none of its
-/// own.
-pub const LOOK: Look = Look {
-    hides_shell: false,
-    hides_fixtures: false,
-    lamps: &[],
-    props: &[],
-};
+/// The structural module, in metres.
+const MODULE: f32 = 2.5;
+
+/// How far a kit wall's centre line stands behind its chart: half the
+/// plate's thickness, so the plate's inner face is the chart.
+const WALL_HALF: f32 = 0.11;
+
+/// The ship's look, built once.
+pub fn look() -> &'static Look {
+    static LOOK: OnceLock<Look> = OnceLock::new();
+    LOOK.get_or_init(|| Look {
+        // The kit IS the hull: the derived whitebox stands down.
+        hides_shell: true,
+        hides_fixtures: false,
+        // Every lamp aboard is cargo.
+        lamps: &[],
+        props: Box::leak(props().into_boxed_slice()),
+    })
+}
+
+/// A ship point in cells, as metres.
+fn cells(x: f32, y: f32, z: f32) -> Vec3 {
+    Vec3::new(x, y, z) * BAY_CELL
+}
+
+/// The upper deck's height, metres.
+fn up() -> f32 {
+    metres(i64::from(STOREY))
+}
+
+/// The yaw that turns a kit piece's own +X onto `along` (horizontal).
+fn yaw_onto(along: Vec3) -> f32 {
+    (-along.z).atan2(along.x)
+}
+
+fn props() -> Vec<Prop> {
+    let mut out = Vec::new();
+    fabric(&mut out);
+    helm(&mut out);
+    well(&mut out);
+    furnace(&mut out);
+    airlocks(&mut out);
+    quarters(&mut out);
+    out
+}
+
+/// **The fabric, off the net.** Every chart of the ship tiled with the
+/// kit: decks and deckheads in 2.5 m squares (a half tile where a chart
+/// runs two cells over), walls in 2.5 m panels (two quarter panels
+/// stacked where it runs two cells over). Lintels — wall charts that do
+/// not stand on a deck — are left to the doorway hardware.
+fn fabric(out: &mut Vec<Prop>) {
+    let net = space_trucking::sim::hosts::ship();
+    let frame = Transform::IDENTITY;
+    for chart in net.charts {
+        match chart.plane {
+            Plane::Floor => tile_flat(out, chart, &frame, true),
+            Plane::Ceiling => tile_flat(out, chart, &frame, false),
+            Plane::Wall => tile_wall(out, chart, &frame),
+        }
+    }
+}
+
+/// Tile one deck or deckhead chart.
+fn tile_flat(out: &mut Vec<Prop>, chart: &Chart, frame: &Transform, floor: bool) {
+    let (corner, u, v) = chart_frame(frame, chart);
+    let a = corner;
+    let b = corner + u + v;
+    let (lo, hi) = (a.min(b), a.max(b));
+    let (full, half) = if floor {
+        ("sm_bld_base_floor_combined_01", "sm_bld_base_floor_half_01")
+    } else {
+        ("sm_bld_base_ceiling_01", "sm_bld_base_ceiling_half_01")
+    };
+    let mut x = lo.x;
+    while x < hi.x - 0.01 {
+        let mut z = lo.z;
+        while z < hi.z - 0.01 {
+            let left = hi.z - z;
+            let (asset, step) = if left >= MODULE - 0.01 {
+                (full, MODULE)
+            } else {
+                (half, MODULE * 0.5)
+            };
+            out.push(Prop::new(asset, Vec3::new(x, lo.y, z)));
+            z += step;
+        }
+        x += MODULE;
+    }
+}
+
+/// Tile one wall chart, if it stands on a deck.
+fn tile_wall(out: &mut Vec<Prop>, chart: &Chart, frame: &Transform) {
+    let (corner, u, v) = chart_frame(frame, chart);
+    let bottom = corner + v;
+    let deck = bottom.y;
+    let on_deck = deck.abs() < 0.05 || (deck - up()).abs() < 0.05;
+    if !on_deck {
+        return;
+    }
+    let along = u.normalize();
+    let inward = u.cross(v).normalize();
+    let yaw = yaw_onto(along);
+    let behind = -inward * WALL_HALF;
+    let length = u.length();
+    let mut s = 0.0;
+    while s < length - 0.01 {
+        let at = bottom + along * s + behind;
+        if length - s >= MODULE - 0.01 {
+            out.push(Prop::new(window_or_wall(chart, at), at).yaw(yaw));
+            s += MODULE;
+        } else {
+            for rise in [0.0, 1.5] {
+                out.push(Prop::new("sm_bld_base_wall_quarter_01", at + Vec3::Y * rise).yaw(yaw));
+            }
+            s += MODULE * 0.5;
+        }
+    }
+}
+
+/// The bridge's forward faces are glass; everything else is plate.
+fn window_or_wall(chart: &Chart, at: Vec3) -> &'static str {
+    let bridge = at.y > 1.0 && at.z < -6.2 && chart.plane == Plane::Wall;
+    let faces_aft = chart.u.vec()[0] != 0 && at.z < -6.2;
+    if bridge && faces_aft {
+        "sm_bld_base_wall_window_01"
+    } else {
+        "sm_bld_base_wall_01"
+    }
+}
+
+/// **The helm**, forward on the bridge: the flight desk in the nose, its
+/// wings, the pilot's chair, the chart table the helm's CRT is laid in
+/// (`crate::helm`), and the nav computer humming on the port shoulder.
+fn helm(out: &mut Vec<Prop>) {
+    let deck = up();
+    out.push(Prop::new("sm_prop_cockpit_01", Vec3::new(0.0, deck + 0.2, -7.4)).scale(0.72));
+    out.push(Prop::new("sm_bld_bridge_chair_01", Vec3::new(0.0, deck, -6.3)).yaw(PI));
+    out.push(Prop::new("sm_prop_maptable_01", Vec3::new(0.0, deck, -5.0)).scale(0.62));
+    out.push(Prop::new("sm_prop_supercomputer_01", Vec3::new(-3.6, deck, -5.6)).scale(0.7));
+    out.push(Prop::new("sm_prop_workbench_03", Vec3::new(3.7, deck, -5.6)).yaw(FRAC_PI_2));
+    out.push(Prop::new("sm_prop_radio_01", Vec3::new(3.7, deck + 1.23, -5.4)).yaw(FRAC_PI_2));
+}
+
+/// **The well**: railings round every edge of the upper deck that looks
+/// down into it, the posts the mezzanines stand on, the stair up the
+/// starboard aisle, and the pipe bundle that runs the length of its
+/// deckhead.
+fn well(out: &mut Vec<Prop>) {
+    let deck = up();
+    let rail = |out: &mut Vec<Prop>, from: Vec3, along: Vec3, length: f32| {
+        let yaw = yaw_onto(along);
+        let mut s = 0.0;
+        while s < length - 0.01 {
+            let asset = if length - s >= MODULE - 0.01 {
+                "sm_bld_railing_01"
+            } else {
+                "sm_bld_railing_half_01"
+            };
+            out.push(Prop::new(asset, from + along * s).yaw(yaw));
+            s += if asset == "sm_bld_railing_01" {
+                MODULE
+            } else {
+                MODULE * 0.5
+            };
+        }
+    };
+    // Port mezzanine's edge, the whole length of the well.
+    rail(out, cells(-4.0, 0.0, -6.0) + Vec3::Y * deck, Vec3::Z, 7.5);
+    // Starboard mezzanine's edge, as far as the stair head.
+    rail(out, cells(4.0, 0.0, -6.0) + Vec3::Y * deck, Vec3::Z, 3.75);
+    // The bridge's aft edge, over the well.
+    rail(out, cells(-4.0, 0.0, -6.0) + Vec3::Y * deck, Vec3::X, 5.0);
+    // The loft's forward edge, over the well and the stair hole.
+    rail(out, cells(-4.0, 0.0, 6.0) + Vec3::Y * deck, Vec3::X, 7.5);
+    // The posts under the mezzanine edges.
+    for z in [-6.0, -2.0, 2.0, 6.0] {
+        for x in [-4.0, 4.0] {
+            out.push(Prop::new("sm_prop_industrialwalkway_beam_01", cells(x, 0.0, z)).scale(1.06));
+        }
+    }
+    // The stair: up the starboard aisle, rising toward the bow.
+    let s = 1.031;
+    out.push(Prop::new("sm_bld_walkway_stairs_01", Vec3::new(2.5, deck - 0.29 * s, -0.31)).scale(s));
+    // The pipe bundle along the well's deckhead, and the cable swags.
+    for z in [-3.75, 1.25] {
+        out.push(
+            Prop::new("sm_prop_pipe_large_bundle_01", Vec3::new(0.0, 2.0 * deck - 0.7, z))
+                .yaw(FRAC_PI_2),
+        );
+    }
+    for x in [-1.2, 1.2] {
+        out.push(Prop::new("sm_prop_cable_01", Vec3::new(x, 2.0 * deck - 1.1, -3.75)).yaw(FRAC_PI_2));
+    }
+    // A cargo cage and strapped bundles in the well: the hold's own.
+    out.push(Prop::new("sm_prop_cage_01", Vec3::new(-1.6, 0.0, 2.6)).yaw(0.2));
+    out.push(Prop::new("sm_prop_cargo_01", Vec3::new(1.8, 0.0, -3.0)).yaw(-0.4));
+}
+
+/// **The furnace**, aft: the boiler on its legs against the back wall
+/// with its fire door facing forward over the hopper, and an
+/// extinguisher nobody has ever checked.
+fn furnace(out: &mut Vec<Prop>) {
+    out.push(Prop::new("sm_prop_tech_furnace_01", Vec3::new(0.0, 0.0, 7.95)).scale(0.8));
+    out.push(Prop::new("sm_prop_extinguisher_02", Vec3::new(2.3, 1.2, 4.4)).yaw(-FRAC_PI_2));
+    out.push(Prop::new("sm_prop_vent_01", Vec3::new(-2.4, 1.0, 6.5)).yaw(FRAC_PI_2));
+}
+
+/// **The airlocks**: the hazard-striped frames in each flank, with the
+/// suits hung beside them.
+fn airlocks(out: &mut Vec<Prop>) {
+    // Port: in the hull at x = −5 m, its opening z −1.25..1.25.
+    out.push(Prop::new("sm_bld_airlock_01", Vec3::new(-5.0, 0.0, -1.5)).yaw(yaw_onto(Vec3::Z)));
+    // Starboard: at x = 5 m, z −3.75..−1.25, faced the other way.
+    out.push(
+        Prop::new("sm_bld_airlock_01", Vec3::new(5.0, 0.0, -1.0)).yaw(yaw_onto(Vec3::NEG_Z)),
+    );
+    for z in [1.8, 2.4] {
+        out.push(Prop::new("sm_prop_space_suit_01", Vec3::new(-4.85, 0.3, z)).yaw(FRAC_PI_2));
+    }
+    out.push(Prop::new("sm_prop_locker_01", Vec3::new(4.95, 0.0, -0.4)).yaw(-FRAC_PI_2));
+    out.push(Prop::new("sm_prop_locker_01", Vec3::new(4.95, 0.0, 0.5)).yaw(-FRAC_PI_2));
+}
+
+/// **The quarters**: bunks in the aft loft, lockers between them.
+fn quarters(out: &mut Vec<Prop>) {
+    let deck = up();
+    out.push(Prop::new("sm_prop_bunk_bed_01", Vec3::new(-3.9, deck, 5.0)).yaw(FRAC_PI_2));
+    out.push(Prop::new("sm_prop_bunk_bed_01", Vec3::new(3.9, deck, 5.0)).yaw(-FRAC_PI_2));
+    out.push(Prop::new("sm_prop_locker_01", Vec3::new(-1.0, deck, 6.2)).yaw(PI));
+    out.push(Prop::new("sm_prop_locker_01", Vec3::new(0.0, deck, 6.2)).yaw(PI));
+}

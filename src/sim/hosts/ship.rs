@@ -3,7 +3,7 @@
 //! Laid out on the structural kit's own grid: a module is 2.5 m, four
 //! cells, and a storey is 3 m. The ship's frame is Y-up with the bow at
 //! −Z and starboard at +X; x runs −8..8 cells (four modules abeam) and z
-//! −14..12 (bow to stern).
+//! −14..14 (bow to stern). Every wall is a whole number of modules.
 //!
 //! ```text
 //!            z −14 ┌──nose──┐          upper deck: the bridge
@@ -12,7 +12,7 @@
 //!   port airlock ▶ │ │      │ │ ◀ starboard airlock (z −6..−2)
 //!     (z −2..2)    │ │      │/│        the stair climbs the starboard aisle
 //!            z  6  └─┤furnace├─┘       aft loft over the furnace's fore half
-//!            z 12    └───────┘
+//!            z 14    └───────┘
 //! ```
 
 use std::sync::OnceLock;
@@ -63,6 +63,7 @@ fn build() -> Net {
     b.chart(Chart::wall(Dir::PosZ, [c(-8), 0, c(-6)], 4, H, 12));
     b.chart(Chart::wall(Dir::PosZ, [c(4), 0, c(-6)], 4, H, 12));
     b.chart(Chart::wall(Dir::NegZ, [c(-8), 0, c(6)], 4, H, 12));
+    b.chart(Chart::wall(Dir::NegZ, [c(4), 0, c(6)], 4, H, 12));
     // The hull, port: the airlock in the middle.
     b.wall(
         Dir::PosX,
@@ -106,14 +107,14 @@ fn build() -> Net {
     );
 
     // ---- The furnace room ----
-    let furnace = b.chart(Chart::floor([c(-4), 0, c(6)], 8, 6, 4));
+    let furnace = b.chart(Chart::floor([c(-4), 0, c(6)], 8, 8, 4));
     // The hopper is the aft half of its deck: the chart's first rows are
     // its aft end.
-    b.paint(furnace, Rect::new(0, 0, 8, 3), Tile::Consume);
-    b.chart(Chart::ceiling([c(-4), up, c(6)], 8, 6, 4));
-    b.chart(Chart::wall(Dir::NegZ, [c(-4), 0, c(12)], 8, H, 6));
-    b.chart(Chart::wall(Dir::PosX, [c(-4), 0, c(6)], 6, H, 8));
-    b.chart(Chart::wall(Dir::NegX, [c(4), 0, c(6)], 6, H, 8));
+    b.paint(furnace, Rect::new(0, 0, 8, 4), Tile::Consume);
+    b.chart(Chart::ceiling([c(-4), up, c(6)], 8, 8, 4));
+    b.chart(Chart::wall(Dir::NegZ, [c(-4), 0, c(14)], 8, H, 8));
+    b.chart(Chart::wall(Dir::PosX, [c(-4), 0, c(6)], 8, H, 8));
+    b.chart(Chart::wall(Dir::NegX, [c(4), 0, c(6)], 8, H, 8));
     b.wall(
         Dir::PosZ,
         [c(-4), 0, c(6)],

@@ -73,7 +73,7 @@ impl Look {
 #[must_use]
 pub fn of(host: Option<Host>) -> &'static Look {
     match host {
-        None => &crate::ship::LOOK,
+        None => crate::ship::look(),
         Some(host) => crate::poi::look(host),
     }
 }

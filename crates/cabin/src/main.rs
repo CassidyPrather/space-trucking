@@ -24,6 +24,7 @@ mod crt;
 mod fixture;
 mod fx;
 mod gesture;
+mod helm;
 mod glow;
 mod keys;
 mod look;
@@ -373,6 +374,7 @@ fn main() {
             airlock::AirlockPlugin,
             audio::AudioPlugin,
             crt::CrtPlugin,
+        helm::HelmPlugin,
             fx::FxPlugin,
             gesture::GesturePlugin,
             menu::MenuPlugin,

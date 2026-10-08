@@ -96,6 +96,11 @@ title = "POLYGON Apocalypse Wasteland"
 dir = "POLYGON - Apocalypse Wasteland"
 download = "POLYGON Apocalypse Wasteland, the Source Files download"
 
+[pack.dungeon_realms]
+title = "POLYGON Dungeon Realms"
+dir = "POLYGON - Dungeon Realms"
+download = "POLYGON Dungeon Realms, the Source Files download"
+
 # ---------------------------------------------------------------------
 # Assets
 #

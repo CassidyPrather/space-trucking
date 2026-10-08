@@ -490,8 +490,16 @@ pub fn preset(rooms: &Rooms, name: &str) -> Option<(Vec3, f32, f32)> {
     match name {
         "hold" | "bay" => Some(look(c(0.0, 0.0, 5.0) + eye, c(0.0, 1.5, -10.0))),
         "bridge" => Some(look(
-            c(0.0, 0.0, -12.5) + eye + Vec3::Y * up,
-            c(0.0, 0.0, 6.0),
+            c(-5.5, 0.0, -9.0) + eye + Vec3::Y * up,
+            c(2.0, -2.0, -12.0) + Vec3::Y * up,
+        )),
+        "helm" => Some(look(
+            c(0.0, 0.0, -4.5) + eye + Vec3::Y * up,
+            c(0.0, -1.0, -9.0) + Vec3::Y * up,
+        )),
+        "overlook" => Some(look(
+            c(2.0, 0.0, -7.0) + eye + Vec3::Y * up,
+            c(0.0, -4.0, 6.0),
         )),
         "mezz" => Some(look(
             c(-6.0, 0.0, 4.0) + eye + Vec3::Y * up,
@@ -500,7 +508,7 @@ pub fn preset(rooms: &Rooms, name: &str) -> Option<(Vec3, f32, f32)> {
         "furnace" => Some(look(c(0.0, 0.0, 7.0) + eye, c(0.0, 0.5, 12.0))),
         "port" => Some(look(c(-2.0, 0.0, 0.0) + eye, c(-10.0, 1.2, 0.0))),
         "starboard" => Some(look(c(2.0, 0.0, -4.0) + eye, c(10.0, 1.2, -4.0))),
-        "stair" => Some(look(c(6.0, 0.0, 8.5) + eye, c(6.0, 6.0, -2.0))),
+        "stair" => Some(look(c(6.0, 0.0, 5.6) + eye, c(6.0, 6.0, -2.0))),
         "trade" => docked(PORT, 3.5, false),
         "deep" => docked(PORT, 3.5, true),
         "wreck" | "parlor" | "pump" => docked(STARBOARD, 2.5, false),
@@ -665,7 +673,7 @@ fn tiles(
             let mid = corner
                 + uh * ((f32::from(at.x) + f32::from(at.w) * 0.5) * BAY_CELL)
                 + vh * ((f32::from(at.y) + f32::from(at.h) * 0.5) * BAY_CELL)
-                + inward * 0.004;
+                + inward * 0.025;
             let size = Vec2::new(f32::from(at.w), f32::from(at.h)) * BAY_CELL;
             let material = if tile == Tile::Consume {
                 skin.hazard.clone()

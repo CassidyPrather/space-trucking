@@ -35,7 +35,9 @@ use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 
-use space_trucking::sim::room::{Rooms, SHIP};
+use space_trucking::sim::room::Rooms;
+#[cfg(test)]
+use space_trucking::sim::room::SHIP;
 use space_trucking::sim::{Loc, Piece, Vec2 as SimVec2};
 
 use crate::palette;
@@ -82,17 +84,10 @@ pub const PITCH_LIMIT: f32 = 1.35;
 
 // ---- The bay: the hold grid unfolded onto the aft of the cabin ----
 
-/// Bay cell edge, world units — square cells at furniture scale. One
-/// lattice cell, shared by every room because the lattice is shared
-/// (docs/ROOMS.md, "The lattice").
+/// **The cargo cell's edge, in metres** — square cells at furniture
+/// scale. A quarter of the structural kit's 2.5 m module, so a wall panel
+/// is four cells and the charts and the plating line up (docs/SHIP.md).
 pub const BAY_CELL: f32 = 0.625;
-/// Bay width: eight columns flush toward the side walls (the columns
-/// beyond them are the walls, exactly where the wall-affix rule points).
-const BAY_W: f32 = 8.0 * BAY_CELL;
-/// The wall band's quad plane, just proud of the aft hull's inner face.
-/// This is where lattice y = 0 lands, and `room::ANCHOR` pins the whole
-/// ship to it.
-pub const BAY_WALL_Z: f32 = 2.41;
 
 /// The decal ladder: everything drawn flat over a chart quad sits at a
 /// named rung along the chart's inward normal, and the z-fight test
@@ -176,6 +171,7 @@ const PLATE_MARGIN: f32 = 0.03;
 /// Every room folds this way now ([`crate::room::charts`]); the cabin is
 /// simply the room you start in, at the lattice origin. This wrapper is
 /// what the geometry tests and the fittings measure against.
+#[cfg(test)]
 #[must_use]
 pub fn bay() -> Vec<(Station, SimSurface)> {
     crate::room::charts(SHIP, space_trucking::sim::hosts::ship())
@@ -629,74 +625,6 @@ pub fn spawn(
 
     // --- Structure: none of it here. The ship's shell is stamped by
     // `room::rebuild`, derived from its charts (`room::shell`).
-    // Ceiling pipes: oriented decor, outside the slab list on purpose.
-    commands.spawn((
-        Mesh3d(meshes.add(Cylinder::new(0.09, 4.3))),
-        MeshMaterial3d(skin.plate_shade.clone()),
-        Transform::from_xyz(-1.90, 2.18, 0.2)
-            .with_rotation(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
-    ));
-    commands.spawn((
-        // Brass, because somebody salvaged this line from a nicer ship.
-        Mesh3d(meshes.add(Cylinder::new(0.05, 4.3))),
-        MeshMaterial3d(skin.brass.clone()),
-        Transform::from_xyz(1.97, 2.2, 0.2)
-            .with_rotation(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
-    ));
-
-    // --- No panels. Nothing to spawn here: the plates, their glint aim
-    // frames, and the station tags that went with them all belonged to
-    // surfaces the hull owned, and the hull owns none. Every `SimSurface`
-    // entity in the game is hung by `room` (the charts) or by `pieces`
-    // (an instrument's own riding face).
-
-    // --- The bay: the cabin's own share of the room net. The charts
-    // themselves and every colored tile are `room`'s now — one code path
-    // for every room aboard, spawned and retired with the graph. What
-    // stays here is the cabin's own furniture: the backer plates behind
-    // its aft wall and deck, the gantry, and the hazard lip along the
-    // front gutter, all derived from the same charts so a retuned bay
-    // still moves as one thing.
-    // The backer plates behind the aft wall's chart and the deck's went
-    // with the hull (`room::cabin_backers`): a backer stands in the notch
-    // a bought panel's relief fills, so whether to draw one is the same
-    // question as whether to draw the hull behind it.
-    {
-        let charts = bay();
-        let (_, wall) = charts[0];
-        let wall_top = wall.center.y + wall.half_v.length();
-        // Gantry: a top rail above row 0 and stiles down the seams to the
-        // side walls — the rack the fixtures visibly mount to, grown to
-        // room scale.
-        commands.spawn((
-            Mesh3d(skin.cube.clone()),
-            MeshMaterial3d(skin.plate_shade.clone()),
-            Transform::from_translation(Vec3::new(0.0, wall_top + 0.04, BAY_WALL_Z - 0.02))
-                .with_scale(Vec3::new(BAY_W + 0.14, 0.07, 0.09)),
-        ));
-        for sx in [-1.0, 1.0] {
-            commands.spawn((
-                Mesh3d(skin.cube.clone()),
-                MeshMaterial3d(skin.plate_shade.clone()),
-                Transform::from_translation(Vec3::new(
-                    sx * BAY_W.mul_add(0.5, 0.035),
-                    f32::midpoint(wall_top, 0.06),
-                    BAY_WALL_Z - 0.015,
-                ))
-                .with_scale(Vec3::new(0.06, wall_top + 0.06, 0.08)),
-            ));
-        }
-        // No hazard lip. There was one along the floor chart's front
-        // edge — "the painted line between the front gutter and where
-        // cargo lives" — and it retired with the gutter it was drawing
-        // the edge of. Hazard tape means *this will hurt you*
-        // (`docs/ART_DIRECTION_3D.md`, and `Consume` is its one
-        // claimant); across the front of a deck the player is now meant
-        // to walk on and berth cargo on, it was a warning about nothing.
-        // The doormat that used to be hand-listed here is the threshold
-        // TILE CLASS now: `room::tiles` stripes every aperture's own
-        // cells, in every room, straight off the sim's declaration.
-    }
 
     // --- Light: NONE of the ship's own. Every lumen aboard is cargo —
     // the starter ceiling lamp, sconces, floor lamps, luminous coats,

@@ -101,6 +101,11 @@ title = "POLYGON Dungeon Realms"
 dir = "POLYGON - Dungeon Realms"
 download = "POLYGON Dungeon Realms, the Source Files download"
 
+[pack.farm]
+title = "POLYGON Farm Pack"
+dir = "POLYGON - Farm Pack"
+download = "POLYGON Farm Pack, the Source Files download"
+
 # ---------------------------------------------------------------------
 # Assets
 #

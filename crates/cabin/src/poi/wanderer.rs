@@ -130,6 +130,8 @@ const BIG_CRATE: &str = "specimen_chamber";
 const WINDOW_Z: f32 = -7.5;
 /// The painting over the mantel: its middle, and its glass.
 const PAINTING: Vec3 = v(0.0, 2.25, Z1);
+/// The picture by the door, on the port wall.
+const HALL_PICTURE: Vec3 = v(X0, 1.8, -1.5);
 /// Where the standing lamp's shade glows.
 const SHADE: Vec3 = v(5.55, 1.55, -11.55);
 /// The television, on its cabinet against the starboard wall.
@@ -187,7 +189,6 @@ fn fabric(out: &mut Vec<Prop>) {
     walls(out, v(X1, 0.0, 0.0), v(0.0, 0.0, -1.0), 5, &[2]);
     // Port, from the mouth to the hearth.
     walls(out, v(X0, 0.0, 0.0), v(1.0, 0.0, 0.0), 5, &[]);
-
 }
 
 /// **The hearth**: the fireplace, the picture over it, the clock in the
@@ -201,6 +202,10 @@ fn hearth(out: &mut Vec<Prop>) {
     out.push(p(BOOKSHELF, -4.4, 0.0, -0.2).yaw(PI));
     out.push(p(BOOKS, -4.4, 1.2, -0.3).yaw(PI));
     out.push(p(PLANT, 2.1, 0.0, -0.55));
+    // By the door: a hall table, a lamp, and a picture of outside.
+    out.push(p(SIDE_TABLE, -2.5, 0.0, -0.45).yaw(PI).scale(0.8));
+    out.push(p(TABLE_LAMP, -2.8, 0.34, -0.4));
+    out.push(Prop::new(FRAME, HALL_PICTURE).yaw(FRAC_PI_2).scale(0.8));
 }
 
 /// **The sitting**: the rug where the crates go, the sofa with its back
@@ -231,8 +236,11 @@ fn stair(out: &mut Vec<Prop>) {
     }
     out.push(p(NEWEL, X0 + M, UP, -7.5));
     out.push(p(NEWEL, X0 + 1.5, UP, -7.5));
-    // A chair on it, facing out at the sky.
-    out.push(p(CHAIR_MESH, X0 + 0.7, UP, -10.6).yaw(-FRAC_PI_2));
+    // A chair on it, facing out at the sky, and a lamp left on.
+    out.push(p(CHAIR_MESH, X0 + 0.9, UP, -10.2).yaw(FRAC_PI_2 + 0.3));
+    out.push(p(SIDE_TABLE, X0 + 0.75, UP, Z1 + 0.45));
+    out.push(p(TABLE_LAMP, X0 + 0.5, UP + 0.42, Z1 + 0.4));
+    out.push(p(PLANT, X0 + 2.0, UP, Z1 + 0.45).scale(0.8));
     // The piano in the nook under it, and its stool.
     out.push(p(CHAIR_MESH, X0 + 1.5, 0.0, -10.0).yaw(-FRAC_PI_2));
 }
@@ -265,11 +273,13 @@ fn lamps() -> Vec<Lamp> {
         // The room's light, as if from a ceiling it has not got.
         Lamp::new(v(0.0, 2.6, -2.5), DAY, 220_000.0, 10.0),
         Lamp::new(v(0.0, 2.7, -8.0), TUNGSTEN, 320_000.0, 12.0),
+        // The lamp on the hall table.
+        Lamp::new(v(-2.8, 0.7, -0.7), TUNGSTEN, 70_000.0, 5.0),
         // The landing.
-        Lamp::new(v(X0 + 1.2, UP + 1.6, -9.5), TUNGSTEN, 90_000.0, 6.0),
+        Lamp::new(v(X0 + 0.6, UP + 0.75, Z1 + 0.6), TUNGSTEN, 110_000.0, 6.0),
         // The other room: its fire, and its light, which is not quite ours.
         over_lamp(fire),
-        over_lamp(Lamp::new(v(0.0, 2.7, -7.0), MINT, 380_000.0, 13.0)),
+        over_lamp(Lamp::new(v(0.0, 2.7, -7.0), MINT, 520_000.0, 14.0)),
         // Its television, which is always on.
         over_lamp(Lamp::new(TV_AT + v(-0.8, 0.3, 0.0), SCREEN, 120_000.0, 6.0)),
         // The sky between.
@@ -337,7 +347,11 @@ fn flashes() -> Vec<Flash> {
             .scale(s)
             .yaw(yaw)
     };
-    let flames = [flame(0.0, 3.0, 0.0), flame(-0.15, 2.2, 1.0), flame(0.15, 2.4, 2.0)];
+    let flames = [
+        flame(0.0, 3.0, 0.0),
+        flame(-0.15, 2.2, 1.0),
+        flame(0.15, 2.4, 2.0),
+    ];
     let mut fire = flames.to_vec();
     fire.extend(flames.iter().copied().map(over));
     vec![
@@ -421,7 +435,13 @@ fn windows() -> Vec<Window> {
         h: ROW,
         facing: v(0.0, 0.0, -1.0),
     };
-    for w in [painting, window, door] {
+    let hall = Window {
+        at: HALL_PICTURE + v(0.03, 0.0, 0.0),
+        w: 0.8,
+        h: 1.0,
+        facing: v(1.0, 0.0, 0.0),
+    };
+    for w in [painting, window, door, hall] {
         out.push(w);
         out.push(Window {
             at: v(-w.at.x, TOP - w.at.y, w.at.z),
@@ -432,4 +452,48 @@ fn windows() -> Vec<Window> {
     // Our own doorway is the ship's; only the other room's is a window.
     out.retain(|w| !(w.at.y < ROW && w.at.z > 0.0));
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::prelude::Vec3;
+    use space_trucking::sim::room::{Host, Rooms};
+
+    use crate::rig::EYE_HEIGHT;
+    use crate::room::{Envelope, Placed};
+
+    /// A body walks in from the airlock to the hearth, and from the
+    /// stair's foot up onto the landing.
+    #[test]
+    fn the_room_is_walkable_from_the_mouth_to_the_landing() {
+        let mut rooms = Rooms::new();
+        let id = rooms.dock(Host::Wanderer).expect("??? docks");
+        let plan: Vec<Placed> = (0..3).filter_map(|i| Placed::of(&rooms, i)).collect();
+        let envelope = Envelope::of(&plan);
+        let here = plan.iter().find(|p| p.id == id).expect("placed").frame;
+        let at = |x: f32, y: f32, z: f32| here.transform_point(Vec3::new(x, y + EYE_HEIGHT, z));
+        let walk = |from: Vec3, to: Vec3| {
+            let mut eye = from;
+            for _ in 0..1200 {
+                let dir = (to - eye).with_y(0.0).normalize_or_zero();
+                eye = envelope.step(eye, eye + dir * 0.02, EYE_HEIGHT);
+            }
+            eye
+        };
+        let mouth = at(0.0, 0.0, -0.2);
+        assert!(envelope.holds(mouth), "no ground at the mouth");
+        let hearth = walk(mouth, at(0.0, 0.0, -11.0));
+        assert!(
+            hearth.distance(at(0.0, 0.0, -11.0)) < 0.1,
+            "stopped at {hearth}"
+        );
+        let foot = walk(hearth, at(-5.5, 0.0, -3.2));
+        assert!(
+            foot.distance(at(-5.5, 0.0, -3.2)) < 0.1,
+            "stopped at {foot}"
+        );
+        let want = at(-5.5, 2.9, -10.0);
+        let top = walk(foot, want);
+        assert!(top.distance(want) < 0.1, "stopped at {top}, wanted {want}");
+    }
 }

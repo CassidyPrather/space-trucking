@@ -63,12 +63,14 @@ fn build() -> Net {
     let staging = |b: &mut Build, chart: Chart| b.chart(chart.based(Tile::Staging));
 
     // ---- The room ----
-    let floor = staging(&mut b, Chart::floor([c(-10), 0, c(-20)], 20, 20, REACH));
+    // The floor, in three: the stair's foot stands where the middle third
+    // leaves a gap along the port wall, so a body on the stair is on the
+    // stair and not on the floor under it.
+    staging(&mut b, Chart::floor([c(-10), 0, c(-6)], 20, 6, REACH));
+    staging(&mut b, Chart::floor([c(-7), 0, c(-12)], 17, 6, REACH));
+    let floor = staging(&mut b, Chart::floor([c(-10), 0, c(-20)], 20, 8, REACH));
     // The landing, up the port wall, and the nook's ceiling under it.
-    let landing = staging(
-        &mut b,
-        Chart::floor([c(-10), LANDING, c(-20)], 4, 8, REACH),
-    );
+    let landing = staging(&mut b, Chart::floor([c(-10), LANDING, c(-20)], 4, 8, REACH));
     let nook = staging(
         &mut b,
         Chart::ceiling([c(-10), LANDING, c(-20)], 4, 8, REACH),
@@ -107,7 +109,7 @@ fn build() -> Net {
 
     // ---- The trade ----
     // The rug before the hearth: where the crates are set down.
-    b.paint(floor, Rect::new(7, 13, 6, 5), Tile::Offer);
+    b.paint(floor, Rect::new(7, 1, 6, 5), Tile::Offer);
     // The bare hooks either side of the mantel, the landing's boards, and
     // the nook's ceiling.
     b.paint(hearth, Rect::new(5, 0, 2, 2), Tile::Stock);

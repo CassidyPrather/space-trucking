@@ -166,6 +166,21 @@ title = "POLYGON Nightclubs"
 dir = "POLYGON - Nightclubs"
 download = "POLYGON Nightclubs, the Source Files download"
 
+[pack.alpine]
+title = "POLYGON Alpine Mountain - Nature Biome"
+dir = "POLYGON - Alpine Mountain - Nature Biome"
+download = "POLYGON Alpine Mountain - Nature Biome, the Source Files download"
+
+[pack.icons]
+title = "POLYGON Icons Pack"
+dir = "POLYGON - Icons Pack"
+download = "POLYGON Icons Pack, the Source Files download"
+
+[pack.snow_kit]
+title = "POLYGON Snow Kit"
+dir = "POLYGON - Snow Kit"
+download = "POLYGON Snow Kit, the Source Files download"
+
 # ---------------------------------------------------------------------
 # Assets
 #

@@ -200,8 +200,8 @@ fn build() -> Net {
     // The collapse: a deck plate fallen from the mess floor's aft edge to
     // the hold's deck, rising to the mouth.
     b.walk([c(-10), -up, c(-18)], [c(-6), 0, c(-12)], Some(Dir::PosZ));
-    // The hatch's ladder, rising to the mouth.
-    b.walk([c(4), -up, c(-18)], [c(6), 0, c(-16)], Some(Dir::PosZ));
+    // The hatch's ladder, leant against its aft lip and rising aft.
+    b.walk([c(4), -up, c(-18)], [c(6), 0, c(-16)], Some(Dir::NegZ));
 
     // ---- The salvage, in its original place ----
     // Over the mess table, the lamps on the deckhead (first row aft,

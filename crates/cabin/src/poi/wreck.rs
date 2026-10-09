@@ -159,7 +159,6 @@ const BUNK: &str = "sm_prop_bunk_bed_01";
 const LEVER: &str = "sm_prop_lever_01";
 const GREEBLE: &str = "sm_prop_greeble_06";
 const EXTINGUISHER: &str = "sm_prop_extinguisher_02";
-const CAGE: &str = "sm_prop_cage_01";
 const REACTOR: &str = "sm_bld_wall_reactor_02";
 const PLUSH: &str = "plush_crab";
 
@@ -176,7 +175,6 @@ const CUP: &str = "wreck_cup";
 const MUG: &str = "wreck_mug";
 const BOWL: &str = "wreck_bowl";
 const SPOON: &str = "wreck_spoon";
-const RATIONS: &str = "wreck_ration_hub";
 const DRINKS: &str = "wreck_drink";
 const MICROWAVE: &str = "wreck_microwave";
 const COUNTER: &str = "wreck_galley";
@@ -234,13 +232,14 @@ impl Kit {
 
     /// One flat tile over `[x, x + w] × [z, z + d]` at height `y`, `w`
     /// and `d` each a whole or a half module.
-    fn flat(&mut self, floor: bool, (x, y, z): (f32, f32, f32), w: f32, d: f32) {
+    fn flat(&mut self, floor: bool, at: (f32, f32, f32), width: f32, depth: f32) {
+        let (x, y, z) = at;
         let (full, half, quarter) = if floor {
             (FLOOR, FLOOR_HALF, FLOOR_QUARTER)
         } else {
             (CEILING, CEILING_HALF, CEILING_QUARTER)
         };
-        let (wide, deep) = (w > M * 0.75, d > M * 0.75);
+        let (wide, deep) = (width > M * 0.75, depth > M * 0.75);
         match (wide, deep) {
             (true, true) => self.put(p(full, x, y, z)),
             (true, false) => self.put(p(half, x, y, z)),
@@ -314,7 +313,12 @@ fn fabric(k: &mut Kit) {
                 let (corner, across, deep) = chart_frame(&frame, chart);
                 let far = corner + across + deep;
                 let (lo, hi) = (corner.min(far), corner.max(far));
-                k.tiles(chart.plane == Plane::Floor, (lo.x, hi.x), lo.y, (lo.z, hi.z));
+                k.tiles(
+                    chart.plane == Plane::Floor,
+                    (lo.x, hi.x),
+                    lo.y,
+                    (lo.z, hi.z),
+                );
                 if chart.plane == Plane::Floor && lo.y.abs() < 0.05 && lo.z < ZN - 0.05 {
                     // Over the hold: its deckhead is this deck's underside.
                     if hi.z <= ZN + 0.05 && lo.z >= ZB - 0.05 && hi.x <= X1 + 0.05 {
@@ -328,7 +332,12 @@ fn fabric(k: &mut Kit) {
     // The hold's deck under the plate and the ladder, where nobody can
     // stand.
     k.tiles(true, (PLATE_X, PLATE_X + M), down(), (PLATE_FOOT, HOLE_Z));
-    k.tiles(true, (HATCH_X, HATCH_X + M * 0.5), down(), (HATCH_Z, HATCH_Z + M * 0.5));
+    k.tiles(
+        true,
+        (HATCH_X, HATCH_X + M * 0.5),
+        down(),
+        (HATCH_Z, HATCH_Z + M * 0.5),
+    );
     // The lock's deckhead, which the net leaves out.
     k.tiles(false, (-2.5, 2.5), ROOF, (ZN, 0.0));
     // The cabin's.
@@ -382,9 +391,8 @@ fn lock(k: &mut Kit) {
     k.put(p(HOOK, 2.4, 0.03, -0.95).yaw(LOOK_NEG_X + 0.5));
     k.put(p(EXTINGUISHER, 2.5, 0.55, -2.1).yaw(LOOK_NEG_X));
     // The inner door, x −1.25..1.25 at z −2.5: its top leaf stuck a hand
-    // above head height, its bottom leaf sunk to a sill.
+    // above head height.
     k.put(p(SHUTTER_PLATE, 0.0, 3.25, ZN));
-    k.put(p(SHUTTER_PLATE, 0.0, 0.12, ZN));
 }
 
 // ---- The galley ----
@@ -398,7 +406,7 @@ fn galley(k: &mut Kit) {
     k.put(p(STOVE, X0 + 0.4, COUNTER_TOP, -6.3).yaw(LOOK_POS_X));
     k.put(p(MICROWAVE, X0 + 0.3, COUNTER_TOP, -4.85).yaw(LOOK_POS_X));
     k.put(p(DRINKS, X0 + 0.3, COUNTER_TOP, -5.55).yaw(LOOK_POS_X));
-    k.put(p(RATIONS, X0 + 0.05, 0.0, -3.1).yaw(LOOK_POS_X));
+    k.put(p(LOCKER, X0 + 0.02, 0.0, -3.1).yaw(LOOK_POS_X));
     k.put(p(BIN, X0 + 0.3, 0.0, -7.2).yaw(1.0));
     // A pot on the stove, a tray abandoned on the counter.
     k.put(p(BOWL, X0 + 0.45, COUNTER_TOP + 0.2, -6.3));
@@ -487,15 +495,23 @@ fn collapse(k: &mut Kit) {
     let run = HOLE_Z - PLATE_FOOT;
     let slope = Vec3::new(0.0, drop, run).normalize();
     let tilt = Quat::from_rotation_x(-(drop / run).atan());
-    let stretch = (drop * drop + run * run).sqrt() / (2.0 * M);
+    let stretch = drop.hypot(run) / (2.0 * M);
     // The plate, as two tiles from its foot up to the hinge.
     for i in 0..2 {
         let at = v(PLATE_X, down() + 0.08, PLATE_FOOT) + slope * (i as f32 * M * stretch);
         k.put(Prop::new(FLOOR, at).tilt(tilt).scale(stretch));
     }
     // Debris at the plate's foot.
-    k.put(p(DEBRIS, -6.9, down() + 0.02, -12.2).yaw(0.4).tilt(Quat::from_rotation_z(0.35)));
-    k.put(p(DEBRIS, -3.5, down() + 0.1, -12.0).yaw(-0.5).tilt(Quat::from_rotation_x(0.4)));
+    k.put(
+        p(DEBRIS, -6.9, down() + 0.02, -12.2)
+            .yaw(0.4)
+            .tilt(Quat::from_rotation_z(0.35)),
+    );
+    k.put(
+        p(DEBRIS, -3.5, down() + 0.1, -12.0)
+            .yaw(-0.5)
+            .tilt(Quat::from_rotation_x(0.4)),
+    );
     k.put(p(CABLES, -4.8, down(), -12.3).yaw(0.8));
     // The railing: one run along the starboard edge bent out over the
     // drop, the near edge's railing gone except a stub.
@@ -513,7 +529,11 @@ fn collapse(k: &mut Kit) {
     k.put(p(RAIL_HALF, X0, 0.0, HOLE_Z + 0.05));
     k.put(p(RAIL_HALF, -3.75, 0.0, HOLE_Z + 0.05).tilt(Quat::from_rotation_x(0.6)));
     // The snapped pipe from the deckhead, and cables down into the hold.
-    k.put(p(BROKEN_PIPE, -5.0, 2.2, -9.5).yaw(0.3).tilt(Quat::from_rotation_x(0.5)));
+    k.put(
+        p(BROKEN_PIPE, -5.0, 2.2, -9.5)
+            .yaw(0.3)
+            .tilt(Quat::from_rotation_x(0.5)),
+    );
     k.put(p(CABLE_LONG, -4.0, -1.0, -9.8));
     k.put(p(CABLE_LONG, -6.8, -0.6, -10.6).tilt(Quat::from_rotation_z(0.15)));
     k.put(p(CABLE_LOOP, -3.0, -1.4, -8.0).yaw(FRAC_PI_2));
@@ -539,18 +559,26 @@ fn back_bulkhead(k: &mut Kit) {
     // The failing panel: one corner still on its bracket, the other end
     // hanging on its cable.
     k.put(p(CABLE_LOOP, 0.6, 2.2, -9.6).yaw(0.2));
+    // The deckhead's own panels, dead, and one gone from its frame.
+    for (x, z) in [(-5.6, -4.0), (2.6, -4.0), (2.6, -10.8)] {
+        k.put(p(PANEL, x, ROOF - 0.01, z));
+    }
     // Pipes along the bulkhead's top.
-    k.run(p(PIPE, -2.5, 2.7, ZB + 0.25).yaw(FACE_NEG_X), v(2.5, 0.0, 0.0), 2);
+    k.run(
+        p(PIPE, -2.5, 2.7, ZB + 0.25).yaw(FACE_NEG_X),
+        v(2.5, 0.0, 0.0),
+        2,
+    );
 }
 
 // ---- The hatch ----
 
 /// **The hatch** to the hold, x 2.5..3.75, z −11.25..−10: a railing on
-/// its two blind sides, radium on its lip, and the ladder leant from the
-/// hold's deck to its near edge.
+/// its port side, radium on its lip, and the ladder leant from the
+/// hold's deck to its aft edge.
 fn hatch(k: &mut Kit) {
-    let foot = v(HATCH_X + 0.62, down(), HATCH_Z + 0.05);
-    let head = v(HATCH_X + 0.62, 0.0, HATCH_Z + 1.25);
+    let foot = v(HATCH_X + 0.62, down(), HATCH_Z + 1.2);
+    let head = v(HATCH_X + 0.62, 0.0, HATCH_Z);
     let rise = head - foot;
     k.put(
         Prop::new(LADDER, foot)
@@ -558,8 +586,7 @@ fn hatch(k: &mut Kit) {
             .scale(rise.length() / 2.79),
     );
     k.put(p(RAIL_HALF, HATCH_X, 0.0, HATCH_Z).yaw(FACE_POS_X));
-    k.put(p(RAIL_HALF, HATCH_X, 0.0, HATCH_Z));
-    k.put(p(BULB, HATCH_X + 1.2, 0.02, HATCH_Z + 1.3));
+    k.put(p(BULB, HATCH_X + 0.15, 0.02, HATCH_Z - 0.1));
 }
 
 // ---- The hold ----
@@ -574,12 +601,21 @@ fn hold(k: &mut Kit) {
     k.put(p(CRATE, -7.0, y, -3.4).yaw(FACE_POS_X));
     k.put(p(CRATE, -7.0, y + 0.68, -3.4).yaw(FACE_POS_X + 0.1));
     k.put(p(CRATE_SMALL, -6.5, y, -4.6).yaw(0.3));
-    k.put(p(CAGE, -1.5, y, -3.05));
+    k.put(p(CRATE, -1.4, y, -3.0).yaw(0.1));
+    k.put(p(CRATE, -1.4, y + 0.68, -3.0).yaw(-0.15));
+    k.put(p(CRATE_SMALL, -1.6, y + 1.36, -3.0).yaw(0.5));
     k.put(p(CRATE, 3.6, y, -3.4).yaw(FACE_NEG_X));
     k.put(p(CRATE_SMALL, 3.9, y, -4.7).yaw(-0.4));
-    k.put(p(TROLLEY, -1.2, y, -6.5).yaw(1.9).tilt(Quat::from_rotation_z(-FRAC_PI_2)));
+    k.put(
+        p(TROLLEY, -1.2, y, -6.5)
+            .yaw(1.9)
+            .tilt(Quat::from_rotation_z(-FRAC_PI_2)),
+    );
     // The reactor, cold, in the starboard hull.
     k.put(p(REACTOR, X1 + 2.52, y, -7.5).yaw(FRAC_PI_2));
+    // Cargo chains hanging slack from the deckhead.
+    k.put(p(CHAIN, -3.3, -0.15, -4.9));
+    k.put(p(CHAIN, 0.2, -0.15, -5.1).scale(0.8));
     // The main along the aft wall, and pipe down the port hull.
     k.put(p(BUNDLE, -2.5, y + 2.3, ZB + 0.6).scale(0.5));
 }
@@ -595,7 +631,11 @@ fn pods(k: &mut Kit) {
         if i == 1 {
             continue;
         }
-        k.put(Prop::new(asset, v(X0 + 0.3, y, z)).yaw(FACE_POS_X).tilt(stand));
+        k.put(
+            Prop::new(asset, v(X0 + 0.3, y, z))
+                .yaw(FACE_POS_X)
+                .tilt(stand),
+        );
     }
     k.put(p(POD_RAIL, X0 + 0.1, y, -12.4));
     k.put(p(POD_RAIL, X0 + 0.1, y, -5.0));
@@ -615,6 +655,12 @@ fn corridor(k: &mut Kit) {
     k.run(p(PIPE, 2.75, 2.5, ZB).yaw(0.0), v(0.0, 0.0, -2.5), 4);
     k.put(p(CABLE_DROOP, 3.0, 1.9, -15.0).yaw(FACE_POS_X));
     k.put(p(CABLES, 4.2, 0.0, -19.5).yaw(1.3));
+    // A suit, sat down against the wall where its wearer stopped.
+    k.put(
+        p(SUIT, 2.7, 0.35, -20.4)
+            .yaw(LOOK_POS_X + 0.3)
+            .tilt(Quat::from_rotation_x(-0.25)),
+    );
     // The cabin's door, slid most of the way into the wall.
     k.put(p(CABIN_DOOR, X1 + 0.05, 0.0, -15.85).yaw(FRAC_PI_2));
     // The far end: the pressure door, its two leaves jammed apart.
@@ -622,9 +668,17 @@ fn corridor(k: &mut Kit) {
     k.put(p(DOOR_L, 3.66, 0.0, CORRIDOR_END - 0.17).scale(0.95));
     k.put(p(DOOR_R, 3.84, 0.0, CORRIDOR_END - 0.17).scale(0.95));
     // The flight recorder, dragged here on its cable, and its dock.
-    k.put(p(RECORDER, 4.3, 0.0, CORRIDOR_END + 0.7).yaw(0.3).scale(0.6));
+    k.put(
+        p(RECORDER, 4.3, 0.0, CORRIDOR_END + 0.7)
+            .yaw(0.3)
+            .scale(0.6),
+    );
     k.put(p(DECK, 4.7, 1.0, CORRIDOR_END + 0.08));
-    k.put(p(CABLE_DROOP, 4.4, 0.0, CORRIDOR_END + 0.3).yaw(FACE_NEG_Z).scale(0.35));
+    k.put(
+        p(CABLE_DROOP, 4.4, 0.0, CORRIDOR_END + 0.3)
+            .yaw(FACE_NEG_Z)
+            .scale(0.35),
+    );
 }
 
 /// **Past your light**: through the jammed door the corridor goes on,
@@ -702,19 +756,26 @@ fn lamps() -> Vec<Lamp> {
         // The drinks machine's last glow, in the galley.
         Lamp::new(v(X0 + 0.8, 1.5, -5.55), RADIUM, 40_000.0, 4.0),
         // The cargo bay forward in the hold.
-        Lamp::new(v(-1.0, y + 2.4, -4.2), AMBER, 110_000.0, 8.0),
+        Lamp::new(v(-1.0, y + 2.4, -4.6), AMBER, 220_000.0, 9.0),
         // Rime in the cryo bay.
         Lamp::new(v(-6.3, y + 1.8, -8.0), RIME, 200_000.0, 6.0),
         // The corridor's strips, fading out.
         Lamp::new(v(3.0, 2.6, -14.0), AMBER, 70_000.0, 6.0),
-        Lamp::new(v(3.0, 2.6, -17.5), AMBER, 28_000.0, 5.0),
+        Lamp::new(v(3.0, 2.6, -18.0), AMBER, 45_000.0, 5.0),
         // Past the jammed door, far off.
         Lamp::new(v(3.75, 1.4, -30.0), EMERGENCY, 60_000.0, 8.0),
         // Radium: the hatch's lip, the cargo ring.
-        Lamp::new(v(HATCH_X + 1.1, 0.3, HATCH_Z + 1.3), RADIUM, 30_000.0, 3.5),
+        Lamp::new(v(HATCH_X + 0.3, 0.35, HATCH_Z - 0.2), RADIUM, 30_000.0, 3.5),
         Lamp::new(v(2.2, 1.7, -0.95), RADIUM, 18_000.0, 2.5),
+        // Radium on the ladder's rungs, down the hatch.
+        Lamp::new(
+            v(HATCH_X + 0.62, y + 1.4, HATCH_Z + 0.4),
+            RADIUM,
+            40_000.0,
+            3.5,
+        ),
         // The cabin's reading lamp.
-        Lamp::new(v(7.1, 1.2, -16.7), READING, 30_000.0, 4.0),
+        Lamp::new(v(7.0, 1.5, -17.1), READING, 70_000.0, 5.0),
     ]
 }
 
@@ -811,7 +872,9 @@ fn flashes() -> Vec<Flash> {
         Flash {
             n: DING,
             lamp: Some(Lamp::new(v(X0 + 0.7, 1.3, -4.85), READING, 140_000.0, 4.0)),
-            kick: leak(vec![p(MICROWAVE, X0 + 0.3, COUNTER_TOP, -4.85).yaw(LOOK_POS_X)]),
+            kick: leak(vec![
+                p(MICROWAVE, X0 + 0.3, COUNTER_TOP, -4.85).yaw(LOOK_POS_X),
+            ]),
             travel: v(0.0, 0.04, 0.0),
             secs: 0.6,
         },
@@ -839,7 +902,11 @@ mod tests {
     fn every_prop_is_measured() {
         let all = props()
             .into_iter()
-            .chain(switches().into_iter().flat_map(|s| s.on.iter().chain(s.off).copied()))
+            .chain(
+                switches()
+                    .into_iter()
+                    .flat_map(|s| s.on.iter().chain(s.off).copied()),
+            )
             .chain(flashes().into_iter().flat_map(|f| f.kick.iter().copied()));
         for prop in all {
             assert!(
@@ -890,18 +957,26 @@ mod tests {
         assert!(mess.z < -3.9, "stopped at the inner door at {mess}");
         let edge = walk(world(mess.x, mess.y, mess.z), (-5.0, -7.0));
         let foot = walk(world(edge.x, edge.y, edge.z), (-5.0, -12.0));
-        assert!(foot.y < -2.9, "the fallen plate does not reach the hold: {foot}");
-        let ladder = walk(world(foot.x, foot.y, foot.z), (3.1, -11.8));
+        assert!(
+            foot.y < -2.9,
+            "the fallen plate does not reach the hold: {foot}"
+        );
+        let ladder = walk(world(foot.x, foot.y, foot.z), (3.1, -9.6));
         assert!(ladder.y < -2.9, "the hold is not one floor: {ladder}");
-        let top = walk(world(ladder.x, ladder.y, ladder.z), (3.1, -9.5));
+        let top = walk(world(ladder.x, ladder.y, ladder.z), (3.1, -12.0));
         assert!(top.y.abs() < 0.05, "the ladder does not climb: {top}");
-        let aside = walk(world(top.x, top.y, top.z), (4.4, -9.0));
-        let corridor = walk(world(aside.x, aside.y, aside.z), (4.4, -12.0));
+        let corridor = walk(world(top.x, top.y, top.z), (4.4, -12.2));
         let door = walk(world(corridor.x, corridor.y, corridor.z), (4.4, -16.9));
         let cabin = walk(world(door.x, door.y, door.z), (6.5, -16.9));
         assert!(cabin.x > 6.0, "the cabin door is shut: {cabin}");
         let end = walk(world(door.x, door.y, door.z), (3.75, -30.0));
-        assert!(end.z > CORRIDOR_END - 0.05, "walked through the jammed door to {end}");
-        assert!(end.z < CORRIDOR_END + 0.5, "the corridor stops short at {end}");
+        assert!(
+            end.z > CORRIDOR_END - 0.05,
+            "walked through the jammed door to {end}"
+        );
+        assert!(
+            end.z < CORRIDOR_END + 0.5,
+            "the corridor stops short at {end}"
+        );
     }
 }

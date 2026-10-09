@@ -161,6 +161,11 @@ title = "POLYGON Battle Royale Pack"
 dir = "POLYGON - Battle Royale Pack"
 download = "POLYGON Battle Royale Pack, the Source Files download"
 
+[pack.nightclubs]
+title = "POLYGON Nightclubs"
+dir = "POLYGON - Nightclubs"
+download = "POLYGON Nightclubs, the Source Files download"
+
 # ---------------------------------------------------------------------
 # Assets
 #

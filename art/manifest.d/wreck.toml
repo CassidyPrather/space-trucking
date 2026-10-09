@@ -1,0 +1,334 @@
+# A manifest fragment: `[asset.*]` tables in art/manifest.toml's dialect, one
+# id namespace with it, and no packs (those stay in the main file).
+# `cargo xtask art adopt <mesh> --into wreck` appends here.
+
+# A flat, square floor tile with a raised, bevelled rim and a recessed central panel …
+[asset.wreck_floor_quarter]
+pack = "scifi_horror"
+source = "SourceFiles/Generic/FBX/Base/SM_Bld_Base_Floor_Quarter_Combined_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Walls/Wall_01.png"
+sha256 = "49a316fe4121a17fbbf0106079dd26b3f8db11b3b5e901bf2749dd00b0f55b36"
+
+# A flat, square ceiling panel with a recessed central square framed by a raised border and …
+[asset.wreck_ceiling_quarter]
+pack = "scifi_horror"
+source = "SourceFiles/Generic/FBX/Base/SM_Bld_Base_Ceiling_Quarter_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Walls/Wall_01.png"
+sha256 = "358953a4c4169d206583f03a7018534e061e8b239bd81c86df3a30acb9b0f08c"
+
+# A long, low, rectangular slab with a beige and orange paneled top, featuring two dark glass …
+[asset.wreck_cryopod]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Cryopod_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "69f67ac7772b1854b6371662da17363797249f9daef2a3e221372e4b85ae7412"
+
+# A long, low, rectangular slab of off-white and orange machinery, resembling a futuristic …
+[asset.wreck_cryopod_broken]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Cryopod_Broken_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "3478e2d8be0ee33ed70663274ff2461c79aa420791128eed6d0a1592465bef6d"
+
+# A tall, slender orange rail with a chamfered top and a dark, recessed channel running down …
+[asset.wreck_cryo_rail]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Cryopod_Rail_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "89caf4dda1d43daad5b70567c8d5cf16155d910c2c36b3994fbcbdbfeddb0f87"
+
+# A low, square table with a dark grey inset top and a chunky orange rim, supported by a …
+[asset.wreck_table]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Table_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "f325ff536322ced6d72e4824de5202f0a128949a54f59d213396ee51080d6e36"
+
+# A utilitarian swivel chair with a tan padded seat and backrest, framed by a grey plastic …
+[asset.wreck_chair]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Chair_03.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "26a5284adc807d78c22cba5514d3f649b17126022db81703f68aabf38d53fe54"
+
+# A compact folding stool with a bright orange padded seat and a dark grey tubular metal …
+[asset.wreck_stool]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Chair_04.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "279b8e8d05d6cbd2e603f8ef2562cf7d65b455ae9388826e68bb22efc74e8e7e"
+
+# A flat, rectangular white tray with raised edges, divided into three shallow compartments …
+[asset.wreck_tray]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Food_Tray_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "18ff5ecc086e7c8ebb0f114b8fffd8d8a98a69ae54caa6280b0fbaa5f4ab51f8"
+
+# A flat, rectangular tray with two shallow oval indentations, each holding a small, round, …
+[asset.wreck_tray_food]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Food_Tray_01_Insert_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "41ddb88e6dadb277522be5475cdeaca0adf8962ff18e038dd69ea52d13c59d4c"
+
+# A squat, beige ceramic mug with a chunky, angular handle and a slightly irregular, …
+[asset.wreck_cup]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Cup_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "ab5f0de9d79e373f65500b2788e8cf803b2f249f56ee6f81f55297c3ba569e70"
+
+# A squat, faceted cup with a pale grey lid, wrapped in a dark charcoal band and a tan stripe …
+[asset.wreck_mug]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Cup_02.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "cc066e7792c2f0a4c032748b4cd98ef83892b0d4228719ebd922c21f053a36ca"
+
+# A shallow, faceted octagonal bowl with a wide, flat cream interior and a thick orange rim
+[asset.wreck_bowl]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Bowl_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "07c028145a4df6779803d8f9e27519857a73e20ed25cdfae9e09ed120f23fb8c"
+
+# A shallow, faceted grey bowl with a short, chunky black handle, wrapped at the neck by a …
+[asset.wreck_spoon]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Spoon_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "0201c62362a25fb79f1536b42fcbc5f9425176024c1ebb46ff96d1a647e8a5c8"
+
+# A tall, narrow wall-mounted cabinet with a dark grey casing, a recessed front panel, and a …
+[asset.wreck_ration_hub]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Ration_Hub_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "07f2d64796f2ab8b2bed3a38dd508cb0bf014807248d9007b40922d133f2c0d9"
+
+# A stout, cylindrical vending unit with a domed top and a wide, dark-ringed base, featuring …
+[asset.wreck_drink]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Drink_Machine_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "8227a36fdf69dd93d81890a0e90e671914f3c3ce0dd0a52109145f0e7e36d61e"
+
+# A compact, boxy appliance with a dark grey casing, featuring a recessed, dark-tinted …
+[asset.wreck_microwave]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Microwave_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "7cf5e0c53174b83937ff0b19f4ef055aaa50e00da8dd808a3138aa0f1c5ed41a"
+
+# A low, rectangular utility counter with a dark grey top, a recessed basin, and a single …
+[asset.wreck_galley]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Sink_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "9b9cd46a4fde371a78a9616f4d45b42529fed6370c363f33bcf8ba69fb4050d4"
+
+# A low, wide rectangular unit in bright hazard orange with a dark grey top, featuring two …
+[asset.wreck_stove]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Stove_Top_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "30398962526239ea227d13fccc2a3a9a1716cc0fa13c1370d8cb57b985bf34c6"
+
+# A tall, narrow industrial ladder with two vertical rails and closely spaced rungs, rendered …
+[asset.wreck_ladder]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Ladder_04.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "3507c6dc0395cecb9b5a41fbd163b25a41dd8908ee082c4da997fbd269baed3b"
+
+# A flat, square metal plate with a slightly raised central surface and notched corners, …
+[asset.wreck_floor_panel]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Floor_Panel_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "bd4ae3951b6b1db5e53303e560d04f061a31bea9ba05cbbc6faad0e9bba0f77c"
+
+# A long, segmented orange pipe with white end caps and a green central band, broken in the …
+[asset.wreck_pipe_broken]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Pipe_Damaged_03.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "7bf71375b76ab1a4254308593f855a4c5d96497f26a7c372465f1bf2a9573ca8"
+
+# A coiled, flat loop of bright orange cable with a ribbed texture, terminating in two grey …
+[asset.wreck_cable_pile]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Cable_Pile_08.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "87e20f76b42a1240bc55607ce47ae75a4ca8b611c5299f2f1fc9a3ce7e475a16"
+
+# A bundle of three thick, segmented cables hanging in a loose U-shape, with two bright …
+[asset.wreck_cable_hang]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Cable_04.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "c0e433ac57744966677feddec4d6dcbf58373e8a7942b927067d18af97bc6918"
+
+# A drooping, U-shaped cable with a bright orange-red sheath and dark, worn ends, featuring …
+[asset.wreck_cable_droop]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Cable_05.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "81d3b88dbfe9a8161b91da60f4ac50b86dcffd173e84fb4991332676bf231ffe"
+
+# A slender, straight cable with a worn, rust-red casing and pale, frayed ends, segmented by …
+[asset.wreck_cable_long]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Cable_06.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "2d2104c5284cfce08033cc42043b1181ad9ae537161edd56546b04154d2f9328"
+
+# A flat, square board with a raised dark grey rim and a stark black-and-white checkerboard …
+[asset.wreck_board_game]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Board_Game_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "5b9f2b1e850bfdd2975025cca9c28fa9563e1d852aa190876e6d9901a53d06dd"
+
+# A boxy, low-slung corner sofa with a tan, paneled frame and a dark recessed base
+[asset.wreck_sofa]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Bench_02.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "749e112ad368cd7bce4939921554fb8101b9447074abc05063443e768445c49f"
+
+# A rectangular orange picture frame with a beige, blocky stand, holding a faded photograph …
+[asset.wreck_photo]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Photo_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "d8362574e0b90f31df40e6d1bb1357f52a19acb0fb3090f5277ffdf1ddd3586b"
+
+# A crumpled, irregularly shaped dark grey cloth with a subtle sheen, draped to suggest it …
+[asset.wreck_blanket]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Blanket_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "83a51526985e0f2e26f4cdc70c17b571613758ed3a766b7ad39b532b39aab70a"
+
+# A slim, rectangular orange casing with rounded corners and a recessed front panel
+[asset.wreck_dock]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Cartridge_Dock_02.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "76fa987c25a17c70d3d9b4e6de5911ac3d05b8e3479ca4f641d409758c58cc5e"
+
+
+# A wide, low rectangular panel in pale beige, featuring a dark, recessed central grate and a …
+[asset.wreck_shutter]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Buildings/SM_Bld_Door_Double_02_Top.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "626ff09b4d20bf27b42b7733def70509d99742717bbbc652b39e9bf2d9fc3e7b"
+
+# A heavy, dark metal doorframe with a thick, weathered lintel and chunky side pillars, …
+[asset.wreck_door_frame]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Buildings/SM_Bld_Wall_Door_Double_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "7f2d14022b734d82bb55d3eeac57d01e6f3f51d48e9b7b63b0b0bff4a7c81702"
+
+# A tall, rectangular double door with a heavy industrial frame, featuring a recessed central …
+[asset.wreck_door_l]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Buildings/SM_Bld_Door_Double_01_L.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "0be2d91af5d873710df19412edb09fbb6c4a7ad63eff3212f4065b754be65c26"
+
+# A tall, rectangular double door with a recessed central seam, framed by a thick, …
+[asset.wreck_door_r]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Buildings/SM_Bld_Door_Double_01_R.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "7ffa2363dcd9b26ee28e9fd9c0c5954e1e5fc96f27c9bb86c551f0772afb601d"
+
+# A tall, flat rectangular slab of dark, matte brown metal, slightly ajar, with a single …
+[asset.wreck_cabin_door]
+pack = "scifi_horror"
+source = "SourceFiles/Generic/FBX/Base/SM_Bld_Base_Door_01.fbx"
+texture = "SourceFiles/Generic/Textures/Generic_01_A.png"
+sha256 = "73e38e6194e3591e60a627640f411ec28efabf52887fd259669d7935ab7b5f1a"
+
+# A squat, faceted cone with a flat top, resembling a heavy industrial marker or bollard
+[asset.wreck_bulb]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Light_05.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "b325ade51ad0ce44fc1966f9514822c1d34c323f4f1d7677198a71578ee4730f"
+
+
+# A three-tier utility trolley with a raised top rim, a handle on one end, and four swivel …
+[asset.wreck_trolley]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Trolley_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "d17a96ca26d3636ea0324c12600399df78b218b9c1ee4bfd415ef59da76f7f33"
+
+# A low, wide rectangular storage container in a sand-beige finish, featuring a slightly …
+[asset.wreck_crate]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Crate_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "f6a0b9200c0bbb67ad19a56dcd92fa2cbe7f708bf3ab535db3d10ae664b8fcd3"
+
+# A compact, beige cube with rounded edges, featuring a recessed dark vent on top and inset …
+[asset.wreck_crate_small]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Crate_04.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "e780b1f8ed9408e367a4909bd59aee72f56b679a58b41ed4b57b76b54be34f3f"
+
+# A chunky, retro-futuristic boombox with a prominent top carry handle, two large circular …
+[asset.wreck_stereo]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Stereo_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "9ca0d574d00f5c36b9577e25c44b27f1081419d526e222f2db2d621656211659"
+
+# A flat, open book with a blue cover and off-white pages, featuring abstract pink and yellow …
+[asset.wreck_book]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Book_Open_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "59937decdd00cc3e8f02732d5e0ba91cc8d0dd6ebdaaaa2938041033fd9f2a72"
+
+# A tall, tapered waste bin with a tan domed lid and dark grey body, featuring a black top …
+[asset.wreck_bin]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Bin_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "eb97f8191400f803274821044e7f109501bec0c4f9a3f5a6d94c5845cf31ef5b"
+
+# A squat, faceted octagonal puck with a raised central boss and a small through-hole, …
+[asset.wreck_chain_anchor]
+pack = "scifi_horror"
+source = "SourceFiles/Generic/FBX/SM_Gen_Prop_Chain_Anchor_01.fbx"
+texture = "SourceFiles/Generic/Textures/Generic_01_A.png"
+sha256 = "06e96b2a2e79dc4b3c9ada29d23b16ff83601a726593b3ac7c31ee0db9695516"
+
+# A slender, vertical length of dark, tarnished metal links, each oval loop interlocking with …
+[asset.wreck_chain]
+pack = "scifi_horror"
+source = "SourceFiles/Generic/FBX/SM_Gen_Prop_Chain_01.fbx"
+texture = "SourceFiles/Generic/Textures/Generic_01_A.png"
+sha256 = "bddcf1bc606287f37c7842af3efcc7f25bb413a31f3e863e7f623f0400eb823b"
+
+# A chunky, blocky hook with a thick rectangular shaft and a squared-off base block, ending …
+[asset.wreck_hook]
+pack = "scifi_horror"
+source = "SourceFiles/Generic/FBX/SM_Gen_Prop_Hook_01.fbx"
+texture = "SourceFiles/Generic/Textures/Generic_01_A.png"
+sha256 = "cd204597fd7601755fe05259ddaddd74f512fa8e6ace1bcd49aa844c49c96604"
+
+# A slim, rounded rectangular panel with a bright orange casing and a recessed white …
+[asset.wreck_junction]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Greeble_03.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "09e99e536012d7af4abbd0715c3283877219832680170ba4facf9399707a1ed8"

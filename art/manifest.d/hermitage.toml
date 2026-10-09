@@ -1,0 +1,374 @@
+# A manifest fragment: `[asset.*]` tables in art/manifest.toml's dialect, one
+# id namespace with it, and no packs (those stay in the main file).
+# `cargo xtask art adopt <mesh> --into hermitage` appends here.
+
+# A chunky, irregular slab of dark grey rock with a flat, angled top and a rough, faceted â€¦
+[asset.hermitage_cave_wall_01]
+pack = "dwarven_dungeon"
+source = "SourceFiles/DwarvenDungeon/FBX/SM_Env_Cave_Wall_01.fbx"
+texture = "SourceFiles/Generic/Textures/Generic_01_A.png"
+sha256 = "e484875b5b5c167f6cd333fcb344dccf22ddcf22415612b16205c3df746b339d"
+
+# A chunky, irregular slab of dark grey rock with a flat, vertical face and a rough, faceted â€¦
+[asset.hermitage_cave_wall_02]
+pack = "dwarven_dungeon"
+source = "SourceFiles/DwarvenDungeon/FBX/SM_Env_Cave_Wall_02.fbx"
+texture = "SourceFiles/Generic/Textures/Generic_01_A.png"
+sha256 = "d9f14c330187686bd1b49ede00c949752aa532bdcd97e44cf4ff5521e9ba0ce7"
+
+# A low, roughly square slab with a gently domed top and irregular, chipped edges, rendered â€¦
+[asset.hermitage_cave_roof_01]
+pack = "dwarven_dungeon"
+source = "SourceFiles/DwarvenDungeon/FBX/SM_Env_Cave_Roof_01.fbx"
+texture = "SourceFiles/Generic/Textures/Generic_01_A.png"
+sha256 = "7d833bdf6e2e9bca71aba5fac92a94d2a541e17fa8b846798d8205b179c0763c"
+
+# A squat, faceted mushroom with a broad, conical cap and a thick, straight stem, rendered in â€¦
+[asset.hermitage_mushroom_small_01]
+pack = "dwarven_dungeon"
+source = "SourceFiles/DwarvenDungeon/FBX/SM_Env_Mushroom_Small_01.fbx"
+texture = "SourceFiles/Generic/Textures/Generic_01_A.png"
+sha256 = "4cc1e55832d5b9e28f5905080559f13f74f6d2b589abe7b83bf70916397527fc"
+
+# A low, wide cluster of slender, pale-orange mushrooms with rounded caps, scattered loosely â€¦
+[asset.hermitage_mushroom_patch_01]
+pack = "dwarven_dungeon"
+source = "SourceFiles/DwarvenDungeon/FBX/SM_Env_Mushroom_Patch_01.fbx"
+texture = "SourceFiles/Generic/Textures/Generic_01_A.png"
+sha256 = "c7a4159a1a2e66bfd79d90791c48141f685dfa90c2aa29a28c56dd77cd58803f"
+
+# A stout, low-poly mushroom with a broad, slightly flattened red cap and a thick, pale tan â€¦
+[asset.hermitage_mushroom_medium_01]
+pack = "dwarven_dungeon"
+source = "SourceFiles/DwarvenDungeon/FBX/SM_Env_Mushroom_Medium_01.fbx"
+texture = "SourceFiles/Generic/Textures/Generic_01_A.png"
+sha256 = "be0b44e107219557b535a76ec8a795a0e1808a3b94a8e14be35cbbb2b6f84dbc"
+
+# A stout, low-poly mushroom with a thick, slightly curved stalk and a broad, flattened cap â€¦
+[asset.hermitage_mushroom_large_03]
+pack = "dwarven_dungeon"
+source = "SourceFiles/DwarvenDungeon/FBX/SM_Env_Mushroom_Large_03.fbx"
+texture = "SourceFiles/Generic/Textures/Generic_01_A.png"
+sha256 = "6d85a2a0af3ef38014bd5b3599333c90dec9648e93948b19e3f03e1aefff1f13"
+
+# A tall, unlit candle with a clean white wax body and a short black wick, set in a flared, â€¦
+[asset.hermitage_candle_01]
+pack = "dwarven_dungeon"
+source = "SourceFiles/DwarvenDungeon/FBX/SM_Prop_Candle_01.fbx"
+texture = "SourceFiles/Generic/Textures/Generic_01_A.png"
+sha256 = "535c4c536616c209e34ac65e683a4cc420ecd904f01aec6725ca3c4f3fe8974d"
+
+# A stout, open-topped wooden bucket with a thick, rounded rim and a single, chunky handle â€¦
+[asset.hermitage_bucket_01]
+pack = "dwarven_dungeon"
+source = "SourceFiles/DwarvenDungeon/FBX/SM_Prop_Bucket_01.fbx"
+texture = "SourceFiles/Generic/Textures/Generic_01_A.png"
+sha256 = "20b8ea57e7b4501bcb635df2d21b7e2aad36906cff2a0a43565a5cff86e1f7e9"
+
+# A straight section of mine railway track with two parallel dark brown rails and evenly â€¦
+[asset.hermitage_mine_track_straight_01]
+pack = "dwarven_dungeon"
+source = "SourceFiles/DwarvenDungeon/FBX/SM_Env_Mine_Track_Straight_01.fbx"
+texture = "SourceFiles/Generic/Textures/Generic_01_A.png"
+sha256 = "3eff492f2b547c4b3ba4cfdc05a3684a341b7d25d2fbc81ffd4785b24cb9f7bc"
+
+# A low, wide, irregularly faceted boulder with a flat base and a slightly domed top, â€¦
+[asset.hermitage_rock_011]
+pack = "adventure"
+source = "SourceFiles/FBX/SM_Env_Rock_011.fbx"
+texture = "SourceFiles/PolyAdventureTexture_01.png"
+sha256 = "35a6817d596fcb45137e816f7d094e8b76881359038f4c0b48bf2be7a1cdc2ee"
+
+# A tall, jagged rock spire with a chunky, faceted silhouette, tapering to a blunt point at â€¦
+[asset.hermitage_rock_013]
+pack = "adventure"
+source = "SourceFiles/FBX/SM_Env_Rock_013.fbx"
+texture = "SourceFiles/PolyAdventureTexture_01.png"
+sha256 = "ae02669e86211a13fe7e55094375b01de644ef882eefe66226ce7042891b32af"
+
+# A low, irregular rock formation with a flat, mossy top and tan, faceted sides, resembling a â€¦
+[asset.hermitage_rock_05]
+pack = "adventure"
+source = "SourceFiles/FBX/SM_Env_Rock_05.fbx"
+texture = "SourceFiles/PolyAdventureTexture_01.png"
+sha256 = "e359b1d26ac5e5081ac11a9e0aeee1344ed3b3de2239afd3b817992f139d035f"
+
+# A tall, slender, faceted spike of tan stone, tapering to a sharp point at the top and a â€¦
+[asset.hermitage_stalagmite_03]
+pack = "adventure"
+source = "SourceFiles/FBX/SM_Env_Stalagmite_03.fbx"
+texture = "SourceFiles/PolyAdventureTexture_01.png"
+sha256 = "d7b9c726b56689888dee3e84e8e232752e387c5ff6a5949523ce3e0b51781ec1"
+
+# A stout, cylindrical hand lantern with a dark iron frame, a flared base, and a domed cap
+[asset.hermitage_lantern_01]
+pack = "adventure"
+source = "SourceFiles/FBX/SM_Item_Lantern_01.fbx"
+texture = "SourceFiles/PolyAdventureTexture_01.png"
+sha256 = "c979b179032cf3f032ae0e03b9277def0ceb1bf0d17b54e559846deebc12a1b7"
+
+# A squat, dark grey metal pan with a wide, shallow bowl and a short, straight wooden handle, â€¦
+[asset.hermitage_pot_03]
+pack = "adventure"
+source = "SourceFiles/FBX/SM_Prop_Pot_03.fbx"
+texture = "SourceFiles/PolyAdventureTexture_01.png"
+sha256 = "e22f4df45669182c0ceab137815cf124981149bcf398425261fc658759570853"
+
+# A wide, low-slung woven basket with a single arched handle, its faceted surface suggesting â€¦
+[asset.hermitage_basket_02]
+pack = "adventure"
+source = "SourceFiles/FBX/SM_Prop_Basket_02.fbx"
+texture = "SourceFiles/PolyAdventureTexture_01.png"
+sha256 = "32930adfd9dc53e5aba2e0a83a874410aa1ef5729b942f1d4e6a515448027284"
+
+# A tall, narrow wooden door with four vertical planks, a simple frame, and a small handle, â€¦
+[asset.hermitage_hutdoor_01]
+pack = "adventure"
+source = "SourceFiles/FBX/SM_Bld_HutDoor_01.fbx"
+texture = "SourceFiles/PolyAdventureTexture_01.png"
+sha256 = "0248de6713c66324aff837ea9d742a33703c10a70c5732394fc500b116f9cde6"
+
+# A low, clumping plant with five broad, pointed leaves fanning out from a short central â€¦
+[asset.hermitage_plant_03]
+pack = "adventure"
+source = "SourceFiles/FBX/SM_Env_Plant_03.fbx"
+texture = "SourceFiles/PolyAdventureTexture_01.png"
+sha256 = "58511f57a143dfe13b52c7155d373ed100fe1f1e2e72b674aa956780313cf5d0"
+
+# A small, low-poly flowering plant with a short green stem, broad leaves, and two bright red â€¦
+[asset.hermitage_plant_05]
+pack = "adventure"
+source = "SourceFiles/FBX/SM_Env_Plant_05.fbx"
+texture = "SourceFiles/PolyAdventureTexture_01.png"
+sha256 = "9d32bcfb262cc396042c5bd86d8ca9ce03b03acf437b3fc138841a869e834fe5"
+
+# A cluster of three low-poly flowers with pale yellow, cup-shaped petals and dark green â€¦
+[asset.hermitage_flower_03]
+pack = "adventure"
+source = "SourceFiles/FBX/SM_Env_Flower_03.fbx"
+texture = "SourceFiles/PolyAdventureTexture_01.png"
+sha256 = "5d60d79085b5fa44cd1904825d61f4aa4d37a54021a40509fd0c5a60064c5068"
+
+# A thick, closed tome with a dark brown cover, pale cream pages, and grey metal corner caps â€¦
+[asset.hermitage_book_01]
+pack = "adventure"
+source = "SourceFiles/FBX/SM_Prop_Book_01.fbx"
+texture = "SourceFiles/PolyAdventureTexture_01.png"
+sha256 = "6aa94730a0522e41280c9dc78c4f7ab52b35b6895fd825874a7738704872ca41"
+
+# A flat, circular rug with a woven, fabric-like texture, featuring a deep red field bordered â€¦
+[asset.hermitage_rug_02_round]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Rug_02_Round.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "6887f4bb51890f0a6cd01f4019fe226c0fcc823b22692b5754193465ce8d797c"
+
+# A low, faceted, roughly octagonal cushion with a slightly domed top, rendered in a muted â€¦
+[asset.hermitage_pillow_01]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Pillow_01.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "6dad990174e89a29a87b4b343431643831f615cdd7d1f8d919931cac22f5f6fc"
+
+# A simple, sturdy wooden bed with a low footboard and a taller headboard, featuring a flat â€¦
+[asset.hermitage_bed_04]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Bed_04.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "bfea8db1a9cb40bb00b7b88c2b2014cc9ec175860f7f470b007b90a3e8372942"
+
+# A simple, blocky wooden chair with a flat square seat and four straight legs, featuring a â€¦
+[asset.hermitage_chair_wood_01]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Chair_Wood_01.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "27f582a9a6b61c18b4cc6aada987388998f0e6c95441a8ef871ad7102720db71"
+
+# A sturdy, low rectangular wooden table with a thick plank top, reinforced by dark iron â€¦
+[asset.hermitage_table_wood_03]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Table_Wood_03.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "4517a23a7a44763c41c7d6f6aabc8e1717e65d87c6afc19e9c0b1827df9c4fbf"
+
+# A boxy, dark iron stove with a flared chimney hood, two front doors, and a lower shelf, all â€¦
+[asset.hermitage_stove_01]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Stove_01.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "44a35d0805578aff8f24f703b3a606691efeb44735464b1d3f2c406fa955d150"
+
+# A slender, dark grey octagonal column with a flat top and base, resembling a stovepipe or â€¦
+[asset.hermitage_stove_01_flue]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Stove_01_Flue.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "7b1c032b040651ed857b1d8a9bfc6b505791c3a916fa9d927cac472ef767a299"
+
+# A cluster of three heavily melted candles on a single base, with the wax pooling and â€¦
+[asset.hermitage_candle_melted_group_01]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Candle_Melted_Group_01.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "fd1bc15c0e6b13837303e968ca5be54369058f4e535f0bfddae9ebfb9e9b805e"
+
+# A squat, faceted candle with a flared base and a short black wick, rendered in a pale cream â€¦
+[asset.hermitage_candle_melted_01]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Candle_Melted_01.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "78b0e45faa6b324db0155c40e0dd7f5bae1b011f64c64b1ce3d21c0f13d33c5f"
+
+# A long, low rectangular block of tightly packed, upright books with flat, plain covers in â€¦
+[asset.hermitage_books_01]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Books_01.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "3fc94b69d7e6210dfe63724347e43aedfab8657aac5368f2009e6cf511523047"
+
+# A small, ornate wooden table with a tripod base and a circular top, supporting a brass â€¦
+[asset.hermitage_planetarium_01_preset]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Planetarium_01_Preset.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "c8fa73298ab13d98191019e0ec886342f1f257001884a10bd5ad9298541763a9"
+
+# A slender wooden pole supports a circular hoop woven with a dark web and a central bead, â€¦
+[asset.hermitage_dreamcatcher_01]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Dreamcatcher_01.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "b592ec68c1ee30ff64a3ec2c201fa19d3283e8e41b05dd6a2722464020e1fdac"
+
+# A small, boxy fairy house with a steep, tan gabled roof and salmon-pink walls, featuring a â€¦
+[asset.hermitage_fairy_house_02]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Fairy_House_02.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "c99d77b322ed7e9866dcab44cfc7422199a67c02ca06c98ff75559ce1aab9190"
+
+# A slender, upright bundle of lavender stems, each topped with a tapered purple flower spike â€¦
+[asset.hermitage_herb_bunch_01]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Herb_Bunch_01.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "ab84182c9a971d7e8f71c07d1cfeb45517e1a2bb4204962a30517438017a4c85"
+
+# A vertical cluster of pale, papery garlic bulbs bound tightly together, tapering to a â€¦
+[asset.hermitage_garlic_rope_01]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Garlic_Rope_01.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "4fb427a5c8c9a74439868b064607ed11d5003d35be1a025c08fe6a1ae356510c"
+
+# A tall, narrow wooden ladder with two straight side rails and eleven evenly spaced rungs, â€¦
+[asset.hermitage_ladder_01]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Ladder_01.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "d2ecc8143dcb10f9b74df4ab6a2f9d3f2661e139ee2c441cdbb18d9de09f14ad"
+
+# A long, slender rectangular timber beam with a weathered, grey-brown finish, showing subtle â€¦
+[asset.hermitage_beam_01]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Beam_01.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "27ffee333876f9a568bec9e4ba433547eb6220bda58bd35581d29ea50e864a72"
+
+# A slender, vertical wooden post with a weathered, grey-brown finish and subtle grain, â€¦
+[asset.hermitage_beam_04]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Beam_04.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "22cbeeb5d9eb01e1da074cf016d4df6971e53cb0418d39ca35d6dd174a178c33"
+
+# A short, rectangular curtain of muted olive-green fabric, hanging in stiff vertical folds â€¦
+[asset.hermitage_curtain_small_01]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Curtain_Small_01.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "d24eafd3f5a60293dfb8babf616cd89ca552145616711812b7d1499aa3a5e9bf"
+
+# A squat, faceted dark grey bowl with a wide, flat rim sits on a four-legged wooden stand â€¦
+[asset.hermitage_cauldron_01]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Cauldron_01.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "0624ae8410bd0da73637b067dbbb7016ffdd0676f9c674fb98467187fab4ce45"
+
+# A low, rectangular wooden stool with a thick, flat top and sturdy, splayed legs, finished â€¦
+[asset.hermitage_footstool_01]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_FootStool_01.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "74ebbdc4ca8a812d9a0a2ab7686018751884b0981fc149c958c0442b7fbf7876"
+
+# A tall, faceted clay urn with a flared rim and a narrow neck, rendered in a warm terracotta â€¦
+[asset.hermitage_pot_02]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Pot_02.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "37452d3b4787184e889849e777dc07d177b46c2ee31d9fd3d72631e336c13fa6"
+
+# A flat, rectangular patch of weathered wooden planks laid side by side, with visible gaps â€¦
+[asset.hermitage_ground_planks_01]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Ground_Planks_01.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "d97452d3a7e30282e20fbcd7ce46c45467c3623d4097105bccb069dda34796b8"
+
+# A single, slender chain of dark, weathered iron links hangs vertically from a rounded, â€¦
+[asset.hermitage_chain_hanging_04]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Chain_Hanging_04.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "98ee669e914b5abc574bc04bdb24ba9b0109c5262cf29d3b80b3d299a790e9b7"
+
+# A small, square-topped table with a warm ochre finish and a pale cream apron, supported by â€¦
+[asset.hermitage_side_table_01]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Side_Table_01.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "5dcf61cb3a353d9af6ad65e63f56cd67f92167b303d2dc61911cb4106ab44f73"
+
+# A long, narrow, flat wooden board with a light tan, weathered grain, squared ends, and a â€¦
+[asset.hermitage_plank_01]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Plank_01.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "d8853f9d1324ec7a4246e37d92db3cb05b69497cfc2ec13c04152d8096c30208"
+
+# A low, rectangular stone slab with a slightly uneven top surface, beveled edges, and a â€¦
+[asset.hermitage_path_step_01]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Path_Step_01.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "07cda31ddab95f92d868350aadc13f46c5eea18656e354e45c51febe85a661a4"
+
+# A long, low, flat-topped bench or shelf with a pale blue painted surface and four short, â€¦
+[asset.hermitage_shelf_04]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Shelf_04.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "a1170b3c178ec9df60ef78b6e8345bbde534df5a5c298ce66e9d8fb55447eba7"
+
+# A low, flat cluster of angular grey stones, with the largest slab lying horizontally and â€¦
+[asset.hermitage_path_rock_group_02]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Path_Rock_Group_02.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "932149ed23f129c482a0f44bd711c3a15bb003d059fbed6aed56ae742e76a929"
+
+# A flat, square floor tile with a heavily worn, multi-coloured mosaic of stone blocks in …
+[asset.hermitage_floor]
+pack = "dwarven_dungeon"
+source = "SourceFiles/Generic/Models/Base/SM_Bld_Base_Floor_Combined_01.fbx"
+texture = "SourceFiles/DwarvenDungeon/Textures/Rock_Cliff_01.png"
+sha256 = "b0fb5185d76217e280d36c8234f2176cb472ac25938b7192b872c2767e1c004f"
+
+# A rectangular stone wall segment with a recessed, unglazed window opening, built from …
+[asset.hermitage_facade]
+pack = "dwarven_dungeon"
+source = "SourceFiles/Generic/Models/Base/SM_Bld_Base_Wall_Window_01.fbx"
+texture = "SourceFiles/DwarvenDungeon/Textures/Rock_Cliff_01.png"
+sha256 = "45a06496640f93849df560547c8ad2c9350f67c45a0252b55ab9660093650d0d"

@@ -49,7 +49,7 @@ use bevy::prelude::*;
 use bevy::render::RenderPlugin;
 use bevy::time::{TimeSystems, Virtual};
 use bevy::window::PresentMode;
-use space_trucking::sim::room::Host;
+use space_trucking::sim::room::{Host, PORT, RoomId, STARBOARD};
 
 use bridge::{Bridge, FrameInput, FrameOutcome};
 use surface::VirtualPointer;
@@ -316,13 +316,32 @@ fn main() {
         })
         .and_then(fixture::alongside);
     let _ = panes;
+    // `--throw 0,2` (or `--throw all`): those toggle bits already thrown
+    // in the visited space — the starboard one with `--alongside`, the
+    // port one otherwise — so a host's on states can be photographed.
+    let throw = flag_value("--throw").map(|bits| {
+        if bits == "all" {
+            u16::MAX
+        } else {
+            bits.split(',')
+                .filter_map(|bit| bit.trim().parse::<u8>().ok())
+                .fold(0_u16, |word, bit| word | 1 << (bit % 16))
+        }
+    });
+    let throw_into = |save: &str, slot: RoomId| {
+        throw.map_or_else(
+            || save.to_owned(),
+            |bits| fixture::thrown(save, usize::from(slot), bits),
+        )
+    };
+    let met = met.map(|save| throw_into(&save, STARBOARD));
     let mut bridge = {
         met.as_deref().map_or_else(
             || {
                 if underway {
                     Bridge::boot_fixture(&cast_off(7, 0.75))
                 } else if let Some(poi) = docked {
-                    Bridge::boot_fixture(&fixture::docked_at(poi))
+                    Bridge::boot_fixture(&throw_into(&fixture::docked_at(poi), PORT))
                 } else if fixture {
                     Bridge::boot_fixture(&fixture::SAVE)
                 } else {

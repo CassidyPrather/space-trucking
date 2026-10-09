@@ -200,6 +200,9 @@ cargo run --release -p cabin -- --docked 7 --eye 0,1.6,-1 --at 0,1,-8 --in port 
 cargo run --release -p cabin -- --alongside pump --eye 2,4,2 --at 0,0,-4 --in starboard --shot out.png
 # Your outside (the void layer too), from off your far end:
 cargo run --release -p cabin -- --docked 7 --eye 6,6,-20 --at 0,1,-5 --in port --outside --shot out.png
+# Your toggles already thrown (bits of your space's switch word, or `all`);
+# from PowerShell, quote comma lists: --throw '0,2'
+cargo run --release -p cabin -- --docked 7 --throw 0,2 --view trade --shot out.png
 # The whitebox build, which is what CI sees:
 cargo run --release -p cabin --features whitebox -- --docked 7 --view trade --shot out.png
 ```

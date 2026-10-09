@@ -1,5 +1,7 @@
 //! **Mars's space** (docs/HOSTS.md): the Red Furrow, a farm co-operative's
-//! market barn. Mars broke off in a rebellion and is a scrappy republic
+//! market barn.
+//!
+//! Mars broke off in a rebellion and is a scrappy republic
 //! now (DESIGN.md); it sells what it grows and buys what it cannot make —
 //! water, metal, chemicals, guns (docs/cargo.md). Its look is
 //! `crates/cabin/src/poi/mars.rs`.
@@ -66,10 +68,13 @@ fn build() -> Net {
     // The offer square, before the committee desk.
     b.paint(hall, Rect::new(7, 6, 6, 6), Tile::Offer);
     // Port and starboard walls, whole.
-    staging(
+    let port = staging(
         &mut b,
         Chart::wall(Dir::PosX, [c(-10), 0, c(-20)], 20, HALL_H, 20),
     );
+    // A shelf row on the stalls' back wall, at hand height, for what is
+    // sold hung rather than stood.
+    b.paint(port, Rect::new(4, HALL_H - 4, 12, 2), Tile::Stock);
     // Starboard: cell x is Z = −x, row r tops out at 5.6 m − r cells.
     let stbd = staging(
         &mut b,
@@ -117,7 +122,9 @@ fn build() -> Net {
     // ---- The militia loft ----
     // Over the starboard pens, from z −8 to the far wall.
     staging(&mut b, Chart::floor([c(6), LOFT, c(-20)], 4, 12, 4));
-    staging(&mut b, Chart::ceiling([c(6), LOFT, c(-20)], 4, 12, 4));
+    let loft_under = staging(&mut b, Chart::ceiling([c(6), LOFT, c(-20)], 4, 12, 4));
+    // The pens' lamp hooks, under the loft: what is sold hanging hangs here.
+    b.paint(loft_under, Rect::new(0, 4, 4, 3), Tile::Stock);
     // Its stair climbs the starboard side from the mouth end.
     b.walk([c(6), 0, c(-8)], [c(10), LOFT, c(-2)], Some(Dir::NegZ));
     // On the loft wall, at hand height off the loft: the gramophone, the

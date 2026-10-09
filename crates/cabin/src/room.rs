@@ -647,9 +647,79 @@ const fn tile_coat(tile: Tile) -> Option<Color> {
     }
 }
 
+/// A decal's strokes, each an offset from the rect's middle and an
+/// extent, in metres along the chart's two axes.
+type Strokes = Vec<(Vec2, Vec2)>;
+
+/// **Chalk**: four strokes round a rect of `size`.
+fn chalk(size: Vec2) -> Strokes {
+    let t = 0.05;
+    vec![
+        (Vec2::new(0.0, (size.y - t) * 0.5), Vec2::new(size.x, t)),
+        (Vec2::new(0.0, -(size.y - t) * 0.5), Vec2::new(size.x, t)),
+        (Vec2::new((size.x - t) * 0.5, 0.0), Vec2::new(t, size.y)),
+        (Vec2::new(-(size.x - t) * 0.5, 0.0), Vec2::new(t, size.y)),
+    ]
+}
+
+/// **Stencil**: a bold bracket at each corner of a rect of `size`, and
+/// a thin dash along each edge in every cell between them — a loading
+/// mark, not a slab.
+fn stencil(size: Vec2) -> Strokes {
+    const BOLD: f32 = 0.09;
+    const THIN: f32 = 0.05;
+    const DASH: f32 = 0.3;
+    let arm = (size.min_element() * 0.4).min(BAY_CELL * 0.6);
+    let half = size * 0.5;
+    // How far in from the middle a stroke `w` wide lies flush with an
+    // edge `h` out.
+    let flush = |h: f32, w: f32| (-0.5f32).mul_add(w, h);
+    let mut out = Strokes::new();
+    for sx in [-1.0_f32, 1.0] {
+        for sy in [-1.0_f32, 1.0] {
+            // The bracket's two arms, meeting in the corner.
+            out.push((
+                Vec2::new(sx * flush(half.x, arm), sy * flush(half.y, BOLD)),
+                Vec2::new(arm, BOLD),
+            ));
+            out.push((
+                Vec2::new(sx * flush(half.x, BOLD), sy * flush(half.y, arm)),
+                Vec2::new(BOLD, arm),
+            ));
+        }
+    }
+    // The dashes: one per cell along each edge, clear of the brackets.
+    let dashes = |length: f32| -> Vec<f32> {
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let cells = (length / BAY_CELL).round() as u32;
+        let clear = flush(length * 0.5, 2.0f32.mul_add(arm, DASH));
+        (0..cells)
+            .map(|i| (i as f32 + 0.5).mul_add(BAY_CELL, -length * 0.5))
+            .filter(|at| at.abs() < clear)
+            .collect()
+    };
+    for at in dashes(size.x) {
+        for sy in [-1.0_f32, 1.0] {
+            out.push((
+                Vec2::new(at, sy * flush(half.y, THIN)),
+                Vec2::new(DASH, THIN),
+            ));
+        }
+    }
+    for at in dashes(size.y) {
+        for sx in [-1.0_f32, 1.0] {
+            out.push((
+                Vec2::new(sx * flush(half.x, THIN), at),
+                Vec2::new(THIN, DASH),
+            ));
+        }
+    }
+    out
+}
+
 /// **The tile paint**: every painted rect of every chart, a decal a hair
-/// proud of it. Offer is a chalk outline, Stock a filled panel, Consume
-/// the furnace's hazard.
+/// proud of it. Offer is a chalk outline, Stock a stencilled loading
+/// mark, Consume the furnace's hazard.
 fn tiles(
     commands: &mut Commands,
     skin: &Skin,
@@ -679,36 +749,30 @@ fn tiles(
                 + vh * (f32::from(at.h).mul_add(0.5, f32::from(at.y)) * BAY_CELL)
                 + inward * 0.025;
             let size = Vec2::new(f32::from(at.w), f32::from(at.h)) * BAY_CELL;
-            let material = if tile == Tile::Consume {
-                skin.hazard.clone()
-            } else {
-                glow::enamel(materials, color)
+            let material = match tile {
+                Tile::Consume => skin.hazard.clone(),
+                // Thin strokes keep a faint glow, so the shelf's mark
+                // survives a dim corner of rock or stall.
+                Tile::Stock => glow::etched(materials, color),
+                _ => glow::enamel(materials, color),
             };
-            if tile == Tile::Offer {
+            let strokes = match tile {
                 // Chalk: four strokes round the rect.
-                let t = 0.05;
-                for (off, extent) in [
-                    (Vec2::new(0.0, (size.y - t) * 0.5), Vec2::new(size.x, t)),
-                    (Vec2::new(0.0, -(size.y - t) * 0.5), Vec2::new(size.x, t)),
-                    (Vec2::new((size.x - t) * 0.5, 0.0), Vec2::new(t, size.y)),
-                    (Vec2::new(-(size.x - t) * 0.5, 0.0), Vec2::new(t, size.y)),
-                ] {
-                    commands.spawn((
-                        Mesh3d(skin.cube.clone()),
-                        MeshMaterial3d(material.clone()),
-                        Transform::from_translation(mid + uh * off.x + vh * off.y)
-                            .with_rotation(rot)
-                            .with_scale(extent.extend(0.006)),
-                        tag,
-                    ));
-                }
-            } else {
+                Tile::Offer => chalk(size),
+                // Stencil: corner brackets and a dashed edge, so the
+                // shelf reads as "goods go here" over rock or stall
+                // without a slab of paint over it.
+                Tile::Stock => stencil(size),
+                // A filled panel: the hopper's hazard, a fixture's socket.
+                _ => vec![(Vec2::ZERO, size * 0.96)],
+            };
+            for (off, extent) in strokes {
                 commands.spawn((
                     Mesh3d(skin.cube.clone()),
-                    MeshMaterial3d(material),
-                    Transform::from_translation(mid)
+                    MeshMaterial3d(material.clone()),
+                    Transform::from_translation(mid + uh * off.x + vh * off.y)
                         .with_rotation(rot)
-                        .with_scale((size * 0.96).extend(0.006)),
+                        .with_scale(extent.extend(0.006)),
                     tag,
                 ));
             }

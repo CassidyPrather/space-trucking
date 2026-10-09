@@ -63,10 +63,19 @@ fn build() -> Net {
     // The front hall, mouth to pit.
     let front = staging(&mut b, Chart::floor([c(-8), 0, c(-12)], 20, 12, REACH));
     // The hull, port and starboard.
-    staging(&mut b, Chart::wall(Dir::PosX, [c(-12), 0, c(-32)], 32, H, REACH));
-    let jewels = staging(&mut b, Chart::wall(Dir::NegX, [c(12), 0, c(-32)], 32, H, REACH));
+    staging(
+        &mut b,
+        Chart::wall(Dir::PosX, [c(-12), 0, c(-32)], 32, H, REACH),
+    );
+    let jewels = staging(
+        &mut b,
+        Chart::wall(Dir::NegX, [c(12), 0, c(-32)], 32, H, REACH),
+    );
     // The back wall, under the balcony.
-    let counter = staging(&mut b, Chart::wall(Dir::PosZ, [c(-12), 0, c(-32)], 24, H, REACH));
+    let counter = staging(
+        &mut b,
+        Chart::wall(Dir::PosZ, [c(-12), 0, c(-32)], 24, H, REACH),
+    );
     // The mouth wall, the airlock's doorway in its middle.
     let mouth = b.wall(
         Dir::NegZ,
@@ -88,9 +97,15 @@ fn build() -> Net {
     // The baron's balcony across the back, a storey up.
     staging(&mut b, Chart::floor([c(-8), up, c(-32)], 20, 4, REACH));
     // The back wall over the balcony, round the great window.
-    let throne = staging(&mut b, Chart::wall(Dir::PosZ, [c(-12), up, c(-32)], 24, H, REACH));
+    let throne = staging(
+        &mut b,
+        Chart::wall(Dir::PosZ, [c(-12), up, c(-32)], 24, H, REACH),
+    );
     // The port hull over the mezzanine: the crane's controls.
-    let crane = staging(&mut b, Chart::wall(Dir::PosX, [c(-12), up, c(-32)], 20, H, REACH));
+    let crane = staging(
+        &mut b,
+        Chart::wall(Dir::PosX, [c(-12), up, c(-32)], 20, H, REACH),
+    );
 
     // ---- The market ----
     // The jewellery wall: hung goods along the starboard hull (its first

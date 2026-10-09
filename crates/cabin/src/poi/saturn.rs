@@ -108,6 +108,8 @@ struct Buf {
 }
 
 impl Buf {
+    // Only ever evaluated at compile time, so nothing here is on a stack.
+    #[allow(clippy::large_stack_arrays)]
     const fn new() -> Self {
         Self {
             props: [p("", 0.0, 0.0, 0.0); CAP],
@@ -160,6 +162,8 @@ const fn trim<const N: usize>(buf: &Buf) -> [Prop; N] {
     out
 }
 
+// A compile-time scratch list: only `PROPS`, trimmed from it, is kept.
+#[allow(clippy::large_const_arrays)]
 const BUILT: Buf = props();
 static PROPS: [Prop; BUILT.n] = trim(&BUILT);
 
@@ -209,7 +213,11 @@ const fn fabric(b: &mut Buf) {
     b.grid(p(FLOOR, -5.0, PIT, -15.0), 2, 3);
     b.run(p(WALL, -5.0, sunk, -7.5 + HALF), v(M, 0.0, 0.0), 2);
     b.run(p(WALL, -5.0, sunk, -15.0 - HALF), v(M, 0.0, 0.0), 2);
-    b.run(p(WALL, -5.0 - HALF, sunk, -15.0).yaw(ALONG_Z), v(0.0, 0.0, M), 3);
+    b.run(
+        p(WALL, -5.0 - HALF, sunk, -15.0).yaw(ALONG_Z),
+        v(0.0, 0.0, M),
+        3,
+    );
     b.run(p(WALL, HALF, sunk, -15.0).yaw(ALONG_Z), v(0.0, 0.0, M), 3);
 
     // The hull, ground storey.
@@ -325,7 +333,11 @@ const fn pit(b: &mut Buf) {
     b.put(p(HEAP, -1.6, floor + 0.2, -13.4).scale(0.33).yaw(2.6));
     b.put(p(HEAP, -4.0, floor + 0.15, -12.2).scale(0.26).yaw(-1.4));
     b.put(p("sat_env_debris_shell_04", -4.3, floor + 0.9, -8.4).yaw(1.0));
-    b.put(p("sat_env_debris_shell_06", -0.7, floor + 1.4, -11.2).yaw(2.4).tilt(TIPPED));
+    b.put(
+        p("sat_env_debris_shell_06", -0.7, floor + 1.4, -11.2)
+            .yaw(2.4)
+            .tilt(TIPPED),
+    );
     b.put(p("sat_veh_part_misc_018", -3.0, floor + 0.7, -14.2).yaw(1.9));
 }
 
@@ -368,7 +380,11 @@ const fn jewels(b: &mut Buf) {
     let mut j = 0;
     while j < 3 {
         let z = -2.5 - 5.0 * j as f32;
-        b.put(p("sat_signborder_cog_01", 5.0, 2.3, z - 0.26).yaw(ALONG_Z).scale(0.45));
+        b.put(
+            p("sat_signborder_cog_01", 5.0, 2.3, z - 0.26)
+                .yaw(ALONG_Z)
+                .scale(0.45),
+        );
         j += 1;
     }
     // At the aisle's far end, a cart of what came in this morning.
@@ -389,7 +405,11 @@ const fn counter(b: &mut Buf) {
     b.put(p("sm_prop_locker_01", 6.9, 0.0, Z1 + 0.05));
     // The crusher, its maw to the hall.
     b.put(p("sat_prop_detail_struts_01", -2.5, 0.0, -19.4).scale(0.75));
-    b.put(p("sat_prop_battery_03", -2.5, 0.32, -17.7).scale(1.6).yaw(ALONG_Z));
+    b.put(
+        p("sat_prop_battery_03", -2.5, 0.32, -17.7)
+            .scale(1.6)
+            .yaw(ALONG_Z),
+    );
     b.put(p("sat_signborder_warning_01", -1.0, 2.2, Z1 + 0.08).scale(0.45));
 }
 
@@ -412,7 +432,11 @@ const fn stalls(b: &mut Buf) {
     b.put(p("sm_prop_cage_01", X0 + 0.7, 0.0, -18.3).yaw(ALONG_NEG_Z));
     b.put(p("sat_veh_part_engine_02", X0 + 1.0, 0.92, -13.2).scale(0.8));
     b.put(p("sat_veh_part_misc_018", X0 + 0.9, 0.88, -9.3).yaw(0.3));
-    b.put(p("sat_signborder_rocket_01", X0 + 0.08, 2.3, -16.0).yaw(FRAC_PI_2 + ALONG_Z).scale(0.45));
+    b.put(
+        p("sat_signborder_rocket_01", X0 + 0.08, 2.3, -16.0)
+            .yaw(FRAC_PI_2 + ALONG_Z)
+            .scale(0.45),
+    );
     // By the mouth: cargo, a cage, a tank, a heap nobody has sorted.
     b.put(p("sm_prop_cargo_01", -4.2, 0.0, -0.8).yaw(0.1));
     b.put(p("sat_prop_detail_box_03", -3.0, 0.0, -0.7).yaw(-0.3));
@@ -486,8 +510,8 @@ static SWITCHES: [Switch; 4] = [
         on: &[],
         off: &[],
         lamps: &[
-            Lamp::new(v(-3.0, 7.5, -6.0), SIREN, 300_000.0, 16.0),
-            Lamp::new(v(4.0, 7.5, -15.0), SIREN, 300_000.0, 16.0),
+            Lamp::new(v(-3.0, 7.5, -6.0), SIREN, 700_000.0, 18.0),
+            Lamp::new(v(4.0, 7.5, -15.0), SIREN, 700_000.0, 18.0),
         ],
     },
     // Toggle 2: the storm shutters over the great window — six hull

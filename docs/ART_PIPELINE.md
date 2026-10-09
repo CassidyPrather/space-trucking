@@ -1434,6 +1434,42 @@ The measurement is filed under the same name the converted file is, as
 only ran on the run that happened to convert would be a check that stops
 running the moment the cache is warm.
 
+### Every image once: `tex/`
+
+Blender embeds every image a mesh uses in the `.glb` it writes, and Bevy
+uploads every embedded image as a texture of its own. A Synty pack
+paints hundreds of meshes from one 4096² atlas — 64 MiB on the GPU as
+RGBA8 with no mipmaps — so a scene of forty props off one pack held forty
+copies of it. On the port view that came to 6.6 GB of one process's
+video memory, with the card at 9.9 of its 10 GB.
+
+So after the converter writes a `.glb`, the resolver takes each embedded
+image out into `art/cache/tex/<sha256 of its bytes>.png`, rewrites the
+image as `"uri": "../tex/<that>.png"`, and drops its bytes from the
+binary chunk (`xtask/src/glb.rs`). Blender writes the same source image
+as the same bytes every time, so across this manifest 443 image
+references are 69 files. Bevy's glTF loader loads a `uri` image through
+the `AssetServer`, and the server hands back one handle per path —
+including, in 0.19, for two loads of one path with different loader
+settings (its own `same_asset_different_settings` test asserts it) — so
+one file is one texture however many scenes use it. The same port view
+now peaks at 2.4 GB: 65 images instead of 163, 32 of them 2048² or
+larger instead of 124.
+
+A `.glb` whose `tex/` files are missing is converted again rather than
+called done, and a file that is not a binary glTF — a stand-in
+converter's copy — is left exactly as it is.
+
+What is still on the table, in the order it would pay: the 42 distinct
+4096² images are each 64 MiB with no mipmaps (Bevy generates none for a
+PNG), so a scene that touches many packs still costs gigabytes. Scaling
+the swatch atlases to 2048² is a quarter of that and is close to
+lossless on the flat swatches, though it softens the atlases' text and
+decals; KTX2 with BC7 and a mip chain is another quarter again, with
+mipmaps that also stop distant props shimmering, at the price of an
+encoder on the art machine (`toktx` or `basisu`) and the `ktx2` and
+`zstd` features in the cabin.
+
 ### What the cache is addressed by
 
 A converted file is named after **everything that conversion read**:

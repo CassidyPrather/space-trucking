@@ -74,7 +74,9 @@ pub const ICON_LIT: Color = hex(0xa7b3a9);
 
 // ---- Barter furniture trims ----
 
-pub const TRIM_SHELF: Color = hex(0x6b5f80);
+/// The shelf's stencil strokes: lighter than a panel would be, since a
+/// stroke has far less area to read with.
+pub const TRIM_SHELF: Color = hex(0xa092cc);
 pub const TRIM_GIVE: Color = hex(0x76714f);
 
 /// The version string, one of the game's two pieces of text (the other

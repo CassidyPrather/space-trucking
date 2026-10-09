@@ -467,25 +467,33 @@ const GOLD: Color = Color::srgb(1.0, 0.8, 0.35);
 const SIREN: Color = Color::srgb(1.0, 0.08, 0.05);
 const ARC: Color = Color::srgb(0.55, 0.75, 1.0);
 
-static LAMPS: [Lamp; 9] = [
+static LAMPS: [Lamp; 15] = [
     // The mouth.
-    Lamp::new(v(0.0, 2.6, -2.0), WORK, 200_000.0, 10.0),
-    // The work light over the weighbridge, slung under the beam.
+    Lamp::new(v(0.0, 2.6, -2.0), WORK, 350_000.0, 11.0),
+    // The work light over the weighbridge, slung under the beam, and the
+    // hard key under it that the weighing is done by.
     Lamp::new(v(2.5, 6.2, -12.0), SODIUM, 900_000.0, 18.0),
-    // The jewellery wall.
-    Lamp::new(v(6.2, 2.6, -8.0), WORK, 250_000.0, 10.0),
+    Lamp::new(v(2.5, 3.2, -11.5), WORK, 600_000.0, 10.0),
+    // The jewellery wall, both ends.
+    Lamp::new(v(6.2, 2.6, -8.0), WORK, 500_000.0, 11.0),
+    Lamp::new(v(6.2, 2.6, -14.0), SODIUM, 400_000.0, 10.0),
     // The pit's own glow, from the crusher's maw.
-    Lamp::new(v(-2.5, -0.6, -13.5), EMBER, 200_000.0, 8.0),
+    Lamp::new(v(-2.5, -0.6, -13.5), EMBER, 400_000.0, 10.0),
     // The ring's light through the great window.
     Lamp::new(v(0.0, 6.5, -17.0), RING, 500_000.0, 16.0),
-    // The baron's balcony.
-    Lamp::new(v(1.25, 5.2, -18.6), GOLD, 200_000.0, 8.0),
+    // The baron's balcony, and the back hall under it.
+    Lamp::new(v(1.25, 5.2, -18.6), GOLD, 250_000.0, 9.0),
+    Lamp::new(v(0.5, 2.6, -16.5), SODIUM, 400_000.0, 10.0),
     // The stalls under the mezzanine.
-    Lamp::new(v(-6.25, 2.2, -13.0), SODIUM, 150_000.0, 8.0),
+    Lamp::new(v(-6.25, 2.2, -13.0), SODIUM, 400_000.0, 10.0),
+    Lamp::new(v(-6.25, 2.2, -17.5), SODIUM, 300_000.0, 9.0),
     // The hulk's nose over the mouth, lit like a trophy.
     Lamp::new(v(0.5, 5.2, -3.5), GOLD, 250_000.0, 10.0),
     // The hall's middle, at the storey line.
-    Lamp::new(v(1.5, 4.0, -7.0), SODIUM, 250_000.0, 11.0),
+    Lamp::new(v(1.5, 4.0, -7.0), SODIUM, 600_000.0, 14.0),
+    // Rust: a sodium wash high in the hulks' ribs, either side.
+    Lamp::new(v(-4.0, 7.0, -6.0), SODIUM, 600_000.0, 16.0),
+    Lamp::new(v(5.0, 7.0, -16.0), EMBER, 400_000.0, 14.0),
 ];
 
 // ---- The toys ----

@@ -1,0 +1,88 @@
+# A manifest fragment: `[asset.*]` tables in art/manifest.toml's dialect, one
+# id namespace with it, and no packs (those stay in the main file).
+# `cargo xtask art adopt <mesh> --into guild` appends here.
+
+# A bulky, beige terminal with a sloped front housing a dark screen, a keypad, and a card …
+[asset.guild_ticket_kiosk]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Kiosk_08.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "e91452e795e50eb2974dca5c221290cdc084e5474e34ca45cee9b4f32623e5ff"
+
+# A wedge-shaped, off-white terminal with a sloped control panel, featuring a dark screen, a …
+[asset.guild_stamp_machine]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Kiosk_03.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "beb2e8f10645fc2f5114a9a529ae25d714baa5052a44ecd4d25ff229609a5dc4"
+
+# A compact, faceted red dome with a glossy finish sits atop a dark grey, low-poly octagonal …
+[asset.guild_beacon]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Light_Small_08.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "2b2996607ee5250a5716e2bd424d4d6873baa29247aaa31ddaad3cf32b8e6061"
+
+# A compact, olive-green military crate with a grey, flared base and a recessed side handle
+[asset.guild_ammo_crate]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Crate_Ammo_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "2b8f3091a76df79746dcf411771950e3ba9e0d02b94f7d5237d2839277574987"
+
+# A low, wide rectangular storage container with a chunky, industrial silhouette, featuring a …
+[asset.guild_crate_wide]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Crate_Wide_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "7819d935580fb807d503d8fd5141f6dcce82991bdb364b04ec1efc2bc4b48bb3"
+
+# A stout, low-poly cylinder with a faceted, tapered shoulder and a dark grey valve assembly …
+[asset.guild_capsule]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Oxygen_Tank_Small.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "7e05492222e7c36475d00274668bf33d75cfe523c5a27a2f122bf5d7c43c9d2f"
+
+# A compact, wall-mounted data terminal with a rounded, grey casing and a dark, curved …
+[asset.guild_wall_screen]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Screen_Small_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "34d2cbf10bea5c0aa52f16f10304638c231d75f70379bf5a7f8c9e5a7eeddd34"
+
+# A four-seat tandem bench with a segmented brown padded backrest and seat, supported by a …
+[asset.guild_bench]
+pack = "police_station"
+source = "SourceFiles/FBX/SM_Prop_Seating_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
+sha256 = "22be1c93cb5ffa8f11de45e6e0179f5074e408857f8cf87579bbd0c0732ae6db"
+
+# A long, low rectangular counter with a cream top and base, and a dark brown body
+[asset.guild_counter]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Front_Desk_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "37d28e3551ef237ba7ceaf992a586346daccdcc32391ba73d385e80e0c49b3e6"
+
+# A pair of boxy, industrial floodlight heads mounted on a single horizontal crossbar, each …
+[asset.guild_flood_pair]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Floodlights_02.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "dc86653206837b85097dd8a10873fc6287f735d07a357dec0ffdbc27470b242d"
+
+# A chunky, low-poly crane hook with a blocky orange housing and a thick, dark grey curved …
+[asset.guild_crane_hook]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Bld_Crane_Hook_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "9addc1f73f11d7aab0e0d178f5f1b1b72ae78d7cabe78f5c527e3e3988807d89"
+
+# A long, low industrial roller conveyor on six dark, slender legs with small circular feet
+[asset.guild_roller]
+pack = "construction"
+source = "SourceFiles/FBX/SM_Prop_Roller_Track_01.fbx"
+texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
+sha256 = "a5daea4ddc7c015886ae9fc91b3b80fe76b2af43d3ab9dd6e00ec16c18ce294f"
+

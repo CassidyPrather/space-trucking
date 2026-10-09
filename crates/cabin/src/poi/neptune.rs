@@ -339,6 +339,24 @@ fn booth(out: &mut Vec<Prop>) {
 }
 
 fn racks(out: &mut Vec<Prop>) {
+    // The offer square, framed in pale deck lights: the pearl band round
+    // the deep, where the weighmaster looks. Its fourth side is the
+    // counter.
+    for k in 0..3 {
+        let z = (k as f32).mul_add(-1.25, -3.75);
+        out.push(p("neptune_strip_white", 1.12, 0.0, z));
+    }
+    for k in 0..3 {
+        let x = (k as f32).mul_add(1.25, 1.875);
+        for z in [-3.0, -7.0] {
+            out.push(p("neptune_strip_white", x, 0.0, z).yaw(FRAC_PI_2));
+        }
+    }
+    // And the racks' foot, the same.
+    for k in 0..7 {
+        let z = (k as f32).mul_add(-1.25, -1.875);
+        out.push(p("neptune_strip_white", -6.1, 0.0, z));
+    }
     // Dive suits on hooks by the door.
     for z in [-0.7, -1.3] {
         out.push(p("sm_prop_space_suit_01", -3.6, 0.35, z).yaw(0.0));

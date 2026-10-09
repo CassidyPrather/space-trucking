@@ -82,6 +82,8 @@ struct Out {
 }
 
 impl Out {
+    // Only ever evaluated at compile time, into a static.
+    #[allow(clippy::large_stack_arrays)]
     const fn new() -> Self {
         Self {
             props: [BLANK; CAP],
@@ -152,21 +154,21 @@ const fn props() -> Out {
 /// The carpet on the ground, the parquet on the lounge, and the ceilings
 /// over both and under the lounge.
 const fn floors(o: &mut Out) {
-    let mut i = 0;
-    while i < 6 {
-        let x = -HALF + i as f32 * M;
-        let mut j = 0;
-        while j < 8 {
-            let z = -DEEP + j as f32 * M;
+    let mut col = 0;
+    while col < 6 {
+        let x = -HALF + col as f32 * M;
+        let mut row = 0;
+        while row < 8 {
+            let z = -DEEP + row as f32 * M;
             o.push(Prop::new("venus_carpet", v(x, 0.0, z)));
             o.push(Prop::new("venus_coffer", v(x, ROOF, z)));
-            if j < 2 {
+            if row < 2 {
                 o.push(Prop::new("venus_parquet", v(x, MEZZ, z)));
                 o.push(Prop::new("venus_coffer", v(x, MEZZ - 0.02, z)));
             }
-            j += 1;
+            row += 1;
         }
-        i += 1;
+        col += 1;
     }
 }
 
@@ -227,13 +229,22 @@ const fn clerestory(o: &mut Out) {
     // The sill cornice, both flanks.
     run(o, "venus_cornice", v(-HALF, MEZZ, 0.0), ALONG_NEG_Z, 6);
     run(o, "venus_cornice", v(HALF, MEZZ, EDGE), ALONG_Z, 6);
-    run(o, "venus_cornice", v(-HALF, ROOF - 0.17, 0.0), ALONG_NEG_Z, 6);
+    run(
+        o,
+        "venus_cornice",
+        v(-HALF, ROOF - 0.17, 0.0),
+        ALONG_NEG_Z,
+        6,
+    );
     run(o, "venus_cornice", v(HALF, ROOF - 0.17, EDGE), ALONG_Z, 6);
     // The lounge's back glass, either side of the portrait.
     let mut k = 0;
     while k < 5 {
-        let x = -HALF + k as f32 * M;
-        o.push(Prop::new("venus_column", v(x, MEZZ, -DEEP)));
+        // Not in the middle of the portrait's bay.
+        if k != 3 {
+            let x = -HALF + k as f32 * M;
+            o.push(Prop::new("venus_column", v(x, MEZZ, -DEEP)));
+        }
         k += 1;
     }
     o.push(Prop::new("venus_column", v(HALF, MEZZ, -DEEP)));
@@ -251,39 +262,39 @@ const fn windows() -> ([Window; 16], usize) {
         facing: Vec3::Z,
     };
     let mut out = [blank; 16];
-    let mut n = 0;
-    let (mid, w, h) = (4.5, 2.0, 2.7);
+    let mut count = 0;
+    let (mid, width, height) = (4.5, 2.0, 2.7);
     let mut i = 0;
     while i < 6 {
         let z = -(i as f32 + 0.5) * M;
-        out[n] = Window {
+        out[count] = Window {
             at: v(-HALF - 0.05, mid, z),
-            w,
-            h,
+            w: width,
+            h: height,
             facing: Vec3::X,
         };
-        out[n + 1] = Window {
+        out[count + 1] = Window {
             at: v(HALF + 0.05, mid, z),
-            w,
-            h,
+            w: width,
+            h: height,
             facing: Vec3::NEG_X,
         };
-        n += 2;
+        count += 2;
         i += 1;
     }
     let xs = [-6.25, -3.75, 3.75, 6.25];
     let mut k = 0;
     while k < 4 {
-        out[n] = Window {
+        out[count] = Window {
             at: v(xs[k], mid, -DEEP - 0.05),
-            w,
-            h,
+            w: width,
+            h: height,
             facing: Vec3::Z,
         };
-        n += 1;
+        count += 1;
         k += 1;
     }
-    (out, n)
+    (out, count)
 }
 
 /// **The mezzanine**: its gilt fascia, the columns it pretends to stand
@@ -299,7 +310,10 @@ const fn mezzanine(o: &mut Out) {
     run(o, "venus_rail", v(-3.75, MEZZ, EDGE - 0.15), ALONG_X, 3);
     let mut k = 0;
     while k < 4 {
-        o.push(Prop::new("venus_newel", v(-3.75 + k as f32 * 2.5, MEZZ, EDGE)));
+        o.push(Prop::new(
+            "venus_newel",
+            v(-3.75 + k as f32 * 2.5, MEZZ, EDGE),
+        ));
         k += 1;
     }
 }
@@ -385,7 +399,11 @@ const fn hall(o: &mut Out) {
     o.push(Prop::new("venus_palm", v(6.7, 0.0, -9.2)));
     o.push(Prop::new("venus_palm", v(-6.7, 0.0, -9.2)));
     // A second martini, because one was not enough.
-    o.push(Prop::new("venus_martini", v(6.4, 0.0, -6.6)).yaw(0.9).scale(0.7));
+    o.push(
+        Prop::new("venus_martini", v(6.4, 0.0, -6.6))
+            .yaw(0.9)
+            .scale(0.7),
+    );
     // Mirrors and sconces down both flanks.
     let mut i = 0;
     while i < 3 {
@@ -422,7 +440,11 @@ const fn grotto(o: &mut Out) {
 /// **The lounge**: chaises, the piano, palms, a flamingo that wandered
 /// upstairs, the champagne, the portrait's frame.
 const fn lounge(o: &mut Out) {
-    o.push(Prop::new("venus_rug", v(0.0, MEZZ, -17.6)).yaw(FRAC_PI_2).scale(1.6));
+    o.push(
+        Prop::new("venus_rug", v(0.0, MEZZ, -17.6))
+            .yaw(FRAC_PI_2)
+            .scale(1.6),
+    );
     o.push(Prop::new("venus_chaise", v(-1.6, MEZZ, -16.2)).yaw(PI));
     o.push(Prop::new("venus_chaise", v(1.6, MEZZ, -18.6)));
     o.push(Prop::new("venus_piano", v(5.6, MEZZ, -17.8)).yaw(-0.3));
@@ -527,11 +549,21 @@ const THROWN: [Switch; 4] = [
     },
     Switch {
         bit: DISCO,
-        on: &[Prop::new("venus_disco", v(0.0, 3.4, -5.0)).scale(1.6)],
+        on: &[Prop::new("venus_disco", v(0.0, 3.7, -8.2)).scale(1.6)],
         off: &[],
         lamps: &[
-            Lamp::new(v(-2.0, 2.0, -5.0), Color::srgb(1.0, 0.2, 0.7), 320_000.0, 9.0),
-            Lamp::new(v(2.0, 2.0, -5.0), Color::srgb(0.3, 0.4, 1.0), 320_000.0, 9.0),
+            Lamp::new(
+                v(-2.0, 2.2, -6.0),
+                Color::srgb(1.0, 0.2, 0.7),
+                320_000.0,
+                9.0,
+            ),
+            Lamp::new(
+                v(2.0, 2.2, -6.0),
+                Color::srgb(0.3, 0.4, 1.0),
+                320_000.0,
+                9.0,
+            ),
         ],
     },
     Switch {
@@ -539,8 +571,18 @@ const THROWN: [Switch; 4] = [
         on: &[Prop::new("venus_jets", v(0.0, 0.1, -12.2)).scale(1.35)],
         off: &[],
         lamps: &[
-            Lamp::new(v(0.0, 1.0, -14.0), Color::srgb(0.3, 0.9, 1.0), 220_000.0, 7.0),
-            Lamp::new(v(0.0, 1.6, -17.6), Color::srgb(0.3, 0.9, 1.0), 160_000.0, 6.0),
+            Lamp::new(
+                v(0.0, 1.0, -14.0),
+                Color::srgb(0.3, 0.9, 1.0),
+                220_000.0,
+                7.0,
+            ),
+            Lamp::new(
+                v(0.0, 1.6, -17.6),
+                Color::srgb(0.3, 0.9, 1.0),
+                160_000.0,
+                6.0,
+            ),
         ],
     },
     Switch {
@@ -557,7 +599,12 @@ const THROWN: [Switch; 4] = [
             Prop::new("venus_drape", v(2.5, 3.15, -DEEP)),
             Prop::new("venus_drape", v(5.0, 3.15, -DEEP)),
         ],
-        lamps: &[Lamp::new(v(0.0, 4.0, -18.0), Color::srgb(0.9, 0.15, 0.25), 180_000.0, 8.0)],
+        lamps: &[Lamp::new(
+            v(0.0, 4.0, -18.0),
+            Color::srgb(0.9, 0.15, 0.25),
+            180_000.0,
+            8.0,
+        )],
     },
 ];
 

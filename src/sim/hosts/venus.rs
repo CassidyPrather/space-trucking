@@ -98,20 +98,41 @@ fn build() -> Net {
         b.base(id, Tile::Staging);
     }
     // The hall's flanks, below the clerestory: port, then starboard.
-    let port = staging(&mut b, Chart::wall(Dir::PosX, [c(-12), 0, c(-24)], 24, H, 12));
-    let starboard = staging(&mut b, Chart::wall(Dir::NegX, [c(12), 0, c(-24)], 24, H, 12));
+    let port = staging(
+        &mut b,
+        Chart::wall(Dir::PosX, [c(-12), 0, c(-24)], 24, H, 12),
+    );
+    let starboard = staging(
+        &mut b,
+        Chart::wall(Dir::NegX, [c(12), 0, c(-24)], 24, H, 12),
+    );
     // The grotto's walls.
-    staging(&mut b, Chart::wall(Dir::PosX, [c(-12), 0, c(-32)], 8, H, 12));
+    staging(
+        &mut b,
+        Chart::wall(Dir::PosX, [c(-12), 0, c(-32)], 8, H, 12),
+    );
     staging(&mut b, Chart::wall(Dir::NegX, [c(12), 0, c(-32)], 8, H, 12));
-    let boutique = staging(&mut b, Chart::wall(Dir::PosZ, [c(-12), 0, c(-32)], 24, H, 8));
+    let boutique = staging(
+        &mut b,
+        Chart::wall(Dir::PosZ, [c(-12), 0, c(-32)], 24, H, 8),
+    );
 
     // ---- The mezzanine: the lounge ----
     staging(&mut b, Chart::floor([c(-12), MEZZ, c(-32)], 24, 8, 4));
-    let lounge_port = staging(&mut b, Chart::wall(Dir::PosX, [c(-12), MEZZ, c(-32)], 8, H, 24));
-    let lounge_stbd = staging(&mut b, Chart::wall(Dir::NegX, [c(12), MEZZ, c(-32)], 8, H, 24));
+    let lounge_port = staging(
+        &mut b,
+        Chart::wall(Dir::PosX, [c(-12), MEZZ, c(-32)], 8, H, 24),
+    );
+    let lounge_stbd = staging(
+        &mut b,
+        Chart::wall(Dir::NegX, [c(12), MEZZ, c(-32)], 8, H, 24),
+    );
     // The back wall's middle, where the portrait hangs; either side of it
     // is glass.
-    let portrait = staging(&mut b, Chart::wall(Dir::PosZ, [c(-4), MEZZ, c(-32)], 8, H, 8));
+    let portrait = staging(
+        &mut b,
+        Chart::wall(Dir::PosZ, [c(-4), MEZZ, c(-32)], 8, H, 8),
+    );
 
     // ---- The stairs ----
     // Up each flank from the hall to the mezzanine's edge, rising toward −Z.
@@ -148,6 +169,10 @@ fn build() -> Net {
     // The champagne tower's cord, in the lounge's port corner.
     b.fixture(lounge_port, Rect::new(3, 1, 1, 1), Verb::Press(verbs::POP));
     // The drapes' cord, in the lounge's starboard corner.
-    b.fixture(lounge_stbd, Rect::new(2, 1, 1, 1), Verb::Toggle(verbs::DRAPES));
+    b.fixture(
+        lounge_stbd,
+        Rect::new(2, 1, 1, 1),
+        Verb::Toggle(verbs::DRAPES),
+    );
     b.finish()
 }

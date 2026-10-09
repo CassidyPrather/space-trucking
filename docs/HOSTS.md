@@ -139,6 +139,15 @@ mesh's **own origin** lands (Synty pivots are usually at the base, often
 at a corner — `Prop::extent()` and `art/bounds.toml` tell you the real
 box). Build with `const` arrays, or at runtime once (`OnceLock`, then
 `Box::leak`) as `ship.rs` does — loops are welcome.
+Your `look()` need not be `const` for that: drop the `const` and build
+behind the `OnceLock`. Name your switch and press numbers once, as `pub
+const`s in `src/sim/hosts/<host>.rs` (the module is public), and use them
+from both files rather than copying the numbers.
+
+**Mind the GPU.** Every distinct asset id costs texture memory, and the
+card is shared by every agent rendering at once; reuse ids (the ship's
+kit is already loaded) rather than adopting a near-twin, and if a shot
+fails out of memory, retry before cutting props.
 
 With `hides_shell: false` the derived whitebox plate stands behind every
 chart; with `true` your props are the fabric, so cover every chart a

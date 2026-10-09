@@ -12,21 +12,36 @@ use super::cargo::FINE;
 use super::map::{POI_COUNT, PoiId};
 use super::room::{Chart, ChartId, Dir, Fixture, Net, Paint, Rect, Tile, Verb, Walk};
 
-mod earth;
-mod guild;
-mod hermitage;
-mod jupiter;
-mod mars;
-mod neptune;
-mod parlor;
+// Public so the cabin's looks can name a host's own switch and press
+// numbers rather than copy them; `net()` stays reached through `Host::net`.
+#[allow(clippy::must_use_candidate)]
+pub mod earth;
+#[allow(clippy::must_use_candidate)]
+pub mod guild;
+#[allow(clippy::must_use_candidate)]
+pub mod hermitage;
+#[allow(clippy::must_use_candidate)]
+pub mod jupiter;
+#[allow(clippy::must_use_candidate)]
+pub mod mars;
+#[allow(clippy::must_use_candidate)]
+pub mod neptune;
+#[allow(clippy::must_use_candidate)]
+pub mod parlor;
 mod provisional;
-mod pump;
-mod saturn;
+#[allow(clippy::must_use_candidate)]
+pub mod pump;
+#[allow(clippy::must_use_candidate)]
+pub mod saturn;
 pub mod ship;
-mod uranus;
-mod venus;
-mod wanderer;
-mod wreck;
+#[allow(clippy::must_use_candidate)]
+pub mod uranus;
+#[allow(clippy::must_use_candidate)]
+pub mod venus;
+#[allow(clippy::must_use_candidate)]
+pub mod wanderer;
+#[allow(clippy::must_use_candidate)]
+pub mod wreck;
 
 /// **Which place a space is.** The registry's key: the eleven places on
 /// the chart, and the three event places that are one of a kind by

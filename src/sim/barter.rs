@@ -439,6 +439,7 @@ pub fn tiles_of(rooms: &Rooms, room: RoomId, class: Tile) -> Vec<(u8, u8)> {
 mod tests {
     use super::*;
     use crate::sim::cargo::{anchored, fine, placement_check};
+    use crate::sim::hosts::Role;
     use crate::sim::room::{Host, PORT, Plane, SHIP};
     use crate::sim::testkit;
 
@@ -515,32 +516,38 @@ mod tests {
         }
     }
 
-    /// **Every kind a station can roll onto its shelf must fit on one.**
-    /// `Sim::stock_in` drops a good it cannot berth, so a kind whose
-    /// lore says a station sells it and whose footprint the shelf can
-    /// never hold is a kind that is quietly never sold — the worst
-    /// shape of bug, because the table reads fine.
+    /// **Every kind a station can roll onto its shelf must fit on one of
+    /// its own.** `Sim::stock_in` drops a good it cannot berth, so a kind
+    /// whose lore says a station sells it and whose footprint that
+    /// station's shelves can never hold is a kind that is quietly never
+    /// sold — the worst shape of bug, because the table reads fine.
     #[test]
     fn everything_a_station_can_stock_fits_a_shelf() {
-        let (rooms, trade) = stall();
-        let shelf = tiles_of(&rooms, trade, Tile::Stock);
-        let mut rollable: Vec<Kind> = Vec::new();
         for station in 0..POI_COUNT as PoiId {
+            let Some(host) = Host::at(station).filter(|host| host.role() == Role::Trade) else {
+                continue;
+            };
+            let mut rooms = Rooms::new();
+            let Some(trade) = rooms.dock(host) else {
+                continue;
+            };
+            let shelf = tiles_of(&rooms, trade, Tile::Stock);
+            let mut rollable: Vec<Kind> = Vec::new();
             for roll in 0..4096_u64 {
                 let kind = stock_kind(station, roll);
                 if !rollable.contains(&kind) {
                     rollable.push(kind);
                 }
             }
-        }
-        for kind in rollable {
-            assert!(
-                shelf.iter().any(|&(x, y)| {
-                    let spot = whole(&rooms, trade, kind, x, y).spot();
-                    placement_check(&rooms, &[], 0, kind, spot).is_ok()
-                }),
-                "{kind:?} can be rolled onto a shelf it can never stand on"
-            );
+            for kind in rollable {
+                assert!(
+                    shelf.iter().any(|&(x, y)| {
+                        let spot = whole(&rooms, trade, kind, x, y).spot();
+                        placement_check(&rooms, &[], 0, kind, spot).is_ok()
+                    }),
+                    "{host:?} can roll {kind:?} onto a shelf of its own it can never stand on"
+                );
+            }
         }
     }
 

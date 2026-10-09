@@ -20,9 +20,11 @@ mod venus;
 mod wanderer;
 mod wreck;
 
-/// The look of `host`.
+/// The look of `host`. Not `const`, whatever the stubs are: a host may
+/// build its look at run time behind a `OnceLock`, as `crate::ship` does.
 #[must_use]
-pub const fn look(host: Host) -> &'static Look {
+#[allow(clippy::missing_const_for_fn)] // see above: the stubs are, the hosts needn't be
+pub fn look(host: Host) -> &'static Look {
     match host {
         Host::Venus => venus::look(),
         Host::Earth => earth::look(),

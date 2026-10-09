@@ -124,6 +124,10 @@ fn build() -> Net {
     // bonded floor in front of them. The wall's first cell is its far end.
     b.paint(port, Rect::new(8, 1, 8, 2), Tile::Stock);
     b.paint(armoury_floor, Rect::new(0, 8, 2, 8), Tile::Stock);
+    // The cage's roof, a storey up over that bonded floor: what hangs is
+    // hung from its bars.
+    let cage_roof = b.chart(Chart::ceiling([c(-12), up, c(-24)], 2, 8, 4).based(Tile::Staging));
+    b.paint(cage_roof, Rect::new(0, 0, 2, 8), Tile::Stock);
     // The inspection floor in front of the counter: what you are
     // declaring goes here. The chart's first row is its near end.
     b.paint(counter_floor, Rect::new(0, 15, 4, 8), Tile::Offer);

@@ -1,0 +1,380 @@
+# A manifest fragment: `[asset.*]` tables in art/manifest.toml's dialect, one
+# id namespace with it, and no packs (those stay in the main file).
+# The casino parlor's look: crates/cabin/src/poi/parlor.rs. Every id is
+# `parlor_`-prefixed.
+
+# A flat, square floor tile with a pale, off-white surface marked by scattered brown sta …
+[asset.parlor_carpet]
+pack = "horror_mansion"
+source = "SourceFiles/FBX/Base_Buildings/SM_Bld_Base_Floor_01.fbx"
+texture = "SourceFiles/Textures/Building/Carpet_Tex_01.png"
+sha256 = "cb3c268af17c1919a28e116c8c73fd022876ffe33827cca78c943f3658728f56"
+
+# A flat, square floor tile with a pale, off-white surface marked by scattered brown sta …
+[asset.parlor_carpet_green]
+pack = "horror_mansion"
+source = "SourceFiles/FBX/Base_Buildings/SM_Bld_Base_Floor_01.fbx"
+texture = "SourceFiles/Textures/Building/Carpet_05.png"
+sha256 = "cb3c268af17c1919a28e116c8c73fd022876ffe33827cca78c943f3658728f56"
+
+# A flat, square floor tile with a pale, off-white surface marked by scattered brown sta …
+[asset.parlor_felt]
+pack = "horror_mansion"
+source = "SourceFiles/FBX/Base_Buildings/SM_Bld_Base_Floor_01.fbx"
+texture = "SourceFiles/Textures/Building/Carpet_03.png"
+sha256 = "cb3c268af17c1919a28e116c8c73fd022876ffe33827cca78c943f3658728f56"
+
+# A tall, thin rectangular slab of pale, weathered plaster, its surface is marred by sca …
+[asset.parlor_wall]
+pack = "horror_mansion"
+source = "SourceFiles/FBX/Base_Buildings/SM_Bld_Base_Wall_01.fbx"
+texture = "SourceFiles/Textures/Building/Carpet_02.png"
+sha256 = "307330507877787c6d5cf1e64465a8b3214cd4521ca8934068ba2138eda988d2"
+
+# A flat, rectangular wall panel densely covered in a chaotic collage of nightclub poste …
+[asset.parlor_plush]
+pack = "nightclubs"
+source = "SourceFiles/FBX/Buildings/Base/SM_Bld_Base_Wall_01.fbx"
+texture = "SourceFiles/Textures/Buildings/Wall_Plush_02.png"
+sha256 = "307330507877787c6d5cf1e64465a8b3214cd4521ca8934068ba2138eda988d2"
+
+# A flat, rectangular wall panel densely covered in a chaotic collage of nightclub poste …
+[asset.parlor_plush_rose]
+pack = "nightclubs"
+source = "SourceFiles/FBX/Buildings/Base/SM_Bld_Base_Wall_01.fbx"
+texture = "SourceFiles/Textures/Buildings/Wall_Plush_04.png"
+sha256 = "307330507877787c6d5cf1e64465a8b3214cd4521ca8934068ba2138eda988d2"
+
+# A flat, square slab with a subtle beveled edge, rendered in a uniform dark charcoal gr …
+[asset.parlor_ceiling]
+pack = "casino"
+source = "SourceFiles/FBX/Building/SM_Bld_Ceiling_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "e62fe3d725826595c5c32cdc062383df1de88c3402c7cd9ec56f3668d75ba05e"
+
+# A short, wide flight of six steps in a warm brown wood finish, with each tread decorat …
+[asset.parlor_steps]
+pack = "casino"
+source = "SourceFiles/FBX/Building/SM_Bld_Stairs_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "b6eeadb037d9f8a681ac8ccf423aadda379e839bd8e885deef32c94502192bcd"
+
+# A long, straight flight of stairs with a dark grey metal frame and bright blue treads, …
+[asset.parlor_stair]
+pack = "nightclubs"
+source = "SourceFiles/FBX/Buildings/SM_Bld_Stairs_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonClub_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonClub_Emissive_01_A.png"
+sha256 = "42e63b03e45dc06ea6bb421ddfc480e28ac34961d87df1660fa63d4b9b9c512e"
+
+# A simple, low-poly wooden railing with a flat top rail and three vertical posts, finis …
+[asset.parlor_rail]
+pack = "casino"
+source = "SourceFiles/FBX/Building/SM_Bld_Flat_Railing_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "7d05b6b29d7d08b7d49ee0a7c6b0fc7a94c492926e7fbd8d210c050994aea91d"
+
+# A slender, dark brown cylindrical post with a flared gold base and a matching gold sph …
+[asset.parlor_newel]
+pack = "casino"
+source = "SourceFiles/FBX/Building/SM_Bld_Flat_Railing_01_End_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "d1cf03df240fd4861ad0d54b2288163b669b4ca8d9a80e1fe4609d33533a2f2e"
+
+# A tall, narrow panel of deep red fabric, gathered and tied at the waist to create a fl …
+[asset.parlor_curtain]
+pack = "casino"
+source = "SourceFiles/FBX/Building/SM_Bld_Curtain_Open_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "e68b122985d3f0e5b456d619b5b61dc5f362483a52657b432b16ddfcb7e5b940"
+
+# A flat, rectangular panel of deep red fabric with tight vertical pleats, hanging strai …
+[asset.parlor_curtain_shut]
+pack = "casino"
+source = "SourceFiles/FBX/Building/SM_Bld_Curtain_Closed_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "89e6391a0b98cf36882ca101f05451ea50b6cf95fb27356446f864c32e86e273"
+
+# A slim, elongated rectangular strip with a plain white surface, appearing as a clean,  …
+[asset.parlor_trim]
+pack = "casino"
+source = "SourceFiles/FBX/Building/SM_Bld_Wall_Trim_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonCasino_Emissive_01_A.png"
+sha256 = "049192334dbf8196471be5b88a7b7de23de7f5c219a01115de3f9237a3fc58f8"
+
+# A floor-standing prize wheel on a sturdy black T-shaped base, crowned with a curved or …
+[asset.parlor_wheel]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Fortune_Wheel_03.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonCasino_Emissive_01_A.png"
+sha256 = "d87f7cfedfe538bc0818ed85b691cbf107a5a57e32ed1dedc3331eede3e75826"
+
+# A low, rounded rectangular table with a thick, carved wooden rim and four splayed legs …
+[asset.parlor_roulette]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Roulette_Table_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "0a90e7841af35c75583a5d263a12f4c886b15cdcdc0a6f3fcfa05d0fce3f7192"
+
+# A semi-circular casino table with a dark wooden rim and a black front panel, featuring …
+[asset.parlor_blackjack]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Blackjack_Table_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "489c7c0564aa23e86102d36d344d3a8e75122e9dfb41ae9621c55b185643f604"
+
+# A low, rectangular craps table with a rounded, padded rim in burnt orange and a dark b …
+[asset.parlor_craps]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Craps_Table_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "7006a2381be96d46e56a5dadb38f25dd3303a37cd07a3028c411415e3e83acc4"
+
+# An oval casino table with a green felt playing surface, a dark wooden rim, and a sturd …
+[asset.parlor_poker]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Poker_Table_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "40c0f43772593e54df0a53f0e4a51e06a0c929a98b369b9d99173d4b35c56cc3"
+
+# A tall, boxy cabinet in matte black with a red and cream stepped base, featuring a bri …
+[asset.parlor_slot_box]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Slot_Machine_03.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonCasino_Emissive_01_A.png"
+sha256 = "c28a189bccb3d4a31d5ff449fa7b584424a0695e49877b16023fe2e037d9695a"
+
+# A chunky, retro one-armed bandit with a brown cabinet, a cream top marquee, and a silv …
+[asset.parlor_bandit]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Slot_Machine_04.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonCasino_Emissive_01_A.png"
+sha256 = "a069835009ec9a3838697989b692067da654552380782f91ec416a280a5386ec"
+
+# A tall, upright cabinet with a forward-leaning profile and a projecting control deck,  …
+[asset.parlor_video_poker]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Video_Poker_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonCasino_Emissive_01_A.png"
+sha256 = "48b3337a4c9efd90425274418de5e1c5cb3a48a5c04e3e9b43742058ab5022cd"
+
+# A low-backed chair with a padded, tufted seat and backrest in dark grey, supported by  …
+[asset.parlor_stool]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Bar_Stool_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "486e3d1ea6256ada0a1eab880cc5af651676e7826ab76cfd1ade80c70089ca20"
+
+# A wire cage on an A-frame stand with a crank handle, rendered in dark grey metal …
+[asset.parlor_bingo]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Bingo_Machine_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "6d64bf7394621279e107698d5d0f4f08c71f6c0ba12b62ac3079ea99900223fb"
+
+# A single six-sided die with rounded corners, painted a flat, matte brick red and marke …
+[asset.parlor_die]
+pack = "casino"
+source = "SourceFiles/FBX/Items/SM_Item_Dice_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "7fa2e32ba1d3f20755528e4eefd42e38c0afc5132fa973bfde81fe19474140e6"
+
+# A tall, slightly irregular stack of casino chips, alternating between white and red wi …
+[asset.parlor_chips_tall]
+pack = "casino"
+source = "SourceFiles/FBX/Items/SM_Item_Casino_Chip_Pile_03.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "7ac0af9283ad1e88f13b4f07acca1877d72ff1e70c601e913c19c1cdf14aadd8"
+
+# A flat, rectangular wall panel with a grid of recessed square tiles, framed by a raise …
+[asset.parlor_bars]
+pack = "casino"
+source = "SourceFiles/FBX/Building/SM_Bld_Bar_Wall_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "1fdd9240ed17ced3ee4e487addc306968523307fbdb7e93768288b2d6b56c0bc"
+
+# A heavy, rectangular steel vault door set in a thick frame, featuring a large central  …
+[asset.parlor_vault]
+pack = "casino"
+source = "SourceFiles/FBX/Building/SM_Bld_Vault_Door_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "9b46d31842ede968c7ac802e685b8f829b10b988ca4d76af0e404ad128e4cc24"
+
+# A sturdy, three-tier shelving unit with a cool grey-blue finish, featuring a solid top …
+[asset.parlor_vault_shelf]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Vault_Shelf_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "223f347907089ac8cef5a6c2da2cfdd8b96110837673e6cf82ea124755c2440d"
+
+# A chunky, low-poly desktop currency counter with a sloped front, a recessed hopper hol …
+[asset.parlor_counter]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Counting_Machine_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonCasino_Emissive_01_A.png"
+sha256 = "6cce53c52ca42138a0a6d5fad45b165cfe0806509b5dfc599636d93b73bf2410"
+
+# A neat, rectangular stack of low-poly banknotes, rendered in pale green with white bor …
+[asset.parlor_money]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Money_Stack_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "665e85e3dfaf5a5442e5c5fea44fe619587e813b9e39c9e350fbd51f15d33484"
+
+# A low-poly gold bar with a classic trapezoidal ingot profile, featuring a recessed rec …
+[asset.parlor_goldbar]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_GoldBar_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "317a2f0e05b677b7820cc7e89e48c17487b7a1eb5fda14c6ace7c83488ee3a2b"
+
+# Four low, irregular clusters of flat, gold-toned discs, each with a raised rim and a p …
+[asset.parlor_coins]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Coin_Pile_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "f7ef4ad0c32431dbe2192ed8990f263d65a941036b6b59ff95bbd4172d797803"
+
+# A stylized white maneki-neko with a red collar, black ear tips, and a gold coin bearin …
+[asset.parlor_cat]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Lucky_Cat_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "cac63bcfe029ec44dba4c54e6793063bcfab81dbd8490a962ee84d523fd19a99"
+
+# A faceted, bright yellow dome with a small cylindrical top button, resting on a dark b …
+[asset.parlor_bell]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Reception_Bell_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "741de75d31112c75e604a2ebdfeeb46b082f20d5d23c26c246529791dce9cbd3"
+
+# A tall, boxy kiosk with a bright blue frame and dark charcoal panels, featuring a rece …
+[asset.parlor_atm]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_ATM_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonCasino_Emissive_01_A.png"
+sha256 = "d8a7efc1cbc77afc273fc5f2b91215887736c6348334d73b3f8a9e7d5ff42198"
+
+# A tall, narrow cabinet with a white casing and a dark grey front panel, mounted on a r …
+[asset.parlor_chip_dispenser]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Chip_Dispenser_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonCasino_Emissive_01_A.png"
+sha256 = "eb13d4bacc476e707c6744c8af7049e020829cb48faa887b66efe7dcee445774"
+
+# A slender, straight bar of dark metal, studded with a single row of small, bright whit …
+[asset.parlor_marquee]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Casino_Neon_09.fbx"
+texture = "SourceFiles/Textures/Misc/Polygon_Casino_Neon_Tex_01.png"
+emissive = "SourceFiles/Textures/Misc/Polygon_Casino_Neon_Tex_01.png"
+sha256 = "ff9f19483687a2f58b37d73ec946561d4426862dc78f42442c3ac3282cc60bfa"
+
+# A stylized golden crown with five jagged points, rendered as a simple wireframe of thi …
+[asset.parlor_crown]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Casino_Neon_13.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonCasino_Emissive_01_A.png"
+sha256 = "7b278b4bdd27c09bbfca8cec040f81a70066d6ca53287d8bb32ca2bd9e420246"
+
+# A flat, rectangular sign with a bright neon-pink border and a dark charcoal face, feat …
+[asset.parlor_dice_sign]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Casino_Dice_Sign_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonCasino_Emissive_01_A.png"
+sha256 = "2efef88396c7333408c6cd6819728e3d218c431109ed411c960b2fbdac2a597d"
+
+# A four-leaf clover outlined in bright neon green, with a curved stem, rendered as a fl …
+[asset.parlor_neon_clover]
+pack = "nightclubs"
+source = "SourceFiles/FBX/Props/SM_Prop_Neon_Shape_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonClub_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonClub_Emissive_01_A.png"
+sha256 = "57ac91ab1154a9b727ec465e3fec274e11b7bf28b899bfdbcb08d355c910141c"
+
+# A hollow, open heart outline with a faceted, low-poly rim, rendered in a vibrant, glos …
+[asset.parlor_neon_heart]
+pack = "nightclubs"
+source = "SourceFiles/FBX/Props/SM_Prop_Neon_Shape_07.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonClub_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonClub_Emissive_01_A.png"
+sha256 = "832c6b3525d5578babdaf782a99c2f7d5a2e66d997929db9479ddc82afe01625"
+
+# A dark, faceted ceiling mount with a central stem supports a ring of thin, hanging str …
+[asset.parlor_orbs]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Lights_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonCasino_Emissive_01_A.png"
+sha256 = "a130f852ff585d94dc7803a8ccf64cd3f31c78b0d111d9a26ff64da1d644278d"
+
+# A long, slender black metal bar suspended by two thin vertical rods, carrying four cyl …
+[asset.parlor_spot_bar]
+pack = "nightclubs"
+source = "SourceFiles/FBX/Props/SM_Prop_Light_Spotlight_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonClub_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonClub_Emissive_01_A.png"
+sha256 = "28df4def45f1e788c0c4015af57d764115d2f1a88e11888a28fd630db5f0df04"
+
+# A low-slung, blocky two-seater sofa with a straight back and a thick, flat seat cushio …
+[asset.parlor_sofa]
+pack = "nightclubs"
+source = "SourceFiles/FBX/Props/SM_Prop_Sofa_02_Straight_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonClub_Texture_01_A.png"
+sha256 = "ec7d24e9f1c20be4d61023eba5c030b519a51147b112f4118bd62ed0896ea8ab"
+
+# A tall, cylindrical cage of thin silver bars rises from a dark grey cylindrical base,  …
+[asset.parlor_cage]
+pack = "nightclubs"
+source = "SourceFiles/FBX/Props/SM_Prop_Dancing_Cage_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonClub_Texture_01_A.png"
+sha256 = "be7a2352bba0d88ae495f84088f372ce428fc161ad790af16c18d7331353fe00"
+
+# A squat, cylindrical bucket with a leopard-print exterior in tan and dark brown, featu …
+[asset.parlor_bucket]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Champagne_Bucket_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "3452eee94111833558aa99dd332dc2205271bdce697cb0768464e7920829352d"
+
+# A high-backed executive office chair with a tall, segmented black leather-look backres …
+[asset.parlor_throne]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Manager_Chair_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "5b3f624cedd29ac4cedcf4f9ab17df78f87b8af2d0c9cfaf54fabfc5d1d2c17e"
+
+# A flat, five-pointed star outline in bright yellow, rendered as a thin, hollow frame w …
+[asset.parlor_neon_star_gold]
+pack = "nightclubs"
+source = "SourceFiles/FBX/Props/SM_Prop_Neon_Shape_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonClub_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonClub_Emissive_01_A.png"
+sha256 = "0a2e0f8345dab575046ee27605bb9b42f80d661c5c89609478d54f591855b926"
+
+# A tall, narrow lightning bolt outline rendered as a glowing yellow neon tube, with a s …
+[asset.parlor_neon_zap]
+pack = "nightclubs"
+source = "SourceFiles/FBX/Props/SM_Prop_Neon_Shape_03.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonClub_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonClub_Emissive_01_A.png"
+sha256 = "d9eab754d3e8c5ecac0c3dd1853fcbaff1b87f962a7fc35361d5c7657f81dfb9"
+
+# A flat, faceted blue ring with a low-poly, geometric profile, appearing as a simple ne …
+[asset.parlor_neon_ring]
+pack = "nightclubs"
+source = "SourceFiles/FBX/Props/SM_Prop_Neon_Shape_06.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonClub_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonClub_Emissive_01_A.png"
+sha256 = "27b4b0989b37a2dc0be7e3aba0f5f3c1fababbcae24edafc2b54b8e7042e2317"

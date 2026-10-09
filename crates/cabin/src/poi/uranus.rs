@@ -174,6 +174,12 @@ fn walls(out: &mut Vec<Prop>) {
     for j in 0..10 {
         let z0 = -(j as f32) * M;
         for &(asset, y) in &rows {
+            // The porch has a window to starboard.
+            let asset = if j == 1 && y == 0.0 {
+                "sm_bld_base_wall_window_01"
+            } else {
+                asset
+            };
             panel(out, asset, Vec3::new(HX + WALL_HALF, y, z0), -Vec3::Z);
         }
     }
@@ -301,6 +307,21 @@ fn hall(out: &mut Vec<Prop>) {
     for (x, z) in [(-1.25, -10.6), (2.5, -10.6), (-1.25, -14.4), (2.5, -14.4)] {
         out.push(p("uranus_barrier_post", x - 0.18, 0.0, z - 0.18));
     }
+    // The weighing hook, down from the roof over it.
+    out.push(p("sat_bld_crane_hook_wire_01", 0.6, 2.4, -12.5));
+    // Behind the well, what the works has dug and boiled: salt in sacks,
+    // gems in their rock, a drum of the paint that glows.
+    for (k, (x, z)) in [(-7.0, -18.0), (-6.5, -18.1), (-6.75, -18.6), (-7.1, -19.3)]
+        .iter()
+        .enumerate()
+    {
+        out.push(p("cargo_salt_1", *x, 0.26 + if k == 2 { 0.5 } else { 0.0 }, *z).yaw(k as f32));
+    }
+    out.push(p("cargo_gemstones_1", -5.3, 0.0, -18.4).yaw(0.6));
+    out.push(p("cargo_gemstones_2", -4.6, 0.0, -18.9));
+    out.push(p("crystal_shard", -3.8, 0.0, -18.3).yaw(2.0));
+    out.push(p("cargo_luminous_paint_2", -3.2, 0.0, -19.4));
+    out.push(p("cargo_luminous_paint_2", -2.8, 0.0, -19.2).yaw(0.8));
 }
 
 // ---- The tank farm, under the side gallery ----
@@ -330,8 +351,13 @@ fn galleries(out: &mut Vec<Prop>) {
     // The big tank in the gallery's starboard corner.
     out.push(p("uranus_tank", 5.6, LOFT, -22.9).scale(0.9));
     // The foreman's chair at the window.
-    out.push(p("uranus_chair", -1.0, LOFT, -23.4).yaw(PI));
-    out.push(p("uranus_console", 0.6, LOFT, -24.4));
+    out.push(p("uranus_chair", 2.4, LOFT, -23.4).yaw(PI));
+    out.push(p("uranus_console", 2.4, LOFT, -24.4));
+    // Benches to sit and watch the planet roll.
+    out.push(p("bench_padded", -1.6, LOFT, -23.0).yaw(PI));
+    out.push(p("bench_padded", -4.6, LOFT, -23.0).yaw(PI));
+    // The frost horn, in the port corner.
+    out.push(p("sm_prop_vent_01", -HX + 0.3, LOFT + 2.0, -21.6).yaw(FRAC_PI_2));
 }
 
 // ---- Under the back gallery: the counter and the canning line ----
@@ -342,6 +368,9 @@ fn back(out: &mut Vec<Prop>) {
     for x0 in [-2.08, 0.0] {
         out.push(p("uranus_wall_half", x0, 0.0, -19.375 - 0.1).scale(0.83));
     }
+    // Chill tanks either side of it.
+    out.push(p("uranus_canister_tall", -2.8, 0.0, -20.4));
+    out.push(p("uranus_canister_tall", 2.8, 0.0, -20.4));
     // On it, the foreman's consoles, looking out over the hall.
     out.push(p("uranus_console", -0.95, 0.55, -20.0).yaw(PI));
     out.push(p("uranus_console", 0.95, 0.55, -20.0).yaw(PI));
@@ -369,12 +398,20 @@ fn old_station(out: &mut Vec<Prop>) {
     for z0 in [-10.0, -15.0, -20.0] {
         out.push(p("uranus_plate_a", -HX, ROOF, z0).tilt(turn));
     }
-    // What is still bolted to it.
-    out.push(p("uranus_desk", -HX, 4.4, -12.0).tilt(turn));
-    out.push(p("uranus_chair", -HX, 4.4, -13.3).tilt(turn));
-    out.push(p("uranus_locker", -HX, 5.6, -16.4).tilt(turn));
-    out.push(p("uranus_light_post", -HX, 6.3, -9.0).tilt(turn));
-    out.push(p("uranus_wall_unit", -HX, 3.6, -8.2).tilt(turn));
+    // What is still bolted to it: a rug, and a desk and a chair on it, a
+    // locker, a lamp, a pot plant, a flight of stairs up to nothing, and
+    // the rail along what was its edge.
+    out.push(p("rug_woven", -HX + 0.03, 4.3, -12.4).tilt(turn));
+    out.push(p("uranus_desk", -HX + 0.1, 4.6, -12.0).tilt(turn));
+    out.push(p("uranus_chair", -HX + 0.1, 4.0, -13.0).tilt(turn).yaw(0.0));
+    out.push(p("uranus_locker", -HX, 6.6, -9.6).tilt(turn));
+    out.push(p("uranus_light_post", -HX, 6.9, -11.0).tilt(turn));
+    out.push(p("plant_vase", -HX, 3.4, -9.0).tilt(turn));
+    out.push(p("sm_bld_walkway_stairs_01", -HX + 2.62, 7.3, -19.6).tilt(turn));
+    let rail = turn * Quat::from_rotation_y(FRAC_PI_2);
+    for z0 in [-5.2, -9.8, -14.4] {
+        out.push(p("uranus_barrier", -HX, 2.55, z0).tilt(rail));
+    }
     // The old wall is the roof now, and its door with it.
     out.push(
         p("uranus_door_double", 0.0, ROOF - 0.05, -6.0).tilt(Quat::from_rotation_x(-FRAC_PI_2)),
@@ -404,13 +441,13 @@ fn fittings(out: &mut Vec<Prop>) {
 }
 
 fn pendant_sideways(z: f32) -> Prop {
-    p("uranus_light_pend", HX - 0.05, 5.4, z)
+    p("pendant_shade", HX - 0.05, 5.6, z)
         .tilt(tipped())
-        .scale(1.8)
+        .scale(1.5)
 }
 
 fn pendant_hanging(z: f32) -> Prop {
-    p("uranus_light_pend", 5.4, ROOF, z).scale(1.8)
+    p("pendant_shade", 5.6, ROOF, z).scale(1.5)
 }
 
 // ---- Light ----
@@ -471,7 +508,7 @@ fn switches() -> Vec<Switch> {
             lamps: leak(
                 PENDANTS
                     .iter()
-                    .map(|&z| Lamp::new(Vec3::new(6.0, 6.3, z), SNOW, 90_000.0, 6.0))
+                    .map(|&z| Lamp::new(Vec3::new(5.6, 5.9, z), SNOW, 260_000.0, 7.0))
                     .collect(),
             ),
         },
@@ -581,6 +618,13 @@ fn windows() -> Vec<Window> {
             w: 7.5,
             h: 4.5,
             facing: Vec3::Z,
+        },
+        // The porch's window, to starboard.
+        Window {
+            at: Vec3::new(HX + 0.02, 1.55, -3.75),
+            w: 1.6,
+            h: 1.1,
+            facing: -Vec3::X,
         },
     ]
 }

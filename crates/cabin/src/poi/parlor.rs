@@ -151,9 +151,9 @@ fn floors(out: &mut Vec<Prop>) {
     // The pit, and under its steps.
     // The felt (the offer), green, in the middle of it.
     for i in 0..5 {
-        for z0 in [-10.0, -12.5, -15.0, -17.5] {
-            let x0 = PIT_X0 + i as f32 * M;
-            let felt = (x0 == -2.5 || x0 == 0.0) && (z0 == -12.5 || z0 == -15.0);
+        for j in 0..4 {
+            let (x0, z0) = (PIT_X0 + i as f32 * M, -10.0 - j as f32 * M);
+            let felt = (2..4).contains(&i) && (1..3).contains(&j);
             let asset = if felt { "parlor_felt" } else { "parlor_carpet" };
             tile(out, asset, x0, PIT, z0);
         }

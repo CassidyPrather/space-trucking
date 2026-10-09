@@ -41,7 +41,7 @@ sha256 = "3b5351875d44ca2cd9e9802dcd8f2446150433ff69ee332e0bc21dcc3a2cc58f"
 [asset.sm_bld_base_wall_window_01]
 pack = "scifi_horror"
 source = "SourceFiles/Generic/FBX/Base/SM_Bld_Base_Wall_Window_01.fbx"
-texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+texture = "SourceFiles/SciFiHorror/Textures/Walls/Wall_01.png"
 sha256 = "45a06496640f93849df560547c8ad2c9350f67c45a0252b55ab9660093650d0d"
 
 # A low, rectangular wall segment with a thick, dark grey concrete base and a rusted orange …

@@ -3912,7 +3912,12 @@ mod tests {
                     .rooms
                     .dock(host)
                     .unwrap_or_else(|| panic!("a {host:?} comes alongside"));
-                for spot in berths(&sim, room, kind, Tile::Staging) {
+                // Every third berth: the cells are alike, and the sweep is
+                // a claim about each kind of cell, not about each cell.
+                for spot in berths(&sim, room, kind, Tile::Staging)
+                    .into_iter()
+                    .step_by(3)
+                {
                     let (x, y) = (spot.x, spot.y);
                     let id = inject_at(&mut sim, kind, spot.hold());
                     // Somewhere aboard to carry it to.

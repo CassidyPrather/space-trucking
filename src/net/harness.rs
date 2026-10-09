@@ -479,7 +479,14 @@ pub fn delivery_voyage(crew: usize) -> (Script, u64) {
     // gate will not let anything of ours ride out there. Sweep its deck
     // with quick-moves: each pops one piece back to its first legal berth
     // aboard, and a sweep over an empty tile costs nothing.
-    let deck = deck_of(saturn, crate::sim::Tile::Staging);
+    // A room hands its goods over on its first free deck cells in sheet
+    // order (`Sim::deck_berth`), and a deal hands over a handful, so the
+    // first dozen cells are all a sweep can find anything on — however
+    // big the market's floor is.
+    let deck: Vec<_> = deck_of(saturn, crate::sim::Tile::Staging)
+        .into_iter()
+        .take(12)
+        .collect();
     for (i, &(x, y)) in deck.iter().enumerate() {
         script.quick_move(a + 10 + i as u64, role(5 + i), cell_center(CALLER, x, y));
     }

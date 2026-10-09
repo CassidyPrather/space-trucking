@@ -41,6 +41,7 @@ mod manifest;
 mod preview;
 mod sha256;
 mod store;
+mod unity;
 mod unitypackage;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -166,8 +167,12 @@ struct Sourced {
     /// the same reason: a mesh converted before it glowed and a mesh
     /// converted after are two different files.
     emissive: Option<Atlas>,
+    /// What the pack's own prefab paints each material slot with, when
+    /// the pack ships a `.unitypackage` that says. Read only on a run
+    /// that converts; see [`unity`].
+    dressing: Option<unity::Dressing>,
     /// How this asset's conversion is addressed in the cache: the mesh,
-    /// the atlas above, and the script that will read them.
+    /// the atlas above, the dressing, and the script that will read them.
     converted: Converted,
     /// Set when the manifest carried no digest for it yet.
     unrecorded: bool,
@@ -208,8 +213,12 @@ fn report(converting: bool) -> Result<(), String> {
 
     let mut sourced = Vec::new();
     let mut troubles: Vec<String> = Vec::new();
+    // Only a run that converts reads the packages' prefabs: `check` is
+    // about whether the files are here, and has never opened a
+    // `.unitypackage` for a mesh its Source Files carry.
+    let dresser = converting.then(|| unity::Dresser::new(&store, &cache));
     for asset in manifest.assets.values() {
-        match source(&store, &cache, &manifest, asset) {
+        match source(&store, &cache, &manifest, asset, dresser.as_ref()) {
             Ok(one) => sourced.push((asset, one)),
             Err(trouble) => troubles.push(trouble),
         }
@@ -336,6 +345,7 @@ fn source(
     cache: &Cache,
     manifest: &Manifest,
     asset: &Asset,
+    dresser: Option<&unity::Dresser>,
 ) -> Result<Sourced, String> {
     let found = store::locate(store, cache, manifest, asset, true)
         .map_err(|missing| missing.to_string())?;
@@ -369,10 +379,25 @@ fn source(
         asset.emissive.as_deref(),
         "emissive",
     )?;
+    let picture = |one: &Atlas| unity::Picture {
+        from: one.from.clone(),
+        digest: one.digest.clone(),
+    };
+    let dressing = dresser.and_then(|dresser| {
+        dresser.dress(
+            manifest.pack_of(asset),
+            found.path(),
+            asset.unity.as_deref(),
+            atlas.as_ref().map(picture).as_ref(),
+            emissive.as_ref().map(picture).as_ref(),
+        )
+    });
+    let recipe = dressing.as_ref().map(unity::Dressing::recipe);
     let converted = Converted::of(
         &digest,
         atlas.as_ref().map(|one| one.digest.as_str()),
         emissive.as_ref().map(|one| one.digest.as_str()),
+        recipe.as_deref(),
     );
     Ok(Sourced {
         unrecorded: asset.sha256 == Asset::NO_DIGEST_YET,
@@ -380,6 +405,7 @@ fn source(
         found,
         atlas,
         emissive,
+        dressing,
         converted,
     })
 }
@@ -494,12 +520,20 @@ fn convert_all(cache: &Cache, sourced: &[(&Asset, Sourced)]) -> Result<(), Strin
                 Some(beside)
             }
         };
+        let dressed = match &one.dressing {
+            None => None,
+            Some(dressing) => Some(stage_dressing(&stage, dressing)?),
+        };
+        if let Some(dressing) = &one.dressing {
+            println!("  dressing {:<23} as {}", asset.id, dressing.prefab);
+        }
         let measured = converter.run(
             cache,
             &staged,
             &cache.glb(&one.converted),
             painted.as_deref(),
             lit.as_deref(),
+            dressed.as_deref(),
         )?;
         write_bounds(cache, &one.converted, measured)?;
         println!(
@@ -513,6 +547,36 @@ fn convert_all(cache: &Cache, sourced: &[(&Asset, Sourced)]) -> Result<(), Strin
         );
     }
     index_all(cache, sourced, converter.as_ref())
+}
+
+/// **Copy every image a dressing reads into the stage, and write the plan
+/// the converter is handed.** The images go to `materials/` under the
+/// names Unity gives them — two different files that share a name are
+/// told apart by a number — so the stage stays the one directory to open
+/// when a conversion comes out wrong.
+fn stage_dressing(stage: &Path, dressing: &unity::Dressing) -> Result<PathBuf, String> {
+    let dir = stage.join("materials");
+    let mut placed: Vec<(PathBuf, PathBuf)> = Vec::new();
+    for picture in dressing.pictures() {
+        let name = picture.name();
+        let mut to = dir.join(&name);
+        let mut again = 1;
+        while placed.iter().any(|(_, taken)| *taken == to) {
+            again += 1;
+            to = dir.join(format!("{again}_{name}"));
+        }
+        fsx::copy(&picture.from, &to)?;
+        placed.push((picture.from.clone(), to));
+    }
+    let plan = dir.join("plan.json");
+    let staged = |picture: &unity::Picture| {
+        placed
+            .iter()
+            .find(|(from, _)| *from == picture.from)
+            .map_or_else(|| picture.from.clone(), |(_, to)| to.clone())
+    };
+    fsx::write(&plan, &dressing.plan(&staged))?;
+    Ok(plan)
 }
 
 /// **Where the promise meets the fact, and the index gets written.**

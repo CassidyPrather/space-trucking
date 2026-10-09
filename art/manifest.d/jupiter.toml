@@ -1,0 +1,122 @@
+# A manifest fragment: `[asset.*]` tables in art/manifest.toml's dialect, one
+# id namespace with it, and no packs (those stay in the main file).
+# `cargo xtask art adopt <mesh> --into jupiter` appends here.
+
+# A long, straight cylindrical pipe with a raised collar ring near one end, rendered in a …
+[asset.jup_main]
+pack = "military"
+source = "SourceFiles/Fbx/SM_Prop_Pipeline_Pipe_Large_01.fbx"
+texture = "SourceFiles/Textures/PolygonMilitary_Texture_01_A.png"
+sha256 = "ccd725ca77fb28a691d466b815830aa1f13b4d17f38f217081d046e54d267d3b"
+
+# A horizontal, low-poly cylindrical tank on four short legs, with a domed cap on one end and …
+[asset.jup_bullet]
+pack = "military"
+source = "SourceFiles/Fbx/SM_Prop_Gastank_01.fbx"
+texture = "SourceFiles/Textures/PolygonMilitary_Texture_01_A.png"
+sha256 = "27edcf92c4ef6d50a30c2be2379cfa1a488c307ffea9cedfdff136fac49add65"
+
+# A compact industrial manifold with three vertical pipes rising from a single horizontal …
+[asset.jup_manifold]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Pipes_Valves_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "a9ca10a403b95d21ab50c875d7a5859cb082d8ae9cfb32ef5439f78998d97f02"
+
+# A weathered grey metal pipe rises vertically, capped by a flanged elbow joint that turns …
+[asset.jup_valve]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Pipe_Valve_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "e6b2b6e0a60ea98db604b5b59e565a33774c3083a864978ea969da12f252c38c"
+
+# A chunky, low-poly handwheel with a faceted octagonal rim and a four-spoke hub, finished in …
+[asset.jup_wheel]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Bld_Metal_Door_Handle_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "cad34f2bf18f05c7042bd87ca12c3cb628aad01d697813da1910f8021c799695"
+
+# A long, low-slung industrial pipe assembly with a bright orange main barrel, flanked by a …
+[asset.jup_pipe_orange]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Pipe_Straight_Full_03.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "1716f1088481a847ff5f0120d25f78b164b71a7a6a9e1d5073da7c26477ff295"
+
+# A cluster of grey industrial pipes with a central vertical spine and four branching arms, …
+[asset.jup_pipe_cluster]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Detail_Pipes_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "6ff4e449427efe38dd60010793a2e1e881b05e971244de138bb5ba2f73fa0479"
+
+# A stout, cylindrical pillar with a faceted, low-poly surface, featuring a chunky, angular …
+[asset.jup_pipe_pillar]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Detail_Pipe_Pillar_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "15c8f67e79d3def65b445d23d02d6ffff22978ce1735147a80c2d8749cea5c81"
+
+# A sagging dark cable strung with three small, warm-glowing bulb pendants, each capped with …
+[asset.jup_bulbs]
+pack = "military"
+source = "SourceFiles/Fbx/SM_Prop_Wire_Lights_01.fbx"
+texture = "SourceFiles/Textures/PolygonMilitary_Texture_01_A.png"
+sha256 = "b9428ff32c4da25cef927beb2d13a845c9563cc825089336da32f319e343b960"
+
+# A stout, faceted grey mushroom cap with a wide, flat underside, supported by a short, pale …
+[asset.jup_pendant]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Light_Industrial_Ceiling_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "d47076da0770ffe379378072dc6fa0236c3be5142efa55dc02a510786b3f0ca5"
+
+# A smooth, teardrop-shaped form with a rounded top tapering to a sharp point, rendered in a …
+[asset.jup_flame]
+pack = "scifi_space"
+source = "SourceFiles/FBX/FX_Meshes/SM_Flame_Mesh_New.fbx"
+texture = "SourceFiles/Textures/FX_Textures/Gradient_Boost.png"
+sha256 = "3a5c0afe65d5d84b304cb70a2e2d275472cd29a4c4f30753c515e38b11fe5874"
+
+# A stout, faceted dark grey bell with a flared rim and a blocky tan wooden yoke and wheel …
+[asset.jup_bell]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Bell_01.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "66e2288872b9938a548e03b1eadfd465c90c37f57cd19bcf3d8bc0eb872b7124"
+
+# A horizontal blue tank with rounded ends, mounted on four small black wheels, supports a …
+[asset.jup_compressor]
+pack = "construction"
+source = "SourceFiles/FBX/SM_Prop_Compressor_01.fbx"
+texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
+sha256 = "4c03c666e2b7c6132e668e9908546ff5bf62465098007eeb130d103213f1c07d"
+
+# A squat, dark grey cylindrical tank with a ribbed body and a domed top, featuring a small …
+[asset.jup_receiver]
+pack = "military"
+source = "SourceFiles/Fbx/SM_Prop_WaterTank_05.fbx"
+texture = "SourceFiles/Textures/PolygonMilitary_Texture_01_A.png"
+sha256 = "7f6ae1d12eab75753df5869571982b7f228f0919fd1e5cf3d75587e4b6875bca"
+
+# A squat, faceted octagonal housing with a recessed circular face, featuring a dark inner …
+[asset.jup_vent]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_AirVent_Large_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "c6ce0317a9e3d694e28a4e70a636381d296a9f686552ff76ecbea4d0cfdf491b"
+
+# A boxy, open-sided construction elevator with a flat red roof and a red frame of corner …
+[asset.jup_car]
+pack = "construction"
+source = "SourceFiles/FBX/SM_Prop_Elevator_01.fbx"
+texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
+sha256 = "91233171e044ceb96b93734c7dfb9c48491792e3ef8b26dcbdc3099d6170fa44"
+
+# A tall, narrow vertical frame of dark grey metal, built as a ladder-like structure with …
+[asset.jup_guide]
+pack = "construction"
+source = "SourceFiles/FBX/SM_Prop_Elevator_Frame_02.fbx"
+texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
+sha256 = "8106f0c8e30d78e197773dfcb0b7d561e825c051bec7f64db1f1fc3ea7584abc"

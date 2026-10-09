@@ -106,3 +106,17 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Greeble_09.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "09cef0d48034b13c291f09f3ae2150ca44a2b2aab9b1cedd658f86d8ce97d0bc"
+
+# A weathered, rectangular propaganda poster featuring a stylized, pale-faced figure in a …
+[asset.earth_face]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Poster_02.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Posters/Poster_01.png"
+sha256 = "f71c588e9375cbff5bc3dda8dbdb20bd96fde7d1a21d1e28872edd819c3009ed"
+
+# A rectangular wall-mounted sign with a pale yellow frame and a dark green face, its lower …
+[asset.earth_notice]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Poster_05.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Posters/Poster_01.png"
+sha256 = "eb6a1d47b3167d17337d395cb8dc831280d3230d71c0e340d018088d3b4f47c3"

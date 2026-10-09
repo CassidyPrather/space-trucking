@@ -49,18 +49,14 @@ pub fn look() -> &'static Look {
     LOOK.get_or_init(|| {
         let mut props = Vec::new();
         let mut windows = Vec::new();
-        let cut = std::env::var("EARTH_CUT").unwrap_or_default();
-        if !cut.contains('f') { fabric(&mut props, &mut windows); }
-        if !cut.contains('i') { intake(&mut props); }
-        if !cut.contains('h') { hall(&mut props); }
-        if !cut.contains('w') { well(&mut props); }
-        if !cut.contains('r') { racks(&mut props); }
-        if !cut.contains('b') { bay(&mut props); }
-        if !cut.contains('o') { offices(&mut props); }
-        if !cut.contains('g') { gallery(&mut props); }
-        let skip = std::env::var("EARTH_SKIP").unwrap_or_default();
-        props.retain(|p| !skip.split(',').any(|k| !k.is_empty() && p.asset == k));
-        eprintln!("EARTH props {}", props.len());
+        fabric(&mut props, &mut windows);
+        intake(&mut props);
+        hall(&mut props);
+        well(&mut props);
+        racks(&mut props);
+        bay(&mut props);
+        offices(&mut props);
+        gallery(&mut props);
         Look {
             hides_shell: true,
             hides_fixtures: false,
@@ -117,7 +113,7 @@ const fn v(x: f32, y: f32, z: f32) -> Vec3 {
     Vec3::new(x, y, z)
 }
 
-fn p(asset: &'static str, x: f32, y: f32, z: f32) -> Prop {
+const fn p(asset: &'static str, x: f32, y: f32, z: f32) -> Prop {
     Prop::new(asset, v(x, y, z))
 }
 
@@ -133,11 +129,13 @@ const DESK: &str = "earth_desk";
 const CHAIR: &str = "cargo_chair_1";
 const CRT: &str = "cargo_e_waste_1";
 const FILING: &str = "earth_filing";
-const FACE: &str = "cargo_poster_2";
+const FACE: &str = "earth_face";
+/// The emblem alone, on notices.
+const EMBLEM: &str = "earth_notice";
 const CAMERA: &str = "earth_camera";
-const CLOCK: &str = "earth_tv";
+const CLOCK: &str = "earth_clock";
 const TV: &str = "earth_tv";
-const POST: &str = "sm_bld_base_pillar_01";
+const POST: &str = "earth_post";
 const BELT: &str = "earth_belt";
 const DRUM: &str = "cargo_water_drum_1";
 const COOLER: &str = "cargo_water_drum_2";
@@ -191,7 +189,12 @@ fn spans(length: f32) -> Vec<(f32, bool)> {
 
 /// `asset` tiled over `[x0, x1] × [z0, z1]` at height `y`: whole tiles,
 /// and quarter tiles (half scale) where a run ends half a module over.
-fn tiles(out: &mut Vec<Prop>, asset: &'static str, (x0, y, z0): (f32, f32, f32), (x1, z1): (f32, f32)) {
+fn tiles(
+    out: &mut Vec<Prop>,
+    asset: &'static str,
+    (x0, y, z0): (f32, f32, f32),
+    (x1, z1): (f32, f32),
+) {
     for (dx, wx) in spans(x1 - x0) {
         for (dz, wz) in spans(z1 - z0) {
             if wx && wz {
@@ -201,7 +204,11 @@ fn tiles(out: &mut Vec<Prop>, asset: &'static str, (x0, y, z0): (f32, f32, f32),
             let (nx, nz) = (if wx { 2 } else { 1 }, if wz { 2 } else { 1 });
             for i in 0..nx {
                 for j in 0..nz {
-                    let at = v(x0 + dx + i as f32 * M * 0.5, y, z0 + dz + j as f32 * M * 0.5);
+                    let at = v(
+                        (i as f32 * M).mul_add(0.5, x0 + dx),
+                        y,
+                        (j as f32 * M).mul_add(0.5, z0 + dz),
+                    );
                     out.push(Prop::new(asset, at).scale(0.5));
                 }
             }
@@ -240,7 +247,9 @@ fn glazed(at: Vec3, inward: Vec3) -> bool {
     } else if inward.x < -0.5 {
         BLINDED.iter().any(|&z| near(at.z, z))
     } else if inward.z > 0.5 {
-        [12.5, 10.0, 7.5, -5.0, -7.5, -10.0].iter().any(|&x| near(at.x, x))
+        [12.5, 10.0, 7.5, -5.0, -7.5, -10.0]
+            .iter()
+            .any(|&x| near(at.x, x))
     } else {
         false
     }
@@ -286,7 +295,10 @@ fn wall(out: &mut Vec<Prop>, windows: &mut Vec<Window>, chart: &Chart) {
 /// Where the cooler and the ticket machine stand, along the lane.
 const KIOSK_Z: f32 = -5.94;
 /// The complaints slot, on the mouth wall.
-const SLOT: Vec3 = v(-3.44, 1.56, -0.02);
+const SLOT: Vec3 = v(-3.44, 2.2, -0.02);
+/// The cooler, behind its bars beside the tap's button.
+const COOLER_X: f32 = -4.65;
+const COOLER_Z: f32 = -4.85;
 
 /// The queue maze's posts: the contractors' chute either side of the
 /// middle, and the citizens' switchbacks outside it.
@@ -317,18 +329,27 @@ fn intake(out: &mut Vec<Prop>) {
         out.push(p(BELT, x, 0.0, z));
     }
     // The ticket machine, and the cooler in its cage across the lane.
-    out.push(p("guild_ticket_kiosk", 4.2, 0.0, KIOSK_Z).yaw(LOOK_NX));
-    out.push(p(COOLER, -4.65, 0.0, KIOSK_Z).yaw(LOOK_PX));
-    out.push(p("sm_prop_cage_01", -4.45, 0.0, KIOSK_Z).yaw(LOOK_PX));
-    // Somebody tried to wait for the tap. A bench, bolted down too far
-    // away to reach it from.
+    // Each stands beside its button, so the button shows.
+    out.push(p("guild_ticket_kiosk", 4.2, 0.0, KIOSK_Z - 1.0).yaw(LOOK_NX));
+    out.push(p(COOLER, COOLER_X, 0.0, COOLER_Z).yaw(LOOK_PX));
+    // Its bars: the jug shows over them, which is the point.
+    out.push(
+        p("cell_grille", -4.15, 0.0, COOLER_Z + 0.65)
+            .yaw(RUN_NZ)
+            .scale(0.5),
+    );
+    out.push(
+        p("cell_grille", -4.15 - 1.25, 0.0, COOLER_Z + 0.65)
+            .yaw(RUN_PX)
+            .scale(0.5),
+    );
     // The complaints slot, and what is under it.
-    out.push(Prop::new("earth_tvX", SLOT).yaw(LOOK_NZ).scale(0.5));
+    out.push(Prop::new("earth_timeclock", SLOT).yaw(LOOK_NZ).scale(0.5));
     out.push(p("earth_shredder", SLOT.x, 0.0, -0.3).yaw(LOOK_NZ));
     // The Face, down both flanks.
-    for z in [-1.4, -3.4] {
-        out.push(p(FACE, -4.99, 1.7, z).yaw(LOOK_PX));
-        out.push(p(FACE, 4.99, 1.7, z).yaw(LOOK_NX));
+    for (z, art) in [(-1.4, FACE), (-3.4, EMBLEM)] {
+        out.push(p(art, -4.99, 1.7, z).yaw(LOOK_PX));
+        out.push(p(art, 4.99, 1.7, z).yaw(LOOK_NX));
     }
     // The clock over the door, and the cameras in the far corners.
     out.push(p(CLOCK, 0.0, 2.7, -0.03).yaw(LOOK_NZ).scale(0.5));
@@ -360,6 +381,11 @@ fn hall(out: &mut Vec<Prop>) {
             out.push(p("guild_bench", x, 0.0, z).yaw(LOOK_NZ));
         }
     }
+    // The Face between the cubicle farm's shuttered windows.
+    for z in [-13.75, -18.75] {
+        out.push(p(FACE, X1 - 0.01, UP + 1.5, z).yaw(LOOK_NX).scale(1.8));
+    }
+    out.push(p(FACE, X0 + 0.01, UP + 1.5, -11.25).yaw(LOOK_PX).scale(1.8));
     // Ranks of tube lights under the roof.
     for x in [-10.0, -5.0, 0.0, 5.0, 10.0] {
         for z in [-9.5, -13.0, -24.0] {
@@ -373,7 +399,7 @@ fn hall(out: &mut Vec<Prop>) {
     }
     // A duct the length of the roof, starboard.
     for k in 0..4 {
-        out.push(p(DUCT, 10.8, ROOF - 0.7, Z_BACK + k as f32 * 5.0).yaw(RUN_PZ));
+        out.push(p(DUCT, 10.8, ROOF - 0.7, (k as f32).mul_add(5.0, Z_BACK)).yaw(RUN_PZ));
     }
     // The Broadcast: four screens back to back over the well, hung on
     // cables from the roof.
@@ -386,7 +412,12 @@ fn hall(out: &mut Vec<Prop>) {
 }
 
 /// A quarter turn about Z, the piece's own +X down: a cable hung plumb.
-const PLUMB: Quat = Quat::from_xyzw(0.0, 0.0, -std::f32::consts::FRAC_1_SQRT_2, std::f32::consts::FRAC_1_SQRT_2);
+const PLUMB: Quat = Quat::from_xyzw(
+    0.0,
+    0.0,
+    -std::f32::consts::FRAC_1_SQRT_2,
+    std::f32::consts::FRAC_1_SQRT_2,
+);
 
 /// The Broadcast's middle, over the well.
 const SCREENS: Vec3 = v(0.0, 4.3, -18.75);
@@ -405,10 +436,26 @@ fn broadcast_screens() -> [(Vec3, f32); 4] {
 // ---- The well: the same office, all the way down ----
 
 /// How many storeys of it show before the light gives out.
-const STOREYS: u32 = 4;
+const STOREYS: u32 = 6;
 /// The ring of floor round the well that each storey shows.
 const RING_X: f32 = 10.0;
 const RING_Z0: f32 = -10.0;
+/// The ring's modules: across (x −10..10), and deep (z −27.5..−10).
+const RING_ACROSS: u32 = 8;
+const RING_DEEP: u32 = 7;
+
+/// Every module of a storey's ring (the well's included), by its least
+/// corner.
+fn ring() -> impl Iterator<Item = (f32, f32)> {
+    (0..RING_ACROSS).flat_map(|i| {
+        (0..RING_DEEP).map(move |j| {
+            (
+                (i as f32).mul_add(M, -RING_X),
+                (j as f32).mul_add(M, Z_BACK),
+            )
+        })
+    })
+}
 
 fn well(out: &mut Vec<Prop>) {
     // The railing round the hall's own edge.
@@ -417,46 +464,46 @@ fn well(out: &mut Vec<Prop>) {
         let y = -UP * k as f32;
         // The slab: carpet on it, the panels of the storey below's
         // ceiling under the one above.
-        let mut z = Z_BACK;
-        while z < RING_Z0 - 0.1 {
-            let mut x = -RING_X;
-            while x < RING_X - 0.1 {
-                let in_well = x > -WELL_X - 0.1 && x < WELL_X - 0.1 && z > WELL_Z1 - 0.1 && z < WELL_Z0 - 0.1;
-                if !in_well {
-                    out.push(p(CARPET, x, y, z));
-                    out.push(p(PANEL, x, y + UP - 0.03, z));
-                }
-                x += M;
+        for (x, z) in ring() {
+            let in_well =
+                x > -WELL_X - 0.1 && x < WELL_X - 0.1 && z > WELL_Z1 - 0.1 && z < WELL_Z0 - 0.1;
+            if !in_well {
+                out.push(p(CARPET, x, y, z));
+                out.push(p(PANEL, x, y + UP - 0.03, z));
             }
-            z += M;
         }
         railing_round(out, y);
         // The ring's far walls.
-        let mut x = -RING_X;
-        while x < RING_X - 0.1 {
+        for i in 0..RING_ACROSS {
+            let x = (i as f32).mul_add(M, -RING_X);
             out.push(p(WALL, x + M, y, Z_BACK).yaw(RUN_NX));
             out.push(p(WALL, x, y, RING_Z0).yaw(RUN_PX));
-            x += M;
         }
-        let mut z = Z_BACK;
-        while z < RING_Z0 - 0.1 {
+        for j in 0..RING_DEEP {
+            let z = (j as f32).mul_add(M, Z_BACK);
             out.push(p(WALL, -RING_X, y, z).yaw(RUN_PZ));
             out.push(p(WALL, RING_X, y, z + M).yaw(RUN_NZ));
-            z += M;
         }
         // Desks at every balcony, facing the drop; partitions behind.
         for i in 0..4 {
-            let x = -3.75 + i as f32 * M;
+            let x = (i as f32).mul_add(M, -3.75);
             workstation(out, v(x, y, WELL_Z0 + 1.6), LOOK_NZ);
             workstation(out, v(x, y, WELL_Z1 - 1.6), LOOK_PZ);
         }
         for i in 0..3 {
-            let z = WELL_Z0 - 1.25 - i as f32 * M;
+            let z = (i as f32).mul_add(-M, WELL_Z0 - 1.25);
             workstation(out, v(-WELL_X - 1.6, y, z), LOOK_PX);
             workstation(out, v(WELL_X + 1.6, y, z), LOOK_NX);
         }
         // Their tube lights.
-        for (x, z) in [(-7.0, -13.0), (7.0, -13.0), (-7.0, -24.5), (7.0, -24.5), (0.0, -12.2), (0.0, -25.3)] {
+        for (x, z) in [
+            (-7.0, -13.0),
+            (7.0, -13.0),
+            (-7.0, -24.5),
+            (7.0, -24.5),
+            (0.0, -12.2),
+            (0.0, -25.3),
+        ] {
             out.push(p(TUBE, x, y + UP - 0.05, z));
         }
     }
@@ -478,12 +525,12 @@ fn workstation(out: &mut Vec<Prop>, at: Vec3, look: f32) {
 /// The railing round the well at deck height `y`.
 fn railing_round(out: &mut Vec<Prop>, y: f32) {
     for i in 0..4 {
-        let x = -WELL_X + i as f32 * M;
+        let x = (i as f32).mul_add(M, -WELL_X);
         out.push(p(RAIL, x, y, WELL_Z0));
         out.push(p(RAIL, x, y, WELL_Z1));
     }
     for i in 0..3 {
-        let z = WELL_Z0 - i as f32 * M;
+        let z = (i as f32).mul_add(-M, WELL_Z0);
         out.push(p(RAIL, -WELL_X, y, z).yaw(RUN_NZ));
         out.push(p(RAIL, WELL_X, y, z).yaw(RUN_NZ));
     }
@@ -497,26 +544,42 @@ fn racks(out: &mut Vec<Prop>) {
         out.push(p(PILLAR, GAL_X - 0.2, 0.0, z));
     }
     for i in 0..6 {
-        let z = Z_NEAR - i as f32 * M;
+        let z = (i as f32).mul_add(-M, Z_NEAR);
         out.push(p(RAIL, GAL_X, UP, z).yaw(RUN_NZ));
     }
     for k in 0..6 {
-        out.push(p(DUCT, GAL_X - 0.4, UP - 0.3, -22.5 + k as f32 * M).yaw(RUN_PZ).scale(0.5));
+        out.push(
+            p(DUCT, GAL_X - 0.4, UP - 0.3, (k as f32).mul_add(M, -22.5))
+                .yaw(RUN_PZ)
+                .scale(0.5),
+        );
     }
     // The racks' uprights, either side of every bay of goods.
     for i in 0..5 {
-        let z = -22.6 + i as f32 * 3.45;
+        let z = (i as f32).mul_add(3.45, -22.6);
         out.push(p(PILLAR, X0 + 0.15, 0.0, z).scale(0.5));
         out.push(p(PILLAR, X0 + 0.15, 1.5, z).scale(0.5));
     }
     // Filing, where the racks run out: the paper the goods came with.
     for i in 0..4 {
-        let x = X0 + 0.4 + i as f32 * 0.5;
+        let x = (i as f32).mul_add(0.5, X0 + 0.4);
         out.push(p(FILING, x, 0.0, Z_BACK + 0.35).yaw(LOOK_PZ));
     }
     for i in 0..3 {
-        let z = -23.3 - i as f32 * 0.5;
+        let z = (i as f32).mul_add(-0.5, -23.3);
         out.push(p(FILING, X0 + 0.35, 0.0, z).yaw(LOOK_PX));
+    }
+    // Tonight's exports, waiting by the racks: desks with their chairs
+    // upended on them, the way an office is left at night.
+    for (x, z, turn) in [(-9.6, -9.0, 0.05), (-9.7, -10.9, -0.04)] {
+        out.push(p(DESK, x, 0.0, z).yaw(LOOK_PX + turn));
+        for dz in [-0.45, 0.45] {
+            out.push(
+                p(CHAIR, x, 0.75 + 0.97, z + dz)
+                    .yaw(LOOK_NX + turn)
+                    .tilt(Quat::from_rotation_x(PI)),
+            );
+        }
     }
     // A camera on the racks; the Face over them.
     out.push(
@@ -530,13 +593,19 @@ fn racks(out: &mut Vec<Prop>) {
 // ---- The receiving bay: what Earth drinks, it takes in here ----
 
 /// The time clock, on the starboard wall.
-const TIME_CLOCK: Vec3 = v(X1 - 0.01, 1.56, -10.94);
+const TIME_CLOCK: Vec3 = v(X1 - 0.01, 2.25, -10.94);
 
 fn bay(out: &mut Vec<Prop>) {
-    out.push(Prop::new("earth_tvX", TIME_CLOCK).yaw(LOOK_NX));
-    out.push(p(CLOCK, X1 - 0.01, 2.45, TIME_CLOCK.z).yaw(LOOK_NX).scale(0.55));
+    out.push(Prop::new("earth_timeclock", TIME_CLOCK).yaw(LOOK_NX));
+    out.push(p(EMBLEM, X1 - 0.01, 1.7, -9.3).yaw(LOOK_NX));
+    out.push(p(EMBLEM, X1 - 0.01, 1.7, -12.6).yaw(LOOK_NX));
+    out.push(
+        p(CLOCK, X1 - 0.01, 3.0, TIME_CLOCK.z)
+            .yaw(LOOK_NX)
+            .scale(0.55),
+    );
     // The drums, empty, stacked either side of the clock for the next
-    // load, and the main that takes what they hold up into the roof.
+    // load.
     for (x, y, z) in [
         (11.6, 0.0, -8.3),
         (11.6, 1.05, -8.35),
@@ -548,13 +617,8 @@ fn bay(out: &mut Vec<Prop>) {
         (11.6, 0.0, -13.75),
         (10.8, 0.0, -13.75),
     ] {
-        out.push(p(DRUM, x, y, z).yaw(x * 3.0 + z));
+        out.push(p(DRUM, x, y, z).yaw(f32::mul_add(x, 3.0, z)));
     }
-    out.push(
-        p("sm_prop_pipe_straight_full_01", 12.1, 0.0, -14.6)
-            .tilt(Quat::from_rotation_x(-FRAC_PI_2))
-            .scale(2.4),
-    );
     // The cubicle farm: six pods, the clerks' backs to the mouth.
     for x0 in [5.0, 7.5] {
         for z0 in [-15.0, -17.5, -20.0] {
@@ -565,7 +629,7 @@ fn bay(out: &mut Vec<Prop>) {
 
 /// One cubicle pod on the hall floor, `(x0, z0)` its +Z, −X corner.
 fn pod(out: &mut Vec<Prop>, x0: f32, z0: f32) {
-    let mid = x0 + M * 0.5;
+    let mid = M.mul_add(0.5, x0);
     out.push(p(DESK, mid, 0.0, z0 - 1.95));
     out.push(p(CRT, mid, 0.75, z0 - 2.0));
     out.push(p(CUBICLE, x0 + 2.25, 0.0, z0 - 2.45));
@@ -578,7 +642,7 @@ fn chairs() -> Vec<Prop> {
     let mut out = Vec::new();
     for x0 in [5.0, 7.5] {
         for z0 in [-15.0, -17.5, -20.0] {
-            out.push(p(CHAIR, x0 + M * 0.5, 0.0, z0 - 1.2).yaw(LOOK_NZ + 0.1));
+            out.push(p(CHAIR, M.mul_add(0.5, x0), 0.0, z0 - 1.2).yaw(LOOK_NZ + 0.1));
         }
     }
     for x in BACK_DESKS {
@@ -622,18 +686,29 @@ const PLANT: Vec3 = v(-11.7, UP, -18.6);
 fn gallery(out: &mut Vec<Prop>) {
     // The back gallery's railing, all but the stair's head.
     for i in 0..7 {
-        out.push(p(RAIL, GAL_X + i as f32 * M, UP, GAL_Z));
+        out.push(p(RAIL, (i as f32).mul_add(M, GAL_X), UP, GAL_Z));
     }
     // The stair, up the starboard back corner, its head on the gallery.
     let s = 1.031;
-    out.push(p("sm_bld_walkway_stairs_01", 10.0, UP - 0.29 * s, GAL_Z - 0.31).scale(s));
+    out.push(
+        p(
+            "sm_bld_walkway_stairs_01",
+            10.0,
+            0.29f32.mul_add(-s, UP),
+            GAL_Z - 0.31,
+        )
+        .scale(s),
+    );
     // The supervisor's desk, looking out over the hall, three screens on
     // it facing him; the wall of monitors behind.
     out.push(Prop::new(DESK, DESK_AT));
     for dx in [-0.6, 0.0, 0.6] {
-        out.push(Prop::new(CRT, DESK_AT + v(dx, 0.75, 0.15)).yaw(LOOK_NZ + dx * 0.4));
+        out.push(Prop::new(CRT, DESK_AT + v(dx, 0.75, 0.15)).yaw(f32::mul_add(dx, 0.4, LOOK_NZ)));
     }
-    out.push(Prop::new("sm_bld_bridge_chair_01", DESK_AT + v(0.0, 0.0, -0.95)));
+    out.push(Prop::new(
+        "sm_bld_bridge_chair_01",
+        DESK_AT + v(0.0, 0.0, -0.95),
+    ));
     for (x, y) in monitor_wall() {
         out.push(p(TV, x, y, Z_BACK + 0.01).scale(0.8));
     }
@@ -654,7 +729,7 @@ fn gallery(out: &mut Vec<Prop>) {
             .tilt(Quat::from_rotation_x(0.6)),
     );
     // Filing along the walk's wall.
-    for z in [-9.0, -9.5, -13.6, -14.1] {
+    for z in [-15.7, -16.2, -16.7] {
         out.push(p(FILING, X0 + 0.32, UP, z).yaw(LOOK_PX));
     }
     for x in [-12.0, -11.5, 11.0, 11.5] {
@@ -682,23 +757,25 @@ const DEEP: Color = Color::srgb(0.55, 0.7, 0.9);
 /// The supervisor's lamp: the only warm light on the planet.
 const WARM: Color = Color::srgb(1.0, 0.78, 0.5);
 
-static LAMPS: [Lamp; 10] = [
+static LAMPS: [Lamp; 12] = [
     // The intake.
-    Lamp::new(v(0.0, 2.7, -3.75), TUBE_WHITE, 220_000.0, 9.0),
-    // The hall, under the roof.
-    Lamp::new(v(-6.0, 5.2, -10.5), TUBE_WHITE, 520_000.0, 16.0),
-    Lamp::new(v(6.0, 5.2, -10.5), TUBE_WHITE, 520_000.0, 16.0),
-    Lamp::new(v(-6.0, 5.2, -21.0), TUBE_WHITE, 480_000.0, 16.0),
-    Lamp::new(v(6.0, 5.2, -21.0), TUBE_WHITE, 480_000.0, 16.0),
+    Lamp::new(v(0.0, 2.7, -3.75), TUBE_WHITE, 600_000.0, 10.0),
+    // The hall, under the roof: lit like an operating table.
+    Lamp::new(v(-7.5, 5.0, -10.5), TUBE_WHITE, 1_500_000.0, 18.0),
+    Lamp::new(v(7.5, 5.0, -10.5), TUBE_WHITE, 1_500_000.0, 18.0),
+    Lamp::new(v(0.0, 5.2, -12.0), TUBE_WHITE, 1_200_000.0, 16.0),
+    Lamp::new(v(-8.0, 5.0, -20.5), TUBE_WHITE, 1_300_000.0, 18.0),
+    Lamp::new(v(8.0, 5.0, -20.5), TUBE_WHITE, 1_300_000.0, 18.0),
     // The back office, under the gallery.
-    Lamp::new(v(0.0, 2.6, -25.0), TUBE_WHITE, 260_000.0, 12.0),
+    Lamp::new(v(-3.0, 2.6, -25.0), TUBE_WHITE, 600_000.0, 12.0),
     // The racks, under the overseers' walk.
-    Lamp::new(v(-10.0, 2.6, -15.0), TUBE_WHITE, 220_000.0, 10.0),
+    Lamp::new(v(-10.0, 2.6, -15.0), TUBE_WHITE, 600_000.0, 11.0),
     // The supervisor's desk.
-    Lamp::new(v(-0.3, 5.3, -25.5), WARM, 200_000.0, 9.0),
-    // Down the well.
-    Lamp::new(v(0.0, -4.0, -18.75), DEEP, 900_000.0, 16.0),
-    Lamp::new(v(0.0, -10.0, -18.75), DEEP, 500_000.0, 12.0),
+    Lamp::new(v(-0.3, 5.3, -25.5), WARM, 500_000.0, 10.0),
+    // Down the well, storey by storey, bluer as it goes.
+    Lamp::new(v(0.0, -1.5, -18.75), TUBE_WHITE, 1_400_000.0, 16.0),
+    Lamp::new(v(0.0, -6.5, -18.75), DEEP, 1_400_000.0, 16.0),
+    Lamp::new(v(0.0, -11.0, -18.75), DEEP, 700_000.0, 12.0),
 ];
 
 const RED: Color = Color::srgb(1.0, 0.12, 0.08);
@@ -711,7 +788,9 @@ fn switches() -> Vec<Switch> {
         .into_iter()
         .map(|(at, yaw)| {
             let out = v(yaw.sin(), 0.0, yaw.cos());
-            Prop::new(FACE, at + out * 0.27 - Vec3::Y * 0.02).yaw(yaw).scale(1.25)
+            Prop::new(FACE, at + out * 0.27 - Vec3::Y * 0.02)
+                .yaw(yaw)
+                .scale(1.25)
         })
         .collect();
     for (x, y) in monitor_wall() {
@@ -756,7 +835,12 @@ fn switches() -> Vec<Switch> {
             bit: GROW,
             on: &[],
             off: &[],
-            lamps: leak(vec![Lamp::new(PLANT + v(0.3, 2.2, 0.0), VIOLET, 400_000.0, 6.0)]),
+            lamps: leak(vec![Lamp::new(
+                PLANT + v(0.3, 2.2, 0.0),
+                VIOLET,
+                400_000.0,
+                6.0,
+            )]),
         },
     ]
 }
@@ -766,16 +850,28 @@ fn flashes() -> Vec<Flash> {
         // A ticket: the machine's lamp, and a slip out of its slot.
         Flash {
             n: TICKET,
-            lamp: Some(Lamp::new(v(3.6, 1.8, KIOSK_Z), crate::palette::AMBER, 200_000.0, 4.0)),
-            kick: leak(vec![p(PAPER, 3.6, 1.0, KIOSK_Z).yaw(LOOK_NX).scale(0.5)]),
+            lamp: Some(Lamp::new(
+                v(3.6, 1.8, KIOSK_Z - 1.0),
+                crate::palette::AMBER,
+                200_000.0,
+                4.0,
+            )),
+            kick: leak(vec![
+                p(PAPER, 3.6, 1.0, KIOSK_Z - 1.0).yaw(LOOK_NX).scale(0.5),
+            ]),
             travel: v(-0.35, 0.0, 0.0),
             secs: 1.2,
         },
         // The tap: one drop, and the cooler's light.
         Flash {
             n: TAP,
-            lamp: Some(Lamp::new(v(-4.2, 1.2, KIOSK_Z), SCREEN_BLUE, 150_000.0, 3.5)),
-            kick: leak(vec![p(DRUM, -4.45, 0.95, KIOSK_Z).scale(0.06)]),
+            lamp: Some(Lamp::new(
+                v(-4.2, 1.2, COOLER_Z),
+                SCREEN_BLUE,
+                150_000.0,
+                3.5,
+            )),
+            kick: leak(vec![p(DRUM, COOLER_X + 0.25, 0.95, COOLER_Z).scale(0.06)]),
             travel: v(0.0, -0.6, 0.0),
             secs: 0.9,
         },
@@ -785,13 +881,18 @@ fn flashes() -> Vec<Flash> {
             n: COMPLAINT,
             lamp: Some(Lamp::new(v(SLOT.x, 0.6, -0.6), RED, 120_000.0, 3.0)),
             kick: leak(vec![Prop::new(PAPER, SLOT + v(0.0, 0.0, -0.15)).scale(0.6)]),
-            travel: v(0.0, -1.1, 0.0),
+            travel: v(0.0, -1.7, 0.0),
             secs: 1.0,
         },
         // The shift bell: every chair on the floor jumps.
         Flash {
             n: BELL,
-            lamp: Some(Lamp::new(v(-0.3, 4.6, -24.5), crate::palette::AMBER, 300_000.0, 10.0)),
+            lamp: Some(Lamp::new(
+                v(-0.3, 4.6, -24.5),
+                crate::palette::AMBER,
+                300_000.0,
+                10.0,
+            )),
             kick: leak(chairs()),
             travel: v(0.0, 0.18, 0.0),
             secs: 0.6,

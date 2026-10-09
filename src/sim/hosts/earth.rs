@@ -81,10 +81,7 @@ fn build() -> Net {
         &mut b,
         Chart::wall(Dir::PosX, [c(-8), 0, c(-12)], 12, H, 16),
     );
-    let intake_stbd = staging(
-        &mut b,
-        Chart::wall(Dir::NegX, [c(8), 0, c(-12)], 12, H, 16),
-    );
+    let intake_stbd = staging(&mut b, Chart::wall(Dir::NegX, [c(8), 0, c(-12)], 12, H, 16));
     // The mouth: a doorway as wide as the airlock.
     let mouth = b.wall(
         Dir::NegZ,

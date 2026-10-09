@@ -36,6 +36,7 @@ mod convert;
 mod describe;
 mod dex;
 mod fsx;
+mod glb;
 mod json;
 mod manifest;
 mod preview;
@@ -464,7 +465,13 @@ fn image_named(
 fn convert_all(cache: &Cache, sourced: &[(&Asset, Sourced)]) -> Result<(), String> {
     let wanted: Vec<&(&Asset, Sourced)> = sourced
         .iter()
-        .filter(|(_, one)| !cache.glb(&one.converted).is_file())
+        .filter(|(_, one)| {
+            let glb = cache.glb(&one.converted);
+            // A glb whose shared textures were deleted out from under it
+            // draws untextured, so it is converted again rather than
+            // called done.
+            !glb.is_file() || !glb::missing_textures(&glb).is_empty()
+        })
         .collect();
     let converter = if wanted.is_empty() {
         None
@@ -535,6 +542,9 @@ fn convert_all(cache: &Cache, sourced: &[(&Asset, Sourced)]) -> Result<(), Strin
             lit.as_deref(),
             dressed.as_deref(),
         )?;
+        // Every embedded image out into `tex/`, one file per picture, so
+        // the game uploads an atlas once and not once per prop.
+        glb::share_textures(&cache.glb(&one.converted), &cache.textures())?;
         write_bounds(cache, &one.converted, measured)?;
         println!(
             "  converted {:<24} -> {}{}",

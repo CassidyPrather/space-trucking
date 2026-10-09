@@ -186,6 +186,11 @@ title = "POLYGON Pirate Realm"
 dir = "POLYGON - Pirate Realm"
 download = "POLYGON Pirate Realm, the Source Files download"
 
+[pack.dwarven_dungeon]
+title = "POLYGON Dwarven Dungeon"
+dir = "POLYGON - Dwarven Dungeon"
+download = "POLYGON Dwarven Dungeon, the Source Files download"
+
 # ---------------------------------------------------------------------
 # Assets
 #

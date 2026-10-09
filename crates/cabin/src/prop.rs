@@ -92,7 +92,6 @@ impl Prop {
     /// `(min, max)` round the turned box — for laying props out against
     /// walls and each other without the art on the machine.
     #[must_use]
-    #[allow(dead_code)]
     pub fn extent(&self) -> Option<(Vec3, Vec3)> {
         let (mid, half) = bounds(self.asset)?;
         let pose = self.transform();

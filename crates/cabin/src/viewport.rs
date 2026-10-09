@@ -34,8 +34,11 @@
 //!   room's shell ([`hull_outside`]) is grown from the very `room::Plan`
 //!   pose its interior is built from, so the trade room you walked out of
 //!   is bolted to your hull exactly where you left it. The treatment is
-//!   deliberately plain — plate, seams, a running light — because the
-//!   per-POI design agents dress it later ([`outfit`], [`dress`]).
+//!   deliberately plain and the same for every space — a dark plate
+//!   wrapped round its charts and the dressing that hugs them, ribs and
+//!   storey belts, a scatter of lit ports, running lights at the corners
+//!   ([`shell_of`]) — because the per-POI design agents dress it later
+//!   ([`outfit`], [`dress`]).
 //!
 //! The sim stays the authority for all of it: `ShipState` decides which
 //! world is ahead and which astern, `is_warp`/`stoked` set the stream,
@@ -188,10 +191,22 @@ const MAST_AT: Vec3 = Vec3::new(-7.4, -1.4, -3.2);
 const MAST_H: f32 = 9.0;
 const MAST_ARM: f32 = 3.4;
 
-/// How thick a room's exterior seam rail is, and how far its running
-/// lights stand off the plate.
-const RAIL: f32 = 0.055;
-const LAMP_R: f32 = 0.055;
+/// A shell's dressing, metres: how far the plate stands outside the
+/// charts it wraps, how thick its ribs and belts are, a running light's
+/// radius, and the module and storey its ribs and ports are spaced on.
+const HULL_MARGIN: f32 = 0.45;
+/// How far past its charts a space's dressing may stand and still be
+/// wrapped in its hull, metres.
+const DRESS_REACH: f32 = 4.0;
+const RIB: f32 = 0.12;
+const RUNNING_R: f32 = 0.16;
+const MODULE_M: f32 = 2.5;
+const STOREY_M: f32 = 3.0;
+
+/// The plate's self-glow, as a multiple of its own colour: enough that a
+/// face turned from the starlight is a dark shape against the stars, not
+/// a hole in them.
+const HULL_GLOW: f32 = 1.6;
 
 /// The porthole's near plane stands this far INBOARD of the glass,
 /// metres. The aperture the sky is seen through is the hole in the hull,
@@ -359,15 +374,18 @@ struct Starlight;
 #[derive(Component)]
 struct Outside;
 
-/// One room's plate, with the box it encloses.
+/// One room's hull — the plate and what is set into its faces — with
+/// the box it encloses.
 ///
 /// The plate is double-sided (a neighbour bolted flush to your wall has
 /// its shell inside your own hull's thickness, and a single-sided box
 /// seen from inside is a room that vanished) — which means the shell of
 /// the room you are STANDING IN is a closed box around the eye, and a
 /// closed box around the eye is a blindfold. [`mind_the_hull`] drops
-/// exactly that one plate each frame. Its seams and running lights stay:
-/// your own hull's edge is a thing you should see out your own window.
+/// exactly that one plate each frame, with the ribs and lit ports set
+/// into it (they would otherwise stand across your own windows). Its
+/// running lights stay: your own hull's corners are a thing you should
+/// see out your own window.
 #[derive(Component, Clone, Copy)]
 struct Plate {
     lo: Vec3,
@@ -1281,90 +1299,236 @@ fn hull_outside(
     for entity in &standing {
         commands.entity(entity).despawn();
     }
-    let cube = meshes.add(Cuboid::new(1.0, 1.0, 1.0));
-    let bulb = meshes.add(Sphere::new(LAMP_R).mesh().ico(1).expect("ico in range"));
+    let kit = HullKit::new(&mut meshes, &mut materials);
     for placed in &plan.rooms {
-        let (lo, hi) = placed.bounds();
-        let (lo, hi) = (lo - Vec3::splat(0.15), hi + Vec3::splat(0.15));
-        let mid = (lo + hi) * 0.5;
-        let span = hi - lo;
-        // Every shell wears the plain plate until its look dresses it.
-        let kit = (palette::PLATE, palette::AMBER, 2_u32);
-        let root = commands
-            .spawn((
-                Transform::from_translation(mid),
-                Visibility::default(),
-                outside(),
-                Outside,
-            ))
-            .id();
-        // The plate itself, DOUBLE-SIDED on purpose: a room mated flush
-        // to the wall you are looking out of has its shell inside your
-        // own hull's thickness, and a single-sided box seen from inside
-        // is a room that vanished. Plate you cannot see past is the
-        // honest reading of "there is a room bolted here".
-        let plate = materials.add(StandardMaterial {
-            base_color: kit.0,
-            perceptual_roughness: 0.95,
-            metallic: 0.12,
-            double_sided: true,
-            cull_mode: None,
-            ..default()
-        });
-        commands.spawn((
-            Mesh3d(cube.clone()),
-            MeshMaterial3d(plate),
-            Transform::default().with_scale(span),
+        shell_of(&mut commands, &kit, placed);
+    }
+}
+
+/// What every shell outside is made of, made once per rebuild.
+struct HullKit {
+    cube: Handle<Mesh>,
+    bulb: Handle<Mesh>,
+    plate: Handle<StandardMaterial>,
+    seam: Handle<StandardMaterial>,
+    red: Handle<StandardMaterial>,
+    green: Handle<StandardMaterial>,
+    amber: Handle<StandardMaterial>,
+    ports_ship: Handle<StandardMaterial>,
+    ports_host: Handle<StandardMaterial>,
+}
+
+impl HullKit {
+    fn new(meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>) -> Self {
+        let mut glow = |hue: Color, gain: f32| {
+            materials.add(StandardMaterial {
+                base_color: palette::GLASS,
+                emissive: hue.to_linear() * gain,
+                ..default()
+            })
+        };
+        let (red, green, amber) = (
+            glow(palette::LAMP_NO, 8.0),
+            glow(palette::LAMP_OK, 8.0),
+            glow(palette::AMBER, 8.0),
+        );
+        let (ports_ship, ports_host) = (glow(palette::GLINT, 2.2), glow(palette::AMBER, 2.2));
+        Self {
+            cube: meshes.add(Cuboid::new(1.0, 1.0, 1.0)),
+            bulb: meshes.add(Sphere::new(RUNNING_R).mesh().ico(1).expect("ico in range")),
+            // A dark hull that still reads as a shape with its back to
+            // the starlight: a faint self-glow is its floor.
+            plate: materials.add(StandardMaterial {
+                base_color: palette::PLATE_LIT,
+                emissive: palette::PLATE.to_linear() * HULL_GLOW,
+                perceptual_roughness: 0.9,
+                metallic: 0.2,
+                double_sided: true,
+                cull_mode: None,
+                ..default()
+            }),
+            seam: materials.add(StandardMaterial {
+                base_color: palette::PLATE_SHADE,
+                emissive: palette::PLATE_SHADE.to_linear() * HULL_GLOW,
+                perceptual_roughness: 0.9,
+                metallic: 0.25,
+                ..default()
+            }),
+            red,
+            green,
+            amber,
+            ports_ship,
+            ports_host,
+        }
+    }
+}
+
+/// **The box a shell wraps**: the space's charts, grown round the props
+/// its look stands on and over them (a roof's trusses, a hulk's ribs),
+/// and wide enough to swallow the kit walls' own thickness (their outer
+/// faces stand 0.22 m behind the charts), so nothing of the inside pokes
+/// through the hull. A prop whose middle stands well clear of the charts
+/// is scenery out in the dark (a hangar's heaps, a far rock) and is left
+/// outside, as it is.
+fn hull_box(placed: &crate::room::Placed) -> (Vec3, Vec3) {
+    // Worked in the space's own frame, where the mouth faces +Z: a host
+    // grows round its dressing but never toward the ship.
+    let to_local = placed.frame.compute_affine().inverse();
+    let box_of = |corners: [Vec3; 2], map: &dyn Fn(Vec3) -> Vec3| {
+        let (mut lo, mut hi) = (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY));
+        for corner in 0..8_u8 {
+            let pick = |bit: u8, axis: usize| corners[usize::from(corner & bit != 0)][axis];
+            let p = map(Vec3::new(pick(1, 0), pick(2, 1), pick(4, 2)));
+            lo = lo.min(p);
+            hi = hi.max(p);
+        }
+        (lo, hi)
+    };
+    let (lo, hi) = box_of(placed.bounds().into(), &|p| to_local.transform_point3(p));
+    let (near_lo, near_hi) = (lo - Vec3::splat(DRESS_REACH), hi + Vec3::splat(DRESS_REACH));
+    let near_hi = if placed.host.is_some() {
+        near_hi.with_z(hi.z)
+    } else {
+        near_hi
+    };
+    let (mut grown_lo, mut grown_hi) = (lo, hi);
+    for prop in crate::look::of(placed.host).props {
+        let Some((p_lo, p_hi)) = prop.extent() else {
+            continue;
+        };
+        let middle = (p_lo + p_hi) * 0.5;
+        if middle.cmpge(near_lo).all() && middle.cmple(near_hi).all() {
+            grown_lo = grown_lo.min(p_lo.max(near_lo));
+            grown_hi = grown_hi.max(p_hi.min(near_hi));
+        }
+    }
+    let (lo, hi) = box_of([grown_lo, grown_hi], &|p| placed.frame.transform_point(p));
+    (lo - Vec3::splat(HULL_MARGIN), hi + Vec3::splat(HULL_MARGIN))
+}
+
+/// **One placed space's outside**: a plate round its charts, ribbed a
+/// module apart and belted at every storey, a few lit ports along each
+/// storey, and running lights at its eight corners.
+fn shell_of(commands: &mut Commands, kit: &HullKit, placed: &crate::room::Placed) {
+    let (lo, hi) = hull_box(placed);
+    let mid = (lo + hi) * 0.5;
+    let span = hi - lo;
+    let half = span * 0.5;
+    let ship = placed.host.is_none();
+    let root = commands
+        .spawn((
+            Transform::from_translation(mid),
+            Visibility::default(),
+            outside(),
+            Outside,
+        ))
+        .id();
+    // The hull: the plate and everything set into its faces, under one
+    // entity that `mind_the_hull` drops whole when the eye is inside it.
+    // The plate is DOUBLE-SIDED on purpose: a room mated flush to the
+    // wall you are looking out of has its shell inside your own hull's
+    // thickness, and a single-sided box seen from inside is a room that
+    // vanished.
+    let hull = commands
+        .spawn((
+            Transform::default(),
+            Visibility::default(),
             outside(),
             Plate { lo, hi },
             ChildOf(root),
-        ));
-        // Seams: a belt around the middle and a post at every corner. The
-        // whole vocabulary, and deliberately the whole vocabulary.
-        let seam = materials.add(StandardMaterial {
-            base_color: palette::PLATE_SHADE,
-            perceptual_roughness: 0.9,
-            metallic: 0.25,
-            ..default()
-        });
+        ))
+        .id();
+    let mut put = |material: &Handle<StandardMaterial>, at: Vec3, size: Vec3| {
         commands.spawn((
-            Mesh3d(cube.clone()),
-            MeshMaterial3d(seam.clone()),
-            Transform::from_xyz(0.0, span.y * -0.12, 0.0).with_scale(Vec3::new(
-                span.x + RAIL,
-                RAIL,
-                span.z + RAIL,
-            )),
+            Mesh3d(kit.cube.clone()),
+            MeshMaterial3d(material.clone()),
+            Transform::from_translation(at).with_scale(size),
             outside(),
-            ChildOf(root),
+            ChildOf(hull),
         ));
-        for sx in [-1.0_f32, 1.0] {
+    };
+    put(&kit.plate, Vec3::ZERO, span);
+    // Belts at every storey and round the roof's edge.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let storeys = (span.y / STOREY_M).ceil().max(1.0) as u32;
+    for k in 1..=storeys {
+        let y = (k as f32).mul_add(STOREY_M, -half.y).min(half.y);
+        put(
+            &kit.seam,
+            Vec3::Y * y,
+            Vec3::new(span.x + RIB, RIB, span.z + RIB),
+        );
+    }
+    // Ribs up each side face, a module apart, and a port in each bay of
+    // each storey — some dark, by a hash of where they are, so a hull
+    // reads as lived in.
+    let ports = if ship {
+        &kit.ports_ship
+    } else {
+        &kit.ports_host
+    };
+    let seed = u64::from(placed.id).wrapping_mul(0x9E37_79B9) ^ 0x0005_EA75;
+    let mut n = 0_u64;
+    for (along, across, length, depth) in [
+        (Vec3::X, Vec3::Z, span.x, half.z),
+        (Vec3::X, Vec3::NEG_Z, span.x, half.z),
+        (Vec3::Z, Vec3::X, span.z, half.x),
+        (Vec3::Z, Vec3::NEG_X, span.z, half.x),
+    ] {
+        let face = across * depth;
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let bays = (length / MODULE_M).floor().max(1.0) as u32;
+        let pitch = length / bays as f32;
+        for b in 0..=bays {
+            let s = (b as f32).mul_add(pitch, -length * 0.5);
+            put(
+                &kit.seam,
+                face + along * s,
+                along * RIB + across * RIB + Vec3::Y * span.y,
+            );
+        }
+        for b in 0..bays {
+            let s = (b as f32 + 0.5).mul_add(pitch, -length * 0.5);
+            for k in 0..storeys {
+                let y = (k as f32 + 0.55).mul_add(STOREY_M, -half.y);
+                n += 1;
+                if y < half.y - 0.6 && splitmix(seed, n) % 5 < 2 {
+                    put(
+                        ports,
+                        face + across * 0.03 + along * s + Vec3::Y * y,
+                        along * (pitch * 0.45) + across * 0.04 + Vec3::Y * 0.32,
+                    );
+                }
+            }
+        }
+    }
+    running_lights(commands, kit, root, half, ship);
+}
+
+/// Running lights at a shell's eight corners, standing off the plate:
+/// the ship's port red and starboard green, a host's amber. They hang on
+/// the shell's root, not its hull, so they stay when the hull is dropped:
+/// your own hull's corners are a thing you should see out of your own
+/// window.
+fn running_lights(commands: &mut Commands, kit: &HullKit, root: Entity, half: Vec3, ship: bool) {
+    for sx in [-1.0_f32, 1.0] {
+        let lamp = match (ship, sx < 0.0) {
+            (true, true) => &kit.red,
+            (true, false) => &kit.green,
+            (false, _) => &kit.amber,
+        };
+        for sy in [-1.0_f32, 1.0] {
             for sz in [-1.0_f32, 1.0] {
                 commands.spawn((
-                    Mesh3d(cube.clone()),
-                    MeshMaterial3d(seam.clone()),
-                    Transform::from_xyz(sx * span.x * 0.5, 0.0, sz * span.z * 0.5)
-                        .with_scale(Vec3::new(RAIL, span.y + RAIL, RAIL)),
+                    Mesh3d(kit.bulb.clone()),
+                    MeshMaterial3d(lamp.clone()),
+                    Transform::from_translation(
+                        (half + Vec3::splat(RUNNING_R)) * Vec3::new(sx, sy, sz),
+                    ),
                     outside(),
                     ChildOf(root),
                 ));
             }
-        }
-        // Running lights, at the top corners the kit pays for.
-        let lamp = materials.add(StandardMaterial {
-            base_color: palette::GLASS,
-            emissive: kit.1.to_linear() * 6.0,
-            ..default()
-        });
-        for i in 0..kit.2 {
-            let sx = if i % 2 == 0 { -1.0 } else { 1.0 };
-            commands.spawn((
-                Mesh3d(bulb.clone()),
-                MeshMaterial3d(lamp.clone()),
-                Transform::from_xyz(sx * span.x * 0.5, span.y * 0.5, sx * -span.z * 0.5),
-                outside(),
-                ChildOf(root),
-            ));
         }
     }
 }

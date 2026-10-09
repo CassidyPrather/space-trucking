@@ -28,7 +28,6 @@ pub mod mars;
 pub mod neptune;
 #[allow(clippy::must_use_candidate)]
 pub mod parlor;
-mod provisional;
 #[allow(clippy::must_use_candidate)]
 pub mod pump;
 #[allow(clippy::must_use_candidate)]

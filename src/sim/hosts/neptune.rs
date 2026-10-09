@@ -1,5 +1,7 @@
-//! **Neptune's space** (docs/HOSTS.md): the Sounding, a dredge house over
-//! a brine hole cut through a broken moon. Neptune sells what comes up the
+//! **Neptune's space** (docs/HOSTS.md): the Sounding.
+//!
+//! A dredge house over a brine hole cut through a broken moon. Neptune
+//! sells what comes up the
 //! wire — metal nodules smelted into ingots, the moon's own stone in cut
 //! slabs, salt boiled out of the brine — and buys what a crew working the
 //! dark cannot make: food, tools, and light (docs/ECONOMY.md, 4.2: "Ingot

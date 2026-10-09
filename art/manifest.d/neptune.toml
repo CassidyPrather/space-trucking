@@ -25,14 +25,6 @@ texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
 emissive = "SourceFiles/Textures/PolygonSciFiSpace_Emissive_01.png"
 sha256 = "333e7073fdbaee14ffba907a2b7470cdce613632bab9072d7a9edc7f04252794"
 
-# A bulky, rectangular grey metal block with a recessed front bay housing two horizontal …
-[asset.neptune_wall_mech]
-pack = "scifi_space"
-source = "SourceFiles/FBX/SM_Bld_Wall_Mechanical_01.fbx"
-texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
-emissive = "SourceFiles/Textures/PolygonSciFiSpace_Emissive_01.png"
-sha256 = "9cedb77d87ec2aec318a04031cb4700083f754b3fa67c729d74ffba7c43628a0"
-
 # A flat, square slab of dark grey metal, divided into four large rectangular panels by …
 [asset.neptune_floor]
 pack = "scifi_space"
@@ -85,14 +77,6 @@ source = "FBX/SM_Bld_Ship_Light_02.fbx"
 texture = "Textures/Alts/PolygonPirateRealm_01_A.png"
 emissive = "Textures/Emissive/PolygonPirateRealm_01_A_Emissive.png"
 sha256 = "ccaa8a5651feceb299865eb51e7c762e5ff163fe34ec95cf5f657982ddaebdf3"
-
-# A small, vertical barrel-shaped lantern with a pointed black finial and base, wrapped in a …
-[asset.neptune_lantern_big]
-pack = "pirate_realm"
-source = "FBX/SM_Bld_Ship_Light_01.fbx"
-texture = "Textures/Alts/PolygonPirateRealm_01_A.png"
-emissive = "Textures/Emissive/PolygonPirateRealm_01_A_Emissive.png"
-sha256 = "9fd52740ac895242513f089d0693ff1e0a3e65516aa258b216e3374f54758870"
 
 # A gently sagging rectangular span of pale, weathered netting, framed by two thin, …
 [asset.neptune_net]
@@ -178,33 +162,12 @@ source = "FBX/SM_Prop_Fish_Crane_01_Insert_01.fbx"
 texture = "Textures/Alts/PolygonPirateRealm_01_A.png"
 sha256 = "4951192d7e3fd98b13dc4c66dfdfe748a678f45c2e46916badeddc0ca4fcdda4"
 
-# A faceted, low-poly iron sphere with a small loop cast onto its top, suggesting it is a …
-[asset.neptune_weight]
-pack = "pirate_realm"
-source = "FBX/SM_Prop_Cannonball_05.fbx"
-texture = "Textures/Alts/PolygonPirateRealm_01_A.png"
-sha256 = "e2c2f347347ead8da7942a7c7b170f1a6afc5a91e89eabdc5afb3a2a247369c8"
-
-# A faceted, roughly spherical orb with a flat top, wrapped in weathered wooden planks and a …
-[asset.neptune_sphere]
-pack = "pirate_realm"
-source = "FBX/FX/FX_Sphere_01.fbx"
-texture = "Textures/Alts/PolygonPirateRealm_01_A.png"
-sha256 = "a2e0d284b56751fa27b3a27d729cf7819efd5c4c59a7e9b6eb03572d22d52d27"
-
 # A squat, wide stone furnace with a broad circular opening and a glowing orange interior, …
 [asset.neptune_smelter]
 pack = "dungeon_realms"
 source = "SourceFiles/FBX/SM_Env_Dwarf_Forge_Smelter_02.fbx"
 texture = "SourceFiles/Textures/Dungeons_2_Texture_01_A.png"
 sha256 = "ee84eadb68d01e54aaa57a3f93dc466ebbb1fccf012ce7fee5022ee3efdbd6a4"
-
-# A squat, wide-mouthed stone basin with a thick, chipped rim, filled to the brim with …
-[asset.neptune_crucible]
-pack = "dungeon_realms"
-source = "SourceFiles/FBX/SM_Env_Dwarf_Forge_Smelter_02_Crucible.fbx"
-texture = "SourceFiles/Textures/Dungeons_2_Texture_01_A.png"
-sha256 = "a39203b997d7d2648214c094ac4032e76e84a09159587af939815aa3b4c44ef7"
 
 # A shallow, rectangular stone tray with a raised rim, featuring a flat, recessed interior …
 [asset.neptune_mould]
@@ -226,13 +189,6 @@ pack = "dungeon_realms"
 source = "SourceFiles/FBX/SM_Prop_BigHorn_01.fbx"
 texture = "SourceFiles/Textures/Dungeons_2_Texture_01_A.png"
 sha256 = "901472cecf3b3dfb9382d58fa0fc9ce655b8065a7a2c5952f067b78c7347c96f"
-
-# A spherical, heavily rusted blue-grey tank with a brown top cap, mounted in a tall, …
-[asset.neptune_tank]
-pack = "apocalypse_wasteland"
-source = "SourceFiles/FBX/Props/SM_Prop_Gas_Tank_02.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
-sha256 = "66fec708a62115149bf0b31909246b356eba2b923f08a33c1f6c8ede0d32d71d"
 
 # A compact, heavy-duty winch with a cylindrical drum wrapped in thick cable, framed by a …
 [asset.neptune_winch]

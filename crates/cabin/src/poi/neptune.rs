@@ -1,5 +1,48 @@
 //! **Neptune** — the Sounding (docs/HOSTS.md). Its net, and the plan of
 //! it, is `space_trucking::sim::hosts::neptune`.
+//!
+//! Neptune's moons have had chunks knocked out of them (docs/cargo.md), and
+//! under the ice of one of them is brine. The Sounding is a dredge house
+//! bolted over a hole cut down to it: what comes up the wire is metal
+//! nodules (smelted into ingots in the cellar), the moon's own stone (cut
+//! into slabs where it lands), and salt (boiled out of what drips off
+//! both). What it wants is what a crew working the dark cannot make —
+//! food, tools, and above all light (docs/ECONOMY.md, 4.2).
+//!
+//! The previous pass made Neptune a fishery with a moon pool in the deck
+//! and a wire running out of it into the ceiling; that holds, and grew:
+//!
+//! - **The hall** is a deep-blue hull two modules tall (the Sci-Fi Space
+//!   kit, nobody else's walls), lit the way a trawler is lit: big caged
+//!   lanterns on long drops, cyan strips down both flanks, and warm pools
+//!   where the work is. Windows to space in either flank over the pool,
+//!   and a great one over the winch deck at the far end.
+//! - **The moon pool** is the middle of the place: a square of black
+//!   water lit from below, railed all round, with floats bobbing in it
+//!   and the wire standing up out of it to a sheave under the roof. On the
+//!   wire hangs **the bathysphere** — a mooring float the size of a bell
+//!   with a washing machine's door bolted on for a port.
+//! - **The racks** down the port side, under strip lights, are the goods;
+//!   **the weighmaster's booth** to starboard, a plank counter under a
+//!   canvas awning, takes the offer and strikes the deal.
+//! - **The net loft**, port of the pool: nets drying overhead, an anchor,
+//!   barrels, and a gantry hung with the catch — the strange blue things
+//!   the brine sends up with the nodules, which nobody here will sell.
+//! - **The cellar**, under the winch deck: the smelter and its moulds,
+//!   a chunk of moon half cut into slabs, salt in sacks, and the cellar's
+//!   own goods along its back wall and hung from its deckhead.
+//! - **The winch deck**, up the stair: the ship's wheel that winds the
+//!   wire, the foghorn, the great window, and **the pier** that runs out
+//!   over the pool so you can look straight down the wire.
+//!
+//! Its toys: let the lanterns down (three more drop out of the dark over
+//! the floor), light the deep lamps (the pool blazes), send the bell down
+//! (it sinks to its port in the water), fire the smelter (the mould runs
+//! with metal); and press the winch, the foghorn (the catch jumps on its
+//! strings), and the weighmaster's scale.
+//!
+//! Everything is in Neptune's frame, in metres: the mouth at the origin,
+//! the depth to −Z, port at −X. Built once, at run time.
 
 use std::f32::consts::{FRAC_PI_2, PI};
 use std::sync::OnceLock;
@@ -52,7 +95,7 @@ pub fn look() -> &'static Look {
     })
 }
 
-fn p(asset: &'static str, x: f32, y: f32, z: f32) -> Prop {
+const fn p(asset: &'static str, x: f32, y: f32, z: f32) -> Prop {
     Prop::new(asset, Vec3::new(x, y, z))
 }
 
@@ -99,7 +142,7 @@ fn fabric(out: &mut Vec<Prop>) {
     // The deck: plate everywhere but the pool's own square.
     for i in 0..3 {
         for j in 0..5 {
-            let (x, z) = (-HX + i as f32 * M, -(j as f32 + 1.0) * M);
+            let (x, z) = ((i as f32).mul_add(M, -HX), -(j as f32 + 1.0) * M);
             if i == 1 && j == 2 {
                 continue;
             }
@@ -109,7 +152,7 @@ fn fabric(out: &mut Vec<Prop>) {
     // The walls, two storeys of kit; the upper storey has a window bay
     // on each flank over the pool.
     for storey in 0..2 {
-        let y = storey as f32 * M + WALL_FOOT;
+        let y = (storey as f32).mul_add(M, WALL_FOOT);
         wall_run(out, Vec3::new(-HX, y, FAR), Vec3::Z, 5, |i| {
             (storey == 0 || i != 2).then_some(if (i + storey) % 2 == 0 {
                 "neptune_wall"
@@ -130,7 +173,11 @@ fn fabric(out: &mut Vec<Prop>) {
         });
         // The far wall: the great window over the deck in the middle.
         wall_run(out, Vec3::new(HX, y, FAR), Vec3::NEG_X, 3, |i| {
-            (storey == 0 || i != 1).then_some("neptune_wall_mech")
+            (storey == 0 || i != 1).then_some(if storey == 0 {
+                "neptune_wall"
+            } else {
+                "neptune_wall_strip"
+            })
         });
     }
     out.push(p("neptune_mouth", -2.5, WALL_FOOT, 0.0));
@@ -139,7 +186,7 @@ fn fabric(out: &mut Vec<Prop>) {
         for j in 0..5 {
             out.push(p(
                 "neptune_ceiling",
-                -HX + i as f32 * M,
+                (i as f32).mul_add(M, -HX),
                 ROOF - 3.49,
                 -(j as f32 + 1.0) * M,
             ));
@@ -150,7 +197,15 @@ fn fabric(out: &mut Vec<Prop>) {
         let z = -(k as f32) * M;
         for (x, yaw) in [(-HX, -FRAC_PI_2), (HX, FRAC_PI_2)] {
             for storey in 0..2 {
-                out.push(p("neptune_pillar", x, storey as f32 * M + WALL_FOOT, z).yaw(yaw));
+                out.push(
+                    p(
+                        "neptune_pillar",
+                        x,
+                        (storey as f32).mul_add(M, WALL_FOOT),
+                        z,
+                    )
+                    .yaw(yaw),
+                );
             }
         }
     }
@@ -212,17 +267,21 @@ fn deck(out: &mut Vec<Prop>) {
     // The winch deck: grating on top.
     for i in 0..6 {
         for j in 0..3 {
-            let (x, z) = (-HX + i as f32 * 2.5, FAR + j as f32 * 2.5);
+            let (x, z) = ((i as f32).mul_add(2.5, -HX), (j as f32).mul_add(2.5, FAR));
             out.push(p("neptune_grate", x, DECK, z));
         }
     }
     // Its fore edge: rails, either side of the pier and the stair head.
     for x in [-HX, -5.0, 1.25] {
-        out.push(p("neptune_rail", x + 0.3, DECK, DECK_Z + 0.2).yaw(-FRAC_PI_2).scale(1.0));
+        out.push(
+            p("neptune_rail", x + 0.3, DECK, DECK_Z + 0.2)
+                .yaw(-FRAC_PI_2)
+                .scale(1.0),
+        );
     }
     // The pillars it stands on, and strip lights under its lip.
     for x in [-5.0, -1.25, 1.25, 4.6] {
-        out.push(p("neptune_pillar", x, 0.62, DECK_Z - 0.4).scale(0.6));
+        out.push(p("sm_prop_industrialwalkway_beam_01", x, 0.0, DECK_Z - 0.3).scale(1.06));
     }
     for x in [-6.0, -3.2, 3.1] {
         out.push(
@@ -233,9 +292,21 @@ fn deck(out: &mut Vec<Prop>) {
     }
     // The stair up the starboard side.
     let s = 1.031;
-    out.push(p("sm_bld_walkway_stairs_01", 5.0, DECK - 0.29 * s, DECK_Z - 0.31).scale(s));
+    out.push(
+        p(
+            "sm_bld_walkway_stairs_01",
+            5.0,
+            0.29f32.mul_add(-s, DECK),
+            DECK_Z - 0.31,
+        )
+        .scale(s),
+    );
     // The pier, out over the pool, with its rope rails.
-    out.push(p("neptune_pier", 0.0, DECK + 0.02, DECK_Z + 0.1).yaw(PI).scale(0.62));
+    out.push(
+        p("neptune_pier", 0.0, DECK + 0.02, DECK_Z + 0.1)
+            .yaw(PI)
+            .scale(0.62),
+    );
     for x in [-0.7, 0.7] {
         out.push(p("neptune_rope_rail", x, DECK, -15.4).scale(0.9));
         out.push(p("neptune_rope_rail", x, DECK, -17.7).scale(0.9));
@@ -276,7 +347,24 @@ fn racks(out: &mut Vec<Prop>) {
     out.push(p("sm_prop_pallet_01", -6.5, 0.0, -11.3));
     out.push(p("cargo_metal_ingots_2", -6.5, 0.24, -11.3));
     out.push(p("cargo_stone_slabs_2", -4.4, 0.0, -2.2).yaw(0.3));
-    out.push(p("cargo_stone_slabs_2", -4.6, 1.05, -2.3).yaw(0.1).scale(0.8));
+    out.push(
+        p("cargo_stone_slabs_2", -4.6, 1.05, -2.3)
+            .yaw(0.1)
+            .scale(0.8),
+    );
+    // A hand cart of salt left where it stopped.
+    out.push(p("sm_prop_cart_01", -3.6, 0.0, -6.8).yaw(0.5));
+    out.push(p("cargo_salt_2", -3.5, 0.45, -6.6).yaw(0.5));
+    out.push(p("cargo_salt_1", -3.3, 0.66, -7.3).yaw(0.2));
+    // Crates by the door, starboard.
+    out.push(p("sm_prop_crate_01", 4.3, 0.0, -0.9).yaw(0.2));
+    out.push(p("sm_prop_crate_01", 3.6, 0.0, -1.1).yaw(-0.3));
+    out.push(p("sm_prop_crate_01", 4.0, 0.82, -1.0).yaw(0.6));
+    // The dredge cage, back from the pool with its haul still in it.
+    out.push(p("sm_prop_cage_01", 4.6, 0.0, -10.9).yaw(FRAC_PI_2));
+    out.push(p("cargo_metal_ingots_1", 4.6, 0.1, -10.6));
+    out.push(p("cargo_metal_ingots_1", 4.5, 0.1, -11.3).yaw(0.8));
+    out.push(p("hose_coil_saturn", -3.4, 0.0, -9.4));
 }
 
 fn nets(out: &mut Vec<Prop>) {
@@ -289,7 +377,11 @@ fn nets(out: &mut Vec<Prop>) {
     out.push(p("neptune_gantry", -5.0, 0.0, -15.2).yaw(FRAC_PI_2));
     out.push(p("neptune_whale", -5.0, 0.0, -15.2).yaw(FRAC_PI_2));
     // Barrels, the anchor, fish on strings.
-    out.push(p("neptune_anchor", -6.4, 2.75, -11.2).yaw(FRAC_PI_2).scale(0.5));
+    out.push(
+        p("neptune_anchor", -6.4, 2.75, -11.2)
+            .yaw(FRAC_PI_2)
+            .scale(0.5),
+    );
     out.push(p("neptune_barrel", -6.8, 0.0, -17.8));
     out.push(p("neptune_barrel", -5.9, 0.0, -18.2).yaw(0.7));
     out.push(p("neptune_barrel", -6.4, 1.04, -18.0).yaw(1.2));
@@ -305,24 +397,54 @@ fn nets(out: &mut Vec<Prop>) {
 
 fn cellar(out: &mut Vec<Prop>) {
     // The smelter, starboard under the deck, and its moulds.
-    out.push(p("neptune_smelter", 4.8, 0.0, -22.6).yaw(-FRAC_PI_2).scale(0.55));
-    out.push(p("neptune_mould", 2.3, 0.0, -21.5).yaw(FRAC_PI_2).scale(0.35));
+    out.push(
+        p("neptune_smelter", 4.8, 0.0, -22.6)
+            .yaw(-FRAC_PI_2)
+            .scale(0.55),
+    );
+    out.push(
+        p("neptune_mould", 2.3, 0.0, -21.5)
+            .yaw(FRAC_PI_2)
+            .scale(0.35),
+    );
     // Ingots stacked, slabs piled, salt in sacks.
     for (x, z) in [(1.0, -19.6), (1.8, -19.4), (6.6, -19.5)] {
         out.push(p("cargo_metal_ingots_2", x, 0.0, z));
     }
     // A chunk of the moon, hauled up whole, half cut into slabs.
     out.push(p("neptune_moonrock", -3.4, 0.7, -21.0).yaw(0.7).scale(0.5));
-    out.push(p("cargo_stone_slabs_1", -1.3, 0.0, -20.0).yaw(0.2).scale(0.6));
-    out.push(p("cargo_stone_slabs_2", -1.0, 0.0, -21.6).yaw(-0.3).scale(0.8));
+    out.push(
+        p("cargo_stone_slabs_1", -1.3, 0.0, -20.0)
+            .yaw(0.2)
+            .scale(0.6),
+    );
+    out.push(
+        p("cargo_stone_slabs_2", -1.0, 0.0, -21.6)
+            .yaw(-0.3)
+            .scale(0.8),
+    );
     for (x, z) in [(-6.6, -19.7), (-6.0, -19.4), (-6.4, -20.3)] {
         out.push(p("cargo_salt_1", x, 0.26, z));
     }
     out.push(p("cargo_salt_2", -5.2, 0.0, -19.6).yaw(0.5));
     // Brine canisters by the bathysphere's tank.
-    for (x, z) in [(3.2, -10.6), (3.6, -11.2), (3.1, -11.7)] {
+    for (x, z) in [(3.2, -13.6), (3.6, -14.2), (3.1, -14.6)] {
         out.push(p("sm_prop_barrel_01", x, 0.0, z).scale(1.4));
     }
+}
+
+/// **The bathysphere**, hung from the wire's hook at height `hook` over
+/// the pool's middle: a black mooring float the size of a bell, with a
+/// washing machine's door bolted on for a viewing port, facing the mouth.
+fn bell(out: &mut Vec<Prop>, hook: f32) {
+    const S: f32 = 2.3;
+    out.push(p("neptune_buoy", 0.0, hook, POOL_MID).yaw(0.3).scale(S));
+    out.push(p("neptune_porthole", 0.0, hook - 1.1, POOL_MID + 0.7).scale(1.5));
+    out.push(
+        p("neptune_porthole", 0.0, hook - 1.1, POOL_MID - 0.7)
+            .yaw(PI)
+            .scale(1.5),
+    );
 }
 
 fn rigging(out: &mut Vec<Prop>) {
@@ -341,8 +463,13 @@ fn rigging(out: &mut Vec<Prop>) {
     for x in [-5.5, 5.5] {
         for k in 0..5 {
             out.push(
-                p("sm_prop_pipe_large_bundle_01", x, ROOF - 0.7, -(k as f32) * M - M)
-                    .yaw(-FRAC_PI_2),
+                p(
+                    "sm_prop_pipe_large_bundle_01",
+                    x,
+                    ROOF - 0.7,
+                    (-(k as f32)).mul_add(M, -M),
+                )
+                .yaw(-FRAC_PI_2),
             );
         }
     }
@@ -352,13 +479,20 @@ fn rigging(out: &mut Vec<Prop>) {
     }
     // Strip lights along both flanks, low and high, so the hull reads.
     for k in 0..5 {
-        let z = -(k as f32) * M - 2.5;
+        let z = (-(k as f32)).mul_add(M, -2.5);
         for y in [2.9, 7.6] {
             if y > 5.0 && k == 2 {
                 continue;
             }
             out.push(strip("neptune_strip_cyan", Vec3::new(-HX + 0.12, y, z), Vec3::X).scale(2.2));
-            out.push(strip("neptune_strip_cyan", Vec3::new(HX - 0.12, y, z), Vec3::NEG_X).scale(2.2));
+            out.push(
+                strip(
+                    "neptune_strip_cyan",
+                    Vec3::new(HX - 0.12, y, z),
+                    Vec3::NEG_X,
+                )
+                .scale(2.2),
+            );
         }
     }
 }
@@ -367,7 +501,7 @@ fn rigging(out: &mut Vec<Prop>) {
 fn lantern(out: &mut Vec<Prop>, x: f32, y: f32, z: f32) {
     const S: f32 = 0.4;
     out.push(p("neptune_lantern", x, y, z).scale(S));
-    let top = y + 4.94 * S;
+    let top = 4.94f32.mul_add(S, y);
     out.push(p("sat_bld_crane_hook_wire_01", x, top, z - 0.3).scale((ROOF - top) / 6.85));
 }
 
@@ -377,13 +511,14 @@ fn lamps() -> Vec<Lamp> {
     let cool = Color::srgb(0.7, 0.85, 1.0);
     let deep = Color::srgb(0.3, 0.85, 1.0);
     let ember = Color::srgb(1.0, 0.45, 0.2);
+    let night = Color::srgb(0.35, 0.5, 1.0);
     vec![
-        // The hall's key, high over the offer square.
-        Lamp::new(Vec3::new(1.5, 7.5, -5.0), warm, 900_000.0, 20.0),
+        // The hall's key, over the offer square, low enough to pool.
+        Lamp::new(Vec3::new(1.5, 4.8, -5.5), warm, 1_000_000.0, 15.0),
         // The booth.
-        Lamp::new(Vec3::new(6.0, 2.6, -5.6), candle, 160_000.0, 6.0),
+        Lamp::new(Vec3::new(6.0, 2.4, -5.6), candle, 220_000.0, 6.0),
         // The racks.
-        Lamp::new(Vec3::new(-5.0, 3.4, -5.5), warm, 260_000.0, 9.0),
+        Lamp::new(Vec3::new(-5.6, 3.6, -5.5), warm, 550_000.0, 10.0),
         // The pool, from under the water and from over it.
         Lamp::new(Vec3::new(0.0, WATER + 0.5, POOL_MID), deep, 400_000.0, 9.0),
         Lamp::new(Vec3::new(0.0, 6.5, POOL_MID), cool, 300_000.0, 12.0),
@@ -397,8 +532,8 @@ fn lamps() -> Vec<Lamp> {
         // The stair.
         Lamp::new(Vec3::new(5.5, 4.4, -14.0), warm, 150_000.0, 8.0),
         // Washes up either flank, so the hull reads in the dark.
-        Lamp::new(Vec3::new(-6.4, 8.0, -8.0), cool, 320_000.0, 12.0),
-        Lamp::new(Vec3::new(6.4, 8.0, -17.0), cool, 320_000.0, 12.0),
+        Lamp::new(Vec3::new(-5.5, 8.5, -6.0), night, 600_000.0, 14.0),
+        Lamp::new(Vec3::new(5.5, 8.5, -16.0), night, 600_000.0, 14.0),
         // The mouth.
         Lamp::new(Vec3::new(0.0, 3.2, -1.8), candle, 120_000.0, 7.0),
     ]
@@ -410,16 +545,13 @@ fn switches() -> Vec<Switch> {
     let ember = Color::srgb(1.0, 0.42, 0.15);
     // The bell: hung over the pool on a short wire, or down in the water
     // on a long one.
-    const BELL: f32 = 0.42;
-    let bell_up = vec![
-        p("sat_bld_crane_hook_wire_01", 0.0, 3.0, POOL_MID).scale(0.9),
-        p("neptune_tank", 0.0, 1.0, POOL_MID).yaw(0.4).scale(BELL),
+    let mut bell_up = vec![p("sat_bld_crane_hook_wire_01", 0.0, 3.0, POOL_MID).scale(0.9)];
+    bell(&mut bell_up, 3.0);
+    let mut bell_down = vec![
+        p("sat_bld_crane_hook_wire_01", 0.0, -0.6, POOL_MID).scale(0.9),
+        p("sat_bld_crane_hook_wire_01", 0.0, 5.55, POOL_MID).scale(0.54),
     ];
-    let bell_down = vec![
-        p("sat_bld_crane_hook_wire_01", 0.0, -0.77, POOL_MID).scale(0.9),
-        p("sat_bld_crane_hook_wire_01", 0.0, 5.4, POOL_MID).scale(0.56),
-        p("neptune_tank", 0.0, WATER - 1.2, POOL_MID).yaw(0.4).scale(BELL),
-    ];
+    bell(&mut bell_down, -0.6);
     vec![
         Switch {
             bit: LANTERNS,
@@ -450,7 +582,12 @@ fn switches() -> Vec<Switch> {
             on: &[],
             off: &[],
             lamps: leak(vec![
-                Lamp::new(Vec3::new(-1.5, WATER - 0.3, POOL_MID), deep, 500_000.0, 10.0),
+                Lamp::new(
+                    Vec3::new(-1.5, WATER - 0.3, POOL_MID),
+                    deep,
+                    500_000.0,
+                    10.0,
+                ),
                 Lamp::new(Vec3::new(1.5, WATER - 0.3, POOL_MID), deep, 500_000.0, 10.0),
                 Lamp::new(Vec3::new(0.0, 4.0, POOL_MID), deep, 300_000.0, 12.0),
             ]),
@@ -468,9 +605,11 @@ fn switches() -> Vec<Switch> {
         },
         Switch {
             bit: CRUCIBLE,
-            on: leak(vec![p("neptune_mould_metal", 2.3, 0.02, -21.5)
-                .yaw(FRAC_PI_2)
-                .scale(0.35)]),
+            on: leak(vec![
+                p("neptune_mould_metal", 2.3, 0.02, -21.5)
+                    .yaw(FRAC_PI_2)
+                    .scale(0.35),
+            ]),
             off: &[],
             lamps: leak(vec![
                 Lamp::new(Vec3::new(4.2, 1.2, -21.0), ember, 400_000.0, 9.0),
@@ -493,7 +632,12 @@ fn flashes() -> Vec<Flash> {
         },
         Flash {
             n: FOGHORN,
-            lamp: Some(Lamp::new(Vec3::new(-5.4, 5.0, -19.0), pale, 900_000.0, 22.0)),
+            lamp: Some(Lamp::new(
+                Vec3::new(-5.4, 5.0, -19.0),
+                pale,
+                900_000.0,
+                22.0,
+            )),
             kick: leak(vec![
                 p("neptune_fish_a", -3.4, 3.4, -12.0),
                 p("neptune_fish_b", -3.4, 3.4, -12.6).yaw(1.0),
@@ -534,4 +678,100 @@ fn windows() -> Vec<Window> {
             facing: Vec3::NEG_X,
         },
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::prelude::Vec3;
+    use space_trucking::sim::room::{Host, PORT, Rooms, SHIP};
+
+    use crate::rig::EYE_HEIGHT;
+    use crate::room::{Envelope, Placed, charts, frame};
+
+    /// The ship, and Neptune at its port airlock, as the body walks them.
+    fn envelope() -> Envelope {
+        let net = Host::Neptune.net().expect("Neptune brings a space");
+        let neptune = Placed {
+            id: PORT,
+            host: Some(Host::Neptune),
+            net,
+            frame: frame(PORT),
+            charts: charts(PORT, net),
+        };
+        let ship = Placed::of(&Rooms::new(), SHIP).expect("the ship");
+        Envelope::of(&[ship, neptune])
+    }
+
+    /// Walk the body from the airlock through `legs` (plan points in
+    /// Neptune's frame), a small step at a time; answers where it got to,
+    /// in Neptune's frame.
+    fn walk(env: &Envelope, legs: &[(f32, f32)]) -> Vec3 {
+        let f = frame(PORT);
+        let mut eye = f.transform_point(Vec3::new(0.0, EYE_HEIGHT, 0.6));
+        for &(x, z) in legs {
+            for _ in 0..4000 {
+                let mut d = f.transform_point(Vec3::new(x, 0.0, z)) - eye;
+                d.y = 0.0;
+                if d.length() < 0.05 {
+                    break;
+                }
+                eye = env.step(eye, eye + d.normalize() * 0.02, EYE_HEIGHT);
+            }
+        }
+        f.to_matrix().inverse().transform_point3(eye)
+    }
+
+    fn near(at: Vec3, x: f32, z: f32) -> bool {
+        (at.x - x).abs() < 0.2 && (at.z - z).abs() < 0.2
+    }
+
+    /// The way from the airlock up the stair and along the winch deck to
+    /// the pier's root.
+    const UP: [(f32, f32); 5] = [
+        (0.0, -1.0),
+        (3.6, -9.5),
+        (6.25, -14.5),
+        (6.25, -20.0),
+        (0.0, -20.5),
+    ];
+
+    /// From the airlock to the offer square, the racks, the net loft and
+    /// the cellar; up the stair onto the winch deck and out along the
+    /// pier; and never into the pool.
+    #[test]
+    fn neptune_is_walkable_from_the_mouth() {
+        let env = envelope();
+        let at = walk(&env, &[(0.0, -1.0), (3.0, -5.0)]);
+        assert!(near(at, 3.0, -5.0), "stopped short of the offer at {at}");
+        let at = walk(&env, &[(0.0, -1.0), (-5.8, -6.0)]);
+        assert!(near(at, -5.8, -6.0), "stopped short of the racks at {at}");
+        let at = walk(&env, &[(0.0, -1.0), (-4.0, -9.0), (-4.5, -16.0)]);
+        assert!(near(at, -4.5, -16.0), "stopped short of the nets at {at}");
+        let at = walk(
+            &env,
+            &[(0.0, -1.0), (-4.0, -9.0), (-4.0, -17.0), (-2.0, -23.0)],
+        );
+        assert!(near(at, -2.0, -23.0), "stopped short of the cellar at {at}");
+        assert!(at.y < EYE_HEIGHT + 0.1, "the cellar is on the floor: {at}");
+        // The pool: walking straight at it stops at the rail.
+        let at = walk(&env, &[(0.0, -1.0), (0.0, -12.5)]);
+        assert!(at.z > -10.0, "walked into the moon pool to {at}");
+        // The stair, the deck, the pier.
+        let mut legs = UP.to_vec();
+        legs.push((0.0, -14.2));
+        let at = walk(&env, &legs);
+        assert!(
+            near(at, 0.0, -14.2),
+            "stopped short of the pier's end at {at}"
+        );
+        assert!(
+            (at.y - (3.0 + EYE_HEIGHT)).abs() < 0.1,
+            "not up on the pier: {at}"
+        );
+        // And off the pier's end is the drop, which is not a step.
+        let mut legs = UP.to_vec();
+        legs.push((0.0, -11.0));
+        let at = walk(&env, &legs);
+        assert!(at.z < -13.6, "walked off the pier into the air at {at}");
+    }
 }

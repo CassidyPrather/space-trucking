@@ -1,0 +1,122 @@
+# A manifest fragment: `[asset.*]` tables in art/manifest.toml's dialect, one
+# id namespace with it, and no packs (those stay in the main file).
+# `cargo xtask art adopt <mesh> --into earth` appends here.
+
+# A flat, rectangular partition panel with a slim white frame and a muted blue-grey fabric or …
+[asset.earth_cubicle]
+pack = "office"
+source = "SourceFiles/FBX/SM_Prop_CubicalWall_01.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "959ddffe1a70e8b552f5f471c81aca15a855e635a2b297aa922925caf5690a45"
+
+# A rectangular office desk with a light beige top and four dark grey, slender legs
+[asset.earth_desk]
+pack = "office"
+source = "SourceFiles/FBX/SM_Prop_Desk_01.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "b95fca42a59216e6221ecae4c7ef2921b35e1861fbd4886d019a827f467ea512"
+
+# A long, slim, grey rectangular housing with two short vertical mounting posts rising from …
+[asset.earth_tube]
+pack = "office"
+source = "SourceFiles/FBX/SM_Prop_Light_Fluorescent_01.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "3b379f8974c8365d4e0cabcef4e900301acfe1c7daa24a4ddca021d362e0c47f"
+
+# A wall-mounted security camera with a long, rectangular housing and a short cylindrical …
+[asset.earth_camera]
+pack = "office"
+source = "SourceFiles/FBX/SM_Prop_Security_Camera_01.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "a0d3e94f08f90e25febac5a77c91142f9379c41ab71f9522428f42577fd5ff92"
+
+# A tall, narrow grey filing cabinet with four drawers, each featuring a silver handle and a …
+[asset.earth_filing]
+pack = "office"
+source = "SourceFiles/FBX/SM_Prop_Cabinets_01.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "bbd85b717b9a6e4cfaaa5e0b8349354c2e16f3ac47d03d84e1a4b00dd9e5a461"
+
+# A chunky, low-poly flat-screen television with a thick dark grey casing and a bulky rear …
+[asset.earth_tv]
+pack = "office"
+source = "SourceFiles/FBX/SM_Prop_TV_Wall_01.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "919fbe99b920cdc2a9146d373dbe960007ff63d45ed6ca3b5fb226d86cc2519e"
+
+# A compact, dark grey office shredder with a slightly tapered body, a wide feed slot, and a …
+[asset.earth_shredder]
+pack = "office"
+source = "SourceFiles/FBX/SM_Prop_PaperShredder_01.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "4bec153685508b6b034d3644ee34eca631b5848ed2cdb749f9531e3fdb60398b"
+
+# A flat, square tile of dark grey carpet with a subtle, uniform texture, appearing clean and …
+[asset.earth_carpet]
+pack = "office"
+source = "SourceFiles/FBX/SM_Bld_Floor_Carpet_01.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "63cf69f9f2abe7c3835488dd7973e67f1f5db4517711879611cd6aab5e68a030"
+
+# A flat, rectangular wall panel with a slightly raised, darker baseboard strip along the …
+[asset.earth_wall]
+pack = "office"
+source = "SourceFiles/FBX/SM_Bld_Wall_Baseboard_01.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "e45de1b321fd263e23ddc4bb9cddfc904b5b5633d1819312861f75abfddb9db7"
+
+# A flat, square ceiling panel with a thin white frame and a large, bright white central …
+[asset.earth_ceiling]
+pack = "office"
+source = "SourceFiles/FBX/SM_Bld_Ceiling_Panel_02.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "8b7072f189ba20bfb0ffd02b42963d16e2970d6b381ad8ca7f07f21cb45b3951"
+
+# A wide, rectangular wall panel with a white frame and a stack of horizontal grey slats, …
+[asset.earth_blinds]
+pack = "office"
+source = "SourceFiles/FBX/SM_Bld_Wall_Window_Blinds_Closed_02.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "d52c596ad7f4b8e13abfd50f4109b8d9e09db3a2ad9e6ef6b55e1bd76d74711f"
+
+# A slim, grey metal pole rises from a wide, octagonal base, topped with a ridged, …
+[asset.earth_post]
+pack = "police_station"
+source = "SourceFiles/FBX/SM_Prop_Belt_Barrier_Pole_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
+sha256 = "8292c29612cb89df5510d1bf882702fc55904248fe36bf0553f99afb454c80c0"
+
+# A single dark grey metal bar, slightly tapered at the ends, with a subtle sheen suggesting …
+[asset.earth_belt]
+pack = "police_station"
+source = "SourceFiles/FBX/SM_Prop_Belt_Barrier_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
+sha256 = "296337c4c9bd0be8b73dd23fae9c7a43900fa8656c160ca4bab705ae3ac4a7cf"
+
+# A minimalist wall clock with a dark grey circular face and a matching rim, featuring twelve …
+[asset.earth_clock]
+pack = "police_station"
+source = "SourceFiles/FBX/SM_Prop_Clock_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
+sha256 = "ea54b85cee9410db763ac2a990c5987b125293af18fa3bb35150d7e12d368baf"
+
+# A slim, rectangular wall-mounted panel with rounded corners, featuring a dark, recessed …
+[asset.earth_timeclock]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Greeble_09.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "09cef0d48034b13c291f09f3ae2150ca44a2b2aab9b1cedd658f86d8ce97d0bc"
+
+# A weathered, rectangular propaganda poster featuring a stylized, pale-faced figure in a …
+[asset.earth_face]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Poster_02.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Posters/Poster_01.png"
+sha256 = "f71c588e9375cbff5bc3dda8dbdb20bd96fde7d1a21d1e28872edd819c3009ed"
+
+# A rectangular wall-mounted sign with a pale yellow frame and a dark green face, its lower …
+[asset.earth_notice]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Poster_05.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Posters/Poster_01.png"
+sha256 = "eb6a1d47b3167d17337d395cb8dc831280d3230d71c0e340d018088d3b4f47c3"

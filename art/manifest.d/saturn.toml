@@ -1,0 +1,143 @@
+# A manifest fragment: `[asset.*]` tables in art/manifest.toml's dialect, one
+# id namespace with it, and no packs (those stay in the main file).
+# `cargo xtask art adopt <mesh> --into saturn` appends here.
+
+# A tall, narrow seat built from scavenged planks and branches, with a high, spiky backrest …
+[asset.sat_prop_throne_02]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Throne_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "de4d95a0fead4fccaefeab99482b40621f83996472703ff6125a8eb5b6de8cda"
+
+# A low, irregular mound of rusted metal debris, featuring a prominent yellow panel and a …
+[asset.sat_env_scrap_pile_02]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Environment/SM_Env_Scrap_Pile_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "ff16bee6928af577a0107ccea35fe20b9d4e986825544e826f3e2637ea5f3079"
+
+# A slender, dark grey vertical cable with a small, blocky hook at the bottom, rendered in a …
+[asset.sat_bld_crane_hook_wire_01]
+pack = "construction"
+source = "SourceFiles/FBX/SM_Bld_Crane_Hook_Wire_01.fbx"
+texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
+sha256 = "e7cbc02ffd77ad63eac8726101fe800b75944edbe5f2b79f161102c23f379725"
+
+# A compact, cylindrical thruster with a flared grey nozzle at one end and a dark, recessed …
+[asset.sat_veh_part_engine_02]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Veh_Part_Engine_02.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "9e02f99ea01bab7d77f803d860af4a25283e4aeb2ccd0289c371a5fe00666255"
+
+# A sleek, elongated pod with a faceted, angular hull in dark grey and blue, featuring a …
+[asset.sat_veh_part_cockpit_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Veh_Part_Cockpit_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "0c1c66115b4d6d79fc30a2f487d464e77e9ca2f8fd9122e0a4074c5514db297b"
+
+# A compact, faceted cylindrical pod with a blunt grey rear and a dark, tapered front housing …
+[asset.sat_veh_part_misc_018]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Veh_Part_Misc_018.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "e9de5e3eecb8469cefad2450d791d63d5b85928325d6456e260b1006a1a5aa34"
+
+# A pair of flat, dark grey faceted shards, each an irregular hexagonal plate with a slight …
+[asset.sat_env_debris_shell_04]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Env_Debris_Shell_04.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "6464bc139fab97c35f85f2c5f8109e04c84efa8f110983068ca550e612c8440b"
+
+# A jagged, angular shard of dark grey metal, bent into a rough L-shape with a hollowed inner …
+[asset.sat_env_debris_shell_06]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Env_Debris_Shell_06.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "58e2b393aa94dbf1673aeb950b93e37e93dfc11007224dcc7f402bebfff14b81"
+
+# A rectangular, thick wall segment with a recessed, dark grey panel and a lighter grey …
+[asset.sat_bld_wall_04]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Bld_Wall_04.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "cfc5112494b14b74dd441ff56c0028c78dc4608d4fd6a06cbea3680052a2560e"
+
+# A low, wide rectangular housing with chamfered edges and a recessed, pale glowing strip …
+[asset.sat_prop_light_panel_02]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Light_Panel_02.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "178fdc1ad29b446506218806320196ece3ad9b63f5d96fc8e7d19df02ea615be"
+
+# A flat, square white plate with a chipped, uneven top edge, bearing a bold red panel with a …
+[asset.sat_signborder_cog_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_SignBorder_Cog_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "5c067ef66b1325293f1b71ca91017d55014bdd53f6800e5dddbb6a909f79bac9"
+
+# A square white plate with a chipped, uneven border, bearing a red warning triangle with a …
+[asset.sat_signborder_warning_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_SignBorder_Warning_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "e510505af293434ab472e4b9d1b6dfb4481296bde0077fe4e730494e7bec0977"
+
+# A square white sign with a chipped, uneven border, featuring a flat red panel and a …
+[asset.sat_signborder_rocket_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_SignBorder_Rocket_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "da985a4212a90297a014e89b3e9f05d785155ec2fd549119a898e3f9cfbaea0d"
+
+# A squat, faceted disc resembling a low-poly turbine or generator, with a dark grey metallic …
+[asset.sat_prop_energyport_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_EnergyPort_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "10c74fb9155e7f0719539e0741885ead7a6d0dfeb0bbc09244c601dbca22dc36"
+
+# A compact, blocky power cell with a hexagonal end cap and three glowing cyan indicator …
+[asset.sat_prop_battery_03]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Battery_03.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "d81c7f1fe383c4264590c0fe5c0d18a56c51ec953e6e5a7c563d29ed2ccea846"
+
+# A low-slung, industrial flatbed cart with a tubular push handle, carrying a large, ribbed …
+[asset.sat_prop_cart_filled_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Cart_Filled_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "665c9b9942ddc8dc98d27c5ff95c27f5b9960ce486fa2d843a669a463fb4720b"
+
+# A compact, rectangular cargo or power cell unit with a blue-grey body and bold yellow …
+[asset.sat_veh_part_misc_03]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Veh_Part_Misc_03.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "01bb4630fd432f9d3b387241bac93e0698bfb807ba7fb294a20f617b86db68ba"
+
+# A compact, low-poly assembly of four curved, hourglass-shaped vertical fins joined by two …
+[asset.sat_prop_detail_struts_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Detail_Struts_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "6c26e7cf7c9f97f73e14c03bf75ca25f34b273b3ae2c6d9ba4936b70bc8ab212"
+
+# A chunky, beveled rectangular crate with a dark grey metal body and lighter grey corner …
+[asset.sat_prop_detail_box_03]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Detail_Box_03.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "d9e454cc33d0c7a2b87b47374dc999ee494029c27967ca5809466c735fd86741"
+
+# A compact, flat rectangular panel with rounded corners, framed by a chunky grey metal …
+[asset.sat_prop_screen_small_02]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Screen_Small_02.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "5588edf151ff3da32126466d6e09478277ed8c80847df12c4e9c452725bd4b4d"

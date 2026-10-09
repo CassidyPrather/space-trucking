@@ -109,14 +109,20 @@ fn build() -> Net {
     // The cold bank: the port wall from the well's floor, over the
     // steps too. Cell x is Z = −28 + x; row 0 is the top, 2.5 m above
     // the deck.
-    let bank = staging(
+    let cold_bank = staging(
         &mut b,
         Chart::wall(Dir::PosX, [c(-12), PIT, c(-28)], 20, H + 2, tall),
     );
     // The retaining wall on its starboard side (cell x is Z = −12 − x)
     // and its back (cell x is X = −4 − x).
-    staging(&mut b, Chart::wall(Dir::NegX, [c(-4), PIT, c(-28)], 16, 2, 8));
-    let well_back = staging(&mut b, Chart::wall(Dir::PosZ, [c(-12), PIT, c(-28)], 8, 2, 14));
+    staging(
+        &mut b,
+        Chart::wall(Dir::NegX, [c(-4), PIT, c(-28)], 16, 2, 8),
+    );
+    let well_back = staging(
+        &mut b,
+        Chart::wall(Dir::PosZ, [c(-12), PIT, c(-28)], 8, 2, 14),
+    );
 
     // ---- The walls ----
     // The mouth wall, the airlock's doorway in its middle: cell x is
@@ -137,12 +143,24 @@ fn build() -> Net {
         b.base(id, Tile::Staging);
     }
     // Port, either side of the well.
-    staging(&mut b, Chart::wall(Dir::PosX, [c(-12), 0, c(-8)], 8, H, tall));
-    staging(&mut b, Chart::wall(Dir::PosX, [c(-12), 0, c(-40)], 12, H, low));
+    staging(
+        &mut b,
+        Chart::wall(Dir::PosX, [c(-12), 0, c(-8)], 8, H, tall),
+    );
+    staging(
+        &mut b,
+        Chart::wall(Dir::PosX, [c(-12), 0, c(-40)], 12, H, low),
+    );
     // Starboard, the whole length: cell x is Z = −x.
-    staging(&mut b, Chart::wall(Dir::NegX, [c(12), 0, c(-40)], 40, H, tall));
+    staging(
+        &mut b,
+        Chart::wall(Dir::NegX, [c(12), 0, c(-40)], 40, H, tall),
+    );
     // The back wall, under the gallery: cell x is X = 12 − x.
-    let back = staging(&mut b, Chart::wall(Dir::PosZ, [c(-12), 0, c(-40)], 24, H, low));
+    let back = staging(
+        &mut b,
+        Chart::wall(Dir::PosZ, [c(-12), 0, c(-40)], 24, H, low),
+    );
 
     // ---- The foreman's counter ----
     // Its front faces the mouth, 1.25 m tall: cell x is X = 3 − x.
@@ -196,7 +214,7 @@ fn build() -> Net {
     b.paint(well, Rect::new(2, 14, 6, 2), Tile::Stock);
     // The cold bank: two rows at hand height off the well's floor (0.6
     // to 1.9 m up it), down the well's length.
-    b.paint(bank, Rect::new(1, 3, 14, 2), Tile::Stock);
+    b.paint(cold_bank, Rect::new(1, 3, 14, 2), Tile::Stock);
     // The lamp rail under the back gallery, port of the counter. A
     // ceiling's rows run from −Z.
     b.paint(rail, Rect::new(2, 4, 6, 2), Tile::Stock);
@@ -204,7 +222,11 @@ fn build() -> Net {
     // ---- Hardware ----
     // The defroster's dial, on the mouth wall to port of the door; the
     // doorbell to starboard of it.
-    b.fixture(mouth[0], Rect::new(7, 2, 1, 1), Verb::Toggle(verbs::DEFROST));
+    b.fixture(
+        mouth[0],
+        Rect::new(7, 2, 1, 1),
+        Verb::Toggle(verbs::DEFROST),
+    );
     b.fixture(mouth[1], Rect::new(1, 2, 1, 1), Verb::Press(verbs::BELL));
     // The chillers' lever, on the well's back wall.
     b.fixture(well_back, Rect::new(4, 0, 1, 1), Verb::Toggle(verbs::CHILL));
@@ -223,7 +245,11 @@ fn build() -> Net {
         Rect::new(4, 2, 1, 1),
         Verb::Toggle(verbs::SHUTTER),
     );
-    b.fixture(gallery_port, Rect::new(4, 2, 1, 1), Verb::Press(verbs::HORN));
+    b.fixture(
+        gallery_port,
+        Rect::new(4, 2, 1, 1),
+        Verb::Press(verbs::HORN),
+    );
 
     b.finish()
 }

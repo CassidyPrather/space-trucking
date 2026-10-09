@@ -31,6 +31,9 @@
 //! Everything is in Uranus's frame, in metres: the mouth at the origin,
 //! the depth to −Z, port at −X.
 
+// A floor plan reads as `start + i × module`; `mul_add` would hide it.
+#![allow(clippy::suboptimal_flops)]
+
 use std::f32::consts::{FRAC_PI_2, PI};
 use std::sync::OnceLock;
 
@@ -79,7 +82,7 @@ fn leak<T>(v: Vec<T>) -> &'static [T] {
     Box::leak(v.into_boxed_slice())
 }
 
-fn p(asset: &'static str, x: f32, y: f32, z: f32) -> Prop {
+const fn p(asset: &'static str, x: f32, y: f32, z: f32) -> Prop {
     Prop::new(asset, Vec3::new(x, y, z))
 }
 
@@ -187,7 +190,12 @@ fn walls(out: &mut Vec<Prop>) {
     // the great window (x −3.75..3.75).
     for i in 0..6 {
         let x0 = HX - i as f32 * M;
-        panel(out, "uranus_wall", Vec3::new(x0, 0.0, -D - WALL_HALF), -Vec3::X);
+        panel(
+            out,
+            "uranus_wall",
+            Vec3::new(x0, 0.0, -D - WALL_HALF),
+            -Vec3::X,
+        );
     }
     for x0 in [8.75, 6.25, -3.75, -6.25] {
         for &(asset, y) in &rows[1..] {
@@ -197,12 +205,8 @@ fn walls(out: &mut Vec<Prop>) {
     // Port: the ground storey at the porch and behind the well; the
     // well's own wall from its floor; above the well, the old floor
     // (`old_station`).
-    for z0 in [-5.0, -20.0, -22.5, -25.0, -17.5] {
-        let z0 = if z0 > -6.0 { z0 } else { z0 };
+    for z0 in [-2.5, -5.0, -20.0, -22.5, -25.0] {
         for &(asset, y) in &rows {
-            if z0 == -17.5 && y > 0.0 {
-                continue;
-            }
             panel(out, asset, Vec3::new(-HX - WALL_HALF, y, z0), Vec3::Z);
         }
     }
@@ -213,10 +217,6 @@ fn walls(out: &mut Vec<Prop>) {
             Vec3::new(-HX - WALL_HALF, PIT, z0),
             Vec3::Z,
         );
-    }
-    // The upper porch, over the well's steps.
-    for &(asset, y) in &rows[1..] {
-        panel(out, asset, Vec3::new(-HX - WALL_HALF, y, -2.5), Vec3::Z);
     }
     // The well's retaining walls, deck high, facing in.
     for z0 in [WELL_Z1, -15.0, -12.5, -10.0] {
@@ -241,7 +241,7 @@ fn walls(out: &mut Vec<Prop>) {
 
 fn porch(out: &mut Vec<Prop>) {
     // Pressure suits on hooks either side of the door.
-    for x in [-3.1, -2.3, 2.3, 3.1] {
+    for x in [-4.9, -4.1, 4.1, 4.9] {
         out.push(p("uranus_suit", x, 2.05, -0.12).yaw(PI));
     }
     // The snowman, to starboard of the door, in his own drift.
@@ -283,8 +283,13 @@ fn well(out: &mut Vec<Prop>) {
     // Its steps, down from the porch, four flights across.
     for k in 0..4 {
         out.push(
-            p("uranus_plate_stairs", -6.875 + k as f32 * 1.25, PIT, WELL_Z0)
-                .scale(1.04),
+            p(
+                "uranus_plate_stairs",
+                -6.875 + k as f32 * 1.25,
+                PIT,
+                WELL_Z0,
+            )
+            .scale(1.04),
         );
     }
     // The rail round its edge.
@@ -315,7 +320,15 @@ fn hall(out: &mut Vec<Prop>) {
         .iter()
         .enumerate()
     {
-        out.push(p("cargo_salt_1", *x, 0.26 + if k == 2 { 0.5 } else { 0.0 }, *z).yaw(k as f32));
+        out.push(
+            p(
+                "cargo_salt_1",
+                *x,
+                0.26 + if k == 2 { 0.5 } else { 0.0 },
+                *z,
+            )
+            .yaw(k as f32),
+        );
     }
     out.push(p("cargo_gemstones_1", -5.3, 0.0, -18.4).yaw(0.6));
     out.push(p("cargo_gemstones_2", -4.6, 0.0, -18.9));
@@ -436,8 +449,16 @@ fn fittings(out: &mut Vec<Prop>) {
     // trefoil over the tank farm.
     out.push(p("uranus_sign_lolly", 0.0, 4.6, -0.1).yaw(PI).scale(7.0));
     out.push(p("uranus_sign_gem", -5.0, 0.9, WELL_Z1 - 0.15).scale(3.0));
-    out.push(p("uranus_sign_thermo", HX - 0.1, 3.4, -3.0).yaw(-FRAC_PI_2).scale(5.0));
-    out.push(p("uranus_sign_atom", HX - 0.1, 5.2, -14.5).yaw(-FRAC_PI_2).scale(6.0));
+    out.push(
+        p("uranus_sign_thermo", HX - 0.1, 3.4, -3.0)
+            .yaw(-FRAC_PI_2)
+            .scale(5.0),
+    );
+    out.push(
+        p("uranus_sign_atom", HX - 0.1, 5.2, -14.5)
+            .yaw(-FRAC_PI_2)
+            .scale(6.0),
+    );
 }
 
 fn pendant_sideways(z: f32) -> Prop {
@@ -446,7 +467,7 @@ fn pendant_sideways(z: f32) -> Prop {
         .scale(1.5)
 }
 
-fn pendant_hanging(z: f32) -> Prop {
+const fn pendant_hanging(z: f32) -> Prop {
     p("pendant_shade", 5.6, ROOF, z).scale(1.5)
 }
 
@@ -459,9 +480,8 @@ const WARM: Color = Color::srgb(1.0, 0.72, 0.42);
 const SNOW: Color = Color::srgb(1.0, 0.95, 0.88);
 
 fn lamps() -> Vec<Lamp> {
-    let l = |x: f32, y: f32, z: f32, c: Color, lm: f32, r: f32| {
-        Lamp::new(Vec3::new(x, y, z), c, lm, r)
-    };
+    let l =
+        |x: f32, y: f32, z: f32, c: Color, lm: f32, r: f32| Lamp::new(Vec3::new(x, y, z), c, lm, r);
     vec![
         // The hall's keys, high and white: the brightest room on the
         // chart, the way a chill store is lit so the frost shows.
@@ -496,9 +516,9 @@ fn switches() -> Vec<Switch> {
             on: melt,
             off: rime,
             lamps: leak(vec![
-                Lamp::new(Vec3::new(0.0, 3.0, -8.0), WARM, 600_000.0, 16.0),
-                Lamp::new(Vec3::new(-5.0, 1.0, -12.0), WARM, 200_000.0, 8.0),
-                Lamp::new(Vec3::new(0.0, 2.2, -22.0), WARM, 200_000.0, 8.0),
+                Lamp::new(Vec3::new(0.0, 4.0, -8.0), WARM, 3_000_000.0, 22.0),
+                Lamp::new(Vec3::new(-5.0, 1.0, -12.0), WARM, 900_000.0, 10.0),
+                Lamp::new(Vec3::new(0.0, 2.2, -22.0), WARM, 900_000.0, 10.0),
             ]),
         },
         Switch {
@@ -563,11 +583,29 @@ fn frost() -> Vec<Prop> {
     }
     // Off the cold bank's pipes.
     for z in [-8.5, -11.0, -14.5] {
-        out.push(p("uranus_icicles", -HX + 0.4, 1.5, z).yaw(FRAC_PI_2).scale(0.6));
+        out.push(
+            p("uranus_icicles", -HX + 0.4, 1.5, z)
+                .yaw(FRAC_PI_2)
+                .scale(0.6),
+        );
     }
     // Ice on the deck, along the walls.
-    for (x, z) in [(-6.4, -0.9), (6.5, -4.0), (-1.8, -18.6), (6.6, -21.0), (-6.2, PIT)] {
-        out.push(p("uranus_ice_slab", x, if z == PIT { PIT + 0.02 } else { 0.02 }, if z == PIT { -15.6 } else { z }).yaw(x));
+    for (x, z) in [
+        (-6.4, -0.9),
+        (6.5, -4.0),
+        (-1.8, -18.6),
+        (6.6, -21.0),
+        (-6.2, PIT),
+    ] {
+        out.push(
+            p(
+                "uranus_ice_slab",
+                x,
+                if z == PIT { PIT + 0.02 } else { 0.02 },
+                if z == PIT { -15.6 } else { z },
+            )
+            .yaw(x),
+        );
     }
     out
 }
@@ -602,7 +640,12 @@ fn flashes() -> Vec<Flash> {
         // The frost horn: a cloud of white over the gallery.
         Flash {
             n: verbs::HORN,
-            lamp: Some(Lamp::new(Vec3::new(-6.0, 5.5, -22.0), Color::WHITE, 2_000_000.0, 18.0)),
+            lamp: Some(Lamp::new(
+                Vec3::new(-6.0, 5.5, -22.0),
+                Color::WHITE,
+                2_000_000.0,
+                18.0,
+            )),
             kick: &[],
             travel: Vec3::ZERO,
             secs: 1.6,
@@ -679,10 +722,20 @@ mod tests {
     fn uranus_is_walkable_from_the_mouth() {
         let env = envelope();
         let at = walk(&env, (0.0, 0.6), &[(0.0, -1.0), (0.5, -12.0)]);
-        assert!(near(at, 0.5, -12.0), "stopped short of the weigh plate at {at}");
+        assert!(
+            near(at, 0.5, -12.0),
+            "stopped short of the weigh plate at {at}"
+        );
         let at = walk(&env, (0.0, 0.6), &[(0.0, -3.0), (-1.5, -18.5)]);
-        assert!(near(at, -1.5, -18.5), "stopped short of the counter at {at}");
-        let at = walk(&env, (0.0, 0.6), &[(0.0, -2.0), (-5.0, -4.0), (-5.0, -15.0)]);
+        assert!(
+            near(at, -1.5, -18.5),
+            "stopped short of the counter at {at}"
+        );
+        let at = walk(
+            &env,
+            (0.0, 0.6),
+            &[(0.0, -2.0), (-5.0, -4.0), (-5.0, -15.0)],
+        );
         assert!(near(at, -5.0, -15.0), "stopped short in the well at {at}");
         assert!(
             (at.y - (-1.25 + EYE_HEIGHT)).abs() < 0.1,

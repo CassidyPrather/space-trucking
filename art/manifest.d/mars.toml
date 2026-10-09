@@ -1,0 +1,899 @@
+# A manifest fragment: `[asset.*]` tables in art/manifest.toml's dialect, one
+# id namespace with it, and no packs (those stay in the main file).
+# `cargo xtask art adopt <mesh> --into mars` appends here.
+
+# A freestanding, rust-red corrugated metal panel with a thick, dark base, resembling a …
+[asset.sm_bld_bunker_wall_container_x1_02]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Bld_Bunker_Wall_Container_x1_02.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "8eab07689aa1c2f4815d0372eda1d9fff8e69a83a0a7ef66469fa3107e0175b5"
+
+# A tall, narrow rectangular panel with a flat, unadorned face on one side and four vertical …
+[asset.sm_bld_bunker_wall_container_x1_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Bld_Bunker_Wall_Container_x1_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "3e5eed41893b9baf0e29bb7fe3f358f68fe43186a6ac9edc2293c16c258180a7"
+
+# A low, wide, rust-red corrugated metal barrier with a heavy, dark, grimy base, suggesting a …
+[asset.sm_bld_bunker_wall_container_x2_02]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Bld_Bunker_Wall_Container_x2_02.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "96ee4fafb106e099e2c8409574cc72e83dd13825a7b5af16f3e06301bdb9b5d3"
+
+# A tall, rectangular frame with a thick, weathered red-brown metal border and a hollow …
+[asset.sm_bld_bunker_wall_container_door_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Bld_Bunker_Wall_Container_Door_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "d8c245bd04074448ebd019adf4853f4aea3a8462108734ded8188233f5c89164"
+
+# A flat, square wooden panel with a low, chunky profile and a simple plank texture in muted …
+[asset.sm_bld_bunker_floor_wood_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Bld_Bunker_Floor_Wood_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "d7f8d80638b1a02826910982e71d517a20e36aa2268b1d28bf70327a6f317bb2"
+
+# A flat, square wooden platform with a low profile, featuring a worn, grey-brown plank …
+[asset.sm_bld_bunker_floor_wood_02]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Bld_Bunker_Floor_Wood_02.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "71a6a02403a66d5c3fe8b66eb22ec5c5c6cf13008fc2f8bcc8ce9651a2d8e8d3"
+
+# A low, flat square slab with a raised rim and three parallel ridges across its top, …
+[asset.sm_bld_bunker_floor_container_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Bld_Bunker_Floor_Container_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "55e19fd8c7bdedd66060327e130f21a3a872c2f321d903f6e0d3b2f1b8a2a14f"
+
+# A flat, square slab of grey concrete with a slightly beveled edge, featuring a darker, …
+[asset.sm_bld_bunker_floor_stone_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Bld_Bunker_Floor_Stone_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "a2572f95d5ff03d197fbc5c511948b5db620eaf60dba5d972c885a18c260c16e"
+
+# A flat, square slab of corrugated metal with a dark, weathered grey finish, featuring a …
+[asset.sm_bld_bunker_ceiling_corrugated_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Bld_Bunker_Ceiling_Corrugated_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "5307f9420c813f02e4ddb4992cde3868b99ee7a5c90f7896ec2b6795e3cc1b45"
+
+# A tall, slender wooden post with a rough, weathered surface and visible vertical grain, …
+[asset.sm_bld_bunker_beam_wood_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Bld_Bunker_Beam_Wood_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "80a542fa8d1c1ce4d520539966069b95291b56005f04cc58f676b7aa59813262"
+
+# A quarter-circle wooden beam with a flat, rectangular cross-section, rendered in a muted, …
+[asset.sm_bld_bunker_beam_curved_wood_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Bld_Bunker_Beam_Curved_Wood_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "dc6fd589c84c05d55e7c891e9ad43be26f49da8e734da5ea05ae89ecfd05ec9c"
+
+# A quarter-cylinder wall segment with a flat top ledge, clad in vertically corrugated grey …
+[asset.sm_bld_bunker_wall_curved_corrugated_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Bld_Bunker_Wall_Curved_Corrugated_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "ab21298bd737f6d2eb836f89b0edf53f66bbb05f600ae899d29db7ffdc4799f7"
+
+# A tall, flat rectangular slab of weathered concrete, framed by a raised edge and divided …
+[asset.sm_bld_bunker_wall_slab_x1_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Bld_Bunker_Wall_Slab_x1_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "cdc8736e736122e324e99794b55fa4282309df64bb332492ffde6bb5efb3ba89"
+
+# A low, elongated barricade of stacked tan burlap sacks, reinforced by three dark wooden …
+[asset.sm_prop_sandbag_wall_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Sandbag_Wall_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "347e1c7eab923e3ae6a1b6417ac1743f0b2c578615b61714e0395d035f00f060"
+
+# A low, elongated stack of tan burlap sacks, irregularly piled and slightly slumped, forming …
+[asset.sm_prop_sandbag_wall_02]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Sandbag_Wall_02.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "a4c1df68e8b975cfc83c800e1967c709b55afd7808101d8e8cc307bb4afb3563"
+
+# A curved, crescent-shaped barrier of tan sandbags stacked in irregular courses, supported …
+[asset.sm_prop_sandbag_wall_03]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Sandbag_Wall_03.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "f253d21e86b53f0f328da659b761e284460d450f06ab2e69da14f8ebe4e93d00"
+
+# A low, wedge-shaped stack of tan sandbags that tapers to a rounded end, secured by two dark …
+[asset.sm_prop_sandbag_wall_end_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Sandbag_Wall_End_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "0e14aade8798ce49720accb020662afc9869dec612490a38ee1c56e794db6bf1"
+
+# A low, rounded rectangular block of tan canvas, slightly bulging and creased as if filled …
+[asset.sm_prop_sandbag_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Sandbag_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "5e6433cb5b1ea32087058176bf8d110bb98341395eefe34e1551345ce12f8549"
+
+# A weathered wooden gramophone with a flared, faceted horn on a curved metal arm, mounted on …
+[asset.sm_prop_gramophone_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Gramophone_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "2203e7319662a771c2bd2395071c5da22cde7558792719e03ad85c545c150225"
+
+# A chunky, faceted red tomato with a five-pointed green calyx and stem, rendered in a flat, …
+[asset.sm_prop_sign_tomato_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Sign_Tomato_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "5ca6a994780657dfd87ab8a2d04b79df2553f68b9e31c0ef93fc912b6bee0b26"
+
+# A weathered wooden cube with a thick, reinforced frame and diagonal cross-bracing on every …
+[asset.sm_prop_crate_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Crate_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "a714a3858f5446c8e146a9c8be08142139c3a51de3aa055dc5202cdf212b4f2a"
+
+# A hollow, open-topped wooden crate with a square footprint, featuring a thick, chamfered …
+[asset.sm_prop_crate_open_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Crate_Open_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "4da6af43eb988ed186a314d8e8258e393536a382382b8a8820163ee3e1e3031b"
+
+# A staggered stack of five weathered wooden crates, reinforced with diagonal cross-bracing …
+[asset.sm_prop_crate_wall_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Crate_Wall_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "ccbc5a2215df32c5fdb2eec36dee3c024c59d7b0571f463fa16166c297947817"
+
+# A low, flat wooden shipping pallet with a slatted top deck and sturdy block feet, rendered …
+[asset.sm_prop_pallet_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Pallet_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "f181cb624887abb5370e6dba21fd3d99fbe44bc9b7fee111040c7dc1e19c7407"
+
+# A stout, low-poly barrel with a dark grey lid and a single white cap, its blue body showing …
+[asset.sm_prop_barrel_water_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Barrel_Water_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "26bcf4e4e3ec4ad72f454947c4d1a8daf0be6be6d63fe605ab170c17f0151cb8"
+
+# A low, rectangular stack of barrels fully concealed beneath a draped, slate-blue tarp, with …
+[asset.sm_prop_barrelstack_01_tarp]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_BarrelStack_01_Tarp.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "491aeefb52ea9e0432b96026206a793866996a626a82984939be2c607eaa8fa4"
+
+# A long, slender run of rusted metal piping with segmented joints and flanged couplings, …
+[asset.sm_prop_pipes_rusted_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Pipes_Rusted_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "5d21743e53d44f635d950dc8f546eddacd28971b65ef14c2751898beeaafb5cb"
+
+# A horizontal run of pipe with two vertical risers, each capped by a 90-degree elbow, …
+[asset.sm_prop_pipes_rusted_02]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Pipes_Rusted_02.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "647b5b1acdbbe37bec7ee390e76541c5a7fd786e9770dfb733ff68f06c9b9b89"
+
+# A weathered grey metal pipe rises vertically, capped by a flanged elbow joint that turns …
+[asset.sm_prop_pipe_valve_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Pipe_Valve_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "e6b2b6e0a60ea98db604b5b59e565a33774c3083a864978ea969da12f252c38c"
+
+# A compact industrial manifold with three vertical pipes rising from a single horizontal …
+[asset.sm_prop_pipes_valves_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Pipes_Valves_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "a9ca10a403b95d21ab50c875d7a5859cb082d8ae9cfb32ef5439f78998d97f02"
+
+# A kettle-style charcoal grill with a rusted red bowl, dark grates, and a tripod stand
+[asset.sm_prop_grill_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Grill_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "cc9d143775ea94f58edc8891414c3c24e645405b7121f961697d4ee40d6cd42a"
+
+# A folding camp chair with a tall, slightly reclined olive-green canvas back and seat, …
+[asset.sm_prop_chair_folding_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Chair_Folding_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "a2eab0cb87839dff12531bc98b232bfb6c7055eb698cde47f2017e2293363604"
+
+# A weathered grey folding chair with a tubular metal frame and a flat, worn seat and …
+[asset.sm_prop_chair_metal_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Chair_Metal_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "5db2c4d5cc21bd272b98631d09df9a8e096a6a9c4b40b1c63db5f728e3c8e102"
+
+# A long, rectangular table with a pale, weathered wood-grain top and four sturdy, dark brown …
+[asset.sm_prop_table_02]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Table_02.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "47ba0eed2324d355bf6bf6177de4ede576100581c92d9b60608565439d2231d3"
+
+# A weathered, pale tan wooden fence section with vertical planks and two horizontal rails, …
+[asset.sm_prop_fence_wood_straight_03]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Fence_Wood_Straight_03.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "9ffc2ab0caf2ff85dff8ee0298144330714ac0af20c2c8afdf145e0760ff7476"
+
+# A weathered red wooden pull-cart with a long, curved metal handle and a loop grip, …
+[asset.sm_prop_cart_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Cart_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "eeb9c19d11aa7022b9a7699a55e92af04e9e324625dfb0d9f15f12654f13385d"
+
+# A weathered grey-green tub with a rusted orange tubular frame and a single black wheel, …
+[asset.sm_prop_wheelbarrow_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Wheelbarrow_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "9f91724d26adb221db5af1204d6145845975f86cd8bc459b117b6d2a66d49190"
+
+# A stout, faceted grey mushroom cap with a wide, flat underside, supported by a short, pale …
+[asset.sm_prop_light_industrial_ceiling_01]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Light_Industrial_Ceiling_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "d47076da0770ffe379378072dc6fa0236c3be5142efa55dc02a510786b3f0ca5"
+
+# A long, thin line of small, tattered pennants strung along a sagging rope, each flag …
+[asset.sm_prop_flagline_03]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_FlagLine_03.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "f8c43f799b7e12a97ee65fc75c38f1ccc0ddd86827d1a6eb384d22df871fa757"
+
+# A low, flat rectangular platform with a rusted metal surface and a raised, weathered wooden …
+[asset.sm_bld_walkway_platform_01]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Buildings/SM_Bld_Walkway_Platform_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "e1384dc399ea89f90c1cf614ddead0ec9f48255d4c8e678e21c8c0a1feed45df"
+
+# A slender, square-sectioned support column with a simple flared base and a small, stepped …
+[asset.sm_bld_walkway_beam_01]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Buildings/SM_Bld_Walkway_Beam_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "1ede7a15fd969749ae5873daa90cc1da1d0ffb70947477a512cf170de09c1f58"
+
+# A low, weathered wooden railing with two horizontal planks and four square posts, stained …
+[asset.sm_bld_platform_railing_02]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Buildings/SM_Bld_Platform_Railing_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "e4ff23e1f13557b873036f1a08b6dd28cd7bc090b8e781e032d8f2267bca81a1"
+
+# A long, low wooden railing with a single top rail and irregular vertical slats, weathered …
+[asset.sm_bld_platform_railing_stick_04]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Buildings/SM_Bld_Platform_Railing_Stick_04.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "ae43cd4067bd90740ec00cff8c97aef7108542aff816225017905ca09abc8f7b"
+
+# A squat, boxy watchtower built from scavenged grey planks and corrugated metal, topped with …
+[asset.sm_bld_tower_01]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Buildings/SM_Bld_Tower_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "15052fb19ff4865f94d9a9eceae6ff30cceb557e65f73ea6acb239f1911fbfb4"
+
+# A tall, slender watchtower on four spindly legs, topped by a small square platform and a …
+[asset.sm_bld_tower_07]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Buildings/SM_Bld_Tower_07.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "21b612463f619a25a85e3411c7dfbdbd921f70f0f35c1c3cc37ba4b4e9780a3a"
+
+# A weathered, L-shaped market stall with a rusted, corrugated metal canopy supported by …
+[asset.sm_prop_market_stall_01]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Market_Stall_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "3b081b9f24d647caa51a7ce171a8e18ca636a94843fe8f1388c9c6371c192211"
+
+# A ramshackle open-air vendor stand with a rusted, corrugated metal canopy supported by …
+[asset.sm_prop_market_stall_02]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Market_Stall_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "c04e38e9cf508405f07e155e11a307b1447035be6c8a3865403f4df7c77ab9b9"
+
+# A curved, weathered wooden beam suspended by chains, from which hang several cured meats …
+[asset.sm_prop_market_rack_01]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Market_Rack_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "bace97221fff66965d102779f6b7d6df49d13c672071ae70111c86906f38f4d6"
+
+# A weathered red metal barrel with a wide silver band, its top open to reveal dark soil and …
+[asset.sm_prop_planter_04]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Planter_04.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "d27af1e254123d4f0a9209e302f2daa40e5b9fbcc771139502e8c4e2756be423"
+
+# A rusty red metal planter box on a wheeled cart frame, with a black handle and four caster …
+[asset.sm_prop_planter_05]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Planter_05.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "af05bd4f1f9b72dcccec9da26c76c5659a3c5ab54e094f2f8fda0479c74a96ba"
+
+# A weathered, rust-red rectangular planter box on a simple wooden stand, filled with dark …
+[asset.sm_prop_planter_06]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Planter_06.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "f6d246f62ce33bb8403e6dac6464612fe36547d6e93c4aa0c00f02e705ee7fe5"
+
+# A low, rectangular red planter box on four short legs, with a weathered white panel on the …
+[asset.sm_prop_planter_07]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Planter_07.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "021a0ade727dc50c7716f21ad9bf79e323d6ae6acad94e93dc221b84b8e464b5"
+
+# A weathered, low rectangular planter with a curved, organic rim, supported by four short …
+[asset.sm_prop_planter_09]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Planter_09.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "08d8a394498aa9cf8031ee93b19b0c14fd6138d10746034592d7a4fefc742c17"
+
+# A sagging line of triangular pennants in alternating mustard yellow and faded red, strung …
+[asset.sm_prop_flags_rope_02]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Flags_Rope_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "4dbf00251a997f1e633c7ea1ec618e091eaec63d8a8423421a88c3935fa1c7b1"
+
+# A sagging length of rope strung with small, triangular pennants in alternating faded orange …
+[asset.sm_prop_flags_rope_05]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Flags_Rope_05.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "e3b20c6ed0a5d7dfd9b2b28ecca9d65a7873ee38113eaf93834ef72cd469b568"
+
+# A sagging line of small, tattered triangular pennants in faded orange, brown, and cream, …
+[asset.sm_prop_flags_rope_06]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Flags_Rope_06.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "085dc4b77b6f8b9512857ee50291b66e82dd9fa741aa851e1826fc00831de607"
+
+# A tall, slender pole supports a tattered, dark grey cloth that hangs in heavy, ragged …
+[asset.sm_prop_flag_01]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Flag_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "0fbb66b47ff99e3d367de9daf85b70d00775ac596b4762276e525a4713b33cc7"
+
+# A weathered grey flag hangs limply from a short pole topped with a small finial, mounted on …
+[asset.sm_veh_attach_flag_03]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Vehicles/SM_Veh_Attach_Flag_03.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "c7867cdceec347be138ebea295127c17246a131b7e816ed04d1755d77ff27cc9"
+
+# A tall, slender floor lamp with a flared, off-white fabric shade trimmed in rust-red, …
+[asset.sm_prop_lamp_02]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Lamp_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "73174a856a0939b2e88c7eee9d0b6cc66604cc5732384dc9b65f00a2bdbabc4a"
+
+# A weathered, low-poly pendant lamp with a faceted grey shade, suspended from a dark ceiling …
+[asset.sm_prop_light_02]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Light_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "bcffb8e770ab67c644289211fd6066a991c062e067e18584afabee6e87be7294"
+
+# A weathered, grey industrial pendant lamp with a small, flat circular ceiling mount, a …
+[asset.sm_prop_light_04]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Light_04.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "d566d23ff2eb2ebfa04f6982410cb97a36676165c86058deaad7cb2c9612c397"
+
+# A slender, hanging ceiling lamp with a long dark rod and a small round base, featuring a …
+[asset.sm_prop_light_cage_01]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Light_Cage_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "cb7d2638d66b82904f9fc794902e994708b5518dc35551548edd17d8bcb00ede"
+
+# A tall, slender ceiling pendant lamp with a dark metal rod and a small round mount
+[asset.sm_prop_light_cage_02]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Light_Cage_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "dcae4e47c83ab248c34167a71898940a8bcf2aa315f49da8c44efa84add72d74"
+
+# A tall, slender pole rises from a small, weighted base, topped with a cluster of weathered …
+[asset.sm_prop_light_standing_01]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Light_Standing_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "7ec0e060c2510e8f8bcd5879743ff5602b53f975ff806e6e3ae9e9a80716e9f3"
+
+# A long, rectangular fluorescent light fixture suspended by two thin vertical rods, …
+[asset.sm_prop_light_01]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Light_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "2599db7e3567251bcc4aa6535dda129848166c3a54e26cdc8349c1bb2e99dc26"
+
+# A tall, slender pole-mounted speaker with a weathered grey and olive finish, featuring a …
+[asset.sm_prop_speaker_03]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Speaker_03.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "23a3282da3bfccdfea57c8efc4df447bc815da3e8b5fb4cf3cdec5a56beed9c1"
+
+# A tall, weathered grey cabinet with a large circular speaker cone exposed on the front …
+[asset.sm_prop_speaker_02]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Speaker_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "a001eb11eccee461ad2b8b498c0ab32db0dd6c2bb859de8d3bc6bb21a5b44774"
+
+# A cylindrical, rusted yellow tank with a flat, circular lid, mounted on a tall, four-legged …
+[asset.sm_prop_water_tank_01]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Water_Tank_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "c29ea4f517a2eaec072d6bcd827c8a9f263de146392e7ac49b9e877226d2c810"
+
+# A vertical, weathered pipe assembly with a central column and two flanking pipes, featuring …
+[asset.sm_prop_greeble_pipe_01]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Greeble_Pipe_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "c31d55c6374e8699f9dbac5aab2accbe7608466ebe2a8ec04aa6a617253f707a"
+
+# A vertical, heavily rusted pipe assembly with a prominent red hand-wheel valve, branching …
+[asset.sm_prop_greeble_pipe_03]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Greeble_Pipe_03.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "0cc7f9a8ef38c6234a1bc4914352ae87ee14f01f1427c651fc13679543124284"
+
+# A vertical pipe with a right-angled elbow at the top, featuring a red handwheel valve and a …
+[asset.sm_prop_greeble_pipe_04]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Greeble_Pipe_04.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "619165912717d25e630476439a288905b5013da327487af60d1646c0b9c204b1"
+
+# A tall, open industrial shelving unit with four tiers, featuring a pale grey metal frame …
+[asset.sm_prop_shelf_01]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Shelf_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "636143cb6e96216b81ba2ea75175a89bf1aad1114704fb9bc4ab4bbd016c7e74"
+
+# A stout, square cage with a flat, overhanging roof topped by a thick, arched handle, its …
+[asset.sm_prop_cage_small_01]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Cage_Small_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "5039a852ef9a44cc57bfd929bbf2578a91b3a508b0a6d0f0727783b5536ea86f"
+
+# A heavily weathered, boxy traffic signal with a dark grey metal cap and mounting bracket, …
+[asset.sm_prop_traffic_light_02]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Traffic_Light_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "0853425f667f4255ff239a3c110a47517843e8457423baf40464cdbe39b8e957"
+
+# A low, rectangular grey tray with a thick, beveled rim and a flat, tan interior surface, …
+[asset.sm_prop_hydroponic_planter_01]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Hydroponic_Planter_01.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_A.png"
+sha256 = "c3e6fe8a48570f3fd71a2c5cf21a9750af6bbf6fb56de334e4809415112c053d"
+
+# A rectangular grey metal base with yellow hazard striping supports a three-tier shelving …
+[asset.sm_prop_hydroponic_planter_02]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Hydroponic_Planter_02.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_A.png"
+sha256 = "fba971f4eac27417cfebc1f2863e9c23a3e2d2fba4c297b8677ec5dfe3a80b41"
+
+# A cluster of tall, blade-like leaves in varied greens rises from a short, cylindrical base, …
+[asset.sm_prop_hydroponic_plant_01]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Hydroponic_Plant_01.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_A.png"
+sha256 = "312c2a6eff36d9806c7b97a81e2f70cfdcb74973a0584439bcd127658c062421"
+
+# A compact, low-poly cluster of tall, blade-like leaves rising from a dark, cylindrical …
+[asset.sm_prop_hydroponic_plant_02]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Hydroponic_Plant_02.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_A.png"
+sha256 = "d97118e216a4ef4b5f158fdc47fb0b19f1523ff80b0a10db7659b4d719742ccd"
+
+# A low, wide octagonal dome with a flat top and a stepped, chamfered rim, rendered in a …
+[asset.sm_bld_hydroponics_roof_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Bld_Hydroponics_Roof_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "6412b0ac41a974bee2670000e5ce8cf9d4bba08d1aa83239bf6f0191d12f9061"
+
+# A square white sign with a chipped, uneven border, featuring a flat red face and a simple …
+[asset.sm_signborder_plant_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_SignBorder_Plant_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "9d2db7297cb8e5ff6bc7e55b65936cf283ea703ffefb22f2250ec9571a5cc6ae"
+
+# A compact, rounded rectangular unit with a recessed front panel featuring a dark vertical …
+[asset.sm_prop_plant_container_01]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Plant_Container_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "e14cd44fb7b8700436a447ee3459dab09b0ddbfcee799bed7eb158cfffb86c34"
+
+# A weathered stone urn on a square plinth holds a bright green palm-like plant with arching …
+[asset.sm_prop_pot_plants_01]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Pot_Plants_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "7e7ea6f9b34fb0970b0ea03c5be8f6339ef09f6a62ed39fad9b550669ff270a0"
+
+# A small potted plant with a slender green stem and several broad, pointed leaves fanning …
+[asset.sm_prop_pot_plants_04]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Pot_Plants_04.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "7174fe0e4735b4d10739909bc6b40d5fad2f79d8916c82af4eac245907483ebc"
+
+# A weathered wooden picnic table with attached benches, featuring a slatted top and a …
+[asset.mars_picnic_table]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Table_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "776674acbcee549bf2b2fb12a42cea3d6b26058d027ac919cb1da81290c232d4"
+
+# A weathered wooden crate with visible slats and a darker frame, filled with bright orange …
+[asset.sm_prop_box_carrot_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Box_Carrot_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "a2113789530da24652a6fd27c34ea6df86ae16cb5444c61a536b7274de3508cf"
+
+# A low, rectangular wooden crate with slatted sides and cutout handles, filled to the brim …
+[asset.sm_prop_box_apple_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Box_Apple_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "ab95b2de0fd6682cdac1fbc5f1b861301c585bf8866fc4e20c68ac1d621ac803"
+
+# A low, rectangular wooden crate with horizontal slats and corner posts, filled with …
+[asset.sm_prop_box_potato_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Box_Potato_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "3e3fbb897dc65a39b6e97f4c9e928e6bc230c192954b779f4680ade2affe97f0"
+
+# A low, rectangular wooden crate with horizontal slats and corner posts, filled with a mound …
+[asset.sm_prop_box_onion_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Box_Onion_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "9818568f0e7424323f4f1dfa7e78e50cf28f205e05c8fa2e7d3fc6682cd2529f"
+
+# A low, rectangular wooden crate with horizontal slats and a small green label on one side, …
+[asset.sm_prop_box_eggplant_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Box_Eggplant_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "794a5f9d2cdddc32114e699cae370b00f9fc72719c0470d28c121d84fe497c25"
+
+# A low, rectangular wooden crate with slatted sides and cutout handles, filled with a …
+[asset.sm_prop_box_peach_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Box_Peach_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "87f9b6e485c60e8b0a7aa827a43d56b80873b407cd177bd542ab885dd2ef1066"
+
+# A low, wide sack with a soft, bulging silhouette, tapering to a small tied-off spout at one …
+[asset.sm_prop_grainbag_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_GrainBag_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "582b06b7e5bff39cab19db4b95dff2c3750011228d65063f5a42cf2cb13a89c8"
+
+# A squat, bulging sack with a wide, flat top and a cinched, tapered base, rendered in …
+[asset.sm_prop_grainbag_open_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_GrainBag_Open_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "ca30707624fafaf3965a89aa6693a883dc76cfc5aa4e9f31a9452709226c464d"
+
+# A low-poly rectangular bale of pale straw, bound by two dark straps and topped with loose, …
+[asset.sm_prop_hay_bale_square_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Hay_Bale_Square_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "509898d9069e6e2fdd33796cb500028a28ad765a6016a5d81a3cd7ba5a439ed2"
+
+# A stout, cylindrical bale of pale golden straw, bound by two dark, thin ropes around its …
+[asset.sm_prop_hay_bale_round_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Hay_Bale_Round_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "d3671f5684b386ee72f7cfe5fd607b4ac32cc3d947ce2150f442c4f0f583d82d"
+
+# A low, wide mound of dry, pale-yellow straw, built from chunky, faceted planes that give it …
+[asset.sm_prop_hay_pile_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Hay_Pile_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "7ed3e88ec168e6e8577b8b636ab9fbdfd8c0450da06ed205520c9ad575227014"
+
+# A small, elevated wooden coop with a steep, muted green gabled roof and a slatted ramp …
+[asset.sm_prop_chicken_coop_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Chicken_Coop_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "c8f7ccc0d86dc72eb91ac0f23e3d96ab08cda4e117e93fecd84976d26478b3b6"
+
+# A long, low rectangular cage with a rust-brown wooden frame and pale, weathered panels, …
+[asset.sm_prop_chicken_coop_cage_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Chicken_Coop_Cage_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "742ef4b2392c7b7e3054b95118f1d42cd05e04227412c2199f104bdafbd9b9ac"
+
+# A long, low wooden feeding trough with a shallow, teal-lined basin, raised on short, dark …
+[asset.sm_prop_trough_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Trough_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "a68cd6b0e5c61dca30ee9584271d8edba8bf53872ca334576eb0555081a8f1cc"
+
+# A slender, dark grey vertical pipe rises from a flared base, topped by a bright orange …
+[asset.sm_prop_sprinkler_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Sprinkler_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "6d4d25212996cc2ae752c26ce7989bb2bf7585d2f4b21bab3eaf8eb866dff69f"
+
+# A long, thin, dark grey hose with a subtle kink, rendered as a simple, untextured line that …
+[asset.sm_prop_sprinkler_hose_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Sprinkler_Hose_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "485e0b8bbd1adf6b423d2a79f28f1400f1c4e73c480d7bd90cb0a80ff37f94a2"
+
+# A single, upright corn stalk with a slender green stem and long, arching leaves that droop …
+[asset.sm_prop_plant_corn_01_l]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Plant_Corn_01_L.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "43e0a0743e7eb38243e86b8d00aa66e680b6ff35ee870a56a2690ce6d665d8c0"
+
+# A slender, upright green stalk with sparse, pale grey-green leaves and a cluster of round …
+[asset.sm_prop_plant_bush_02_tomato]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Plant_Bush_02_Tomato.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "17b19cdd03d33b9863e70a3e00b0b1d148cfe754ea2264c72382e9964d62c70e"
+
+# A dense, upright cluster of dry, straw-coloured wheat stalks, with a few taller stems …
+[asset.sm_prop_plant_wheat_03]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Plant_Wheat_03.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "19ecbbb7329be3d9a69e574e6bae3dc04d9728300fe4829d6b26d0cc9ee53c5a"
+
+# A tall, slender green stem rises to a single yellow sunflower with a dark brown center, …
+[asset.sm_prop_sunflower_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Sunflower_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "588328a900930543bd90f23b738e0db90e64f25b25b8cef5014f7b5aab173eec"
+
+# A slender, upright plant with a short green stem and sparse, drooping grey-green leaves, …
+[asset.sm_prop_plant_potato_01_l]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Plant_Potato_01_L.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "e19f433a3ee20d4e73aec9499e11bcb1dbd1b103e10e1bb90574cf8e4b1a90f6"
+
+# A slender, upright green stalk supports sparse, drooping grey-green leaves and clusters of …
+[asset.sm_prop_plant_bush_01_pepper]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Plant_Bush_01_Pepper.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "25f935187d96d01cb69e7253b85b1829216df868281327724ea85eef870a4872"
+
+# A long, shallow rectangular tray with a low, raised rim, holding a flat, dark brown surface …
+[asset.sm_prop_plantbox_large_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_PlantBox_Large_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "4264a17ec3fd8f1a4466159a379d683dc7d849e9614151c3ef3965df2cfde1bd"
+
+# A dark, weathered metal rooster with a prominent comb and tail feathers stands atop a …
+[asset.sm_prop_weathervane_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Weathervane_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "cd200b3ff750f5785d80d89ebe05935695271080905b70fdbbe88b8865bb4988"
+
+# A low, three-rail wooden fence section with a slight diagonal lean, finished in weathered …
+[asset.sm_prop_fence_wood_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Fence_Wood_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "df8d9e3b7d4628c7828a3430bcda6de0dba36cfcc635e911affab8c70f31e707"
+
+# A slender, weathered wooden post with a slightly tapered top, showing a rough, grey-brown …
+[asset.sm_prop_fence_wood_pole_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Fence_Wood_Pole_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "915fa66d2961fe8c4ace5f722564581eeeb4b8da03758bddc9cc1367b6cd3f86"
+
+# A squat, wide orange gourd with deep vertical ribs and a small brown stem, rendered in a …
+[asset.sm_prop_pumpkin_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Pumpkin_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "f70c79f793b9e59fb02f3b9e78d27f050285aef202e0470e781f9dcc9e03dd39"
+
+# A stout, faceted green sphere with dark, jagged stripes, slightly taller than it is wide, …
+[asset.sm_prop_watermelon_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Watermelon_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "0f35018df23fc83f63540ea13a33275aca712c531e10fb3a600bcf7657590eb5"
+
+# A squat, faceted green cabbage head with a pale, yellowish-green core visible at the top, …
+[asset.sm_prop_cabbage_01_l]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Cabbage_01_L.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "c04f411510028f09a70cbd39b637ce9f58f929beaecc97efbafdf62be425f130"
+
+# A long, slender wooden shaft with a weathered brown finish, topped by a grey metal head …
+[asset.sm_prop_tool_pitchfork_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Tool_Pitchfork_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "0d065eea6e5bd4751c7abd6f0b256783eee7b2e44080687e11081ff5a5433117"
+
+# A long, slender wooden shaft with a dark, curved metal neck leading to a flat, rectangular …
+[asset.sm_prop_tool_hoe_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Tool_Hoe_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "264f0b5e303d425b2ee3e2521fca3749db962b303b04eb3b258bb4bc3c6259f8"
+
+# A long, thin brown wooden shaft rises from a small, blocky grey metal head, giving it a …
+[asset.sm_prop_tool_spade_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Tool_Spade_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "7d9b852ac5a116386fb3ada16843dfd013e48dd01c6653ba17d506e357ed2aae"
+
+# A squat, cylindrical olive-green watering can with a broad arched handle and a long spout …
+[asset.sm_prop_watering_can_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Watering_Can_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "6489eec78f0decc7688c9cf8b2f79ba32eea05c06c593afe5a30da4e9e69e5d7"
+
+# A stout, open-topped pail with a faceted, octagonal rim and a thin, angular wire handle …
+[asset.sm_prop_tool_bucket_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Tool_Bucket_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "8f844ec95aa5fe32448b8f539b414b9d5007effcbf840d2a5def52a21562c726"
+
+# A weathered straw figure with a burlap sack head and tattered red shirt, arms outstretched …
+[asset.sm_prop_scarecrow_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Scarecrow_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "02095d76edfb17a5ef767941a1669acdf88bbcbad78d288f30f93852df9cec19"
+
+# A long, low rectangular table with a planked top and four slender, turned legs, finished in …
+[asset.sm_prop_table_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Table_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "e9124b51a2a08229c001624d816bb849b89b58631c1fc50386f756ddfcf37b3f"
+
+# A gabled greenhouse with a dark grey frame and translucent blue-grey glass panels, …
+[asset.sm_bld_greenhouse_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Bld_Greenhouse_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "39c3ff18a938d0b80713f62bb428e23bd25925cc173f2d5f3ff4501f9302a419"
+
+# A flat, square slab of water with a gently rippled surface, rendered in a muted blue with …
+[asset.mars_water_plane]
+pack = "construction"
+source = "SourceFiles/FBX/SM_Generic_Water_Plane_01.fbx"
+texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
+sha256 = "9cb359f6fe369ae6a4195ec08b4bd9d4d2a1003b5f80462008f3283740a3e694"
+
+# A weathered red cloth banner, sagging slightly between its ends, bearing a faded golden …
+[asset.sm_prop_banner_04]
+pack = "ancient_egypt"
+source = "SourceFiles/FBX/Props/SM_Prop_Banner_04.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonAncientEgypt_Texture_01_A.png"
+sha256 = "044687f1f9ae543c922c188cf201de7a98f501682b8208360f941df28033e798"
+
+# A tall, narrow cloth banner in weathered terracotta red, suspended from a simple wooden …
+[asset.sm_prop_banner_03_e]
+pack = "ancient_egypt"
+source = "SourceFiles/FBX/Props/SM_Prop_Banner_03_E.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonAncientEgypt_Texture_01_A.png"
+sha256 = "0201d81d59539c8cbda8d30e4da6893852cb2f2b8ac343e143154d202f3dc8fe"
+
+# A rectangular terracotta banner hangs from a wooden pole with rounded finials, featuring a …
+[asset.sm_prop_banner_02_c]
+pack = "ancient_egypt"
+source = "SourceFiles/FBX/Props/SM_Prop_Banner_02_C.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonAncientEgypt_Texture_01_A.png"
+sha256 = "c2d3c9a036955ebbb12d648dcfd74e5cc4376c39ec4d15f33929dcd2e6814485"
+
+# A rectangular cloth banner in deep red, framed by a gold border with a decorative inner …
+[asset.sm_prop_banner_01]
+pack = "ancient_egypt"
+source = "SourceFiles/FBX/Props/SM_Prop_Banner_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonAncientEgypt_Texture_01_A.png"
+sha256 = "d3c01e8b7cc86cb2f2c3eb8c85d2cdb91a3de7acfe4b9d2f5cb1f878d1eddbca"
+
+# A flat, square patch of bare earth with a mottled brown texture, featuring a darker, …
+[asset.sm_env_dirt_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Env_Dirt_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "c060f7e5030d2c19845e5f5e6af4972e4e11e2ed4007a49e6d86e8bb59a9fa52"
+
+# A weathered wooden tray with visible plank seams sits on a red tubular metal frame with two …
+[asset.sm_prop_wheelbarrow_metal_01]
+pack = "farm"
+source = "SourceFiles/FBX/SM_Prop_Wheelbarrow_Metal_01.fbx"
+texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
+sha256 = "5d7a89530f1574e750b5f8d88bd95ad799562f2aca76c3acff2133aadd25ec33"

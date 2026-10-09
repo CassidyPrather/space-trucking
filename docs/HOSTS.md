@@ -66,7 +66,8 @@ worked examples):
   is how many cells of clear air stand in front of it (a lifted piece
   stops there).
 - `b.wall(facing, lo, w, h, reach, &[Gap { along, w, h }])` — a wall with
-  doorways, split into charts round them.
+  doorways, split into charts round them. `along` counts from the wall's
+  **low corner** (its least x or z), not from the chart's cell `(0, 0)`.
 - `.based(Tile::Staging)` on every chart: a host's ordinary fabric is
   **staging** (nothing of the player's may stay on it at launch).
 - `b.paint(chart, Rect::new(x, y, w, h), Tile::Stock | Tile::Offer)` —
@@ -83,6 +84,9 @@ Where a body may walk is **derived**: floor charts and walks are the
 ground, wall charts are what it bumps into, and a step of more than
 0.45 m is not a step. So a mezzanine needs a walk ramp up to it, and a
 doorway is simply a gap in the wall charts.
+A body stands on whichever ground is nearest its feet, so a ramp laid
+over a floor chart can be walked down but never up: cut the floor chart
+round the ramp's footprint.
 
 ### The laws (tested in `src/sim/hosts/mod.rs` over every host)
 

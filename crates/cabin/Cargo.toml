@@ -72,8 +72,6 @@ bevy = { version = "0.19", default-features = false, features = [
     # Their textures are embedded PNG, which `png` above already reads.
     "bevy_gltf",
 ] }
-# The deep-night window for the Umbra Market, read from the OS clock.
-chrono = { version = "0.4", default-features = false, features = ["clock"] }
 # The wall clock the save stamps and the fresh seed are read from. On
 # native this crate is a re-export of `std::time`, byte for byte; on
 # wasm32-unknown-unknown `std::time::SystemTime::now()` is a panic
@@ -102,10 +100,6 @@ web-time = "1"
 # one of them). `webgl2`: the wgpu backend every current browser has;
 # `webgpu` is the faster, narrower one, and can join it later.
 bevy = { version = "0.19", default-features = false, features = ["web", "webgl2"] }
-# chrono's local clock comes from `Date` on wasm only with `wasmbind`;
-# without it, the Umbra Market's opening-hours check panics the first
-# time it is asked, the way `SystemTime::now()` does.
-chrono = { version = "0.4", default-features = false, features = ["clock", "wasmbind"] }
 
 [lints]
 workspace = true

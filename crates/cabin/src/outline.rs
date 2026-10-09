@@ -605,8 +605,7 @@ pub fn paint(
     } else if rig.roaming()
         && let Some(piece) = pointer.aimed(sim)
     {
-        let on_handle = crate::pieces::on_carry_handle(sim.rooms(), piece, pointer.sim);
-        aiming(piece.id, if on_handle { HANDLE } else { HOVER });
+        aiming(piece.id, HOVER);
     }
     // And what the room is saying about it, which may be both at once
     // and may be said about a body the aim is on as well.

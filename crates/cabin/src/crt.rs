@@ -317,7 +317,8 @@ fn draw_orbits(cv: &mut Canvas, sim: &Sim, t: f32) {
         let Track::Circle { orbit, .. } = poi.track else {
             continue;
         };
-        // The Umbra Market's little orbit stays secret in daylight.
+        // An orbit nobody can chart (the Hermitage with its window dark)
+        // draws no ring.
         if !sim.poi_visible(i as PoiId) {
             continue;
         }
@@ -533,10 +534,9 @@ fn poi_glyph(cv: &mut Canvas, id: usize, pos: SimVec2, r: f32, t: f32, ph: f32) 
         4 => uranus_glyph(cv, pos, r, ph),
         5 => neptune_glyph(cv, pos, r, ph),
         7 => saturn_glyph(cv, pos, r, ph),
-        8 => umbra_glyph(cv, pos, r, ph),
-        9 => hermitage_glyph(cv, pos, r, t, ph),
-        10 => comet_glyph(cv, pos, r, ph),
-        11 => wanderer_glyph(cv, pos, r, t, ph),
+        8 => hermitage_glyph(cv, pos, r, t, ph),
+        9 => comet_glyph(cv, pos, r, ph),
+        10 => wanderer_glyph(cv, pos, r, t, ph),
         _ => guild_glyph(cv, pos, r, t, ph),
     }
 }
@@ -671,23 +671,6 @@ fn saturn_glyph(cv: &mut Canvas, pos: SimVec2, r: f32, ph: f32) {
         let at = pos + SimVec2::new(tilt.cos(), tilt.sin()) * (r * f);
         cv.dot(at, 1.2, phosphorize(ink(palette::accent::SATURN_RING), ph));
     }
-}
-
-/// The Umbra Market: a crescent sliver in Mercury's shadow. Only drawn at
-/// all while somebody's clock reads deep night.
-fn umbra_glyph(cv: &mut Canvas, pos: SimVec2, r: f32, ph: f32) {
-    cv.dot(pos, r, phosphorize(ink(palette::POI_UMBRA), ph));
-    // The shadowed face: a screen-dark bite that leaves a crescent.
-    cv.dot(
-        pos + SimVec2::new(r * 0.45, -r * 0.2),
-        r * 0.85,
-        ink(palette::SCREEN),
-    );
-    cv.dot(
-        pos + SimVec2::new(-r * 0.45, r * 0.3),
-        1.3,
-        phosphorize(ink(palette::GLINT), ph),
-    );
 }
 
 /// The Hermitage: a lumpy rock in the belt with one warm lit window.

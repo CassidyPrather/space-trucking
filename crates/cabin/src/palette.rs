@@ -75,9 +75,7 @@ pub const ICON_LIT: Color = hex(0xa7b3a9);
 // ---- Barter furniture trims ----
 
 pub const TRIM_SHELF: Color = hex(0x6b5f80);
-pub const TRIM_RECEIVED: Color = hex(0x567a5d);
 pub const TRIM_GIVE: Color = hex(0x76714f);
-pub const TRIM_TAKE: Color = hex(0x4d7a80);
 
 /// The version string, one of the game's two pieces of text (the other
 /// is the menu's new-run label).
@@ -93,7 +91,6 @@ pub const POI_URANUS: Color = hex(0x9ed9e0);
 pub const POI_NEPTUNE: Color = hex(0x4266d9);
 pub const POI_GUILD: Color = hex(0x6b618c);
 pub const POI_SATURN: Color = hex(0xd6c28a);
-pub const POI_UMBRA: Color = hex(0x8c93c9);
 pub const POI_HERMITAGE: Color = hex(0xa68a6b);
 pub const POI_COMET: Color = hex(0xcfeaf2);
 pub const POI_WANDERER: Color = hex(0x7de0c0);
@@ -121,8 +118,8 @@ pub mod accent {
 //
 // **When to reach through [`kind_color`] instead.** A station may paint
 // itself in the hue of a cargo kind, and across the chart most of them
-// do: Saturn's rim is the bay window's own blue, Jupiter's fittings the
-// gas canister's orange, the Umbra's walls the midnight it bottles.
+// do: a station's walls can wear the hue of what it sells — the oxygen
+// tank's orange at Jupiter, the reactor cell's ice at Uranus.
 // That is not indirection, it is the story — *a station's paint is the
 // colour of what it sells* — and it should stay coupled, so that
 // retuning a good's hue moves the room that deals in it.
@@ -145,10 +142,9 @@ pub const fn poi_color(id: u8) -> Color {
         4 => POI_URANUS,
         5 => POI_NEPTUNE,
         7 => POI_SATURN,
-        8 => POI_UMBRA,
-        9 => POI_HERMITAGE,
-        10 => POI_COMET,
-        11 => POI_WANDERER,
+        8 => POI_HERMITAGE,
+        9 => POI_COMET,
+        10 => POI_WANDERER,
         _ => POI_GUILD,
     }
 }
@@ -157,57 +153,92 @@ pub const fn poi_color(id: u8) -> Color {
 
 use space_trucking::sim::Kind;
 
-/// The story color of a cargo kind, matching the 2D console exactly.
+/// **The story colour of a cargo kind**: its tint and its outline's hue.
+/// A kind is drawn by its bought props now (`crate::wares`); this is the
+/// colour the cabin speaks about it in — a lamp's glow, a tin's coat, a
+/// rule glyph.
 #[must_use]
 pub const fn kind_color(kind: Kind) -> Color {
     match kind {
-        Kind::PerfumeVial => hex(0xd987a6),
-        Kind::GildedIdol => hex(0xe3bc4a),
+        // Food and drink: harvest greens and browns, Venus's wine pink.
+        Kind::ProduceCrate => hex(0x9cb04a),
+        Kind::GrainSack => hex(0xc8a86a),
         Kind::RationBricks => hex(0x8f8f4e),
-        Kind::ScrapAlloy => hex(0xb06a45),
-        Kind::Seedlings => hex(0x6fb85a),
-        Kind::GasCanister => hex(0xde8433),
-        Kind::CryoCore => hex(0x6cc4d9),
-        Kind::BrinePearls => hex(0x93a8cf),
-        Kind::SuspiciousCrate => hex(0x16131c),
-        Kind::MysteriousCrate => hex(0x5c5449),
-        Kind::VeryMysteriousCrate => hex(0x241038),
+        Kind::CheeseWheel => hex(0xe8c35a),
+        Kind::FineWine => hex(0xd987a6),
+        // Water, metal, stone and gems.
+        Kind::WaterDrum => hex(0x4f8fd0),
         Kind::CometIce => hex(0xbfe4ef),
-        Kind::BottledMidnight => hex(0x1c254d),
-        Kind::Fluff => hex(0xe0c9a8),
-        Kind::TransitChit => hex(0xc9d256),
-        Kind::CasinoChip => hex(0xd44f6f),
-        // Fixture hues, canon: lamp golds cooling from ceiling to floor,
-        // upholstery plum, gallery violet.
+        Kind::MetalIngots => hex(0xa9b0b8),
+        Kind::StoneSlabs => hex(0x8c8a84),
+        Kind::ScrapAlloy => hex(0xb06a45),
+        Kind::Gemstones => hex(0x93a8cf),
+        // Chemicals and fuel: hazard yellow, black oil, the tank's orange.
+        Kind::Salt => hex(0xece6da),
+        Kind::ChemicalDrum => hex(0xd8c22e),
+        Kind::OilDrum => hex(0x3a3330),
+        Kind::OxygenTank => hex(0xde8433),
+        Kind::ReactorCell => hex(0x6cc4d9),
+        Kind::PaintTin => hex(0x7a7d82),
+        Kind::LuminousPaint => hex(0xd8f0c0),
+        // Electronics, ship parts, science, tools.
+        Kind::CircuitBoards => hex(0x3f9a5a),
+        Kind::Computer => hex(0xc9bea0),
+        Kind::Monitor => hex(0x5fd0c8),
+        Kind::ShipPart => hex(0x8a9aa8),
+        Kind::LabGlassware => hex(0xa8e0d8),
+        Kind::LabCabinet => hex(0xd0d6d8),
+        Kind::Toolbox => hex(0xc83c32),
+        Kind::PowerTool => hex(0xe0b030),
+        Kind::ToolCabinet => hex(0xa83a30),
+        // Furniture: upholstery plum, oiled oak.
+        Kind::Couch => hex(0x96566a),
+        Kind::Chair => hex(0x6a6f80),
+        Kind::Table => hex(0x8a6a4a),
+        Kind::Cabinet => hex(0x8a6f4d),
+        Kind::WallShelf => hex(0x9a7a56),
+        Kind::Bed => hex(0x6a7f9a),
+        // Lamp golds, cooling from ceiling to floor; the chandelier's
+        // crystal white.
         Kind::CeilingLamp => hex(0xe8d06f),
         Kind::WallLamp => hex(0xd9a94e),
         Kind::FloorLamp => hex(0xc08d5a),
-        Kind::Couch => hex(0x96566a),
+        Kind::Chandelier => hex(0xf4e6c0),
+        // Decor: gallery violet, poster red, madder weave, gilt.
         Kind::Painting => hex(0x8f76c0),
-        // Oiled oak and brass fittings: furniture that means business.
-        Kind::Cabinet => hex(0x8a6f4d),
-        // Dressing hues, canon: madder weave, battered tin, and the
-        // pale luminous coat (docs/BAY.md's dressing layer).
+        Kind::Poster => hex(0xc85a4a),
         Kind::Rug => hex(0x9c4a3a),
-        Kind::PaintTin => hex(0x7a7d82),
-        Kind::LuminousPaint => hex(0xd8f0c0),
-        // Instrument hues: void-glass window, phosphor tank, brass
-        // gauge faces, preview glass, and the launch handle's alarm
-        // brass — the click-functional family leans amber on purpose.
-        Kind::Window => hex(0x2b3a55),
-        // The rest of the window family, told apart by the metal round
-        // the glass rather than the glass: a porthole's bolt ring is
-        // scavenged steel gone slightly green, and a bay window's frame
-        // is the deep yard-blue Saturn paints everything it cuts. The
-        // void behind all three is the same void, which is the point.
-        Kind::Porthole => hex(0x36514f),
-        Kind::BayWindow => hex(0x24304f),
-        Kind::ChartTank => hex(0x54e0c8),
-        Kind::EtaGauge => hex(0xc9a86a),
-        Kind::DestPreview => hex(0x86b8d4),
-        Kind::LaunchLever => hex(0xe0a832),
+        Kind::GildedIdol => hex(0xe3bc4a),
+        Kind::PottedPlant => hex(0x6fb85a),
+        Kind::Medicine => hex(0xe8e8f0),
+        Kind::Firearm => hex(0x4a4a50),
+        Kind::AmmoCrate => hex(0x6a7a3a),
+        // Mail, papers, mysteries, critters, the casino.
+        Kind::Letters => hex(0xf0e6c8),
+        Kind::Parcel => hex(0xb88a58),
+        Kind::AuthChip => hex(0xc9d256),
+        Kind::SuspiciousCrate => hex(0x16131c),
+        Kind::MysteriousCrate => hex(0x5c5449),
+        Kind::VeryMysteriousCrate => hex(0x241038),
+        Kind::Specimen => hex(0x8fd06a),
+        Kind::Fluff => hex(0xe0c9a8),
+        Kind::CasinoChip => hex(0xd44f6f),
+        Kind::SlotMachine => hex(0xd0303a),
+        // Rubbish: bin-bag black, faded upholstery, cardboard, copper,
+        // dead panels and plastics, raw wood.
+        Kind::TrashBag => hex(0x2a2e2a),
+        Kind::RuinedArmchair => hex(0x7a6658),
+        Kind::OldMattress => hex(0xb0a690),
+        Kind::EmptyBoxes => hex(0xa8865a),
+        Kind::CablePile => hex(0xb87333),
+        Kind::BrokenPanel => hex(0x6a7078),
+        Kind::EWaste => hex(0x7a7a6a),
+        Kind::ScrapWood => hex(0xa07a4a),
     }
 }
+
+/// **A potted plant's blossom** in lamplight: the bloom's pink.
+pub const BLOSSOM: Color = hex(0xd987a6);
 
 /// **A placed prop with no art behind it** (`crate::prop`): the box its
 /// measured bounds claim, in a light primer grey a step above [`PLATE`]
@@ -252,27 +283,6 @@ pub const fn enamel_color(variant: u8) -> Color {
     }
 }
 
-/// Variant tints, the 2D console's cosmetic shifts carried over.
-const VARIANT_SHIFT: [(f32, f32, f32); 4] = [
-    (0.0, 0.0, 0.0),
-    (0.06, -0.03, -0.02),
-    (-0.05, 0.04, 0.02),
-    (0.02, 0.02, -0.06),
-];
-
-/// Nudge a kind hue by the piece's cosmetic variant roll.
-#[must_use]
-pub fn variant_tint(col: Color, variant: u8) -> Color {
-    let (dr, dg, db) = VARIANT_SHIFT[(variant % 4) as usize];
-    let c = col.to_srgba();
-    Color::srgba(
-        (c.red + dr).clamp(0.0, 1.0),
-        (c.green + dg).clamp(0.0, 1.0),
-        (c.blue + db).clamp(0.0, 1.0),
-        c.alpha,
-    )
-}
-
 /// Channel-wise mix, alpha included — the dial ramp's helper.
 #[must_use]
 pub fn mix(a: Color, b: Color, t: f32) -> Color {
@@ -301,15 +311,5 @@ mod tests {
         assert!(close(mix(LAMP_NO, AMBER, 0.0), LAMP_NO));
         assert!(close(mix(LAMP_NO, AMBER, 1.0), AMBER));
         assert!(close(mix(AMBER, LAMP_OK, 1.0), LAMP_OK));
-    }
-
-    #[test]
-    fn variant_tints_stay_in_gamut() {
-        for variant in 0..4 {
-            let c = variant_tint(kind_color(Kind::GildedIdol), variant).to_srgba();
-            for ch in [c.red, c.green, c.blue] {
-                assert!((0.0..=1.0).contains(&ch));
-            }
-        }
     }
 }

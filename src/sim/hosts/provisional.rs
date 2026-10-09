@@ -68,6 +68,8 @@ fn plain(role: Role, w: u8, d: u8) -> Net {
         Role::Wreck => {
             b.paint(far, Rect::new(0, H - 2, w, 2), Tile::Stock);
             b.paint(floor, Rect::new(0, d - 1, w, 1), Tile::Stock);
+            // The derelict's lamps are still on its deckhead.
+            b.paint(ceiling, Rect::new(0, 0, w, 1), Tile::Stock);
             b.fixture(left, handshake, Verb::Handshake);
             b.fixture(left, Rect::new(1, H - 3, 1, 1), Verb::Toggle(0));
         }
@@ -77,6 +79,10 @@ fn plain(role: Role, w: u8, d: u8) -> Net {
             b.fixture(left, Rect::new(1, H - 2, 1, 1), Verb::Press(0));
         }
         Role::Pump => {
+            // The vending shelf along the far wall's foot, and a counter
+            // for what is sold to its bins (docs/ECONOMY.md, 4.3).
+            b.paint(floor, Rect::new(0, d - 1, w, 1), Tile::Stock);
+            b.paint(floor, Rect::new(w / 2, 1, w / 2, 1), Tile::Offer);
             b.fixture(far, Rect::new(1, H - 2, 1, 1), Verb::Handshake);
             b.fixture(far, Rect::new(2, H - 2, 1, 1), Verb::Press(0));
             b.fixture(left, Rect::new(1, H - 2, 1, 1), Verb::Toggle(0));

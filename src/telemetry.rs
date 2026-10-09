@@ -641,7 +641,7 @@ mod tests {
         let piece = *sim
             .pieces()
             .iter()
-            .find(|p| p.kind == Kind::BrinePearls)
+            .find(|p| p.kind == Kind::CablePile)
             .expect("the gift");
         let from = rect_center(layout::piece_rect(sim.rooms(), &piece));
         let to = offer_at(&sim, room);
@@ -652,7 +652,7 @@ mod tests {
         assert_eq!(aggregate.trades, 0);
         assert_eq!(aggregate.trade_value.iter().sum::<u64>(), 1);
 
-        // And a real trade at the Guild: propose the pearls, take what the
+        // And a real trade at the Guild: propose the rubbish, take what the
         // room composes, and the goods land alongside.
         let mut sim = Sim::new(SEED);
         let mut aggregate = Aggregate::default();
@@ -661,10 +661,19 @@ mod tests {
         let piece = *sim
             .pieces()
             .iter()
-            .find(|p| p.kind == Kind::BrinePearls)
-            .expect("the starter pearls");
+            .find(|p| p.kind == Kind::CablePile)
+            .expect("the starter cable");
         let from = rect_center(layout::piece_rect(sim.rooms(), &piece));
         let to = offer_at(&sim, room);
+        drag(&mut sim, &mut aggregate, from, to);
+        // Rubbish is cheap: a second piece makes the proposal worth an
+        // answer.
+        let piece = *sim
+            .pieces()
+            .iter()
+            .find(|p| p.kind == Kind::EWaste)
+            .expect("the starter e-waste");
+        let from = rect_center(layout::piece_rect(sim.rooms(), &piece));
         drag(&mut sim, &mut aggregate, from, to);
         assert!(!sim.composed().is_empty(), "the room must answer");
         let shake = handshake_at(&sim, room);

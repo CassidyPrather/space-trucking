@@ -1,10 +1,18 @@
 # The default economy
 
-> **Status: draft for owner and Cor review.** Nothing here is implemented
-> yet. It replaces the arbitrary prototype kinds with an explicit list
-> built from [cargo.md](cargo.md), the lore in [DESIGN.md](../DESIGN.md),
-> and the committed mesh catalogue (`art/dex/*.toml`). Every place this
-> draft departs from cargo.md is marked **⚑** and collected in §4.4.
+> **Status: implemented**, with the departures listed in §6. Still open
+> to owner and Cor review: §5. It replaces the arbitrary prototype kinds
+> with an explicit list built from [cargo.md](cargo.md), the lore in
+> [DESIGN.md](../DESIGN.md), and the committed mesh catalogue
+> (`art/dex/*.toml`). Every place this draft departs from cargo.md is
+> marked **⚑** and collected in §4.4.
+>
+> Where it lives: the kinds and their one table of properties are
+> `cargo::Kind` and `cargo::SPECS`; the matrix is `barter::VALUE` (and
+> `barter::PUMP_VALUE` for the gas station's shelf); the starting hold is
+> `STARTER_GOODS` and `JUNK` in `src/sim/mod.rs`; the event places are
+> `encounter::salvage`, `Sim::spin_wager` and `Sim::pump_handshake`; and
+> each kind's looks are `crates/cabin/src/wares.rs`.
 
 ## 1. Principles
 
@@ -415,6 +423,59 @@ saves and syncs (see §5).
     military, gang warfare, street racer and so on) need `[pack.*]`
     entries in `art/manifest.toml` before anything can be bound. Is the
     download budget (85 MB) fine with about 20 more atlases?
+
+12. **Small things drawn large.** A look is fitted *uniformly* into its
+    kind's berth box, as large as fits, so a keycard, a pill bottle or a
+    chip pile is drawn the size of its cell, the way the scale-down
+    draws a bed small. Is that the whimsy, or should a small look keep
+    its own size (scale capped at 1)?
+13. **Mail stock channel.** The "one visit in four, a Letters or
+    Parcel" shelf channel is not implemented, because without an
+    addressee mail is only worth 1–2 and would be shelf clutter. It
+    lands with question 3.
+14. **The hull's windows.** The windows left cargo, and nothing cuts
+    the hull's own glass yet, so the ship has no window at all and the
+    `pane` screenshot presets stand at nothing.
+
+## 6. What was implemented differently, and why
+
+- **Mail is flat.** `Letters` and `Parcel` are plain kinds priced by
+  their rows (1 and 2). No per-piece addressee, no address premium, no
+  dead-letter double delivery (question 3).
+- **Venus's suspicious crates come through the crate offer**, one
+  visit in two instead of one in five, never through the ordinary
+  shelf rolls: a shelf that could roll two would break the one-aboard
+  rule.
+- **What an ordinary shelf may roll** is every kind except junk, mail,
+  the mysteries (crates and specimens), the casino's goods, comet ice
+  and scrap alloy, each of which has its own door (§3, §4.3).
+- **The casino's looks** are drawn by a reserved variant
+  (`cargo::CASINO_VARIANT`). Couch, Painting, CeilingLamp and
+  GildedIdol have a casino look (the sofa, `Wall_Decor_02`,
+  `Lights_03`, `CasinoSculpture_04`); any other stake wins a slot
+  machine or a casino idol, half and half.
+- **The gas station's shelf** needed somewhere to stand: the provisional
+  pump bay gained a stock row and a two-cell counter. It stocks two or
+  three of RationBricks and OilDrum, pays 1 for a TrashBag or a stack of
+  EmptyBoxes (and the oil drum), and the handshake sells what is on the
+  counter and still tops the tanks up once.
+- **The derelict's lamps** needed a deckhead to hang on: the provisional
+  wreck gained a stock row on its ceiling. A derelict holds one or two
+  dead letters, two or three pieces of salvage, one piece of rubbish, a
+  mysterious crate one time in three and a specimen one in eight; the
+  comet gives a specimen one apparition in eight.
+- **The starting hold** is §3's thirteen pieces of rubbish, set down
+  first, then the yard's density pass draws more from the same list
+  (one piece per twelve deck cells), a pendant per deckhead and the odd
+  sconce on the walls. The painting the yard used to leave is gone.
+- **Looks.** 170 of the 335 catalogued meshes are adopted, one to four
+  per kind (`art/manifest.d/cargo.toml`, plus the old cargo tables in
+  `art/manifest.toml`, kept as props). `VARIANTS` is 12. The metal
+  ingots are the military gold stacks untinted. `SM_Prop_Light_04`
+  reads as a wall panel when hung and is not used.
+- **Everything else in the night went with the market:** the input
+  frame's night bit and the cabin's clock read (wire `SNP9`, save
+  `STV27`).
 
 ## Appendix A: variant catalogue
 

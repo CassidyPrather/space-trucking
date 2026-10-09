@@ -1034,7 +1034,7 @@ mod tests {
     #[test]
     fn a_pause_toggle_lands_on_one_canonical_tick_for_everyone() {
         let mut script = Script::new();
-        let pearls = starter(7, crate::sim::Kind::BrinePearls);
+        let pearls = starter(7, crate::sim::Kind::CablePile);
         script.drag(20, 2, pearls, cabin_deck(1, 0));
         script.toggle_pause(40, 3);
         script.toggle_pause(60, 1);
@@ -1077,8 +1077,8 @@ mod tests {
     #[test]
     fn a_late_joiner_syncs_from_snapshot_and_converges() {
         let mut script = Script::new();
-        let vial = starter(0xADD0, crate::sim::Kind::PerfumeVial);
-        let pearls = starter(0xADD0, crate::sim::Kind::BrinePearls);
+        let vial = starter(0xADD0, crate::sim::Kind::EWaste);
+        let pearls = starter(0xADD0, crate::sim::Kind::CablePile);
         script.drag(20, 1, vial, cabin_deck(2, 3));
         script.drag(30, 2, pearls, cabin_deck(1, 0));
         // The joiner's own drag, well after it has synced.
@@ -1101,7 +1101,7 @@ mod tests {
         assert!(
             sim.pieces()
                 .iter()
-                .any(|p| p.kind == crate::sim::Kind::PerfumeVial
+                .any(|p| p.kind == crate::sim::Kind::EWaste
                     && p.loc
                         == Loc::Hold {
                             room: SHIP,
@@ -1156,10 +1156,10 @@ mod tests {
         let home = Sim::new(5)
             .pieces()
             .iter()
-            .find(|p| p.kind == crate::sim::Kind::BrinePearls)
+            .find(|p| p.kind == crate::sim::Kind::CablePile)
             .map(|p| p.loc)
             .expect("the starter pearls");
-        script.press(20, 2, starter(5, crate::sim::Kind::BrinePearls));
+        script.press(20, 2, starter(5, crate::sim::Kind::CablePile));
         for tick in 21..=45 {
             script.hold(tick, 2, cabin_deck(1, 1));
         }
@@ -1213,13 +1213,13 @@ mod tests {
         script.drag(
             15,
             1,
-            starter(3, crate::sim::Kind::PerfumeVial),
+            starter(3, crate::sim::Kind::EWaste),
             cabin_deck(2, 3),
         );
         script.drag(
             40,
             3,
-            starter(3, crate::sim::Kind::BrinePearls),
+            starter(3, crate::sim::Kind::CablePile),
             cabin_deck(1, 0),
         );
         script.drag(80, 5, cabin_deck(2, 3), cabin_deck(0, 0));

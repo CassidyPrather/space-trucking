@@ -378,8 +378,8 @@ mod tests {
         let board = [
             rug,
             couch,
-            at(9, Kind::PerfumeVial, false),
-            at(4, Kind::PerfumeVial, false),
+            at(9, Kind::FineWine, false),
+            at(4, Kind::FineWine, false),
         ];
         let middle = |x: u8| {
             let r = cell_rect(CABIN, x, dy);

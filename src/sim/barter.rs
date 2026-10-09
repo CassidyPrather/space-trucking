@@ -14,7 +14,7 @@
 //! save can rebuild the whole thing without storing it. The persistent
 //! run RNG is spent only on cosmetic variant rolls.
 
-use super::cargo::{KIND_COUNT, Kind, Loc, Piece, Tag, lamp_lit};
+use super::cargo::{Category, KIND_COUNT, Kind, Loc, Piece, Tag, lamp_lit};
 use super::map::{GUILD, HERMITAGE, POI_COUNT, PoiId};
 use super::room::{RoomId, Rooms, Tile};
 use super::splitmix;
@@ -37,68 +37,130 @@ pub struct Barter {
     pub wants: [(Kind, u8); 3],
 }
 
-/// How much each station values each kind, `0..=6`.
+/// How much each station values each kind, `0..=6` (docs/ECONOMY.md,
+/// 4.1, transposed).
 ///
 /// Rows follow map order (Venus, Earth, Mars, Jupiter, Uranus, Neptune,
-/// Guild, Saturn, Umbra Market, Hermitage, comet, `???`), columns follow
-/// [`Kind::index`] order. A zero doubles as "local produce": stations
-/// stock the kind they do not value (which is how the Guild comes to
-/// broker transit chits, the Umbra Market to bottle midnight — and, since
-/// its lamp columns are zeros, to fence seized lamps cheap: light is a
-/// rival product there, sold only snuffed). Every row must keep at least
-/// three kinds at 2 or above so the wants list survives the ±1 jitter,
-/// and both suspicious columns are 4 everywhere but the Guild, which
-/// seizes rather than pays. The five fixture columns are lore-directed:
-/// Venus buys tack, Earth rations light, Saturn treasures working
-/// fixtures, the Hermitage pays best for the couch. The cabinet
-/// column follows the same lore: Saturn prizes working furniture, Earth
-/// and the Hermitage are practical people, and even the Umbra Market
-/// pays fair for a box that keeps light in its place. The covering
-/// columns (rug, enamel, luminous — last three): Venus buys tack and
-/// the Hermitage warmth, Mars is rust country for enamel, and the
-/// Umbra Market prices luminous paint at zero — light is a rival
-/// product, so it bottles glow as local produce and shelves it snuffed
-/// in blackout tins, exactly as it fences lamps. The comet and `???`
-/// never open a trade room, so their rows are placeholders kept valid
-/// for the invariants above.
+/// Guild, Saturn, Hermitage, comet, `???`), columns follow [`Kind::index`]
+/// order. **A zero is produce**: a station stocks the kinds it values at
+/// nothing, so a zero is where a kind enters the world. Junk has no zero
+/// anywhere — no station makes rubbish — and comes aboard only with the
+/// yard, the derelicts and the events. Every trading row keeps at least
+/// three kinds at 2 or above, so the wants list survives the ±1 jitter;
+/// both suspicious columns are 4 everywhere but Venus, which exports the
+/// crates, and the Guild, which seizes rather than pays (pinned to zero in
+/// [`visit_values`]). The comet and `???` never open a trade room, so
+/// their rows are placeholders kept valid for the invariants above.
 ///
-/// The two window columns appended last (porthole, bay window) carry
-/// the family's economy, and both zeros in them are deliberate, because
-/// a zero is where a kind ENTERS the world:
-///
-/// - **Saturn produces the bay window.** Its ring is salvage all the
-///   way round (`map`), which is to say somebody else's hull, which is
-///   the only place four flawless cells of glass were ever going to
-///   come from — and Saturn already "treasures working fixtures", so
-///   cutting them is the same trade seen from the other end. It is the
-///   ONLY source, which is what makes the big pane a journey rather
-///   than a purchase.
-/// - **The Umbra Market produces portholes**, in the sense that a
-///   fence produces anything: they come off ships, and the Market's
-///   whole quarrel is with light, so glass that lets starlight in
-///   prices at nothing there and is shelved cheap beside the seized
-///   lamps. Buying your second window from the people who hate windows
-///   is the correct way to acquire one.
-///
-/// Everywhere else the porthole is common and the bay window is dear —
-/// Venus buys the big pane as tack (5), the Hermitage buys it as a view
-/// worth sitting with (5), and the Guild pays for neither, as usual.
-// Kept tabular by hand: one row per station is how this table is tuned.
+/// Mail (`Letters`, `Parcel`) is priced flat here. ECONOMY.md prices it by
+/// addressee, which needs a per-piece address the sim does not carry yet
+/// (its open question 3).
+// Kept tabular by hand: one block per station, one line per stretch of
+// kinds (in `Kind` order), is how this table is read and tuned.
 #[rustfmt::skip]
 pub const VALUE: [[u8; KIND_COUNT]; POI_COUNT] = [
-    [0, 1, 2, 1, 3, 2, 3, 5, 4, 1, 4, 3, 5, 4, 2, 1, 5, 4, 4, 4, 6, 3, 5, 3, 4, 3, 3, 2, 2, 2, 2, 5], // Venus
-    [4, 3, 0, 2, 4, 1, 2, 3, 4, 1, 4, 2, 5, 2, 2, 1, 2, 2, 2, 3, 1, 4, 2, 3, 2, 2, 4, 2, 2, 3, 3, 2], // Earth
-    [2, 1, 4, 0, 1, 3, 2, 2, 4, 1, 4, 2, 5, 1, 2, 1, 2, 2, 3, 3, 2, 3, 3, 4, 2, 2, 3, 2, 2, 3, 2, 3], // Mars
-    [1, 2, 4, 3, 5, 0, 1, 2, 4, 1, 4, 2, 5, 1, 1, 1, 3, 2, 2, 3, 2, 2, 2, 2, 3, 3, 3, 2, 2, 2, 3, 3], // Jupiter
-    [2, 3, 3, 2, 4, 4, 0, 1, 4, 1, 4, 2, 5, 1, 1, 1, 2, 3, 2, 2, 3, 2, 2, 2, 3, 3, 3, 2, 2, 2, 3, 4], // Uranus
-    [3, 2, 4, 3, 3, 2, 1, 0, 4, 1, 4, 2, 5, 2, 1, 1, 2, 2, 3, 2, 3, 2, 3, 2, 3, 3, 3, 2, 2, 2, 3, 4], // Neptune
-    [2, 2, 2, 2, 2, 2, 2, 2, 0, 1, 0, 2, 3, 1, 0, 1, 1, 2, 1, 2, 1, 1, 1, 2, 1, 1, 2, 1, 1, 2, 1, 1], // Guild
-    [1, 3, 2, 6, 1, 0, 2, 1, 4, 1, 4, 1, 5, 1, 1, 1, 4, 4, 3, 5, 3, 5, 3, 4, 3, 4, 3, 3, 3, 3, 4, 0], // Saturn
-    [3, 2, 1, 1, 2, 0, 5, 4, 4, 3, 4, 3, 0, 2, 2, 1, 0, 0, 0, 3, 4, 3, 3, 2, 0, 5, 2, 1, 1, 2, 0, 2], // Umbra Market
-    [1, 1, 3, 1, 4, 1, 1, 2, 4, 2, 4, 2, 3, 3, 1, 1, 2, 3, 2, 6, 3, 4, 5, 3, 4, 5, 2, 2, 2, 1, 3, 5], // Hermitage
-    [2, 2, 2, 2, 2, 2, 2, 2, 4, 2, 4, 2, 2, 2, 2, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2], // comet (no trade)
-    [2, 2, 2, 2, 2, 2, 2, 2, 4, 2, 4, 2, 2, 2, 2, 1, 1, 1, 1, 1, 3, 2, 2, 2, 3, 2, 2, 2, 2, 2, 2, 3], // ??? (no trade)
+    // Venus
+    [
+        4, 1, 1, 5, 0, 4, 3, 1, 1, 1, 6, 2, 2, 1, 2, 1, 3, 5, // food, water, metal, gems, chemicals, fuel, paint
+        1, 2, 2, 1, 5, 4, 1, 1, 1, // electronics, ship parts, science, tools
+        3, 2, 2, 2, 2, 2, 4, 4, 4, 0, 0, 2, 0, 0, 5, 0, 2, 1, // furniture, lights, decor, plants, medicine, weapons
+        1, 2, 3, 0, 1, 4, 6, 4, 1, 5, // mail, chips, mysteries, fluff, casino
+        1, 1, 1, 1, 1, 1, 1, 1, // junk
+    ],
+    // Earth
+    [
+        1, 1, 1, 1, 3, 6, 5, 5, 5, 3, 3, 3, 3, 4, 3, 6, 0, 3, // food, water, metal, gems, chemicals, fuel, paint
+        5, 5, 4, 3, 2, 2, 0, 0, 0, // electronics, ship parts, science, tools
+        0, 0, 0, 0, 0, 3, 0, 0, 0, 4, 4, 0, 3, 3, 4, 5, 5, 4, // furniture, lights, decor, plants, medicine, weapons
+        1, 2, 3, 4, 1, 4, 3, 2, 1, 3, // mail, chips, mysteries, fluff, casino
+        1, 1, 1, 2, 2, 2, 2, 1, // junk
+    ],
+    // Mars
+    [
+        0, 0, 0, 0, 1, 5, 4, 5, 3, 3, 1, 4, 5, 3, 3, 3, 4, 2, // food, water, metal, gems, chemicals, fuel, paint
+        3, 3, 3, 4, 2, 1, 3, 3, 3, // electronics, ship parts, science, tools
+        2, 3, 3, 3, 3, 3, 3, 3, 3, 1, 2, 4, 2, 1, 0, 4, 6, 5, // furniture, lights, decor, plants, medicine, weapons
+        1, 2, 3, 4, 1, 4, 2, 1, 1, 1, // mail, chips, mysteries, fluff, casino
+        2, 2, 1, 2, 2, 2, 1, 3, // junk
+    ],
+    // Jupiter
+    [
+        4, 3, 3, 4, 3, 4, 3, 5, 2, 2, 2, 3, 3, 0, 0, 3, 2, 2, // food, water, metal, gems, chemicals, fuel, paint
+        0, 0, 1, 2, 3, 2, 3, 3, 2, // electronics, ship parts, science, tools
+        3, 3, 3, 3, 2, 3, 3, 3, 3, 4, 4, 2, 3, 3, 3, 3, 2, 2, // furniture, lights, decor, plants, medicine, weapons
+        1, 2, 1, 4, 1, 4, 4, 1, 1, 3, // mail, chips, mysteries, fluff, casino
+        1, 1, 1, 1, 2, 1, 3, 1, // junk
+    ],
+    // Uranus
+    [
+        3, 4, 4, 2, 2, 0, 1, 2, 1, 1, 0, 0, 0, 2, 2, 0, 2, 0, // food, water, metal, gems, chemicals, fuel, paint
+        2, 3, 3, 3, 3, 3, 5, 5, 4, // electronics, ship parts, science, tools
+        3, 3, 3, 3, 3, 4, 3, 3, 3, 3, 3, 2, 3, 2, 2, 3, 2, 2, // furniture, lights, decor, plants, medicine, weapons
+        1, 2, 1, 4, 1, 4, 4, 1, 1, 2, // mail, chips, mysteries, fluff, casino
+        1, 1, 1, 1, 1, 1, 1, 1, // junk
+    ],
+    // Neptune
+    [
+        3, 4, 5, 2, 2, 3, 2, 0, 0, 1, 2, 0, 2, 3, 4, 3, 2, 4, // food, water, metal, gems, chemicals, fuel, paint
+        2, 3, 3, 4, 1, 1, 5, 5, 4, // electronics, ship parts, science, tools
+        3, 3, 3, 3, 3, 4, 4, 4, 4, 3, 3, 2, 4, 2, 3, 3, 2, 2, // furniture, lights, decor, plants, medicine, weapons
+        1, 2, 1, 4, 1, 4, 3, 2, 1, 2, // mail, chips, mysteries, fluff, casino
+        1, 1, 2, 1, 2, 2, 1, 1, // junk
+    ],
+    // Guild
+    [
+        3, 2, 3, 3, 4, 3, 4, 4, 1, 2, 3, 2, 4, 3, 2, 3, 1, 1, // food, water, metal, gems, chemicals, fuel, paint
+        5, 4, 4, 3, 2, 1, 2, 2, 1, // electronics, ship parts, science, tools
+        2, 2, 2, 2, 1, 2, 1, 1, 1, 2, 2, 1, 1, 3, 1, 3, 0, 0, // furniture, lights, decor, plants, medicine, weapons
+        1, 2, 0, 0, 1, 0, 5, 1, 1, 2, // mail, chips, mysteries, fluff, casino
+        1, 1, 1, 1, 2, 1, 2, 1, // junk
+    ],
+    // Saturn
+    [
+        3, 4, 5, 2, 3, 0, 1, 2, 1, 6, 3, 2, 2, 3, 3, 4, 3, 3, // food, water, metal, gems, chemicals, fuel, paint
+        3, 3, 0, 0, 0, 0, 3, 3, 4, // electronics, ship parts, science, tools
+        0, 2, 0, 3, 3, 0, 0, 0, 3, 3, 3, 0, 3, 4, 3, 4, 2, 2, // furniture, lights, decor, plants, medicine, weapons
+        1, 2, 1, 4, 1, 4, 3, 1, 1, 3, // mail, chips, mysteries, fluff, casino
+        2, 3, 2, 2, 3, 4, 4, 1, // junk
+    ],
+    // Hermitage
+    [
+        3, 2, 1, 4, 2, 3, 4, 1, 2, 1, 2, 3, 1, 1, 2, 1, 2, 4, // food, water, metal, gems, chemicals, fuel, paint
+        1, 1, 1, 2, 1, 2, 3, 2, 3, // electronics, ship parts, science, tools
+        6, 4, 4, 4, 4, 5, 3, 3, 3, 3, 5, 2, 5, 2, 0, 2, 1, 1, // furniture, lights, decor, plants, medicine, weapons
+        1, 2, 1, 4, 2, 4, 2, 3, 1, 1, // mail, chips, mysteries, fluff, casino
+        1, 2, 2, 1, 1, 1, 1, 2, // junk
+    ],
+    // comet (no trade)
+    [
+        2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, // food, water, metal, gems, chemicals, fuel, paint
+        2, 2, 2, 2, 2, 2, 2, 2, 2, // electronics, ship parts, science, tools
+        2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, // furniture, lights, decor, plants, medicine, weapons
+        1, 2, 2, 4, 2, 4, 2, 2, 1, 2, // mail, chips, mysteries, fluff, casino
+        1, 1, 1, 1, 1, 1, 1, 1, // junk
+    ],
+    // ??? (no trade)
+    [
+        2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, // food, water, metal, gems, chemicals, fuel, paint
+        2, 2, 2, 2, 2, 2, 2, 2, 2, // electronics, ship parts, science, tools
+        2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, // furniture, lights, decor, plants, medicine, weapons
+        1, 2, 2, 4, 2, 4, 2, 2, 1, 2, // mail, chips, mysteries, fluff, casino
+        1, 1, 1, 1, 1, 1, 1, 1, // junk
+    ],
 ];
+
+/// **What the gas station's vending shelf pays** (docs/ECONOMY.md, 4.3).
+///
+/// A bag of rubbish or a stack of boxes into its bins, one each, against
+/// a shelf of snacks (its produce, at nothing) and a drum of oil.
+/// Everything else is worth nothing to it.
+pub const PUMP_VALUE: [u8; KIND_COUNT] = {
+    let mut row = [0_u8; KIND_COUNT];
+    row[Kind::TrashBag.index()] = 1;
+    row[Kind::EmptyBoxes.index()] = 1;
+    row[Kind::OilDrum.index()] = 1;
+    row
+};
 
 /// Ceiling for jittered per-visit values.
 const VALUE_MAX: u8 = 6;
@@ -114,6 +176,12 @@ const PRODUCE_CHANCE: u64 = 7;
 
 /// Chance denominator for a far station's crate offer: one visit in five.
 const CRATE_CHANCE: u64 = 5;
+
+/// Chance denominator for the crate offer where the crates are produce
+/// (Venus, docs/ECONOMY.md 4.4): one visit in two. Still one crate at a
+/// time and never while one rides aboard, because the singleton is the
+/// crate's own rule.
+const EXPORT_CRATE_CHANCE: u64 = 2;
 
 /// Stream salts under the visit hash, so the crate roll, the stock count,
 /// and each stocked kind draw independent values.
@@ -160,12 +228,13 @@ pub(crate) fn open(seed: u64, station: PoiId, visit: u32) -> Barter {
 /// What a station puts on its `Stock` tiles this visit, in tile order.
 ///
 /// Two to four goods, each 70% from the station's produce and 30%
-/// uniform over the rest; crates never come from those rolls. A far
-/// station offers a crate one visit in five — never while `aboard`
-/// already carries one anywhere — and the Guild never offers one: crates
-/// flow outward from the frontier and home to the hangar. `cap` is the
-/// room's own tile count, so the slot count is the room's, not a fixed
-/// four.
+/// uniform over the rest of the shelf goods ([`shelf_good`]); crates
+/// never come from those rolls. A far station offers a crate one visit in
+/// five, and a station that exports them (Venus) one in two — never while
+/// `aboard` already carries one anywhere — and the Guild never offers
+/// one: crates flow outward from the frontier and home to the hangar.
+/// `cap` is the room's own tile count, so the slot count is the room's,
+/// not a fixed four.
 #[must_use]
 pub(crate) fn stock_kinds(
     seed: u64,
@@ -183,10 +252,15 @@ pub(crate) fn stock_kinds(
         .iter()
         .any(|piece| matches!(piece.kind.tag(), Some(Tag::Suspicious)));
     // The Hermitage never deals in crates; its economy is the karma one.
+    let chance = if VALUE[usize::from(station)][Kind::SuspiciousCrate.index()] == 0 {
+        EXPORT_CRATE_CHANCE
+    } else {
+        CRATE_CHANCE
+    };
     let offer_crate = station != GUILD
         && station != HERMITAGE
         && !crate_aboard
-        && splitmix(h, SALT_CRATE) % CRATE_CHANCE == 0;
+        && splitmix(h, SALT_CRATE) % chance == 0;
 
     let mut goods = Vec::new();
     if offer_crate && goods.len() < room {
@@ -318,28 +392,31 @@ fn wants(values: &[u8; KIND_COUNT]) -> [(Kind, u8); 3] {
     [want(order[0]), want(order[1]), want(order[2])]
 }
 
+/// **Whether `kind` may stand on an ordinary shelf** (docs/ECONOMY.md, 4):
+/// everything but what enters the world through a door of its own.
+/// Rubbish comes with the yard and the derelicts, mail with the
+/// derelicts, the mysteries with the comet, the derelicts, ??? and the
+/// crate offer, the casino's goods with the casino, comet ice with the
+/// comet, and scrap with the meteors — no station makes any of them.
+const fn shelf_good(kind: Kind) -> bool {
+    !matches!(
+        kind.category(),
+        Category::Junk | Category::Mail | Category::Mystery | Category::Casino
+    ) && !matches!(kind, Kind::CometIce | Kind::ScrapAlloy)
+}
+
 /// One stocked kind from one roll: 70% the station's produce (base value
-/// zero), 30% uniform over the others. Crates are excluded on both
-/// branches — they enter the world only through the far stations' special
-/// offer — which also empties the Guild's produce pool, making it stock a
-/// uniform spread.
+/// zero), 30% uniform over the other shelf goods. Only [`shelf_good`]s
+/// are on either branch, which keeps the crates on their own offer and
+/// the rubbish off every shelf.
 fn stock_kind(station: PoiId, roll: u64) -> Kind {
-    // Never on ordinary stock: suspicious crates enter through the far
-    // stations' special offer, very mysterious crates only through ???,
-    // and casino chips only through losing.
-    let stockable = |kind: Kind| {
-        !matches!(
-            kind,
-            Kind::SuspiciousCrate | Kind::VeryMysteriousCrate | Kind::CasinoChip
-        )
-    };
-    let produce = |kind: Kind| stockable(kind) && VALUE[usize::from(station)][kind.index()] == 0;
+    let produce = |kind: Kind| shelf_good(kind) && VALUE[usize::from(station)][kind.index()] == 0;
     let has_produce = Kind::ALL.iter().any(|&kind| produce(kind));
     let from_produce = has_produce && roll % 10 < PRODUCE_CHANCE;
     let pool: Vec<Kind> = Kind::ALL
         .iter()
         .copied()
-        .filter(|&kind| stockable(kind) && produce(kind) == from_produce)
+        .filter(|&kind| shelf_good(kind) && produce(kind) == from_produce)
         .collect();
     pool[((roll / 10) % pool.len() as u64) as usize]
 }
@@ -362,12 +439,15 @@ pub fn tiles_of(rooms: &Rooms, room: RoomId, class: Tile) -> Vec<(u8, u8)> {
 mod tests {
     use super::*;
     use crate::sim::cargo::{anchored, fine, placement_check};
-    use crate::sim::map::UMBRA;
     use crate::sim::room::{Host, PORT, Plane, SHIP};
     use crate::sim::testkit;
 
-    /// Venus, whose produce is the perfume at kind index 0.
+    /// Venus, the first row: wine, gilt, rugs and the crates.
     const VENUS: PoiId = 0;
+
+    /// Earth, a far station for the crates: it neither makes nor seizes
+    /// them.
+    const EARTH: PoiId = 1;
 
     /// A ship with the Guild's market docked, and that slot.
     fn stall() -> (Rooms, RoomId) {
@@ -473,9 +553,9 @@ mod tests {
         assert_eq!(
             wants(&values),
             [
-                (Kind::SuspiciousCrate, 3), // value 6
-                (Kind::GildedIdol, 2),      // value 4, lower index wins the tie
-                (Kind::RationBricks, 2),    // value 4
+                (Kind::StoneSlabs, 3),   // value 6
+                (Kind::GrainSack, 2),    // value 4, lower index wins the tie
+                (Kind::RationBricks, 2), // value 4
             ]
         );
         for station in 0..POI_COUNT as PoiId {
@@ -548,7 +628,7 @@ mod tests {
 
     #[test]
     fn stock_leans_toward_produce_and_ordinary_rolls_never_yield_crates() {
-        let mut perfume = 0_usize;
+        let mut produce = 0_usize;
         let mut total = 0_usize;
         let mut kinds_seen = std::collections::BTreeSet::new();
         // A crate aboard suppresses the special offer, so every good
@@ -562,16 +642,17 @@ mod tests {
             assert!((STOCK_MIN..=STOCK_MAX).contains(&stock.len()));
             for kind in stock {
                 assert_ne!(kind, Kind::SuspiciousCrate);
+                assert!(!kind.junk(), "Venus stocked rubbish: {kind:?}");
                 kinds_seen.insert(kind.index());
-                perfume += usize::from(kind == Kind::PerfumeVial);
+                produce += usize::from(VALUE[usize::from(VENUS)][kind.index()] == 0);
                 total += 1;
             }
         }
         assert!(
-            perfume * 10 > total * 5,
-            "only {perfume}/{total} goods were Venus produce"
+            produce * 10 > total * 5,
+            "only {produce}/{total} goods were Venus produce"
         );
-        assert!(perfume < total, "the 30% branch never fired");
+        assert!(produce < total, "the 30% branch never fired");
         assert!(kinds_seen.len() >= 3, "stock lacks variety: {kinds_seen:?}");
     }
 
@@ -579,7 +660,7 @@ mod tests {
     fn far_stations_offer_crates_one_in_five_and_respect_the_singleton() {
         let mut offered = 0_usize;
         for n in 1..=600 {
-            let stock = stock_kinds(0xFEED, VENUS, n, &[], 0, false, 5);
+            let stock = stock_kinds(0xFEED, EARTH, n, &[], 0, false, 5);
             let crates = stock
                 .iter()
                 .filter(|&&kind| kind == Kind::SuspiciousCrate)
@@ -590,6 +671,16 @@ mod tests {
         assert!(
             (70..=180).contains(&offered),
             "{offered}/600 crate offers is far from one in five"
+        );
+        // Venus makes them, and offers one every other visit.
+        let at_venus = (1..=600)
+            .filter(|&n| {
+                stock_kinds(0xFEED, VENUS, n, &[], 0, false, 5).contains(&Kind::SuspiciousCrate)
+            })
+            .count();
+        assert!(
+            (240..=360).contains(&at_venus),
+            "{at_venus}/600 crate offers at Venus is far from one in two"
         );
         for station in 0..POI_COUNT as PoiId {
             if matches!(
@@ -627,30 +718,32 @@ mod tests {
         }
     }
 
+    /// **The table keeps the economy's own promises** (docs/ECONOMY.md,
+    /// 4.1): no station makes rubbish, every good somebody makes or finds
+    /// has somebody who pays well for it, and no shelf ever rolls a piece
+    /// of rubbish.
     #[test]
-    fn every_new_fixture_is_wanted_somewhere_and_umbra_snubs_lamps() {
-        for kind in [
-            Kind::CeilingLamp,
-            Kind::WallLamp,
-            Kind::FloorLamp,
-            Kind::Couch,
-            Kind::Painting,
-            Kind::Cabinet,
-            Kind::Rug,
-            Kind::PaintTin,
-            Kind::LuminousPaint,
-        ] {
-            let asked = (0..POI_COUNT as PoiId).any(|station| {
-                (1..=300).any(|n| {
-                    wants(&visit_values(0xF1C5, station, n))
-                        .iter()
-                        .any(|&(want, _)| want == kind)
-                })
-            });
-            assert!(asked, "{kind:?} is never in any wants row");
+    fn the_table_keeps_the_economys_promises() {
+        for kind in Kind::ALL {
+            let column = || (0..POI_COUNT).map(|station| VALUE[station][kind.index()]);
+            if kind.junk() {
+                assert!(column().all(|value| value > 0), "somebody makes {kind:?}");
+                continue;
+            }
+            let behaviour = matches!(
+                kind,
+                Kind::AuthChip | Kind::MysteriousCrate | Kind::CasinoChip
+            ) || kind.category() == Category::Mail;
+            assert!(
+                behaviour || column().any(|value| value >= 4),
+                "nobody pays well for {kind:?}"
+            );
         }
-        for lamp in [Kind::CeilingLamp, Kind::WallLamp, Kind::FloorLamp] {
-            assert_eq!(VALUE[usize::from(UMBRA)][lamp.index()], 0);
+        for station in 0..POI_COUNT as PoiId {
+            for roll in 0..4096_u64 {
+                let kind = stock_kind(station, roll);
+                assert!(!kind.junk(), "station {station} rolled {kind:?}");
+            }
         }
     }
 }

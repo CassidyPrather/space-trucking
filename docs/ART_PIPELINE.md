@@ -322,6 +322,22 @@ instead (the horror locker sits on its back edge), and `mid` says so.
 props on a bare deck, shot once in each build, and the boxes stand where
 the meshes do.
 
+**Cargo is props** (docs/ECONOMY.md, Appendix A). `crates/cabin/src/wares.rs`
+lists each kind's looks by asset id — one `match`, so a kind the sim adds
+is a compile error there — and a piece draws the look its variant rolls
+(`variant % looks`, with `cargo::CASINO_VARIANT` drawing the kind's
+casino look where it has one). `pieces::fit` stands that prop in the
+kind's berth box from its committed bounds: scaled uniformly as large as
+fits, turned a quarter about its up where that fits it larger, and set
+against its face — stood on the deck, hung from the deckhead, backed onto
+the wall, laid flat for a covering. One placement for both builds: the
+art build draws the mesh there and the whitebox its measured box, and the
+outline, the pick face and the refusal slash are cut from the same fitted
+box (`pieces::drawn_box`). Adding a look is `cargo xtask art adopt
+<pack>/<mesh> --into cargo --as cargo_<kind>_<n>`, a `resolve`, and one id
+in the table. What is still cut by hand is only what behaves: a lamp's
+light and bulb, a plant's blossoms, a coat of paint.
+
 ## The catalogue: searching art by what it looks like
 
 `find` answers the question a file name can answer. Ask it for a barrel
@@ -905,34 +921,23 @@ dresses = "cargo/suspicious_crate"
 ```
 
 The namespace is there from the first line so that a second and a third
-kind of body can exist without re-spelling anything. There are three:
-`cargo`, `fabric`
+kind of body can exist without re-spelling anything. There are three the
+resolver accepts: `cargo`, `fabric`
 ([walls, deck, deckhead and doorways](#the-fabric-namespace-walls-deck-deckhead-and-doorways))
 and `fitting`
 ([a station's own furniture](#the-fitting-namespace-a-stations-own-furniture)),
-and anything else is a refusal naming what it knows. The
-name after the slash is the cargo kind's own spelling in snake case —
-`Kind::BayWindow` is `bay_window` — derived rather than tabled, so no
-second list can fall out of step with `Kind::ALL`.
+and anything else is a refusal naming what it knows.
+
+**Nothing dresses cargo any more.** A cargo kind is drawn by props fitted
+from their bounds (see [Props](#props-placed-by-id-boxed-by-bounds),
+"Cargo is props"), so the cabin reads a `cargo/` binding as a *stranger*
+and draws nothing from it. The namespace stays valid in the resolver only
+so that an older manifest still reads.
 
 The resolver checks the *shape* of a binding and deliberately not its
-meaning: `xtask` cannot see a `cargo::Kind` and should not learn to. The
-other half is the cabin's reader, which names on stderr any binding the
-game has no body for — a *stranger* — and leaves that body undressed.
-
-The thirty-two names, in `Kind::index` order:
-
-```text
-perfume_vial        gilded_idol       ration_bricks    scrap_alloy
-seedlings           gas_canister      cryo_core        brine_pearls
-suspicious_crate    mysterious_crate  very_mysterious_crate
-comet_ice           bottled_midnight  fluff            transit_chit
-casino_chip         ceiling_lamp      wall_lamp        floor_lamp
-couch               painting          cabinet          rug
-paint_tin           luminous_paint    window           chart_tank
-eta_gauge           dest_preview      launch_lever     porthole
-bay_window
-```
+meaning. The other half is the cabin's reader, which names on stderr any
+binding the game has no body for — a *stranger* — and leaves that body
+undressed.
 
 ### The `fitting` namespace: a station's own furniture
 
@@ -1539,67 +1544,28 @@ comes from and how far it carries are facts about the KIND, written once
 in that kind's description. Buying a mesh does not buy new answers to
 them.
 
-So `build_kind` walks the description anyway and keeps the parts that
-light (`pieces::Role::lights` — a lamp's bulb, a coat's tinge), in the
-sub-frames they were described in, and drops every part that draws.
-Same colour, same reach, same place, same `Dimmable` the omen dims
-through `fx.rs`. `pieces::stamp_light` is the one spawner both paths go
-through so the two cannot drift, and
-`pieces::tests::a_bought_light_source_still_lights_the_room` holds the
-set of kinds the sim calls a light source to the set of descriptions
-that describe one.
+So the light is cut by hand and the drawing is a prop: `pieces::lamp`
+hangs a `PointLight` and a small bulb against the fitted box of whatever
+look the lamp draws — under a hanging shade, in front of a sconce, at the
+head of a standing lamp — with one colour, one reach and the `Dimmable`
+the omen dims through `fx.rs`, whichever look it is.
 
-**A purchased lamp wakes its own glass too, and it took two lines and
-a pass to buy that back.** A whitebox bulb owns a material instance and
-`sync_fixtures` writes the eased level into it, so a lamp on the barter
-counter is visibly dark glass. A Synty fitting is painted from an atlas
-shared by every copy of its scene, and for a while that was read as
-"cannot glow", then as "can glow, but not dim". Neither is true now.
+**A purchased lamp wakes its own glass too.** The packs ship an
+emissive atlas beside the colour one, laid out on the same swatch grid
+and black everywhere the mesh is not a lamp, and the `emissive` line
+declares it, lighting exactly the faces Synty lit: the pendant's frosted
+panels, the sconce's bulb, the column's band. The LEVEL is the cabin's.
+A glTF material is shared by every copy of its scene, so
+`pieces::wake_fittings` walks each lamp's prop as it lands and gives the
+lamp its own copy of every material whose emissive is a texture, files
+the copies on the lamp's `LampGlow`, and marks the body so it is copied
+once; `sync_fixtures` writes the level into them from then on. A lamp
+aboard burns, one on the counter is dark, and the omen dims both. A prop
+under anything that is not a lamp keeps the shared material.
 
-The first line is `emissive`. The packs ship an emissive atlas beside
-the colour one, laid out on the same swatch grid and black everywhere
-the mesh is not a lamp, so declaring it lights exactly the faces Synty
-lit ([the fitting namespace](#the-fitting-namespace-a-stations-own-furniture)):
-the pendant's frosted panels, the sconce's bulb, the column's band.
-Declared on the three lamps now, and on the Guild's hangar strip before
-them. Before it was, a bought lamp was a dark body with a point light
-inside it — the shade's outside lit by nothing, its rim blown white by
-a source a hand's breadth away — which is a lamp drawn as a thing in the
-way of its own light rather than the source of it.
-
-The LEVEL is the cabin's. A glTF material is shared by every copy of its
-scene, so writing an eased value into the one the loader made would
-light every lamp of that kind aboard at once. `pieces::wake_fittings`
-therefore walks each bought lamp's bodies as they land — the same walk
-`art::mask_dressed` makes, for the same reason: the scene arrives frames
-after its root — and gives the lamp its own copy of every material whose
-emissive is a texture, files the copies on the lamp's `LampGlow` beside
-where the whitebox glass would be, and marks the body so it is copied
-once. From then on `sync_fixtures` writes the level into them
-(`glow::set_fitting`, emissive only: the atlas's black masks the level to
-the lit faces and the body keeps its paint). A bought lamp aboard burns,
-one on the counter is dark, and the omen dims both. A bought body that
-hangs no light — a crate the pack lit a panel on — keeps the shared
-material and burns flat, as the pack meant.
-
-The second line is `glass`, and it is the sconce's. The packs that model
-a shade hang it as a node of its own with the lit bulb *inside* it, and
-an opaque shade over a lit bulb is a lamp that reads dark. So
-
-```toml
-[asset.sconce_arm]
-dresses = "cargo/wall_lamp"
-emissive = "SourceFiles/Textures/PolygonShops_Texture_01_Emissive.png"
-glass = "SM_Prop_Lighting_Wall_Glass_05"
-```
-
-names the node, and the same pass gives it a copy drawn see-through
-(`glow::glaze`). Like `leaf`, the line goes only where it could apply —
-beside a `cargo/` binding, the lamps being cargo — and the resolver
-checks its shape without opening the mesh, so a misspelled node is said
-once on stderr by the running game and the shade is drawn as it came.
-The pendant needs no such line: its glass is the head's own faces, and
-the emissive atlas is the whole of it.
+The `glass` line, which named a lamp shade's node to draw see-through,
+went with the `cargo/` bindings it stood beside: the sconce's shade is
+drawn as it came, over its bulb.
 
 **What the sconce also taught: the catalogue's atlas is a guess.** Its
 FBX names `PolygonShops_Texture_01` — a `.psd` on Synty's disk — and the
@@ -1610,15 +1576,9 @@ and dark grey with teal glass). The `texture` line is the one the FBX
 asked for now, under the name the pack ships it by. When a mesh names a
 texture, that name is the answer, however it is spelled.
 
-**The luminous paint is still not dressed**, and for a different reason
-now: what it lights with is a painted deck cell, and nobody models a
-coat. Its other body is a tin, POLYGON Construction has the blackout one
-the fiction asks for, and a `dresses` line names one mesh where a
-covering draws two (`Under::Laid` beside `Under::Packed`) — so a bought
-tin would stand in the coat's place as well as the shelf's, which is the
-glowing patch on the deck replaced by a can lying in the middle of the
-cell. The day a binding can say which of a covering's two bodies it is,
-that tin is a four-line table.
+**The luminous paint's coat is cut by hand**, because what it lights
+with is a painted deck cell and nobody models a coat. Its packed body,
+the tin, is a prop like any other look.
 
 ## Adjusting the numbers
 

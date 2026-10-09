@@ -1,11 +1,7 @@
-//! Cargo pieces, made physical: every [`Piece`] the sim knows
-//! becomes a low-poly rig — hold pieces at furniture scale in the walkable
-//! bay (rows 0–2 hung on the aft wall band, row 3 standing on the deck,
-//! the fold-straddling 1×2 kinds rising across both), everything else a
-//! scale model on the barter counter: the broker's diorama, the deliberate
-//! scale conceit `docs/BAY.md` records. Plus the carried piece standing
-//! where its drop would land, the footprint patch under it, drop-target
-//! invitations, and the hard-reject flash with its rule glyphs.
+//! Cargo pieces, made physical: every [`Piece`] the sim knows becomes a
+//! rig on its berth, plus the carried piece standing where its drop would
+//! land, the footprint patch under it, and the hard-reject flash with its
+//! rule glyphs.
 //!
 //! Semantics keep the retired 2D console's law: the sim stays the only
 //! arbiter — footprints come from `layout::piece_rect`, the piece under
@@ -14,40 +10,37 @@
 //! invites from `drop_targets` — and no refusal rides on hue alone:
 //! illegality always carries a slash, shapes over colors.
 //!
-//! The fixture kinds go further, per `docs/FIXTURES.md`: every lamp rig
-//! owns a real `PointLight` gated by the sim's `lamp_lit` and dimmed by
-//! the omen through `rig::Dimmable`, seedlings bloom in `lit_within_reach`
-//! lamplight, paintings carry one seeded artwork painted through the
-//! shared `canvas`, and the cabinet is an open-fronted wardrobe that stores nothing: what
-//! stands in it stands there at full size, because somebody set it there.
+//! **A body is a bought prop, fitted from its bounds** (`docs/ECONOMY.md`,
+//! Appendix A; `docs/ART_PIPELINE.md`, "Props"). Each kind lists its looks
+//! by asset id (`crate::wares`), a piece draws the one its variant rolls,
+//! and [`fit`] scales it uniformly into the kind's berth box and stands
+//! it on its surface — the mesh in the art build, its measured box in the
+//! whitebox, one placement for both. What is cut here by hand is only
+//! what behaves: every lamp's real `PointLight` gated by the sim's
+//! `lamp_lit` and dimmed by the omen through `rig::Dimmable`, the bulb it
+//! wakes, a plant's blossoms in `lit_within_reach` lamplight, and a coat
+//! of paint, which no pack sells.
 //!
-//! The dressing layer (`docs/BAY.md`) adds a fourth regime: a covering
-//! rig owns two bodies — laid flat into the bay surface versus rolled or
-//! canned everywhere else — and the sim's berth class picks which one
-//! shows, with luminous coats waking and dimming exactly as lamp glass
-//! does.
+//! The dressing layer (`docs/BAY.md`) gives a covering two bodies — laid
+//! flat into the surface versus packed everywhere else — and the sim's
+//! berth class picks which one shows, with luminous coats waking and
+//! dimming exactly as lamp glass does.
 
 use std::collections::HashMap;
-use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI, TAU};
+use std::f32::consts::{FRAC_PI_2, PI};
 
-use bevy::asset::RenderAssetUsages;
-use bevy::image::ImageSampler;
 use bevy::prelude::*;
-use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
 use space_trucking::sim::layout::{self, Rect};
-use space_trucking::sim::room::{Plane, RoomId, Rooms, SHIP};
-#[allow(unused_imports)]
-use space_trucking::sim::{};
+use space_trucking::sim::room::{Plane, RoomId, Rooms};
 use space_trucking::sim::{
-    Cue, Kind, Loc, Mount, Piece, ShipState, Surf, Turn, Vec2 as SimVec2, Violation, cargo,
-    lamp_lit, player_owned, splitmix,
+    Cue, Kind, Loc, Mount, Piece, Surf, Tag, Turn, Vec2 as SimVec2, Violation, cargo, lamp_lit,
 };
 
-use crate::coat::{Coat, Worn};
+use crate::coat::Coat;
 use crate::rig::{Dimmable, Skin};
 use crate::surface::{SimSurface, Station, VirtualPointer};
-use crate::{Phase, Shell, canvas, glow, palette};
+use crate::{Phase, Shell, glow, palette};
 
 /// How long a piece takes to glide to a new berth, seconds.
 const EASE_LEN: f32 = 0.15;
@@ -134,12 +127,6 @@ pub const fn rig_mid() -> f32 {
 /// which is the direction a detector is allowed to err in.
 pub const RIG_UNIT: f32 = crate::rig::BAY_CELL / layout::CELL * BAY_FIT;
 
-/// Salt for emissive pulse phases, off every sim stream.
-const SALT_PULSE: u64 = 0x91EC_E501;
-
-/// Salt for the painting's one artwork roll.
-const SALT_ART: u64 = 0x91EC_0A27;
-
 /// A lit wall or floor lamp's honest brightness; the omen scales it
 /// via `Dimmable`. Since the ship owns no light of its own (lights are
 /// cargo; BAY.md), lamplight is most of what a room ever gets.
@@ -164,10 +151,6 @@ const LAMP_WAKE: f32 = 0.3;
 /// still well under anything standing on the same cells.
 const LAID_LIFT: f32 = crate::rig::layer::LAID;
 
-/// A laid rug's pile, metres — the one covering with real body; the
-/// paints are coats, millimetres of enamel.
-const RUG_THICK: f32 = 0.012;
-
 /// The footprint patch's rung on the decal ladder (`rig::layer`): above
 /// the dressing layer's thickest covering (a laid rug's pile), so a patch
 /// over a rug reads instead of burning underneath it.
@@ -185,39 +168,6 @@ const COAT_RANGE: f32 = 1.2;
 /// that glows, never a lamp pretending to be flat.
 const COAT_GLOW: f32 = 0.45;
 
-/// The painting's little canvas in sim units: 24×16 texels at the
-/// shared rasterizer's own density.
-const ART_W: f32 = 48.0;
-const ART_H: f32 = 32.0;
-
-/// The artwork's emissive multiplier: barely a glow. Paint, not a screen.
-const ART_GLOW: f32 = 0.5;
-
-/// The launch handle's throw, in the lever rig's own local frame: the
-/// pivot sits low in the brass slot, the arm reaches [`LEVER_ARM`] sim
-/// units up out of it, and travel tips the whole assembly toward the
-/// room about the pivot — a lever pulled, not a slider slid. Rest is a
-/// hair off vertical so the handle reads grabbable at a glance.
-const LEVER_PIVOT_Z: f32 = 5.0;
-const LEVER_ARM: f32 = 14.0;
-const LEVER_REST: f32 = 0.30;
-
-/// How far the throw tips the arm past its rest, in radians. Public
-/// because the gesture layer's axis is DERIVED from this swing rather
-/// than written down beside it (`crate::gesture`): a handle that falls
-/// through its slot is pulled by a drag that falls down the panel.
-pub const LEVER_THROW: f32 = 0.80;
-
-/// Launch-lever thunk travel time after a departure, and the rattle
-/// after a refused pull — the 2D console's clocks, moved with the
-/// hardware. Both inside the half-second law.
-const THUNK_LEN: f32 = 0.35;
-const SHAKE_LEN: f32 = 0.30;
-
-/// The cabinet carcass's depth in sim units (~0.2 world at bay scale):
-/// slim enough to read wardrobe.
-const SHIPET_DEPTH: f32 = 14.0;
-
 /// Violation glyph arm length, sim units — the 2D console's `s = 12`.
 const GLYPH_S: f32 = 12.0;
 
@@ -233,22 +183,17 @@ impl Plugin for PiecesPlugin {
             .init_resource::<PendingSettle>()
             .init_resource::<CarryState>()
             .init_resource::<FlashState>()
-            .init_resource::<LeverJuice>()
             .add_systems(PostStartup, spawn_overlays)
-            // The surfaces that ride cargo — instrument stations, the
-            // standing rigs' faces — move with their pieces, so they
-            // are hung before anything reads a surface this frame: the
-            // camera's aim, the focus poses, and the pointer all want a
-            // surface that agrees with where the hardware actually is.
+            // The surfaces that ride cargo — the standing rigs' faces —
+            // move with their pieces, so they are hung before anything
+            // reads a surface this frame: the camera's aim, the focus
+            // poses, and the pointer all want a surface that agrees with
+            // where the body actually is.
             //
             // And they are hung AFTER the rooms are built, because a
-            // rider is derived from the chart its berth lies on: with
-            // the two merely both "before steer" and unordered against
-            // each other, the very first frame could run this one first,
-            // find no charts, and hang nothing — which reads downstream
-            // as "every instrument aboard was jettisoned" and drops a
-            // booted focus (`--view tank`) on the floor before it ever
-            // has a pose.
+            // rider is derived from the chart its berth lies on: with the
+            // two unordered, the very first frame could run this one
+            // first, find no charts, and hang nothing.
             .add_systems(
                 Update,
                 ride_pieces
@@ -261,28 +206,24 @@ impl Plugin for PiecesPlugin {
                 (
                     latch_cues,
                     sync_pieces,
+                    wake_fittings,
                     sync_fixtures,
                     sync_dressings,
                     xray_focus,
-                    hover_glint,
                     carry_held,
                     footprint_patch,
                     violation_flash,
-                    breathe_pulses,
-                    eta_needles,
-                    lever_motion,
-                    lever_lamp,
                 )
                     .chain()
                     .in_set(Phase::View),
+            )
+            // **Before the pass that reads the mark**: a body that landed
+            // this frame is marked here and outlined by `paint` in the
+            // same frame, rather than whichever frame the scheduler picks.
+            .add_systems(
+                Update,
+                mask_wares.in_set(Phase::View).before(crate::outline::paint),
             );
-        // A bought lamp's glass is copied for it before the level is
-        // written, so a scene that lands this frame wakes this frame.
-        #[cfg(not(feature = "whitebox"))]
-        app.add_systems(
-            Update,
-            wake_fittings.in_set(Phase::View).before(sync_fixtures),
-        );
     }
 }
 
@@ -348,9 +289,6 @@ struct PieceRig {
     body_root: Entity,
     /// The refusal bar struck across a carried piece ([`carry_slash`]).
     slash: Entity,
-    /// The amber carry grab's own emissive on the click-functional
-    /// kinds, so the hover tell can flare the very bar it names.
-    grab_mat: Option<Handle<StandardMaterial>>,
 }
 
 /// Marker: this rig is ghosted by the focus x-ray — body hidden, and
@@ -358,17 +296,6 @@ struct PieceRig {
 /// (`crate::outline`).
 #[derive(Component)]
 struct XRayed;
-
-/// A decoration emissive that breathes on the idle clock (the suspicious
-/// hum, the very-mysterious chord). Own material instance, always.
-#[derive(Component)]
-struct Pulse {
-    color: Color,
-    base: f32,
-    amp: f32,
-    freq: f32,
-    phase: f32,
-}
 
 /// The footprint patch: the one plate that lights the berth a carry's
 /// drop would take ([`footprint_patch`]), with its refusal slash
@@ -394,45 +321,10 @@ struct VioBar(u8);
 #[derive(Component)]
 struct GlyphBar(u8);
 
-/// The ETA gauge piece's needle: `reach` is the pivot-to-centre arm in
-/// rig-local sim units; [`eta_needles`] sweeps it with the live leg.
-#[derive(Component)]
-struct EtaNeedle {
-    reach: f32,
-}
-
-/// The mark at the empty end of an ETA gauge's sweep — where the needle
-/// is going. [`eta_needles`] burns it up as the leg closes.
-#[derive(Component)]
-struct EtaArrival;
-
-/// The launch handle's pivot on a `LaunchLever` rig: [`lever_motion`]
-/// throws it, the go-lamp and halo ride it.
-#[derive(Component)]
-struct LeverHandle;
-
-/// The go-lamp knob at the handle's tip.
-#[derive(Component)]
-struct LeverLamp;
-
-/// The soft glow plate behind the knob, awake while a pull would work.
-#[derive(Component)]
-struct LeverHalo;
-
-/// The launch handle's two feedback clocks, wound by cues. One set for
-/// every lever aboard: the ship's ceremonies are the ship's, not a
-/// particular piece of hardware's.
-#[derive(Resource, Default)]
-struct LeverJuice {
-    thunk: f32,
-    shake: f32,
-}
-
-/// A surface entity a piece carries, by piece id: an instrument's
-/// station on its own glass (BAY.md, "Instruments as cargo") and a
-/// standing rig's pick face on its own body. [`ride_pieces`] retires
-/// either the moment the piece leaves that berth, so nothing
-/// downstream has to ask where the hardware went.
+/// A surface entity a piece carries, by piece id: a standing rig's pick
+/// face on its own body. [`ride_pieces`] retires it the moment the piece
+/// leaves that berth, so nothing downstream has to ask where the body
+/// went.
 #[derive(Component)]
 pub struct Riding(pub u32);
 
@@ -464,16 +356,7 @@ struct LampGlow {
     level: f32,
 }
 
-/// The wall lamp's bracket sub-root. Built reaching +X (the right
-/// stile); when the piece's footprint sits on wall column 0 a π turn
-/// about Z mirrors it left — every part sits at local y = 0, so the
-/// turn is a clean side flip, not an upside-down sconce.
-#[derive(Component)]
-struct WallArm {
-    piece: u32,
-}
-
-/// One blossom on a Seedlings rig, visible only while its footprint
+/// One blossom on a potted plant's rig, visible only while its footprint
 /// sits in lamplight (`lit_within_reach`) — presentation only, the 3D
 /// reading of the 2D bloom.
 #[derive(Component)]
@@ -741,75 +624,6 @@ fn laid_on(station: Station, surface: &SimSurface, rect: Rect, turn: Turn) -> (V
     )
 }
 
-/// **What a named feature of a rig claims about the way it points.**
-///
-/// The kind×chart sweep ([`tests::every_kind_hangs_true_on_every_legal_berth`])
-/// asks whether a rig is turned the way its BERTH says; nothing asked
-/// whether the rig's own parts point where their names say. A sconce
-/// whose cup opens along the wall and a floor lamp whose base plate
-/// stands on edge like a wheel both hang perfectly true by the first
-/// question and are both wrong, and a screenshot of a lit lamp shows
-/// neither.
-///
-/// **The turn is derived from the claim, never written beside it.** It
-/// used to be a hand-authored quaternion sitting next to the direction
-/// it was supposed to produce, which is a design that guarantees the
-/// bug it then detects: two of the four disagreed, and they are the two
-/// the playtest found by eye. A claim-bearing part is a body of
-/// revolution about its own axis — a cone, a cylinder, a torus — so any
-/// turn that carries [`Feature::axis`] onto [`Feature::want`] draws the
-/// same body, and the shortest one is as good as any. Nothing is left
-/// for a builder and a name to disagree about.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Feature {
-    /// What the part is called in its builder.
-    pub name: &'static str,
-    /// The part's own meaningful axis in ITS body's frame — see
-    /// [`MOUTH`], [`AXLE`].
-    pub axis: Vec3,
-    /// Where that axis has to end up, in the rig's local frame: local
-    /// `+Z` is into the room on every berth the net has, local `+Y` is
-    /// up off the deck.
-    pub want: Vec3,
-}
-
-impl Feature {
-    /// The turn the rig gives the part: the shortest one that carries
-    /// its axis onto the direction its name claims.
-    #[must_use]
-    pub fn turn(&self) -> Quat {
-        Quat::from_rotation_arc(self.axis.normalize(), self.want.normalize())
-    }
-}
-
-/// **What a named part of a rig claims about what holds it up.**
-///
-/// [`Feature`]'s sibling, one question over. Every family the harness
-/// had measured a part against the WORLD — the band it is composed in,
-/// the plane it fights, the cells it draws inside, the direction its own
-/// name claims — and not one of them measured a part against another
-/// part of the same rig. A couch's foot standing under a couch it does
-/// not touch satisfies all of them: it is inside the band, it shares no
-/// plane, it draws well within its cells, and "foot" makes no claim
-/// about a direction. What it does claim is a JOINT, and a joint with
-/// daylight in it is furniture on stilts of air.
-///
-/// **The claim is declared and then checked, never guessed at.** A
-/// sweep that tried to infer joints — "these two are close, they
-/// probably meet" — would report every crate that happens to stand near
-/// its own lid, and would say nothing about the one part whose name is
-/// a promise. A part that is composition declares no seat.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Seat {
-    /// What the part is called in its builder.
-    pub name: &'static str,
-    /// What holds it: another part of the SAME rig, by that part's own
-    /// name. Several may answer to it — a pane glazed behind four lips
-    /// meets whichever lip it reaches — and meeting any one of them is
-    /// meeting the seat.
-    pub on: &'static str,
-}
-
 /// **How far a part stands off the thing it is bolted to**, in rig-local
 /// sim units: one fight-free step of the decal ladder
 /// (`rig::layer::STEP`), said in the units a rig is composed in.
@@ -830,31 +644,6 @@ pub const GLAZE: f32 = crate::rig::layer::STEP / RIG_UNIT;
 /// into it and a porthole's glass meets a wall by going a step back into
 /// it.
 pub const SOLE_BURY: f32 = GLAZE;
-
-/// **Where a deck-berthed kind's sole lands, in its own frame** — the
-/// chart plane its berth stands it on, [`SOLE_BURY`] into it.
-///
-/// [`site_on`] stands a deck berth's rig half its own height above the
-/// chart, so the chart is at `-tall/2` of the rig's own upright frame
-/// and a foot meets it by going a step past it. Every kind that stands
-/// on a deck is composed off this rather than off a decimal, and that is
-/// the whole difference between a kind DRAWN STANDING and a kind drawn
-/// centred in its cell that happens to be near the floor — which is what
-/// twenty of them were, because they began as glyphs on a flat console
-/// and were given depth without ever being given a floor (docs/BAY.md).
-fn sole_of(fh: f32) -> f32 {
-    (-fh).mul_add(0.5, -SOLE_BURY)
-}
-
-/// A cone's open end: Bevy stands a `Cone` apex-up, so its mouth faces
-/// its own `-Y`. A shade, a cup, a horn — the direction the light or the
-/// hopper actually goes.
-pub const MOUTH: Vec3 = Vec3::NEG_Y;
-
-/// A cylinder's or a torus's axle: Bevy stands a `Cylinder` on its own
-/// `+Y`. For a disc — a base plate, a chip — this is the way its FACE
-/// looks.
-pub const AXLE: Vec3 = Vec3::Y;
 
 /// The berth transform for a piece: its own room's net for hold cargo,
 /// flat into that net for laid dressings. `None` only where the room is
@@ -963,110 +752,24 @@ fn riding_face(
     }
 }
 
-/// The station surface an instrument carries at a berth pose: the face
-/// the rig draws its glass on, bound to the instrument's logical rect.
-/// The normal comes out facing the room because the berth already
-/// turned the rig to face it.
+/// **The whole box a rig draws**, as an axis-aligned `(centre, half)` in
+/// the rig's own local sim units: the box its look fills once [`fit`]
+/// has stood it in its berth. What the pick face is cut from
+/// ([`standing_face`]) and what the refusal slash is struck across, so
+/// the thing a player can click and the thing that lights up are one
+/// shape — derived from the bought mesh's own measured bounds, never
+/// declared beside it. A covering answers for its packed body, which is
+/// the one that stands.
 #[must_use]
-fn ride_surface(mount: &Instrument, kind: Kind, site: (Vec3, Quat, Vec3)) -> SimSurface {
-    let (w, h) = kind.upright();
-    riding_face(
-        mount.rect,
-        Vec2::ZERO,
-        (
-            f32::from(w) * layout::CELL * mount.face.0,
-            f32::from(h) * layout::CELL * mount.face.1,
-        ),
-        mount.plane,
-        0.0,
-        site,
-    )
-}
-
-/// **What a rig actually draws**, as an axis-aligned `(centre, half)` in
-/// the rig's own local sim units: the union of every body [`parts`]
-/// describes — both of a covering's forms, both screen states, each
-/// sub-frame at rest — held to the cells the sim gave the kind.
-///
-/// A footprint and a silhouette are two claims about one object. The
-/// footprint is the law, because it is what placement is checked
-/// against; the silhouette is what a player can see and therefore what
-/// they aim at, and it is derived here rather than declared so the two
-/// cannot be authored apart. Held to the cells because a face that
-/// reached past them would read a neighbour's berth: the sim answers
-/// "which piece is at this point", and a point outside the rect is
-/// somebody else's.
-///
-/// **Nothing calls this at runtime any more.** The pick body is cut from
-/// all three axes of [`drawn_box`] and reads its own two off it in the
-/// one pass ([`standing_face`]), so the sweep is the only caller left.
-/// The name outlives the call because it is the one the bay's own
-/// account uses for the reading (docs/BAY.md), and because a claim about
-/// two axes is worth being able to state on its own.
-#[allow(dead_code)]
-#[must_use]
-pub fn silhouette(kind: Kind) -> (Vec2, Vec2) {
-    let (mid, half) = drawn_box(kind);
-    (mid.truncate(), half.truncate())
-}
-
-/// **The whole box a rig draws, depth and all** — [`silhouette`] with the
-/// third axis it leaves out, as an axis-aligned `(centre, half)` in the
-/// rig's own local sim units.
-///
-/// The silhouette is the two axes a chart is measured in, because it
-/// answers a question asked in a chart's frame: which piece is at this
-/// point. This answers the question a **tell** asks — what shape do I
-/// draw around — and that one has three axes. The depth is the union of
-/// what [`parts`] describes rather than the band a rig is composed in
-/// ([`RIG_NEAR`], [`RIG_FAR`]): a painting is a finger thick and hangs on
-/// a wall a whole cell deep, and a tell cut from the band would stand
-/// half a metre out of the wall around a picture.
-///
-/// Across and up are still held to the kind's own cells, exactly as the
-/// silhouette is and for the same reason. Depth is not: nothing else
-/// owns the air in front of a berth, and a rig that leans out of its
-/// band should be outlined where it actually is.
-#[must_use]
-pub fn drawn_box(kind: Kind) -> (Vec3, Vec3) {
-    let piece = Piece {
-        id: 0,
-        kind,
-        variant: 0,
-        loc: Loc::Hold {
-            room: SHIP,
-            x: 0,
-            y: 0,
-            turn: Turn::ZERO,
-            lift: 0,
-        },
-    };
-    let (w, h) = kind.upright();
-    let cells = Vec2::new(f32::from(w) * layout::CELL, f32::from(h) * layout::CELL) * 0.5;
-    let mut lo = Vec3::splat(f32::INFINITY);
-    let mut hi = Vec3::splat(f32::NEG_INFINITY);
-    for screens in Screens::BOTH {
-        for part in parts(&piece, screens) {
-            let Some(body) = part.body else { continue };
-            let at = part.under.rest() * part.at;
-            let half = body.half() * at.scale;
-            let m = Mat3::from_quat(at.rotation);
-            let reach = m.x_axis.abs() * half.x + m.y_axis.abs() * half.y + m.z_axis.abs() * half.z;
-            lo = lo.min(at.translation - reach);
-            hi = hi.max(at.translation + reach);
-        }
-    }
-    // A rig that draws nothing answers for its cells and its band; there
-    // is no such kind today, and a face of no size would be a piece
-    // nothing could aim at.
-    if !(lo.x < hi.x && lo.y < hi.y) {
-        return (
-            Vec3::new(0.0, 0.0, rig_mid()),
-            Vec3::new(cells.x, cells.y, (RIG_FAR - RIG_NEAR) * 0.5),
-        );
-    }
-    let lo = lo.max(Vec3::new(-cells.x, -cells.y, lo.z));
-    let hi = hi.min(Vec3::new(cells.x, cells.y, hi.z));
+pub fn drawn_box(kind: Kind, variant: u8) -> (Vec3, Vec3) {
+    let fit = fitted(kind, variant, Lie::of(kind, false));
+    // Held to the kind's own cells across and up, as a face that reached
+    // past them would read a neighbour's berth: the sole's step into the
+    // deck is drawing, not ground.
+    let (across, tall) = kind.upright();
+    let cells = Vec2::new(f32::from(across), f32::from(tall)) * (layout::CELL * 0.5);
+    let lo = (fit.mid - fit.half).max(Vec3::new(-cells.x, -cells.y, f32::NEG_INFINITY));
+    let hi = (fit.mid + fit.half).min(Vec3::new(cells.x, cells.y, f32::INFINITY));
     ((lo + hi) * 0.5, (hi - lo) * 0.5)
 }
 
@@ -1100,8 +803,8 @@ pub fn drawn_box(kind: Kind) -> (Vec3, Vec3) {
 /// elevation the rig was drawn in — and the body is what the aim has to
 /// meet ([`SimSurface::strike`]).
 #[must_use]
-fn standing_face(kind: Kind, ground: Ground, site: (Vec3, Quat, Vec3)) -> SimSurface {
-    let (box_mid, box_half) = drawn_box(kind);
+fn standing_face(kind: Kind, variant: u8, ground: Ground, site: (Vec3, Quat, Vec3)) -> SimSurface {
+    let (box_mid, box_half) = drawn_box(kind, variant);
     let (at, half) = (box_mid.truncate(), box_half.truncate());
     // **The body's box as fractions of the ground it owns.** A rig is
     // composed in its own upright frame ([`Kind::upright`]) and its
@@ -1263,32 +966,6 @@ pub const fn berth_at(piece: &Piece) -> (Turn, u16) {
     (berth_turn(piece), piece.loc.lift())
 }
 
-/// Where a berthed instrument's station hangs, from its hold berth
-/// alone: the piece's BERTH pose — never the eased tween, since a
-/// station that lagged its own housing would hand the sim stale
-/// coordinates mid-glide — through the same [`site_on`] the rig lands
-/// with, at the piece's own turn and lift: a tank carried out from its
-/// wall is focused on the glass where it stands. `None` for passive
-/// cargo, or off the net.
-#[must_use]
-pub fn instrument_surface(
-    charts: &[(Station, SimSurface)],
-    kind: Kind,
-    rect: Rect,
-    (turn, lift): (Turn, u16),
-) -> Option<(Station, SimSurface)> {
-    let mount = instrument(kind)?;
-    let (station, surface) = chart_at(charts, rect_center(rect))?;
-    Some((
-        mount.station,
-        ride_surface(
-            &mount,
-            kind,
-            site_on(station, &surface, kind, rect, (turn, lift)),
-        ),
-    ))
-}
-
 /// The pick body a hold berth carries, wherever the rig's own frame
 /// leaves its chart's. Three ways that happens, one answer.
 ///
@@ -1336,7 +1013,7 @@ pub fn instrument_surface(
 #[must_use]
 pub fn standing_surface(
     charts: &[(Station, SimSurface)],
-    kind: Kind,
+    (kind, variant): (Kind, u8),
     rect: Rect,
     (turn, lift): (Turn, u16),
 ) -> Option<SimSurface> {
@@ -1352,7 +1029,7 @@ pub fn standing_surface(
     let room = chart_room(&surface)?;
     let foot = cargo::Foot::planned(kind, surf, layout::fine_at(room, rect_center(rect)), turn);
     let site = site_on(station, &surface, kind, rect, (turn, lift));
-    Some(standing_face(kind, Ground::of(room, foot), site))
+    Some(standing_face(kind, variant, Ground::of(room, foot), site))
 }
 
 /// Hang, move, and retire the surfaces that ride the cargo: an
@@ -1386,15 +1063,11 @@ fn ride_pieces(
         // pick face wherever it stands. A crate staged on the furnace's
         // deck is floor cargo one room over, and is grabbed by its body
         // for exactly the reason floor cargo always was.
-        if matches!(piece.loc, Loc::Hold { .. }) {
-            if let Some((station, surface)) =
-                instrument_surface(&charts, piece.kind, rect, berth_at(piece))
-            {
-                live.push((piece.id, station, surface));
-            }
-            if let Some(face) = standing_surface(&charts, piece.kind, rect, berth_at(piece)) {
-                live.push((piece.id, Station::Standing, face));
-            }
+        if matches!(piece.loc, Loc::Hold { .. })
+            && let Some(face) =
+                standing_surface(&charts, (piece.kind, piece.variant), rect, berth_at(piece))
+        {
+            live.push((piece.id, Station::Standing, face));
         }
     }
     // Matched by piece AND station: one piece may carry both a station
@@ -1423,11 +1096,6 @@ fn ease_out(t: f32) -> f32 {
 /// Centre of a sim rect.
 const fn rect_center(rect: Rect) -> SimVec2 {
     SimVec2::new(rect.w.mul_add(0.5, rect.x), rect.h.mul_add(0.5, rect.y))
-}
-
-/// A deterministic decoration phase from a piece id, `0..TAU`.
-const fn phase_of(id: u32, salt: u64) -> f32 {
-    (splitmix(id as u64, salt) % 1000) as f32 / 1000.0 * TAU
 }
 
 /// A chunky low-poly sphere.
@@ -1561,15 +1229,11 @@ fn sync_pieces(
     shell: Res<Shell>,
     skin: Res<Skin>,
     shared: Res<SharedBits>,
-    screens: Option<Res<crate::crt::Screens>>,
-    skies: Option<Res<crate::viewport::Skies>>,
     surfaces: Query<(&Station, &SimSurface)>,
     mut index: ResMut<PieceIndex>,
     mut settle: ResMut<PendingSettle>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    mut images: ResMut<Assets<Image>>,
-    #[cfg(not(feature = "whitebox"))] dressed: Option<Res<crate::art::Dressed>>,
     mut rigs: Query<(&mut PieceRig, &mut Transform, &mut Visibility)>,
 ) {
     let sim = &shell.bridge.sim;
@@ -1615,21 +1279,12 @@ fn sync_pieces(
             let place = Transform::from_translation(goal)
                 .with_rotation(rot)
                 .with_scale(scale);
-            let glasses = ScreenGlasses {
-                map: screens.as_ref().map(|s| s.map.clone()),
-                preview: screens.as_ref().map(|s| s.preview.clone()),
-                sky: skies.is_some(),
-            };
             let entity = spawn_rig(
                 &mut commands,
                 &mut meshes,
                 &mut materials,
-                &mut images,
                 &skin,
                 &shared,
-                &glasses,
-                #[cfg(not(feature = "whitebox"))]
-                dressed.as_deref(),
                 piece,
                 place,
             );
@@ -1665,9 +1320,8 @@ fn sync_pieces(
 /// The fixtures' live state, read fresh from the sim's own predicates
 /// each frame: lamp bulbs and their point lights ease between lit and
 /// dark glass over [`LAMP_WAKE`] seconds (`lamp_lit` — hold only; a lamp
-/// riding a shelf or pad is dark), wall-lamp arms reach for whichever
-/// stile their wall column touches, and seedlings blossom exactly where
-/// `lit_within_reach` says the lamplight falls.
+/// riding a shelf or pad is dark), and potted plants blossom exactly
+/// where `lit_within_reach` says the lamplight falls.
 ///
 /// The lights themselves are gated through [`Dimmable`]'s base intensity:
 /// fx.rs's `dim_cabin` overwrites `PointLight::intensity` from it every
@@ -1677,7 +1331,6 @@ fn sync_fixtures(
     shell: Res<Shell>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut lamps: Query<(&mut LampGlow, &mut Dimmable)>,
-    mut arms: Query<(&WallArm, &mut Transform)>,
     mut blossoms: Query<(&Blossom, &mut Visibility)>,
 ) {
     let pieces = shell.bridge.sim.pieces();
@@ -1691,7 +1344,9 @@ fn sync_fixtures(
         } else {
             (lamp.level - step).max(0.0)
         };
-        let lumens = if piece.is_some_and(|piece| piece.kind == Kind::CeilingLamp) {
+        let lumens = if piece
+            .is_some_and(|piece| matches!(piece.kind, Kind::CeilingLamp | Kind::Chandelier))
+        {
             CEILING_LUMENS
         } else {
             LAMP_LUMENS
@@ -1707,17 +1362,6 @@ fn sync_fixtures(
                 glow::set_fitting(&mut mat, lamp.level);
             }
         }
-    }
-    for (arm, mut transform) in &mut arms {
-        let left = pieces.iter().any(|piece| {
-            piece.id == arm.piece
-                && matches!(piece.loc, Loc::Hold { x, .. } if cargo::coarse(x) == 0)
-        });
-        transform.rotation = if left {
-            Quat::from_rotation_z(PI)
-        } else {
-            Quat::IDENTITY
-        };
     }
     for (blossom, mut visibility) in &mut blossoms {
         let blooming = pieces.iter().any(|piece| {
@@ -1984,13 +1628,7 @@ fn xray_focus(
         let Ok((rig, transform, xrayed)) = rigs.get(entity) else {
             continue;
         };
-        // The instrument the camera came to work is the focused
-        // CONTENT, never an occluder of itself — the desk rows'
-        // exemption, generalized now that a station can be cargo.
-        let is_the_focus = matches!(piece.loc, Loc::Hold { .. })
-            && instrument(piece.kind).is_some_and(|mount| Focus::of(mount.station) == focus);
-        let candidate =
-            matches!(piece.loc, Loc::Hold { .. }) && held != Some(piece.id) && !is_the_focus;
+        let candidate = matches!(piece.loc, Loc::Hold { .. }) && held != Some(piece.id);
         let occludes = candidate && !targets.is_empty() && {
             let (w, h) = piece.kind.upright();
             let radius = Vec2::new(
@@ -2025,61 +1663,6 @@ fn xray_focus(
             if let Ok(mut v) = vis.get_mut(rig.body_root) {
                 *v = Visibility::Visible;
             }
-        }
-    }
-}
-
-/// **The hover's answer ON the hardware.** The line round the piece the
-/// crosshair would grab is the outline pass's (`crate::outline`); what
-/// is left here is the half of the reading that is not a line at all —
-/// the amber bar a click-functional kind is carried by flares to the
-/// grab brightness while the aim rests on it. The tell is on the piece
-/// and not only round it, and it is brightness rather than hue.
-fn hover_glint(
-    shell: Res<Shell>,
-    pointer: Res<VirtualPointer>,
-    camera_rig: Res<crate::rig::CameraRig>,
-    index: Res<PieceIndex>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    rigs: Query<&PieceRig>,
-    mut prev: Local<Option<u32>>,
-) {
-    let sim = &shell.bridge.sim;
-    let hovered = (camera_rig.roaming() && sim.held(0).is_none())
-        .then(|| pointer.aimed(sim).map(|piece| piece.id))
-        .flatten();
-    if *prev != hovered
-        && let Some(old) = *prev
-        && let Some(&entity) = index.0.get(&old)
-        && let Ok(rig) = rigs.get(entity)
-    {
-        // The aim left: the grab bar falls back to its resting amber.
-        if let Some(grab) = rig.grab_mat.as_ref()
-            && let Some(mut mat) = materials.get_mut(grab)
-        {
-            mat.emissive = palette::AMBER.to_linear() * GRAB_GLOW;
-        }
-    }
-    *prev = hovered;
-    if let Some(id) = hovered
-        && let Some(&entity) = index.0.get(&id)
-        && let Ok(rig) = rigs.get(entity)
-    {
-        let on_handle = sim
-            .pieces()
-            .iter()
-            .find(|piece| piece.id == id)
-            .is_some_and(|piece| on_carry_handle(sim.rooms(), piece, pointer.sim));
-        // The hardware itself answers: the amber bar the aim rests on
-        // flares to the grab brightness. The tell is on the piece and
-        // not only in the line round it — brightness, not hue alone.
-        // Which of the two the outline draws is `crate::outline`'s, off
-        // the same declaration.
-        if let Some(grab) = rig.grab_mat.as_ref()
-            && let Some(mut mat) = materials.get_mut(grab)
-        {
-            let level = if on_handle { GRAB_FLARE } else { GRAB_GLOW };
-            mat.emissive = palette::AMBER.to_linear() * level;
         }
     }
 }
@@ -2298,13 +1881,11 @@ fn glyph_spec(rule: Option<Violation>, centre: SimVec2) -> Vec<(Vec2, Vec2, f32)
             }
             bars
         }
-        // Off the net, the violet objection, the last vital instrument
-        // refusing its exit, and a cell the room's own hardware already
-        // fills: the frame alone. (Vital and Fixture are rules still owed
-        // their own glyphs — the frame and the buzz carry them
+        // Off the net, the violet objection, and a cell the room's own
+        // hardware already fills: the frame alone. (Fixture is a rule
+        // still owed its own glyph — the frame and the buzz carry it
         // meanwhile.)
-        Some(Violation::Bounds | Violation::Suspicious | Violation::Vital | Violation::Fixture)
-        | None => vec![],
+        Some(Violation::Bounds | Violation::Suspicious | Violation::Fixture) | None => vec![],
     }
 }
 
@@ -2313,7 +1894,7 @@ fn glyph_spec(rule: Option<Violation>, centre: SimVec2) -> Vec<(Vec2, Vec2, f32)
 const fn glyph_color(rule: Option<Violation>) -> Color {
     match rule {
         Some(Violation::Volatile) => palette::AMBER,
-        Some(Violation::Cryo) => palette::kind_color(Kind::CryoCore),
+        Some(Violation::Cryo) => palette::kind_color(Kind::ReactorCell),
         _ => palette::GLINT,
     }
 }
@@ -2414,225 +1995,19 @@ fn violation_flash(
     }
 }
 
-// -------------------------------------------------------------- decoration --
-
-/// Run every breathing emissive: the suspicious hum (~1 Hz, the audio's
-/// beat), the very-mysterious chord. Each Pulse owns its material.
-fn breathe_pulses(
-    time: Res<Time>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    pulses: Query<(&Pulse, &MeshMaterial3d<StandardMaterial>)>,
-) {
-    let t = time.elapsed_secs();
-    for (pulse, material) in &pulses {
-        if let Some(mut mat) = materials.get_mut(&material.0) {
-            mat.emissive = pulse.color.to_linear()
-                * glow::breathe(t, pulse.freq, pulse.phase).mul_add(pulse.amp, pulse.base);
-        }
-    }
-}
-
-/// Sweep from full (a leg just started) to empty across the ETA dial —
-/// ±this much rotation around twelve o'clock.
-const NEEDLE_SWEEP: f32 = 2.4;
-
-/// **Where the needle stands with `remaining` of the leg left.**
-///
-/// The one place the sweep becomes a bearing. The hand is turned by it
-/// and so is every mark it is read against ([`parts`]), so a retune of
-/// [`NEEDLE_SWEEP`] moves the scale and the hand together — a graduation
-/// pointing at a reading the needle never reaches is a dial that lies,
-/// and there is now no arithmetic left for the two to disagree in.
-fn eta_bearing(remaining: f32) -> Quat {
-    Quat::from_rotation_z(remaining.mul_add(NEEDLE_SWEEP, -NEEDLE_SWEEP * 0.5))
-}
-
-/// The graduated fractions of the leg the dial is pipped at. Arrival is
-/// not among them: it carries a mark of its own, because the whole
-/// question the scale exists to answer is which end it is.
-const ETA_PIPS: [f32; 4] = [0.25, 0.5, 0.75, 1.0];
-
-/// The chapter ring the marks stand on, as a fraction of the gauge's own
-/// cell. Outside the reach of the hand and inside the bezel's rim: a
-/// scale the needle sweeps across is a scale you cannot read while it is
-/// being read, and a mark past the bezel is a mark off the instrument.
-const ETA_RING: f32 = 0.345;
-
-/// The arrival mark's emissive with a whole leg still to run, and with
-/// none of it left. It rests under the needle's own 1.6 — the hand is
-/// the brightest thing on a face that is not being arrived at — and
-/// wakes over it, because a gauge that has run out is the one thing on
-/// the wall worth looking at.
-const ARRIVAL_REST: f32 = 0.9;
-const ARRIVAL_WAKE: f32 = 3.4;
-
-/// How sharply the arrival mark wakes as the leg closes. Cubed: nearly
-/// all of it in the last quarter and nearly none of it before, which is
-/// what "nearly there" ought to look like on a leg whose middle is
-/// uneventful.
-const ARRIVAL_CURVE: i32 = 3;
-
-/// The ETA gauge pieces read the leg: needle at the top of its sweep
-/// when a course is armed at the dock, draining as the leg completes,
-/// resting at empty otherwise — the console arc's reading, carried by
-/// the instrument that owns it now.
-///
-/// And the arrival mark burns up as the hand closes on it, so the end of
-/// the sweep says which end it is from across the room, before the
-/// needle is near enough to read against a graduation.
-fn eta_needles(
-    shell: Res<Shell>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    mut needles: Query<(&EtaNeedle, &mut Transform)>,
-    marks: Query<&MeshMaterial3d<StandardMaterial>, With<EtaArrival>>,
-) {
-    let sim = &shell.bridge.sim;
-    let remaining = match sim.ship().state {
-        ShipState::Traveling {
-            progress,
-            leg_ticks,
-            ..
-        } => 1.0 - ((progress as f32 + sim.alpha()) / leg_ticks as f32).clamp(0.0, 1.0),
-        ShipState::Docked(_) if sim.ship().selected.is_some() => 1.0,
-        ShipState::Docked(_) => 0.0,
-    };
-    let spin = eta_bearing(remaining);
-    for (needle, mut transform) in &mut needles {
-        transform.rotation = spin;
-        transform.translation = Vec3::new(0.0, 0.0, 7.2) + spin * Vec3::new(0.0, needle.reach, 0.0);
-    }
-    let level = (1.0 - remaining)
-        .powi(ARRIVAL_CURVE)
-        .mul_add(ARRIVAL_WAKE - ARRIVAL_REST, ARRIVAL_REST);
-    for mark in &marks {
-        if let Some(mut mat) = materials.get_mut(&mark.0) {
-            mat.emissive = palette::AMBER.to_linear() * level;
-        }
-    }
-}
-
-/// Every launch handle's ride: the thunk throw on departure, the
-/// rattle on a refused pull, rest against the slot's stop otherwise —
-/// the console face's lever motion, carried by the instrument that
-/// owns it now. A live pull overrides both clocks: the handle is in
-/// the hand, and the travel is the gesture layer's own (`gesture.rs`
-/// never learned the lever moved; it still watches `LAUNCH_LEVER`).
-fn lever_motion(
-    time: Res<Time>,
-    shell: Res<Shell>,
-    pointer: Res<VirtualPointer>,
-    grips: Res<crate::gesture::Grips>,
-    mut juice: ResMut<LeverJuice>,
-    mut handles: Query<&mut Transform, With<LeverHandle>>,
-) {
-    let dt = time.delta_secs();
-    juice.thunk = (juice.thunk - dt).max(0.0);
-    juice.shake = (juice.shake - dt).max(0.0);
-    for cue in shell.bridge.sim.cues() {
-        match cue {
-            Cue::Depart => juice.thunk = THUNK_LEN,
-            Cue::Reject { hard: false } if layout::LAUNCH_LEVER.contains(pointer.sim) => {
-                juice.shake = SHAKE_LEN;
-            }
-            _ => {}
-        }
-    }
-    // The thunk throws the handle over fast, then eases it home; the
-    // rattle jitters it around its rest. The 2D lever's envelope.
-    let heat = juice.thunk / THUNK_LEN;
-    let pull = if heat > 0.65 {
-        (1.0 - heat) / 0.35
-    } else {
-        heat / 0.65
-    }
-    .max(grips.launch.travel);
-    let shake = (time.elapsed_secs() * 70.0).sin() * 0.05 * (juice.shake / SHAKE_LEN);
-    let angle = pull.mul_add(LEVER_THROW, LEVER_REST) + shake;
-    for mut handle in &mut handles {
-        handle.rotation = Quat::from_rotation_x(angle);
-    }
-}
-
-/// The go-lamps and their halos: lit and breathing while a pull would
-/// depart, dark glass while the sim would refuse one.
-fn lever_lamp(
-    time: Res<Time>,
-    shell: Res<Shell>,
-    pointer: Res<VirtualPointer>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    lamps: Query<&MeshMaterial3d<StandardMaterial>, With<LeverLamp>>,
-    halos: Query<&MeshMaterial3d<StandardMaterial>, With<LeverHalo>>,
-) {
-    let sim = &shell.bridge.sim;
-    let ship = sim.ship();
-    // The gangway law's own reading: nothing of the player's may rest in
-    // a room that is only alongside, or the lever would strand it.
-    let pullable = matches!(ship.state, ShipState::Docked(_))
-        && ship.selected.is_some()
-        && !sim.pieces().iter().any(|piece| {
-            matches!(piece.loc, Loc::Hold { room, .. } | Loc::Laid { room, .. }
-                if !sim.rooms().riding(room))
-                && player_owned(sim.rooms(), piece.kind, piece.loc)
-        });
-    // Decoration: the go-glow breathes gently while a pull would work.
-    // Hover feedback: pointing at the lever wakes its lamp faintly even
-    // when the pull would refuse — "this is a thing", never "this is
-    // ready". The lamps are the cabin's affordance language.
-    let hovered = layout::LAUNCH_LEVER.contains(pointer.sim);
-    let breath = glow::breathe(time.elapsed_secs(), 2.2, 0.0).mul_add(0.24, 0.66);
-    let level = if pullable {
-        if hovered { breath.max(0.95) } else { breath }
-    } else if hovered {
-        0.18
-    } else {
-        0.0
-    };
-    for lamp in &lamps {
-        if let Some(mut mat) = materials.get_mut(&lamp.0) {
-            glow::set_lamp(&mut mat, palette::LAMP_OK, level);
-        }
-    }
-    let strength = if pullable { breath * 0.55 } else { 0.0 };
-    for halo in &halos {
-        if let Some(mut mat) = materials.get_mut(&halo.0) {
-            mat.emissive = palette::LAMP_OK.to_linear() * strength;
-        }
-    }
-}
-
 // ------------------------------------------------------------------- rigs --
 
-/// Everything a kind builder needs in one grip.
+/// Everything the rig builder needs in one grip.
 struct RigParts<'w, 's, 'a> {
     commands: &'a mut Commands<'w, 's>,
     meshes: &'a mut Assets<Mesh>,
     materials: &'a mut Assets<StandardMaterial>,
-    images: &'a mut Assets<Image>,
     skin: &'a Skin,
-    /// The live screen textures the instrument pieces wear: the chart
-    /// tank's map and the destination preview's glass. `None` in
-    /// headless paths; the builders fall back to phosphor.
-    map_image: Option<Handle<Image>>,
-    preview_image: Option<Handle<Image>>,
-    /// Whether the void is standing. A window's glass is hung DARK and
-    /// dressed by `viewport::aim_skies` every frame — which sky it reads
-    /// and which rectangle of it is its own are facts about where the
-    /// crew hung it, so the rig neither knows nor asks.
-    sky: bool,
     root: Entity,
-    /// Whose rig this is. Every body a kind draws is marked with it, so
+    /// Whose rig this is. Every body a rig draws is marked with it, so
     /// that the outline pass can find the parts of one piece when it has
     /// something to say about that piece (`crate::outline`).
     piece: u32,
-    /// The amber grab's own emissive, filled in by [`carry_grab`] on
-    /// the kinds that wear one — [`hover_glint`] flares it.
-    grab: Option<Handle<StandardMaterial>>,
-    /// **What a purchased mesh would draw instead**, where a build has
-    /// any. Absent in every build this repository can make on its own,
-    /// and absent in the default (art) build until `cargo xtask art resolve`
-    /// has been run on a machine that holds the licence.
-    #[cfg(not(feature = "whitebox"))]
-    dressed: Option<&'a crate::art::Dressed>,
 }
 
 impl RigParts<'_, '_, '_> {
@@ -2648,152 +2023,33 @@ impl RigParts<'_, '_, '_> {
     }
 }
 
-/// The carry-handle law (BAY.md, "The handle rule"): a click-functional
-/// kind declares the sub-rect of its footprint that grabs as cargo, as
-/// fractions of the piece rect in sim orientation (+y down). A press
-/// inside routes to carry; anywhere else on the piece, to focus. The
-/// rig draws the amber grab from THIS declaration ([`grab_parts`]), so
-/// hitbox and geometry cannot drift apart. `None` = passive cargo:
-/// nothing to guard, the whole body grabs.
-pub const fn carry_handle(kind: Kind) -> Option<Rect> {
-    match kind {
-        Kind::ChartTank | Kind::LaunchLever => Some(Rect::new(0.25, 0.80, 0.50, 0.16)),
-        _ => None,
-    }
-}
-
-/// The launch handle's own panel: [`layout::LAUNCH_LEVER`] with a
-/// working margin around it, so the pull has room to start and the
-/// gesture layer — which only ever hears about the lever rect — needs
-/// no word of the move. The rect is the law; the binding travels.
-const LEVER_PANEL: Rect = Rect::new(
-    layout::LAUNCH_LEVER.x - LEVER_MARGIN,
-    layout::LAUNCH_LEVER.y - LEVER_MARGIN,
-    layout::LAUNCH_LEVER.w + 2.0 * LEVER_MARGIN,
-    layout::LAUNCH_LEVER.h + 2.0 * LEVER_MARGIN,
-);
-
-/// The margin above, in sim units.
-const LEVER_MARGIN: f32 = 20.0;
-
-/// How an instrument piece carries its station (BAY.md, "Instruments
-/// as cargo"): a mounted instrument hangs its `SimSurface` on its own
-/// cells, so rulings, tapes, and `layout`'s rects never hear that the
-/// hardware moved. The face fractions and the plane depth are the same
-/// numbers the rig builds its glass from, so — like the carry handle —
-/// the mapping and the geometry cannot drift apart.
-#[derive(Clone, Copy)]
-pub struct Instrument {
-    /// Which station this face answers as.
-    pub station: Station,
-    /// The sim rect the face is bound to.
-    pub rect: Rect,
-    /// Fractions of the footprint (w, h) the face covers.
-    pub face: (f32, f32),
-    /// The face's depth in rig-local sim units, off the berth plane.
-    pub plane: f32,
-}
-
-/// The instrument mount table: every click-functional kind and the
-/// station it carries. Passive glass (window, gauge, preview) reads
-/// without being worked, so it binds no station at all.
-#[must_use]
-pub const fn instrument(kind: Kind) -> Option<Instrument> {
-    match kind {
-        Kind::ChartTank => Some(Instrument {
-            station: Station::Map,
-            rect: layout::MAP_PANEL,
-            face: (0.78, 0.72),
-            plane: 11.0,
-        }),
-        Kind::LaunchLever => Some(Instrument {
-            station: Station::Lever,
-            rect: LEVER_PANEL,
-            face: (0.72, 0.88),
-            plane: 5.5,
-        }),
-        _ => None,
-    }
-}
-
-/// **Whether `at` is on `piece`'s declared carry handle** ([`carry_handle`]),
-/// read in the piece's own frame (`layout::piece_frame`): the pointer is
-/// carried into the piece, never the band out onto the sheet, so the band
-/// the rig draws and the band that routes are one band at any turn.
-/// `false` for passive cargo, which declares none.
-#[must_use]
-pub fn on_carry_handle(rooms: &Rooms, piece: &Piece, at: SimVec2) -> bool {
-    carry_handle(piece.kind)
-        .zip(layout::piece_frame(rooms, piece, at))
-        .is_some_and(|(band, own)| band.contains(own))
-}
-
-/// The amber grab's resting emissive, and the brightness it flares to
-/// while the crosshair actually rests on it. Two levels of the one
-/// lamp: the handle says "movable" always and "movable NOW" under the
-/// aim — a brightness signal, never hue alone.
-const GRAB_GLOW: f32 = 1.2;
-const GRAB_FLARE: f32 = 4.0;
-
-/// How much of its declared band the drawn crossbar fills: a hair in
-/// from the edges, so the amber reads as hardware bolted inside the
-/// region rather than as a rectangle painted over it — and so every
-/// texel of grab the player can see is inside the band that routes.
-const GRAB_BAR_W: f32 = 0.9;
-const GRAB_BAR_H: f32 = 0.55;
-
-/// The declared handle band in RIG-LOCAL units — centre and size, +y up
-/// about the rig's own middle. One derivation of the one declaration,
-/// spent twice: the rig draws its amber from it and the sweep test
-/// reads the drawing back off it, so bar and band cannot drift apart
-/// unwatched.
-fn grab_bar(kind: Kind, fw: f32, fh: f32) -> Option<(Vec2, Vec2)> {
-    let frac = carry_handle(kind)?;
-    // Fractions (+y down) to rig-local (+y up), about the rig centre.
-    let cx = frac.w.mul_add(0.5, frac.x) - 0.5;
-    let cy = 0.5 - frac.h.mul_add(0.5, frac.y);
-    Some((
-        Vec2::new(cx * fw, cy * fh),
-        Vec2::new(frac.w * fw, frac.h * fh),
-    ))
-}
-
-/// The live screen textures handed down to the instrument builders.
-#[derive(Default)]
-struct ScreenGlasses {
-    map: Option<Handle<Image>>,
-    preview: Option<Handle<Image>>,
-    sky: bool,
-}
-
-/// Spawn one piece's whole rig at `place`: the kind's silhouette in local
 /// **The refusal slash**: one bar drawn corner to corner across the
 /// body of the piece in hand, hidden until the drop under the crosshair
 /// would be refused.
 ///
 /// It is what is LEFT of the carry tell. The frame it used to be struck
-/// through — twelve emissive bars round [`drawn_box`] — is the outline
-/// pass's line now (`crate::outline`), which follows the body rather
-/// than the box round it and takes the ruling's hue with it. The slash
-/// stays because the ruling may not ride hue alone: red and green are
-/// one channel, and a bar across a thing is another.
+/// through is the outline pass's line now (`crate::outline`), which
+/// follows the body rather than the box round it and takes the ruling's
+/// hue with it. The slash stays because the ruling may not ride hue
+/// alone: red and green are one channel, and a bar across a thing is
+/// another.
 ///
-/// Cut from the body's own box so it reaches corner to corner of
-/// whatever is being carried, and stood a little proud of it so it
-/// reads as struck THROUGH the piece rather than painted on it.
+/// Cut from the body's own box ([`drawn_box`]) so it reaches corner to
+/// corner of whatever is being carried, and stood a little proud of it
+/// so it reads as struck THROUGH the piece rather than painted on it.
 fn carry_slash(
     rig: &mut RigParts<'_, '_, '_>,
     piece: &Piece,
     root: Entity,
     shared: &SharedBits,
 ) -> Entity {
-    let (mid, half) = drawn_box(piece.kind);
+    let (mid, half) = drawn_box(piece.kind, piece.variant);
     let (hx, hy) = (half.x + SLASH_OUT, half.y + SLASH_OUT);
     rig.commands
         .spawn((
             Mesh3d(rig.skin.cube.clone()),
             MeshMaterial3d(shared.slash.clone()),
-            Transform::from_xyz(mid.x, mid.y, 34.0)
+            Transform::from_xyz(mid.x, mid.y, mid.z + half.z + SLASH_OUT)
                 .with_rotation(Quat::from_rotation_z((hy / hx).atan()))
                 .with_scale(Vec3::new((hx * 2.0).hypot(hy * 2.0), 3.0, 3.0)),
             Visibility::Hidden,
@@ -2806,25 +2062,19 @@ fn carry_slash(
 /// its ends read as clear of the thing it strikes through.
 const SLASH_OUT: f32 = 2.0;
 
-/// sim units (footprint `w*CELL × h*CELL` in X/Y, thickness up +Z off the
-/// panel), and the hidden carry-legality frame.
-#[allow(clippy::too_many_arguments)]
+/// Spawn one piece's whole rig at `place`: its body (the prop its
+/// variant draws, and whatever behaves) under one child the focus x-ray
+/// can hide in a single write, and the hidden refusal slash beside it.
 fn spawn_rig(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
-    images: &mut Assets<Image>,
     skin: &Skin,
     shared: &SharedBits,
-    glasses: &ScreenGlasses,
-    #[cfg(not(feature = "whitebox"))] dressed: Option<&crate::art::Dressed>,
     piece: &Piece,
     place: Transform,
 ) -> Entity {
     let root = commands.spawn((place, Visibility::default())).id();
-    // The body layer: everything that *is* the piece parents here, so
-    // the focus x-ray can hide the whole silhouette in one write while
-    // the frame (a sibling) stays showable.
     let body_root = commands
         .spawn((Transform::default(), Visibility::default(), ChildOf(root)))
         .id();
@@ -2832,24 +2082,12 @@ fn spawn_rig(
         commands: &mut *commands,
         meshes: &mut *meshes,
         materials: &mut *materials,
-        images: &mut *images,
         skin,
-        map_image: glasses.map.clone(),
-        preview_image: glasses.preview.clone(),
-        sky: glasses.sky,
         root: body_root,
         piece: piece.id,
-        grab: None,
-        #[cfg(not(feature = "whitebox"))]
-        dressed,
     };
     build_kind(&mut rig, piece);
-    let grab_mat = rig.grab.clone();
-
-    // The carry tell: an emissive frame around the footprint plus a slash
-    // bar, both dark until the carry system wakes them.
     let slash = carry_slash(&mut rig, piece, root, shared);
-
     commands.entity(root).insert(PieceRig {
         from: place.translation,
         goal: place.translation,
@@ -2861,2516 +2099,384 @@ fn spawn_rig(
         settle: 0.0,
         body_root,
         slash,
-        grab_mat,
     });
     root
 }
 
-/// How a window's glass is framed. It is the only thing that tells the
-/// family's sizes apart from a pace back — the void behind all three is
-/// the same void, and it had better be, because it is the same sky
-/// (`viewport`, "One wall, one sky").
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Bezel {
-    /// A bolt ring around a round bore. The porthole, and the reason the
-    /// aperture math never had to learn about circles: the glass behind
-    /// the ring is still a rectangle, so the sky is still projected
-    /// through a rectangle — the brass simply eats the corners. What the
-    /// crew sees through a round hole is exactly what is out there,
-    /// because occluding a correct picture leaves a correct picture.
-    Ring,
-    /// Four brass lips around a rectangle: the transit window, as it has
-    /// always been.
-    Lipped,
-    /// Lips, plus the mullion four cells of glass cannot arrive
-    /// without. Saturn ships the bay window in two crates, and the
-    /// frame says so.
-    Mullioned,
+// ------------------------------------------------------------- the bodies --
+
+/// **How a body meets the chart it is berthed on**, which decides the
+/// face of its berth box it is set against.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lie {
+    /// Standing on a deck: its sole on the box's floor.
+    Stand,
+    /// Hanging from a deckhead: its top against the box's ceiling.
+    Hang,
+    /// Hung on a wall: its back against the berth plane.
+    Hung,
+    /// Laid flat into a chart, a covering's dressing: its underside on
+    /// the chart. `flat` turns a mesh modelled standing (a rug lies in
+    /// its own `x/z`) onto the chart's plane; a wall covering is
+    /// modelled facing out already (a poster's face is its `+z`).
+    Laid { flat: bool },
 }
 
-/// Which bezel a window wears. One arm per size, and adding a fourth
-/// size is an arm HERE rather than a second copy of the glass.
-const fn bezel(kind: Kind) -> Option<Bezel> {
-    match kind {
-        Kind::Porthole => Some(Bezel::Ring),
-        Kind::Window => Some(Bezel::Lipped),
-        Kind::BayWindow => Some(Bezel::Mullioned),
-        _ => None,
-    }
-}
-
-// -------------------------------------------------------------- the parts --
-
-/// **The primitive bodies a rig is cut from**, in rig-local sim units.
-///
-/// A short list, and the same argument the stations' own
-/// [`Shape`](crate::poi::Shape) list makes: cargo is told apart by
-/// arrangement, not by modelling. What is here is what thirty-two kinds
-/// actually spend.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Body {
-    /// A box, `x × y × z`.
-    Box(Vec3),
-    /// A cylinder standing on its own `+y`, `facets` sides round it —
-    /// `None` where the mesher's own smooth default is wanted.
-    Drum { r: f32, h: f32, facets: Option<u32> },
-    /// A true cone: a disc at the bottom of its own `+y`, a point at the
-    /// top.
-    Horn { r: f32, h: f32 },
-    /// A torus lying in its own `x/z` plane.
-    Hoop { inner: f32, outer: f32 },
-    /// A capsule standing on its own `+y`: `len` of barrel between two
-    /// round caps. Nothing about it is flat.
-    Pill { r: f32, len: f32 },
-    /// A chunky low-poly sphere.
-    Ball { r: f32 },
-    /// A flat annulus in its own `x/y` plane, showing its own `+z`.
-    Washer { bore: f32, brim: f32, facets: u32 },
-    /// A single-sided unit quad in its own `x/y` plane, showing its own
-    /// `+z`. Its size rides the transform's scale rather than its mesh,
-    /// because a pane wearing a live texture is re-scaled, never re-cut.
-    Pane,
-}
-
-impl Body {
-    /// The body's half-extents in its own frame, before the transform's
-    /// own scale. A sheet's is zero on the axis it has no thickness in,
-    /// which is the truth about it: a sheet IS a face.
+impl Lie {
+    /// How `kind` lies in its berth: laid where it is `laid`, and
+    /// otherwise as its mount stands it.
     #[must_use]
-    pub fn half(self) -> Vec3 {
-        match self {
-            Self::Box(size) => size.abs() * 0.5,
-            Self::Drum { r, h, .. } | Self::Horn { r, h } => Vec3::new(r, h * 0.5, r),
-            Self::Hoop { inner, outer } => Vec3::new(outer, (outer - inner) * 0.5, outer),
-            Self::Pill { r, len } => Vec3::new(r, len.mul_add(0.5, r), r),
-            Self::Ball { r } => Vec3::splat(r),
-            Self::Washer { brim, .. } => Vec3::new(brim, brim, 0.0),
-            Self::Pane => Vec3::new(0.5, 0.5, 0.0),
+    pub const fn of(kind: Kind, laid: bool) -> Self {
+        if laid {
+            return Self::Laid {
+                flat: matches!(kind.tag(), Some(Tag::Covering(Some(Mount::Floor)))),
+            };
         }
-    }
-
-    /// The mesh, cut once per distinct body per rig — and once per
-    /// distinct mark of the bench's overlay, which is described in this
-    /// same vocabulary so that the cabin cuts its shapes one way.
-    pub(crate) fn mesh(self) -> Mesh {
-        match self {
-            Self::Box(size) => Cuboid::new(size.x, size.y, size.z).into(),
-            Self::Drum {
-                r,
-                h,
-                facets: Some(sides),
-            } => Cylinder::new(r, h).mesh().resolution(sides).build(),
-            Self::Drum { r, h, facets: None } => Cylinder::new(r, h).into(),
-            Self::Horn { r, h } => Cone {
-                radius: r,
-                height: h,
-            }
-            .into(),
-            Self::Hoop { inner, outer } => Torus::new(inner, outer).into(),
-            Self::Pill { r, len } => Capsule3d::new(r, len).into(),
-            Self::Ball { r } => ico(r),
-            Self::Washer { bore, brim, facets } => {
-                Annulus::new(bore, brim).mesh().resolution(facets).build()
-            }
-            Self::Pane => Rectangle::new(1.0, 1.0).into(),
+        match kind.mount() {
+            Mount::Floor => Self::Stand,
+            Mount::Ceiling => Self::Hang,
+            Mount::Wall => Self::Hung,
         }
     }
 }
 
-/// Which of a rig's live screens have a picture to wear.
-///
-/// A headless build has no void to look into and no rasteriser running,
-/// and the rigs that would wear one fall back to phosphor — with
-/// different geometry, not merely a different coat. So the description
-/// has to be told which of the two worlds it is describing, rather than
-/// guess and be right in one of them.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Screens {
-    pub sky: bool,
-    pub map: bool,
-    pub preview: bool,
-}
-
-impl Screens {
-    /// Every screen lit: the game as it is played.
-    pub const LIVE: Self = Self {
-        sky: true,
-        map: true,
-        preview: true,
-    };
-    /// None of them: a headless boot, and the fallbacks it draws.
-    pub const DARK: Self = Self {
-        sky: false,
-        map: false,
-        preview: false,
-    };
-    /// Both worlds, for a sweep that has to judge each of them.
-    pub const BOTH: [Self; 2] = [Self::LIVE, Self::DARK];
-}
-
-/// How a part is finished.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Cut {
-    /// One of the shared coats — enamel, etched, phosphor, or a worn
-    /// metal off the ship's own [`Skin`].
-    Coat(Coat),
-    /// The chart tank's live map, painted by the CRT rasteriser.
-    Map,
-    /// The destination preview's live glass.
-    Preview,
-    /// The void, seen through a window's pane. Hung dark; `viewport`
-    /// dresses it every frame.
-    Sky,
-    /// One seeded artwork, painted through the shared canvas.
-    Art,
-}
-
-/// The turned sub-frames a rig hangs parts in, and what moves each one.
-///
-/// Most of a rig hangs straight off its own body. What does not hangs
-/// off a sub-root some system owns: the runtime swings the sconce's arm,
-/// throws the launch handle's pivot, and shows exactly one of a
-/// covering's two bodies.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Under {
-    /// The rig's own body.
-    Rig,
-    /// The sconce's bracket arm, which `sync_fixtures` swings to
-    /// whichever stile the piece's wall column touches.
-    Arm,
-    /// The launch handle's pivot, at the pose it rests in;
-    /// `lever_motion` throws it with the gesture layer's travel.
-    Pivot(Transform),
-    /// A covering's laid body, shown while it lies on its chart.
-    Laid,
-    /// A covering's packed body, shown while it stands on a counter.
-    Packed,
-}
-
-impl Under {
-    /// Whether two parts hang in the same sub-frame. A pose is not an
-    /// identity — the pivot is one frame whatever it rests at.
-    fn same(self, other: Self) -> bool {
-        std::mem::discriminant(&self) == std::mem::discriminant(&other)
-    }
-
-    /// The pose the sub-frame rests at.
-    #[must_use]
-    pub const fn rest(self) -> Transform {
-        match self {
-            Self::Pivot(at) => at,
-            _ => Transform::IDENTITY,
-        }
-    }
-}
-
-/// What the runtime does with a part beyond drawing it.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Role {
-    /// Geometry, and nothing else.
-    Plain,
-    /// A breathing emissive. Whatever else wears the same coat breathes
-    /// with it, which is how the eerie crates beat as one frame off one
-    /// marked bar.
-    Pulse {
-        color: Color,
-        base: f32,
-        amp: f32,
-        freq: f32,
-        phase: f32,
-    },
-    /// A seedling's bud, hidden until the berth stands in lamplight.
-    Bud,
-    /// The ETA gauge's needle, swept by the live leg.
-    Needle {
-        reach: f32,
-    },
-    /// The empty end of the ETA gauge's sweep: the mark the needle
-    /// arrives at, which burns up as it closes. Its own material, because
-    /// two gauges aboard read two different legs only if they are not
-    /// sharing one amber.
-    Arrival,
-    /// The launch handle's go-lamp, and the halo behind it.
-    Knob,
-    Halo,
-    /// A lamp's glass, with the room light under it at this reach.
-    Bulb {
-        range: f32,
-    },
-    /// A luminous coat's own tinge: a light, and no body at all.
-    Tinge,
-    /// The amber carry grab, which the aim flares.
-    Grab,
-}
-
-impl Role {
-    /// Whether the part must own its material outright rather than share
-    /// the rig's instance of its coat. Only the arrival mark does: two
-    /// gauges wearing one amber would burn up as one, and they read two
-    /// different legs.
-    const fn alone(self) -> bool {
-        matches!(self, Self::Arrival)
-    }
-
-    /// Whether the part is hung hidden for a system to show later.
-    const fn dark(self) -> bool {
-        matches!(self, Self::Bud)
-    }
-
-    /// **Whether the part hangs a light in the room** rather than only
-    /// drawing something.
-    ///
-    /// The two that do are a lamp's bulb and a luminous coat's tinge,
-    /// and what asks is [`build_kind`] with a purchased mesh in its
-    /// hand: a bought body replaces a DRAWING, and the pool of light a
-    /// lamp throws on the deck is not one — it is the sim's `lamp_lit`
-    /// answered in the room. So these parts outlive the replacement and
-    /// every other part of the description does not.
-    #[cfg_attr(feature = "whitebox", allow(dead_code))]
-    const fn lights(self) -> bool {
-        matches!(self, Self::Bulb { .. } | Self::Tinge)
-    }
-}
-
-/// **One part of one rig, described and not yet built**: what it is cut
-/// from, how it is finished, where it stands in its own frame, and
-/// whatever claim it makes about the way it points.
-///
-/// The reason it is data. `build_kind` used to compose a rig straight
-/// into a live Bevy world, which meant nothing pure could enumerate a
-/// rig's parts and no sweep could ask a question about one — the Guild's
-/// chit cut its card and its stripe to the same height and the same
-/// centre, so top edges shared a plane and bottoms shared another, along
-/// the whole of a stripe held at arm's length. The rooms went this way first (`room::charts`,
-/// `room::sites`, `room::tiles`): a describer says what is there, and the
-/// presentation layer stamps what it returns.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Part {
-    /// What the part is called in its own rig.
-    pub what: &'static str,
-    /// Which of a repeated part this is, where a rig draws several.
-    pub nth: Option<u8>,
-    /// The silhouette — `None` for a part that lights and draws nothing.
-    pub body: Option<Body>,
-    /// How it is finished.
-    pub cut: Cut,
-    /// Where it stands in its frame.
-    pub at: Transform,
-    /// Which frame that is.
-    pub under: Under,
-    /// What the runtime does with it beyond drawing it.
-    pub role: Role,
-    /// What it claims about the way it points, if it claims anything.
-    pub claim: Option<Feature>,
-    /// What it claims holds it up, if it claims anything.
-    pub seat: Option<Seat>,
-}
-
-impl Part {
-    /// One part, spelled out.
-    const fn new(what: &'static str, body: Body, coat: Coat, at: Transform) -> Self {
-        Self {
-            what,
-            nth: None,
-            body: Some(body),
-            cut: Cut::Coat(coat),
-            at,
-            under: Under::Rig,
-            role: Role::Plain,
-            claim: None,
-            seat: None,
-        }
-    }
-
-    /// A light with no body of its own.
-    const fn lamp(what: &'static str, coat: Coat, at: Transform, role: Role) -> Self {
-        Self {
-            what,
-            nth: None,
-            body: None,
-            cut: Cut::Coat(coat),
-            at,
-            under: Under::Rig,
-            role,
-            claim: None,
-            seat: None,
-        }
-    }
-
-    /// Which of a repeated part this is.
-    const fn nth(mut self, nth: u8) -> Self {
-        self.nth = Some(nth);
-        self
-    }
-
-    /// Finished by something other than a coat — a live screen, the
-    /// void, or a painted canvas.
-    const fn cut(mut self, cut: Cut) -> Self {
-        self.cut = cut;
-        self
-    }
-
-    /// Hung in a sub-frame rather than off the rig's own body.
-    const fn under(mut self, under: Under) -> Self {
-        self.under = under;
-        self
-    }
-
-    /// Given a job beyond being drawn.
-    const fn role(mut self, role: Role) -> Self {
-        self.role = role;
-        self
-    }
-
-    /// Scaled — the one thing a pane's size rides, and the couch
-    /// cushions' squash.
-    const fn scaled(mut self, scale: Vec3) -> Self {
-        self.at.scale = scale;
-        self
-    }
-
-    /// **Turned by the claim its own name makes.** The turn is derived
-    /// here and nowhere else: a claim-bearing part is a body of
-    /// revolution about `axis`, so any turn carrying `axis` onto `want`
-    /// draws the same body and the shortest one is as good as any. A
-    /// builder and a name have nothing left to disagree about.
-    fn pointing(mut self, axis: Vec3, want: Vec3) -> Self {
-        let claim = Feature {
-            name: self.what,
-            axis,
-            want,
-        };
-        self.at.rotation = claim.turn();
-        self.claim = Some(claim);
-        self
-    }
-
-    /// **Bolted to another part of the same rig**, named by that part's
-    /// own `what` — see [`Seat`]. Declared rather than derived, because
-    /// a joint is a promise the builder makes and not a distance the
-    /// sweep can guess at.
-    const fn seated(mut self, on: &'static str) -> Self {
-        self.seat = Some(Seat {
-            name: self.what,
-            on,
-        });
-        self
-    }
-}
-
-/// The amber carry grab: a glowing crossbar in two brass stanchions,
-/// drawn exactly over the declared handle sub-rect ([`grab_bar`]) so the
-/// hitbox and the geometry cannot drift apart. `z` is the local depth
-/// the bar rides at. Empty for a passive kind, which declares no handle.
-fn grab_parts(kind: Kind, fw: f32, fh: f32, z: f32) -> Vec<Part> {
-    let Some((at, size)) = grab_bar(kind, fw, fh) else {
-        return Vec::new();
-    };
-    let (hx, hy) = (at.x, at.y);
-    let (hw, hh) = (size.x, size.y);
-    let mut out = vec![
-        Part::new(
-            "carry grab",
-            Body::Box(Vec3::new(hw * GRAB_BAR_W, hh * GRAB_BAR_H, 2.6)),
-            Coat::phosphor(palette::AMBER, GRAB_GLOW),
-            Transform::from_xyz(hx, hy, z),
-        )
-        .role(Role::Grab),
-    ];
-    for (i, sx) in [-1.0f32, 1.0].into_iter().enumerate() {
-        out.push(
-            Part::new(
-                "grab stanchion",
-                Body::Box(Vec3::new(hh * 0.4, hh * 0.4, z - 0.5)),
-                Coat::metal(Worn::Brass),
-                Transform::from_xyz(
-                    sx.mul_add(hw * GRAB_BAR_W * 0.5, hx),
-                    hy,
-                    (z - 0.5).mul_add(0.5, 0.5),
-                ),
-            )
-            .nth(u8::try_from(i).unwrap_or(0)),
-        );
-    }
-    out
-}
-
-/// A squat paint tin standing on its base at `sole`, `deep` into its
-/// cell: `shell` for the body, `lid` capping it — the one silhouette
-/// both paints share.
-///
-/// **It used to be drawn end-on**, a disc of lid in front of a disc of
-/// shell, which is what a tin looks like as a glyph on a flat console
-/// and is a tin lying on its side once there is a deck under it. Both
-/// paints ride this, so both of them fell over together and both of them
-/// stand up together.
-fn tin_parts(shell: Coat, lid: Coat, sole: f32, deep: f32) -> Vec<Part> {
-    let drum = 11.0;
-    vec![
-        Part::new(
-            "tin shell",
-            Body::Drum {
-                r: 9.5,
-                h: drum,
-                facets: None,
-            },
-            shell,
-            Transform::from_xyz(0.0, drum.mul_add(0.5, sole), deep),
-        ),
-        // Proud of the shell and straddling its rim, which is what a lid
-        // pressed onto a tin looks like and keeps the two off one plane.
-        Part::new(
-            "tin lid",
-            Body::Drum {
-                r: 9.7,
-                h: 1.6,
-                facets: None,
-            },
-            lid,
-            Transform::from_xyz(0.0, sole + drum + 0.4, deep),
-        ),
-    ]
-}
-
-/// A porthole's bolt head, and how far it stands out of the brass it is
-/// torqued into. The ball's own radius less its proudness is how deep
-/// the bolt sinks behind the ring, and that depth is the whole stand-off
-/// the ring assembly hangs at ([`ring_z`]).
-const STUD_R: f32 = 1.5;
-const STUD_PROUD: f32 = 0.6;
-
-/// How far a headless pane's stand-in stars ride in front of the glass
-/// they are scattered on, in rig-local sim units. Stated off the glass
-/// rather than at a depth of their own, so a bezel that moves takes its
-/// own sky with it instead of leaving it hanging in front of the brass.
-const STAR_PROUD: f32 = 0.2;
-
-/// **Where a bolt ring's brass hangs**, in rig-local sim units: far
-/// enough off the berth plane that the bolts sunk behind it just reach
-/// it, and no further. A porthole is a bore cut in a hull with a ring
-/// torqued over it, so the bolts are what touch the ship and the ring is
-/// what they hold on.
-///
-/// Only the ring bezel has an answer to give: the lipped and mullioned
-/// bezels are boxes six units deep that already stand on the plane.
-const fn ring_z(bezel: Bezel) -> f32 {
-    match bezel {
-        Bezel::Ring => STUD_R - STUD_PROUD,
-        Bezel::Lipped | Bezel::Mullioned => 0.0,
-    }
-}
-
-/// The whole window family, described: a frame around a hole in the hull.
-///
-/// The glass carries `viewport::SkyPane` — the whole contract between
-/// this furniture and the view — and it is hung DARK, because what is
-/// out there depends on where the crew put it and the furniture is in no
-/// position to know. `viewport::aim_skies` dresses it every frame: the
-/// aperture the void is seen through IS this quad, wherever the crew
-/// rehang it (the whimsy rule made physical; the void follows), and
-/// panes sharing a wall share one render of it.
-///
-/// Headless paths, which have no void to look into, fall back to a
-/// phosphor pane with a stand-in star scatter seeded by the piece id.
-#[allow(clippy::too_many_lines)]
-fn window_parts(piece: &Piece, color: Color, fw: f32, fh: f32, screens: Screens) -> Vec<Part> {
-    let Some(bezel) = bezel(piece.kind) else {
-        return Vec::new();
-    };
-    let brass = Coat::metal(Worn::Brass);
-    // How much of the footprint is glass. A porthole's bore is round, so
-    // its pane is square and small enough for the ring to cover its
-    // corners; the rectangular bezels take almost the whole cell.
-    let (gw, gh) = match bezel {
-        Bezel::Ring => {
-            let m = fw.min(fh) * 0.60;
-            (m, m)
-        }
-        Bezel::Lipped => (fw * 0.88, fh * 0.78),
-        Bezel::Mullioned => (fw * 0.90, fh * 0.84),
-    };
-    // Which member of this bezel the glass is glazed behind, where the
-    // glass itself hangs, and where a headless slab's own back face
-    // sits: a ring is a flat annulus at one plane, four lips are a box
-    // the pane sits inside. The pane meets its frame either way — the
-    // ring's used to stand nine
-    // millimetres clear of the brass it is supposedly bolted into, and
-    // only the played build drew it that way.
-    //
-    // **A bore is cut in a hull, so a porthole begins at one.** The
-    // brass hung at the middle of the band every rig is composed in,
-    // which put the whole fitting — glass, ring and bolts — a good
-    // three centimetres out in the air in front of the wall it is
-    // torqued down to, with the room's own paint visible under the
-    // brim. Every other kind that hangs on a wall puts its backmost
-    // body on the plane and this one now does too: the assembly is carried back until the BOLTS reach
-    // the hull, and every member keeps the depth it was drawn at
-    // relative to them, so what moved is where the fitting begins and
-    // not how it is put together. The ring's own annulus clears the
-    // decal ladder's flat paint with room to spare, which a sheet of
-    // brass on a wall has to.
-    let (frame, glass_z, glass_back) = match bezel {
-        Bezel::Ring => ("bolt ring", ring_z(bezel) - GLAZE, 0.0),
-        // The deep bezels are boxes standing on the wall already; a
-        // headless slab keeps clear of the plane their backmost member
-        // begins at, since two opaque faces at one depth are a coin toss.
-        Bezel::Lipped | Bezel::Mullioned => ("lip", 2.4, 0.4),
-    };
-    let mut out = Vec::new();
-    if screens.sky {
-        out.push(
-            Part::new(
-                "sky pane",
-                Body::Pane,
-                Coat::phosphor(palette::SHADOW, 0.0),
-                Transform::from_xyz(0.0, 0.0, glass_z),
-            )
-            .cut(Cut::Sky)
-            .scaled(Vec3::new(gw, gh, 1.0))
-            .seated(frame),
-        );
-    } else {
-        // Inside the bezel's own depth at both ends: cut to 0..3 it
-        // shared the lips' back plane and the bolt ring's front one, so
-        // a headless boot drew the frame and the glass at one depth. It
-        // runs out to the same face the played pane hangs at, so the
-        // slab and the glass make the same joint with the same frame.
-        out.push(
-            Part::new(
-                "sky pane",
-                Body::Box(Vec3::new(gw, gh, glass_z - glass_back)),
-                Coat::phosphor(palette::mix(color, palette::PHOSPHOR, 0.12), 0.35),
-                Transform::from_xyz(0.0, 0.0, f32::midpoint(glass_back, glass_z)),
-            )
-            .seated(frame),
-        );
-        let star = Coat::phosphor(palette::GLINT, 2.2);
-        for i in 0..7_u32 {
-            let n = (piece.id.wrapping_mul(7).wrapping_add(i)) as f32;
-            let angle = n * 2.399;
-            let reach = (n * 0.517).fract().mul_add(0.36, 0.08);
-            out.push(
-                Part::new(
-                    "star",
-                    Body::Ball { r: 0.9 },
-                    star,
-                    Transform::from_xyz(
-                        angle.cos() * gw * reach,
-                        angle.sin() * gh * reach,
-                        glass_z + STAR_PROUD,
-                    ),
-                )
-                .nth(u8::try_from(i).unwrap_or(0)),
-            );
-        }
-    }
-    match bezel {
-        // The bolt ring: a flat brass annulus whose bore is the visible
-        // glass, and the studs that say somebody torqued it down. Twelve
-        // facets, not a smooth circle — the crunch does not do smooth.
-        Bezel::Ring => {
-            let bore = gw * 0.5;
-            let brim = fw.min(fh) * 0.47;
-            let ring_z = ring_z(bezel);
-            out.push(Part::new(
-                "bolt ring",
-                Body::Washer {
-                    bore,
-                    brim,
-                    facets: 12,
-                },
-                brass,
-                Transform::from_xyz(0.0, 0.0, ring_z),
-            ));
-            for i in 0..6_u32 {
-                let angle = (i as f32) * std::f32::consts::TAU / 6.0;
-                let reach = f32::midpoint(bore, brim);
-                out.push(
-                    Part::new(
-                        "stud",
-                        Body::Ball { r: STUD_R },
-                        brass,
-                        Transform::from_xyz(
-                            angle.cos() * reach,
-                            angle.sin() * reach,
-                            ring_z + STUD_PROUD,
-                        ),
-                    )
-                    .nth(u8::try_from(i).unwrap_or(0))
-                    .seated("bolt ring"),
-                );
-            }
-        }
-        // Four lips around the rectangle, and — where the glass is too
-        // wide to have arrived in one sheet — the mullion between the
-        // two panes that did.
-        Bezel::Lipped | Bezel::Mullioned => {
-            // The uprights sit inside the rails on both counts: a hair
-            // in of the rails' outer edge and a hair shallower than
-            // their depth, because four lips cut to one rectangle share
-            // a plane at every corner they cross.
-            let lip_h = Body::Box(Vec3::new(fw * 0.96, fh * 0.10, 6.0));
-            let lip_v = Body::Box(Vec3::new(fw * 0.05, fh * 0.94, 5.4));
-            for (i, (body, at)) in [
-                (lip_h, Vec3::new(0.0, fh * 0.43, 3.0)),
-                (lip_h, Vec3::new(0.0, -fh * 0.43, 3.0)),
-                (lip_v, Vec3::new(fw * 0.45, 0.0, 3.0)),
-                (lip_v, Vec3::new(-fw * 0.45, 0.0, 3.0)),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                out.push(
-                    Part::new("lip", body, brass, Transform::from_translation(at))
-                        .nth(u8::try_from(i).unwrap_or(0)),
-                );
-            }
-            if bezel == Bezel::Mullioned {
-                out.push(
-                    Part::new(
-                        "mullion",
-                        Body::Box(Vec3::new(fw * 0.035, fh * 0.86, 5.0)),
-                        brass,
-                        Transform::from_xyz(0.0, 0.0, 3.0),
-                    )
-                    .seated("lip"),
-                );
-            }
-        }
-    }
-    out
-}
-
-/// **One silhouette per cargo kind**, the 2D glyph identities restated
-/// as primitives and described rather than built. Variants ride the
-/// tint; ids seed the decoration phases.
-///
-/// Pure: it spawns nothing, reads no world, and answers off a `Piece`
-/// and which screens are lit. [`build_kind`] stamps exactly what it
-/// returns.
+/// **The box a kind's berth gives its body**, as `(middle, half)` in the
+/// rig's local sim units: its cells across and up, and the one cell of
+/// depth every standing rig is composed within ([`RIG_NEAR`],
+/// [`RIG_FAR`]); for a laid covering, the footprint it covers and a
+/// sliver of height off the chart.
 #[must_use]
-#[allow(clippy::too_many_lines)]
-pub fn parts(piece: &Piece, screens: Screens) -> Vec<Part> {
-    let color = palette::variant_tint(palette::kind_color(piece.kind), piece.variant);
-    let (w, h) = piece.kind.upright();
-    let fw = f32::from(w) * layout::CELL;
-    let fh = f32::from(h) * layout::CELL;
-    let body = Coat::enamel(color);
-    let brass = Coat::metal(Worn::Brass);
-    let plate = Coat::metal(Worn::PlateShade);
-    let socket = Coat::metal(Worn::Socket);
-    let shaded = |mix: f32| Coat::enamel(palette::mix(color, palette::SHADOW, mix));
-    let flat = Quat::from_rotation_x(FRAC_PI_2);
-    // Where a standing kind's sole meets its deck, and the middle of the
-    // depth a rig is composed within: the two numbers a body that stands
-    // on a floor is placed off, rather than the middle of a cell face a
-    // bas-relief was centred on.
-    let sole = sole_of(fh);
-    let deep = f32::midpoint(RIG_NEAR, RIG_FAR);
-    let mut out: Vec<Part> = Vec::new();
-    match piece.kind {
-        // A pink rhombus with a sparkle: cut crystal, corner-on, one
-        // glint down the near arris.
-        // **The corner it stands on is the one facing the room.** The
-        // glyph turned the cube about its depth, which read as a diamond
-        // on a flat console and reads as a flask balanced on a point the
-        // moment it has a deck under it. The same quarter turn taken
-        // about the UPRIGHT keeps the faceted silhouette and puts the
-        // thing on its base.
-        Kind::PerfumeVial => {
-            let flask = Vec3::new(fw * 0.52, fh * 0.52, 15.0);
-            out.push(Part::new(
-                "flask",
-                Body::Box(flask),
-                body,
-                Transform::from_xyz(0.0, flask.y.mul_add(0.5, sole), deep)
-                    .with_rotation(Quat::from_rotation_y(FRAC_PI_4)),
-            ));
-            // Straddling the near arris, which the turn brings round to
-            // face the room: a corner's reach out of the flask's own
-            // centre is half its two girths on the diagonal.
-            let reach = core::f32::consts::SQRT_2 * 0.25;
-            out.push(Part::new(
-                "sparkle",
-                Body::Ball { r: 2.2 },
-                Coat::phosphor(palette::GLINT, 2.5),
-                Transform::from_xyz(
-                    (flask.x - flask.z) * reach,
-                    fh.mul_add(0.38, sole),
-                    (flask.x + flask.z).mul_add(reach, deep),
-                ),
-            ));
-        }
-        // A gold slab, a darker belt, a sphere head. Unimaginably tacky.
-        // **An idol stands on its own base**, so the torso's foot is the
-        // sole and the belt and the head are measured off the torso.
-        Kind::GildedIdol => {
-            let torso = Vec3::new(fw * 0.58, fh * 0.52, 18.0);
-            let stand = torso.y.mul_add(0.5, sole);
-            out.push(Part::new(
-                "torso",
-                Body::Box(torso),
-                body,
-                Transform::from_xyz(0.0, stand, 9.0),
-            ));
-            out.push(Part::new(
-                "belt",
-                Body::Box(Vec3::new(fw * 0.62, fh * 0.07, 19.0)),
-                shaded(0.45),
-                Transform::from_xyz(0.0, fh.mul_add(0.08, stand), 10.0),
-            ));
-            out.push(Part::new(
-                "head",
-                Body::Ball { r: fw * 0.26 },
-                body,
-                Transform::from_xyz(0.0, fh.mul_add(0.38, stand), 12.0),
-            ));
-        }
-        // A 2×2 sub-grid of identical government flavour, the bottom
-        // course standing on the deck.
-        Kind::RationBricks => {
-            let brick = Vec3::new(26.0, 26.0, 16.0);
-            let course = brick.y.mul_add(0.5, sole);
-            for (i, (ix, iy)) in [(-1.0, 0.0), (1.0, 0.0), (-1.0, 1.0), (1.0, 1.0)]
-                .into_iter()
-                .enumerate()
-            {
-                out.push(
-                    Part::new(
-                        "brick",
-                        Body::Box(brick),
-                        body,
-                        Transform::from_xyz(15.5 * ix, 31.0f32.mul_add(iy, course), 8.0),
-                    )
-                    .nth(u8::try_from(i).unwrap_or(0)),
-                );
-            }
-        }
-        // Two rust bars, stacked askew on the deck.
-        Kind::ScrapAlloy => {
-            let under = fh.mul_add(0.18, sole);
-            out.push(Part::new(
-                "under bar",
-                Body::Box(Vec3::new(fw * 0.92, fh * 0.36, 10.0)),
-                shaded(0.25),
-                Transform::from_xyz(-fw * 0.02, under, 5.0),
-            ));
-            out.push(Part::new(
-                "top bar",
-                Body::Box(Vec3::new(fw * 0.88, fh * 0.34, 10.0)),
-                body,
-                Transform::from_xyz(fw * 0.02, fh.mul_add(0.30, under), 15.0),
-            ));
-        }
-        // A pot with a sprout on top. Under lamplight it blooms: three
-        // PerfumeVial-pink buds, hidden until `lit_within_reach` says the
-        // footprint sits in a lit lamp's halo (presentation only, the
-        // 2D bloom's reading).
-        // **A pot stands on the deck and a sprout grows up out of it.**
-        // Both were laid on their sides — the glyph drew a drum and a
-        // cone end-on, which is a circle and a disc on a flat console
-        // and is a plant pot on its side once there is a floor.
-        Kind::Seedlings => {
-            let pot = 12.0;
-            let pot_top = sole + pot;
-            let sprout = 18.0_f32;
-            out.push(Part::new(
-                "pot",
-                Body::Drum {
-                    r: fw * 0.3,
-                    h: pot,
-                    facets: None,
-                },
-                shaded(0.35),
-                Transform::from_xyz(0.0, pot.mul_add(0.5, sole), deep),
-            ));
-            // Rooted a finger inside the pot rather than balanced on its
-            // rim, which is the joint every other body in this file makes.
-            let stem = sprout.mul_add(0.5, pot_top - 2.0);
-            out.push(Part::new(
-                "sprout",
-                Body::Horn {
-                    r: fw * 0.2,
-                    h: sprout,
-                },
-                body,
-                Transform::from_xyz(0.0, stem, deep),
-            ));
-            let bud = Coat::enamel(palette::kind_color(Kind::PerfumeVial));
-            for (i, (bx, by, bz)) in [
-                (-4.2, stem - 2.0, deep + 1.5),
-                (4.0, stem + 0.5, deep - 1.2),
-                (0.5, stem + 5.0, deep + 2.6),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                out.push(
-                    Part::new(
-                        "bud",
-                        Body::Ball { r: 2.4 },
-                        bud,
-                        Transform::from_xyz(bx, by, bz),
-                    )
-                    .nth(u8::try_from(i).unwrap_or(0))
-                    .role(Role::Bud),
-                );
-            }
-        }
-        // A horizontal capsule wearing hazard chevrons, lying on the
-        // deck. It lies rather than stands because it is two cells
-        // across and one course tall: a bottle that long, stood up, is
-        // a bottle through the deckhead.
-        Kind::GasCanister => {
-            let r = 10.0;
-            let lying = sole + r;
-            out.push(Part::new(
-                "tank",
-                Body::Pill { r, len: 34.0 },
-                body,
-                Transform::from_xyz(0.0, lying, 10.0)
-                    .with_rotation(Quat::from_rotation_z(FRAC_PI_2)),
-            ));
-            let warn = shaded(0.5);
-            // The lower leg is the shallower one: two legs cut to one
-            // depth meet along a plane where they cross, and a chevron
-            // is two legs that cross.
-            let legs = [
-                Body::Box(Vec3::new(9.0, 3.0, 3.0)),
-                Body::Box(Vec3::new(9.0, 3.0, 2.2)),
-            ];
-            let mut nth = 0_u8;
-            for cx in [-8.0f32, 8.0] {
-                for (leg, (sy, turn)) in legs
-                    .into_iter()
-                    .zip([(3.2f32, -FRAC_PI_4), (-3.2, FRAC_PI_4)])
-                {
-                    out.push(
-                        Part::new(
-                            "chevron",
-                            leg,
-                            warn,
-                            Transform::from_xyz(cx - 2.5, lying + sy, 19.0)
-                                .with_rotation(Quat::from_rotation_z(turn)),
-                        )
-                        .nth(nth),
-                    );
-                    nth += 1;
-                }
-            }
-        }
-        // A hexagonal prism in a frost ring.
-        // **A core is a canister and a canister stands.** Both bodies
-        // were drawn end-on — a hexagon inside a circle, which is the
-        // glyph — so the prism lay on its side and the ring stood on its
-        // rim. Upright, the ring is a collar round the core's waist,
-        // which is what a frost ring on a cryogenic flask is.
-        Kind::CryoCore => {
-            let core: f32 = 18.0;
-            let waist = core.mul_add(0.5, sole);
-            out.push(Part::new(
-                "core",
-                Body::Drum {
-                    r: fw * 0.36,
-                    h: core,
-                    facets: Some(6),
-                },
-                body,
-                Transform::from_xyz(0.0, waist, deep),
-            ));
-            let r = fw * 0.44;
-            out.push(Part::new(
-                "frost ring",
-                Body::Hoop {
-                    inner: r - 1.4,
-                    outer: r + 1.4,
-                },
-                Coat::enamel(palette::mix(palette::GLINT, color, 0.4)),
-                Transform::from_xyz(0.0, waist, deep),
-            ));
-        }
-        // Three stacked pearls, the middle a shade wetter, the lowest
-        // resting on the deck.
-        Kind::BrinePearls => {
-            let r = 10.5;
-            let low = sole + r;
-            for (i, (coat, y)) in [(body, low + 42.0), (shaded(0.15), low + 21.0), (body, low)]
-                .into_iter()
-                .enumerate()
-            {
-                out.push(
-                    Part::new(
-                        "pearl",
-                        Body::Ball { r },
-                        coat,
-                        Transform::from_xyz(0.0, y, 10.0),
-                    )
-                    .nth(u8::try_from(i).unwrap_or(0)),
-                );
-            }
-        }
-        // Matte near-black, breathing an eerie edge frame at the audio
-        // hum's ~1 Hz beat.
-        Kind::SuspiciousCrate => {
-            let crate_body = Vec3::new(fw * 0.84, fh * 0.84, 24.0);
-            let stand = crate_body.y.mul_add(0.5, sole);
-            out.push(Part::new(
-                "crate",
-                Body::Box(crate_body),
-                body,
-                Transform::from_xyz(0.0, stand, 12.0),
-            ));
-            let hum = Coat::phosphor(palette::EERIE, 0.5);
-            // **The frame is painted on the crate's face**, so it runs
-            // INSIDE the edge it traces rather than straddling it. It
-            // used to be centred on the crate's own top and bottom, and
-            // a crate that stands on its deck then stands on a strip of
-            // light with the box floating over it.
-            let rail = 2.6;
-            let along = Body::Box(Vec3::new(fw * 0.86, rail, rail));
-            let across = Body::Box(Vec3::new(rail, fh * 0.82, 1.8));
-            let up = crate_body.y.mul_add(0.5, -rail);
-            for (i, (edge, at)) in [
-                (along, Vec3::new(0.0, stand + up, 24.0)),
-                (along, Vec3::new(0.0, stand - up, 24.0)),
-                (across, Vec3::new(fw * 0.42, stand, 24.0)),
-                (across, Vec3::new(-fw * 0.42, stand, 24.0)),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                let mut part = Part::new("hum edge", edge, hum, Transform::from_translation(at))
-                    .nth(u8::try_from(i).unwrap_or(0));
-                if i == 0 {
-                    part = part.role(Role::Pulse {
-                        color: palette::EERIE,
-                        base: 0.6,
-                        amp: 2.4,
-                        freq: TAU,
-                        phase: phase_of(piece.id, SALT_PULSE),
-                    });
-                }
-                out.push(part);
-            }
-        }
-        // A dun parcel lashed with twine, knot hand-tied off centre.
-        Kind::MysteriousCrate => {
-            let parcel = Vec3::new(fw * 0.8, fh * 0.8, 18.0);
-            let stand = parcel.y.mul_add(0.5, sole);
-            out.push(Part::new(
-                "parcel",
-                Body::Box(parcel),
-                body,
-                Transform::from_xyz(0.0, stand, 9.0),
-            ));
-            let twine = shaded(0.4);
-            out.push(
-                Part::new(
-                    "twine",
-                    Body::Box(Vec3::new(fw * 0.84, 2.4, 2.0)),
-                    twine,
-                    Transform::from_xyz(0.0, stand, 18.4),
-                )
-                .nth(0),
-            );
-            // The upright lashing stops a hair short of the parcel's own
-            // ends: run out past them it is what meets the deck, and a
-            // parcel standing on its string is a parcel standing on air.
-            out.push(
-                Part::new(
-                    "twine",
-                    Body::Box(Vec3::new(2.4, fh * 0.78, 1.4)),
-                    twine,
-                    Transform::from_xyz(-fw * 0.06, stand, 18.4),
-                )
-                .nth(1),
-            );
-            out.push(Part::new(
-                "knot",
-                Body::Ball { r: 1.8 },
-                twine,
-                Transform::from_xyz(-fw * 0.06, stand, 19.4),
-            ));
-        }
-        // The big one. It hums a chord: a bright ring and core.
-        Kind::VeryMysteriousCrate => {
-            let crate_body = Vec3::new(fw * 0.88, fh * 0.88, 28.0);
-            let stand = crate_body.y.mul_add(0.5, sole);
-            out.push(Part::new(
-                "crate",
-                Body::Box(crate_body),
-                body,
-                Transform::from_xyz(0.0, stand, 14.0),
-            ));
-            let hum = Coat::phosphor(palette::EERIE_BRIGHT, 0.8);
-            let r = fw * 0.26;
-            out.push(
-                Part::new(
-                    "halo",
-                    Body::Hoop {
-                        inner: r - 1.6,
-                        outer: r + 1.6,
-                    },
-                    hum,
-                    Transform::from_xyz(0.0, stand, 28.6).with_rotation(flat),
-                )
-                .role(Role::Pulse {
-                    color: palette::EERIE_BRIGHT,
-                    base: 0.8,
-                    amp: 1.6,
-                    freq: 2.2,
-                    phase: phase_of(piece.id, SALT_PULSE),
-                }),
-            );
-            // The core sits as deep as it is round: a crate 28 units
-            // thick already fills all but two of the band the kind
-            // builders compose in, and a ball six units across cannot
-            // stand proud of that face and stay inside it. Sunk to its
-            // own radius, its crown is the band's own front — a boss
-            // bulging through the halo, rather than an orb hanging past
-            // the box the carry tell wraps.
-            out.push(Part::new(
-                "core",
-                Body::Ball { r: fw * 0.09 },
-                hum,
-                Transform::from_xyz(0.0, stand, fw.mul_add(-0.09, RIG_FAR)),
-            ));
-        }
-        // A shard chipped off the comet, one glint down its flank.
-        // **A shard stands on its broken base.** Point-first at the eye
-        // is the glyph's reading of a cone; on a deck it is a spike
-        // lying down, and the flank the glint runs down is vertical.
-        Kind::CometIce => {
-            let shard = 28.0;
-            out.push(Part::new(
-                "shard",
-                Body::Horn {
-                    r: fw * 0.32,
-                    h: shard,
-                },
-                body,
-                Transform::from_xyz(0.0, shard.mul_add(0.5, sole), deep),
-            ));
-            out.push(Part::new(
-                "glint",
-                Body::Box(Vec3::new(1.6, 12.0, 1.6)),
-                Coat::enamel(palette::GLINT),
-                Transform::from_xyz(-4.5, fh.mul_add(0.33, sole), deep + 4.7),
-            ));
-        }
-        // A bottle of the dark between stars, corked, one star inside.
-        // **A corked bottle stands on its base.** Body, neck and cork
-        // were three drums drawn end-on and stacked in DEPTH, which is
-        // the glyph's concentric circles; on a deck that is a bottle
-        // lying down with its cork pointing at whoever walks in. The
-        // stack is the same stack, stood up, each length rooted a finger
-        // in the one below it.
-        Kind::BottledMidnight => {
-            let (barrel, neck, cork) = (16.0_f32, 7.0_f32, 4.0_f32);
-            let barrel_y = barrel.mul_add(0.5, sole);
-            let neck_y = neck.mul_add(0.5, sole + barrel - 1.5);
-            let cork_y = cork.mul_add(0.5, neck.mul_add(0.5, neck_y) - 1.0);
-            out.push(Part::new(
-                "bottle",
-                Body::Drum {
-                    r: fw * 0.24,
-                    h: barrel,
-                    facets: None,
-                },
-                body,
-                Transform::from_xyz(0.0, barrel_y, deep),
-            ));
-            out.push(Part::new(
-                "neck",
-                Body::Drum {
-                    r: fw * 0.1,
-                    h: neck,
-                    facets: None,
-                },
-                body,
-                Transform::from_xyz(0.0, neck_y, deep),
-            ));
-            out.push(Part::new(
-                "cork",
-                Body::Drum {
-                    r: fw * 0.13,
-                    h: cork,
-                    facets: None,
-                },
-                brass,
-                Transform::from_xyz(0.0, cork_y, deep),
-            ));
-            let sx = (f32::from(piece.variant % 4) - 1.5) * 2.5;
-            out.push(Part::new(
-                "star",
-                Body::Ball { r: 1.4 },
-                Coat::phosphor(palette::GLINT, 4.0),
-                Transform::from_xyz(sx, barrel_y, deep),
-            ));
-        }
-        // Three overlapping cream spheres. It is looking at you.
-        Kind::Fluff => {
-            let r = fw * 0.28;
-            // It sits on the deck on the widest of its three tufts;
-            // the other two and the eyes are measured off that one.
-            let sit = r.mul_add(0.85, sole);
-            for (i, (coat, ball, at)) in [
-                (shaded(0.08), r * 0.85, Vec3::new(-4.0, sit, 7.0)),
-                (body, r * 0.75, Vec3::new(4.5, sit - 0.5, 6.5)),
-                (body, r, Vec3::new(0.0, sit + 3.5, 9.5)),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                out.push(
-                    Part::new(
-                        "tuft",
-                        Body::Ball { r: ball },
-                        coat,
-                        Transform::from_translation(at),
-                    )
-                    .nth(u8::try_from(i).unwrap_or(0)),
-                );
-            }
-            for (i, ex) in [-2.6f32, 2.6].into_iter().enumerate() {
-                out.push(
-                    Part::new(
-                        "eye",
-                        Body::Ball { r: 1.1 },
-                        socket,
-                        Transform::from_xyz(ex, sit + 7.0, 17.0),
-                    )
-                    .nth(u8::try_from(i).unwrap_or(0)),
-                );
-            }
-        }
-        // Inner-ring transit papers: a flat card with the Guild's stripe.
-        // The stripe stands proud of the card on every edge it has — a
-        // hair deeper and a hair short of the card's own top and bottom.
-        // Cut to the card's full height it shared both those planes with
-        // it, which is two faces at one depth along the whole of a stripe
-        // somebody is holding up to their eye.
-        //
-        // **A card lies down.** It is a card: five units thick and two
-        // thirds of a cell tall, and the only way to settle a thing like
-        // that onto a deck standing is to balance it on its edge, which
-        // is a worse picture than the one it replaces. So the whole
-        // composition takes a quarter turn onto its back — same card,
-        // same stripe, same proudness, printed side up — and the card's
-        // own face is the sole.
-        Kind::TransitChit => {
-            let laid = Quat::from_rotation_x(-FRAC_PI_2);
-            out.push(Part::new(
-                "card",
-                Body::Box(Vec3::new(fw * 0.74, fh * 0.52, 5.0)),
-                body,
-                Transform::from_xyz(0.0, sole + 2.5, deep).with_rotation(laid),
-            ));
-            out.push(Part::new(
-                "stripe",
-                Body::Box(Vec3::new(fw * 0.12, fh * 0.46, 5.6)),
-                Coat::enamel(palette::POI_GUILD),
-                Transform::from_xyz(-fw * 0.2, sole + 3.0, deep).with_rotation(laid),
-            ));
-        }
-        // One priceless chip: a low cylinder, a rim, an inner ring.
-        // **A chip lies face up.** Nine units thick and three quarters
-        // of a cell across, stood on a deck it is a coin balanced on its
-        // edge; the same three bodies about an upright axle are a chip
-        // on a table, which is where a chip is. The face's own claim
-        // turns with it, so what says "this side looks at you" and what
-        // draws it are still one reading.
-        Kind::CasinoChip => {
-            let r = fw * 0.36;
-            let chip = 9.0;
-            out.push(
-                Part::new(
-                    "chip face",
-                    Body::Drum {
-                        r,
-                        h: chip,
-                        facets: None,
-                    },
-                    body,
-                    Transform::from_xyz(0.0, chip.mul_add(0.5, sole), deep),
-                )
-                .pointing(AXLE, Vec3::Y),
-            );
-            out.push(Part::new(
-                "rim",
-                Body::Hoop {
-                    inner: r.mul_add(0.94, -1.3),
-                    outer: r.mul_add(0.94, 1.3),
-                },
-                shaded(0.3),
-                Transform::from_xyz(0.0, sole + chip, deep),
-            ));
-            out.push(Part::new(
-                "inner ring",
-                Body::Hoop {
-                    inner: r.mul_add(0.52, -1.0),
-                    outer: r.mul_add(0.52, 1.0),
-                },
-                Coat::enamel(palette::mix(palette::GLINT, color, 0.2)),
-                Transform::from_xyz(0.0, sole + chip + 0.2, deep),
-            ));
-        }
-        // A hanging shade off the gantry's top rail: mount plate, stem,
-        // a flattened cone shade, and the warm bulb beneath — the bulb
-        // and its point light wake through `sync_fixtures`.
-        Kind::CeilingLamp => {
-            // **The canopy meets the deckhead.** A pendant's plate is
-            // the one part of it that touches the ship, and it used to
-            // stop eight millimetres under the plane it is screwed to —
-            // which is the same defect as a foot over a deck, upside
-            // down, and just as invisible in a photograph. Its top face
-            // is buried [`SOLE_BURY`] into the chart now, derived off
-            // the plate's own girth rather than set by a decimal, so a
-            // thicker plate stays screwed to the same ceiling.
-            let cap = Body::Box(Vec3::new(9.0, 3.0, 5.0));
-            out.push(Part::new(
-                "mount plate",
-                cap,
-                plate,
-                Transform::from_xyz(0.0, fh.mul_add(0.5, SOLE_BURY) - cap.half().y, 10.0),
-            ));
-            out.push(
-                Part::new(
-                    "stem",
-                    Body::Drum {
-                        r: 1.3,
-                        h: fh * 0.26,
-                        facets: None,
-                    },
-                    brass,
-                    Transform::from_xyz(0.0, fh * 0.30, 10.0),
-                )
-                .seated("mount plate"),
-            );
-            let shade = Part::new(
-                "shade",
-                Body::Horn {
-                    r: fw * 0.28,
-                    h: 12.0,
-                },
-                body,
-                Transform::from_xyz(0.0, fh * 0.04, 10.0),
-            )
-            .pointing(MOUTH, Vec3::NEG_Y)
-            .seated("stem");
-            let bulb = bulb_part(piece.kind, &shade, 3.4);
-            out.push(shade);
-            out.push(bulb);
-        }
-        // A sconce off a repossessed liner: bracket arm and mount pad
-        // reaching for the nearer stile (the `WallArm` sub-root flips
-        // sides with the piece's wall column), cup, bulb.
-        //
-        // **A sconce is bolted to a wall, so its pad begins at one.**
-        // The whole fitting used to be composed at z = 10 — the middle
-        // of the band a rig is composed in — which on a wall berth is a
-        // hand's breadth of daylight between the pad and the plane it
-        // is screwed to. Every other kind that hangs on a wall puts its
-        // backmost body at z = 0 and this one did not, so the arm read
-        // as a plank floating in the air. The pad owns the wall now and
-        // the bracket runs inside its depth at both ends, which is the
-        // same joint the cabinet's carcass makes: parts of one fitting
-        // interpenetrate rather than share a face.
-        Kind::WallLamp => {
-            let pad = 6.0;
-            out.push(
-                Part::new(
-                    "bracket",
-                    Body::Box(Vec3::new(fw * 0.34, 3.0, 3.0)),
-                    plate,
-                    Transform::from_xyz(fw * 0.24, 0.0, pad - 2.0),
-                )
-                .under(Under::Arm)
-                .seated("mount pad"),
-            );
-            out.push(
-                Part::new(
-                    "mount pad",
-                    Body::Box(Vec3::new(3.4, 10.0, pad)),
-                    plate,
-                    Transform::from_xyz(fw * 0.42, 0.0, pad * 0.5),
-                )
-                .under(Under::Arm),
-            );
-            let cup = Part::new(
-                "sconce cup",
-                Body::Horn {
-                    r: fw * 0.20,
-                    h: 11.0,
-                },
-                body,
-                Transform::from_xyz(fw * 0.10, 0.0, 10.0),
-            )
-            .under(Under::Arm)
-            .pointing(MOUTH, Vec3::Z)
-            .seated("bracket");
-            let bulb = bulb_part(piece.kind, &cup, 3.2).under(Under::Arm);
-            out.push(cup);
-            out.push(bulb);
-        }
-        // A standing lamp bolted to the deck lip: base disc, pole, the
-        // shade up top with its bulb tucked under.
-        // **A floor lamp is one column, and it stands on one axle.** Its
-        // plate, its pole, its shade and its bulb stood on three, a
-        // relief's depth apart, because a rig's +Z began life as relief
-        // height and the biggest feature was composed nearest the eye.
-        // On a deck +Z is room depth, so that leant the lamp backwards —
-        // and the base disc, the widest thing on the column and the
-        // lowest, was the one composed furthest back: it reached a hand's
-        // breadth behind the plane [`RIG_NEAR`] begins at, out of the box
-        // the carry tell wraps a body in. The axle is where the shade and
-        // the bulb already stood, so the disc that carries the pole is
-        // under the pole, and the pole is under the shade.
-        Kind::FloorLamp => {
-            let axle = 11.0;
-            // **The plate stands on the deck and the pole stands in the
-            // plate.** Both ends of the pole are derived from what they
-            // meet, so settling the plate onto the floor cannot leave
-            // the column above it hanging.
-            let disc = 3.2_f32;
-            let plate_y = disc.mul_add(0.5, sole);
-            let pole_top = fh * 0.32;
-            out.push(
-                Part::new(
-                    "base plate",
-                    Body::Drum {
-                        r: fw * 0.26,
-                        h: disc,
-                        facets: None,
-                    },
-                    plate,
-                    Transform::from_xyz(0.0, plate_y, axle),
-                )
-                .pointing(AXLE, Vec3::Y),
-            );
-            out.push(
-                Part::new(
-                    "pole",
-                    Body::Drum {
-                        r: 1.3,
-                        h: pole_top - plate_y,
-                        facets: None,
-                    },
-                    brass,
-                    Transform::from_xyz(0.0, f32::midpoint(plate_y, pole_top), axle),
-                )
-                .seated("base plate"),
-            );
-            let shade = Part::new(
-                "shade",
-                Body::Horn {
-                    r: fw * 0.30,
-                    h: 13.0,
-                },
-                body,
-                Transform::from_xyz(0.0, fh * 0.33, axle),
-            )
-            .pointing(MOUTH, Vec3::NEG_Y)
-            .seated("pole");
-            let bulb = bulb_part(piece.kind, &shade, 3.4);
-            out.push(shade);
-            out.push(bulb);
-        }
-        // Somebody's living room, in transit: seat slab, back rest, arm
-        // cubes, cushion bumps, stubby feet — upholstery hue, dim shading.
-        // A NOTE ON DEPTH, learned from this couch: rigs began as
-        // desk-era bas-reliefs, +Z meaning relief height — biggest
-        // features closest to the viewer. Standing rigs re-purpose +Z
-        // as ROOM depth (bay_site keeps local +Z toward the player), so
-        // any furniture with an asymmetric depth story must be composed
-        // truly: backs near z = 0 against the wall, seats and open
-        // fronts reaching +Z. Symmetric rigs (lamps, tins, crates)
-        // never notice; a couch authored as relief faces backwards.
-        Kind::Couch => {
-            // The backrest stands at the wall side; the seat deck runs
-            // out into the room, cushions on top, arms full depth.
-            out.push(Part::new(
-                "backrest",
-                Body::Box(Vec3::new(fw * 0.74, fh * 0.56, 5.0)),
-                body,
-                Transform::from_xyz(0.0, fh * 0.16, 2.5),
-            ));
-            let seat_y = -fh * 0.20;
-            let seat_h = fh * 0.30;
-            out.push(Part::new(
-                "seat",
-                Body::Box(Vec3::new(fw * 0.76, seat_h, 18.0)),
-                shaded(0.3),
-                Transform::from_xyz(0.0, seat_y, 10.0),
-            ));
-            for (i, side) in [-1.0f32, 1.0].into_iter().enumerate() {
-                out.push(
-                    Part::new(
-                        "cushion",
-                        Body::Ball { r: 6.0 },
-                        body,
-                        Transform::from_xyz(fw * 0.17 * side, -fh * 0.02, 10.0),
-                    )
-                    .scaled(Vec3::new(1.5, 0.7, 1.1))
-                    .nth(u8::try_from(i).unwrap_or(0)),
-                );
-            }
-            for (i, side) in [-1.0f32, 1.0].into_iter().enumerate() {
-                out.push(
-                    Part::new(
-                        "arm",
-                        Body::Box(Vec3::new(fw * 0.10, fh * 0.54, 16.0)),
-                        body,
-                        Transform::from_xyz(fw * 0.42 * side, -fh * 0.04, 8.0),
-                    )
-                    .nth(u8::try_from(i).unwrap_or(0)),
-                );
-            }
-            // **The feet run from the sole up INTO the seat they
-            // carry.** A sole flush with the deck shares a plane with
-            // it, so the bottom is buried a hair; the top used to stop
-            // nine millimetres short of the seat, which is a couch
-            // standing on four stilts of air.
-            // Both ends are derived from the things they meet.
-            let head = seat_h.mul_add(-0.5, seat_y) + GLAZE;
-            for (i, (side, fz)) in [(-1.0f32, 3.0), (1.0, 3.0), (-1.0, 16.0), (1.0, 16.0)]
-                .into_iter()
-                .enumerate()
-            {
-                out.push(
-                    Part::new(
-                        "foot",
-                        Body::Box(Vec3::new(4.0, head - sole, 4.0)),
-                        plate,
-                        Transform::from_xyz(fw * 0.36 * side, f32::midpoint(sole, head), fz),
-                    )
-                    .nth(u8::try_from(i).unwrap_or(0))
-                    .seated("seat"),
-                );
-            }
-        }
-        // Gilt frame, subject debatable: a backing slab, raised frame
-        // lips, and the canvas — one seeded artwork painted through the
-        // shared rasterizer, emissive so low it reads as paint.
-        Kind::Painting => {
-            out.push(Part::new(
-                "backing",
-                Body::Box(Vec3::new(fw * 0.82, fh * 0.74, 5.0)),
-                shaded(0.35),
-                Transform::from_xyz(0.0, 0.0, 2.5),
-            ));
-            let lip_h = Body::Box(Vec3::new(fw * 0.78, 3.2, 4.0));
-            let lip_v = Body::Box(Vec3::new(3.2, fh * 0.66, 3.2));
-            for (i, (lip, at)) in [
-                (lip_h, Vec3::new(0.0, fh * 0.315, 5.4)),
-                (lip_h, Vec3::new(0.0, -fh * 0.315, 5.4)),
-                (lip_v, Vec3::new(fw * 0.35, 0.0, 5.4)),
-                (lip_v, Vec3::new(-fw * 0.35, 0.0, 5.4)),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                out.push(
-                    Part::new("frame lip", lip, body, Transform::from_translation(at))
-                        .nth(u8::try_from(i).unwrap_or(0)),
-                );
-            }
-            out.push(
-                Part::new(
-                    "artwork",
-                    Body::Pane,
-                    Coat::enamel(palette::GLINT),
-                    Transform::from_xyz(0.0, 0.0, 5.15),
-                )
-                .cut(Cut::Art)
-                .scaled(Vec3::new(fw * 0.68, fh * 0.58, 1.0)),
-            );
-        }
-        // Furniture, and only furniture (docs/BAY.md, "Cargo stops
-        // colliding"): a slim wardrobe in oiled oak, brass where hands
-        // go, its front open on a rack of shelves. It stores nothing;
-        // whatever stands in it was set there at full size.
-        Kind::Cabinet => {
-            let deep = SHIPET_DEPTH;
-            let rack = shaded(0.25);
-            // Carcass: the back sheet alone owns the rear plane, and
-            // every part meeting it starts INSIDE it — joints between
-            // rig solids interpenetrate, never kiss, because two faces
-            // sharing a plane shimmer (the twice-caught cabinet: first
-            // its rear, then the plane its "fixed" parts abutted at).
-            out.push(Part::new(
-                "back sheet",
-                Body::Box(Vec3::new(fw * 0.96, fh * 0.97, 2.0)),
-                body,
-                Transform::from_xyz(0.0, 0.0, 1.0),
-            ));
-            for (i, sx) in [-1.0f32, 1.0].into_iter().enumerate() {
-                out.push(
-                    Part::new(
-                        "side",
-                        Body::Box(Vec3::new(2.6, fh * 0.94, deep - 1.0)),
-                        body,
-                        Transform::from_xyz(fw * 0.43 * sx, 0.0, f32::midpoint(deep, 1.0)),
-                    )
-                    .nth(u8::try_from(i).unwrap_or(0)),
-                );
-            }
-            for (i, sy) in [-1.0f32, 1.0].into_iter().enumerate() {
-                out.push(
-                    Part::new(
-                        "cap",
-                        Body::Box(Vec3::new(fw * 0.92, 2.6, deep - 1.8)),
-                        body,
-                        Transform::from_xyz(0.0, fh * 0.455 * sy, f32::midpoint(deep, 1.0)),
-                    )
-                    .nth(u8::try_from(i).unwrap_or(0)),
-                );
-            }
-            // The rack: mid shelf and centre stile, a shade darker,
-            // rooted inside the back sheet like everything else.
-            out.push(Part::new(
-                "shelf",
-                Body::Box(Vec3::new(fw * 0.88, 2.2, deep * 0.85)),
-                rack,
-                Transform::from_xyz(0.0, 0.0, (deep * 0.85).mul_add(0.5, 1.5)),
-            ));
-            out.push(Part::new(
-                "stile",
-                Body::Box(Vec3::new(2.2, fh * 0.9, deep * 0.79)),
-                rack,
-                Transform::from_xyz(0.0, 0.0, (deep * 0.85).mul_add(0.5, 1.5)),
-            ));
-            // Brass fittings: a cornice over the opening, stubby feet.
-            out.push(Part::new(
-                "cornice",
-                Body::Box(Vec3::new(fw * 0.96, 2.2, 2.2)),
-                brass,
-                Transform::from_xyz(0.0, fh * 0.475, deep),
-            ));
-            // The feet stand a step INTO the deck, like every other
-            // sole (`SOLE_BURY`), and reach up inside the carcass sides
-            // they are screwed to.
-            let foot_y = sole + 1.7;
-            for (i, (sx, fz)) in [
-                (-1.0f32, 3.0),
-                (1.0, 3.0),
-                (-1.0, deep - 3.0),
-                (1.0, deep - 3.0),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                out.push(
-                    Part::new(
-                        "foot",
-                        Body::Box(Vec3::new(3.0, 3.4, 3.0)),
-                        brass,
-                        Transform::from_xyz(fw * 0.36 * sx, foot_y, fz),
-                    )
-                    .nth(u8::try_from(i).unwrap_or(0))
-                    .seated("side"),
-                );
-            }
-        }
-        // The whole window family, ONE construction: the porthole, the
-        // transit window, and Saturn's bay pane are the same hole in the
-        // hull at three sizes, so they are the same rig with three
-        // bezels ([`window_parts`]). Adding a fourth size is an arm in
-        // `bezel`, never a second copy of the glass.
-        Kind::Window | Kind::Porthole | Kind::BayWindow => {
-            out.extend(window_parts(piece, color, fw, fh, screens));
-        }
-        // The chart tank: the star map's phosphor aquarium, off the
-        // wall at last. Dark glass in a brass chassis over a plinth,
-        // the chart glowing on its own (vital instruments must read
-        // lights-out), and the amber carry grab at its base — the
-        // handle rule's move affordance (BAY.md, "The handle rule").
-        Kind::ChartTank => {
-            out.push(Part::new(
-                "plinth",
-                Body::Box(Vec3::new(fw * 0.92, fh * 0.90, 3.0)),
-                plate,
-                Transform::from_xyz(0.0, 0.0, 1.5),
-            ));
-            out.push(Part::new(
-                "void slab",
-                Body::Box(Vec3::new(fw * 0.86, fh * 0.82, 9.0)),
-                shaded(0.82),
-                Transform::from_xyz(0.0, 0.0, 6.0),
-            ));
-            // The chart itself: the CRT's painted map rides the tank's
-            // glass, proud of the void slab so it actually shows. The
-            // pane's size and depth come from the mount table, which is
-            // also what the Map station's surface is derived from — the
-            // picture and the pointer cannot land on different glass.
-            let mount = instrument(piece.kind).expect("the tank mounts the map");
-            let (gw, gh, gz) = (fw * mount.face.0, fh * mount.face.1, mount.plane);
-            if screens.map {
-                out.push(
-                    Part::new(
-                        "chart glass",
-                        Body::Pane,
-                        Coat::phosphor(color, 1.4),
-                        Transform::from_xyz(0.0, 0.0, gz),
-                    )
-                    .cut(Cut::Map)
-                    .scaled(Vec3::new(gw, gh, 1.0)),
-                );
-            } else {
-                out.push(Part::new(
-                    "chart glass",
-                    Body::Box(Vec3::new(gw, gh, 1.6)),
-                    Coat::phosphor(color, 1.4),
-                    Transform::from_xyz(0.0, 0.0, gz),
-                ));
-            }
-            for (i, sx) in [-1.0f32, 1.0].into_iter().enumerate() {
-                out.push(
-                    Part::new(
-                        "post",
-                        Body::Box(Vec3::new(3.0, fh * 0.86, 11.0)),
-                        brass,
-                        Transform::from_xyz(sx * fw * 0.44, 0.0, 6.0),
-                    )
-                    .nth(u8::try_from(i).unwrap_or(0)),
-                );
-            }
-            for (i, sy) in [-1.0f32, 1.0].into_iter().enumerate() {
-                out.push(
-                    Part::new(
-                        "cap",
-                        Body::Box(Vec3::new(fw * 0.88, 3.0, 10.2)),
-                        brass,
-                        Transform::from_xyz(0.0, sy * fh * 0.43, 6.0),
-                    )
-                    .nth(u8::try_from(i).unwrap_or(0)),
-                );
-            }
-            out.extend(grab_parts(piece.kind, fw, fh, 12.5));
-        }
-        // The ETA gauge: a brass drum with a dark dial, the phosphor
-        // needle reading the live leg ([`eta_needles`] sweeps it), and
-        // the scale it is read against. Passive — it earns no amber
-        // handle.
-        //
-        // **A hand with no dial under it is not a reading.** The gauge
-        // shipped as a bare face and a needle that wandered across it,
-        // and the playtest asked the only question left to ask: when is
-        // arrival? So the sweep is graduated — a pip at each quarter of
-        // the leg — and its empty end carries a mark of its own, longer
-        // and wider than a pip and reaching in far enough for the
-        // needle to seat against it, which lights as the leg closes
-        // ([`eta_needles`] again). Not a word and not a number: a
-        // notch, a size, a colour and a motion, three of them still
-        // there with the hue taken away.
-        //
-        // Every mark is turned by [`eta_bearing`], the same function
-        // that turns the needle, so the scale cannot come to mean a
-        // sweep the hand does not walk.
-        Kind::EtaGauge => {
-            out.push(Part::new(
-                "drum",
-                Body::Drum {
-                    r: fw * 0.42,
-                    h: 6.0,
-                    facets: None,
-                },
-                brass,
-                Transform::from_xyz(0.0, 0.0, 3.0).with_rotation(flat),
-            ));
-            out.push(Part::new(
-                "dial",
-                Body::Drum {
-                    r: fw * 0.35,
-                    h: 3.0,
-                    facets: None,
-                },
-                shaded(0.7),
-                Transform::from_xyz(0.0, 0.0, 5.5).with_rotation(flat),
-            ));
-            // The graduations, on a chapter ring outboard of where the
-            // needle's tip reaches — a hand that draws over the scale
-            // it is read against hides the reading at the moment the
-            // reading is being taken.
-            let ring = fw * ETA_RING;
-            for (i, left) in ETA_PIPS.into_iter().enumerate() {
-                out.push(
-                    Part::new(
-                        "pip",
-                        Body::Box(Vec3::new(2.0, 2.2, 1.6)),
-                        Coat::etched(palette::ICON),
-                        Transform::from_translation(
-                            eta_bearing(left) * Vec3::new(0.0, ring, 0.0) + Vec3::Z * 7.4,
-                        )
-                        .with_rotation(eta_bearing(left)),
-                    )
-                    .nth(u8::try_from(i).unwrap_or(0)),
-                );
-            }
-            out.push(
-                Part::new(
-                    "arrival mark",
-                    Body::Box(Vec3::new(3.6, 3.4, 1.6)),
-                    Coat::phosphor(palette::AMBER, ARRIVAL_REST),
-                    Transform::from_translation(
-                        eta_bearing(0.0) * Vec3::new(0.0, ring, 0.0) + Vec3::Z * 7.4,
-                    )
-                    .with_rotation(eta_bearing(0.0)),
-                )
-                .role(Role::Arrival),
-            );
-            out.push(
-                Part::new(
-                    "needle",
-                    Body::Box(Vec3::new(2.0, fh * 0.28, 1.6)),
-                    Coat::phosphor(color, 1.6),
-                    Transform::from_xyz(0.0, fh * 0.14, 7.2),
-                )
-                .role(Role::Needle { reach: fh * 0.14 }),
-            );
-            out.push(Part::new(
-                "hub",
-                Body::Ball { r: 1.8 },
-                Coat::etched(palette::GLINT),
-                Transform::from_xyz(0.0, 0.0, 7.4),
-            ));
-        }
-        // The destination preview: a square brass porthole wearing the
-        // CRT's painted preview — the selected world's face rides the
-        // piece now, not the console. Passive glass; headless paths
-        // show a lone phosphor disc instead.
-        Kind::DestPreview => {
-            // The glass is GLAZED into the bezel, so it sits on the
-            // bezel's own face and not a finger's breadth in front of
-            // it. The headless slab always overlapped the brass and the
-            // played pane never touched it, so only the build people
-            // look at showed the gap.
-            let bezel_face = 4.0;
-            out.push(Part::new(
-                "bezel",
-                Body::Box(Vec3::new(fw * 0.84, fh * 0.84, bezel_face)),
-                brass,
-                Transform::from_xyz(0.0, 0.0, bezel_face * 0.5),
-            ));
-            if screens.preview {
-                out.push(
-                    Part::new(
-                        "preview glass",
-                        Body::Pane,
-                        shaded(0.72),
-                        Transform::from_xyz(0.0, 0.0, bezel_face + GLAZE),
-                    )
-                    .cut(Cut::Preview)
-                    .scaled(Vec3::new(fw * 0.68, fh * 0.68, 1.0))
-                    .seated("bezel"),
-                );
-            } else {
-                out.push(
-                    Part::new(
-                        "preview glass",
-                        Body::Box(Vec3::new(fw * 0.68, fh * 0.68, 3.0)),
-                        shaded(0.72),
-                        Transform::from_xyz(0.0, 0.0, 3.5),
-                    )
-                    .seated("bezel"),
-                );
-                out.push(Part::new(
-                    "world",
-                    Body::Ball { r: fw * 0.14 },
-                    Coat::phosphor(color, 1.5),
-                    Transform::from_xyz(0.0, 0.0, 5.6),
-                ));
-            }
-        }
-        // The launch handle: a shade plate, the brass quadrant slot,
-        // and the pull arm reaching into the room, its knob wearing the
-        // go-lamp green (the FUNCTION — the console face's handle moved
-        // in here whole) while the amber carry grab below is the MOVE
-        // affordance, per the handle rule. Both glow enough that the
-        // one lever that commits a course is findable in the dark.
-        // The arm hangs off a [`LeverHandle`] pivot so [`lever_motion`]
-        // can throw it with the gesture layer's own travel.
-        Kind::LaunchLever => {
-            let mount = instrument(piece.kind).expect("the lever mounts its panel");
-            out.push(Part::new(
-                "panel",
-                Body::Box(Vec3::new(fw * mount.face.0, fh * mount.face.1, 3.0)),
-                plate,
-                Transform::from_xyz(0.0, 0.0, 1.5),
-            ));
-            out.push(Part::new(
-                "quadrant slot",
-                Body::Box(Vec3::new(fw * 0.14, fh * 0.72, 4.0)),
-                brass,
-                Transform::from_xyz(0.0, 0.0, 3.2),
-            ));
-            let pivot = Under::Pivot(
-                Transform::from_xyz(0.0, -fh * 0.26, LEVER_PIVOT_Z)
-                    .with_rotation(Quat::from_rotation_x(LEVER_REST)),
-            );
-            out.push(
-                Part::new(
-                    "pull arm",
-                    Body::Box(Vec3::new(3.2, LEVER_ARM, 3.2)),
-                    shaded(0.35),
-                    Transform::from_xyz(0.0, LEVER_ARM * 0.5, 0.0),
-                )
-                .under(pivot),
-            );
-            // The halo sits behind the knob, a soft plate that wakes
-            // only while a pull would actually depart.
-            out.push(
-                Part::new(
-                    "halo",
-                    Body::Drum {
-                        r: 5.4,
-                        h: 0.6,
-                        facets: None,
-                    },
-                    Coat::phosphor(palette::LAMP_OK, 0.0),
-                    Transform::from_xyz(0.0, LEVER_ARM, -1.2).with_rotation(flat),
-                )
-                .under(pivot)
-                .role(Role::Halo),
-            );
-            out.push(
-                Part::new(
-                    "knob",
-                    Body::Ball { r: 3.4 },
-                    Coat::phosphor(palette::LAMP_OK, 0.9),
-                    Transform::from_xyz(0.0, LEVER_ARM, 0.0),
-                )
-                .under(pivot)
-                .role(Role::Knob),
-            );
-            out.extend(grab_parts(piece.kind, fw, fh, 6.0));
-        }
-        // The dressing kinds own two bodies each — laid into the room
-        // versus rolled or canned for the counter — and
-        // [`sync_dressings`] shows exactly one, by the sim's berth class.
-        Kind::Rug => {
-            let border = shaded(0.3);
-            // [`RUG_THICK`] is a world measure; rigs build in sim units,
-            // so the pile converts through the bay's cell scale.
-            let pile = RUG_THICK / (crate::rig::BAY_CELL / layout::CELL);
-            // The pile over a darker binding: the border reads woven at
-            // a glance, and the fringe knots the short ends.
-            out.push(
-                Part::new(
-                    "binding",
-                    Body::Box(Vec3::new(fw * 0.98, fh * 0.96, pile * 0.7)),
-                    border,
-                    Transform::from_xyz(0.0, 0.0, pile * 0.35),
-                )
-                .under(Under::Laid),
-            );
-            out.push(
-                Part::new(
-                    "pile",
-                    Body::Box(Vec3::new(fw * 0.90, fh * 0.86, pile)),
-                    body,
-                    Transform::from_xyz(0.0, 0.0, pile * 0.75),
-                )
-                .under(Under::Laid),
-            );
-            let mut nth = 0_u8;
-            for sx in [-1.0f32, 1.0] {
-                for i in 0..5_u8 {
-                    out.push(
-                        Part::new(
-                            "tassel",
-                            Body::Box(Vec3::new(2.4, 3.6, 0.5)),
-                            border,
-                            Transform::from_xyz(sx * fw * 0.465, (f32::from(i) - 2.0) * 6.0, 0.4),
-                        )
-                        .under(Under::Laid)
-                        .nth(nth),
-                    );
-                    nth += 1;
-                }
-            }
-            // Rolled for the counter: a tied bolt of weave, brass bands.
-            // A rolled rug lies on the deck on the bands that tie it,
-            // because the bands stand proud of the weave — so the axle
-            // the whole roll turns about is a band's own radius up.
-            let across = Quat::from_rotation_z(FRAC_PI_2);
-            let axle = fh.mul_add(0.28, sole);
-            out.push(
-                Part::new(
-                    "bolt",
-                    Body::Drum {
-                        r: fh * 0.26,
-                        h: fw * 0.88,
-                        facets: None,
-                    },
-                    body,
-                    Transform::from_xyz(0.0, axle, fh * 0.26).with_rotation(across),
-                )
-                .under(Under::Packed),
-            );
-            for (i, sx) in [-1.0f32, 1.0].into_iter().enumerate() {
-                out.push(
-                    Part::new(
-                        "band",
-                        Body::Drum {
-                            r: fh * 0.28,
-                            h: 2.2,
-                            facets: None,
-                        },
-                        brass,
-                        Transform::from_xyz(sx * fw * 0.26, axle, fh * 0.26).with_rotation(across),
-                    )
-                    .under(Under::Packed)
-                    .nth(u8::try_from(i).unwrap_or(0)),
-                );
-            }
-        }
-        Kind::PaintTin => {
-            let coat = Coat::enamel(palette::enamel_color(piece.variant));
-            // The coat: enamel a hair inside the cell so the berth edge
-            // still reads, with one streak the painter didn't chase.
-            out.push(
-                Part::new(
-                    "coat",
-                    Body::Box(Vec3::new(fw * 0.84, fh * 0.84, 0.4)),
-                    coat,
-                    Transform::from_xyz(0.0, 0.0, 0.2),
-                )
-                .under(Under::Laid),
-            );
-            out.push(
-                Part::new(
-                    "streak",
-                    Body::Box(Vec3::new(fw * 0.6, 2.6, 0.3)),
-                    Coat::enamel(palette::mix(
-                        palette::enamel_color(piece.variant),
-                        palette::GLINT,
-                        0.14,
-                    )),
-                    Transform::from_xyz(-1.5, 3.0, 0.45).with_rotation(Quat::from_rotation_z(0.16)),
-                )
-                .under(Under::Laid),
-            );
-            // Canned: a squat battered tin, the lid wearing its color.
-            out.extend(
-                tin_parts(body, coat, sole, deep)
-                    .into_iter()
-                    .map(|part| part.under(Under::Packed)),
-            );
-        }
-        Kind::LuminousPaint => {
-            let glow_hue = palette::mix(color, palette::PHOSPHOR, 0.35);
-            let glass = Coat::phosphor(glow_hue, 0.0);
-            // The coat's glass, plus the real tinge beneath it — both fed
-            // by [`sync_dressings`] exactly as the lamps are fed.
-            out.push(
-                Part::new(
-                    "coat",
-                    Body::Box(Vec3::new(fw * 0.84, fh * 0.84, 0.4)),
-                    glass,
-                    Transform::from_xyz(0.0, 0.0, 0.2),
-                )
-                .under(Under::Laid),
-            );
-            out.push(
-                Part::lamp(
-                    "tinge",
-                    glass,
-                    Transform::from_xyz(0.0, 0.0, 6.0),
-                    Role::Tinge,
-                )
-                .under(Under::Laid),
-            );
-            // Canned: the blackout tin — dark body, the lid's glass dark
-            // until laid (it shares the coat's instance, and the level
-            // stays floored while packed).
-            out.extend(
-                tin_parts(shaded(0.55), glass, sole, deep)
-                    .into_iter()
-                    .map(|part| part.under(Under::Packed)),
-            );
-        }
+pub fn berth_box(kind: Kind, lie: Lie) -> (Vec3, Vec3) {
+    let cells = |n: u8| f32::from(n) * layout::CELL * 0.5;
+    if let Lie::Laid { flat } = lie {
+        let (across, span) = if flat {
+            let (across, deep, _) = kind.extent();
+            (across, deep)
+        } else {
+            kind.upright()
+        };
+        let rise = layout::CELL * 0.25;
+        return (
+            Vec3::new(0.0, 0.0, rise),
+            Vec3::new(cells(across), cells(span), rise),
+        );
     }
-    out
+    let (across, tall) = kind.upright();
+    (
+        Vec3::new(0.0, 0.0, rig_mid()),
+        Vec3::new(cells(across), cells(tall), (RIG_FAR - RIG_NEAR) * 0.5),
+    )
 }
 
-/// A lamp's live bulb: dark glass that wakes warm, with the real point
-/// light under it. The light rests dark ([`Dimmable`] base 0) and
-/// `sync_fixtures` eases both toward `lamp_lit` — no shadow maps, per
-/// the art direction; the pool of light is the point.
+/// **A prop fitted to a berth**: the transform its root stands at in the
+/// rig's local frame, and the box it then fills there, `(middle, half)`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Fit {
+    pub pose: Transform,
+    pub mid: Vec3,
+    pub half: Vec3,
+}
+
+/// **Fit a mesh measured as `(mid, half)` (metres, its own frame) into
+/// berth box `(bmid, bhalf)` lying `lie`**: scaled uniformly as large as
+/// fits, turned a quarter about its up where that fits it larger, and
+/// set against the berth's face — stood on its sole, hung by its top,
+/// backed onto its wall, or laid on its chart.
 ///
-/// **Seated in the mouth of the shade that shades it, and nowhere
-/// else.** Where the bulb stands used to be a literal written beside the
-/// shade, which meant the two agreed only for as long as nobody turned
-/// the shade — and the sconce is what happens when somebody does. Its
-/// cup was hand-turned to open along `-X`, its bulb was placed by hand
-/// in front of that opening, and when [`Part::pointing`] began deriving
-/// the turn from the claim the cup swung into the room and left the bulb
-/// where the old turn had put it: a bare glowing ball hanging off the
-/// end of a bracket, lighting nothing, with the cup it belonged in
-/// pointing the other way. A shade is a cone, its mouth is the disc at
-/// the low end of its own axis, and reading that mouth off the shade's
-/// own transform is what makes the two move together for good.
-fn bulb_part(kind: Kind, shade: &Part, radius: f32) -> Part {
-    let color = palette::mix(palette::kind_color(kind), palette::GLINT, 0.35);
-    let range = if kind == Kind::CeilingLamp {
+/// The whole of the drawing's claim about size, derived from the
+/// committed bounds of the bought mesh (`prop::bounds`), so the art build
+/// and the whitebox build stand the same box in the same place, and a
+/// new variant is a line in [`crate::wares`] rather than a new rig.
+#[must_use]
+pub fn fit(measured: (Vec3, Vec3), (bmid, bhalf): (Vec3, Vec3), lie: Lie) -> Fit {
+    let (mid, half) = measured;
+    let half = half.max(Vec3::splat(1e-4));
+    let (base, spin_axis) = match lie {
+        Lie::Laid { flat: true } => (Quat::from_rotation_x(FRAC_PI_2), Vec3::Z),
+        Lie::Laid { flat: false } => (Quat::IDENTITY, Vec3::Z),
+        _ => (Quat::IDENTITY, Vec3::Y),
+    };
+    let reach = |turn: Quat| {
+        let m = Mat3::from_quat(turn);
+        m.x_axis.abs() * half.x + m.y_axis.abs() * half.y + m.z_axis.abs() * half.z
+    };
+    let scale_of = |turn: Quat| {
+        let r = reach(turn);
+        (bhalf.x / r.x).min(bhalf.y / r.y).min(bhalf.z / r.z)
+    };
+    let square = base;
+    let quarter = Quat::from_axis_angle(spin_axis, FRAC_PI_2) * base;
+    // The square lie wins a tie, and a quarter turn must buy a real
+    // gain: a body is drawn the way its maker modelled it unless that
+    // would draw it much smaller.
+    let turn = if scale_of(quarter) > scale_of(square) * 1.02 {
+        quarter
+    } else {
+        square
+    };
+    let scale = scale_of(turn);
+    let filled = reach(turn) * scale;
+    let centre = match lie {
+        Lie::Stand => Vec3::new(bmid.x, bmid.y - bhalf.y + filled.y - SOLE_BURY, bmid.z),
+        Lie::Hang => Vec3::new(bmid.x, bmid.y + bhalf.y - filled.y + SOLE_BURY, bmid.z),
+        Lie::Hung => Vec3::new(bmid.x, bmid.y, filled.z - SOLE_BURY),
+        Lie::Laid { .. } => Vec3::new(bmid.x, bmid.y, filled.z),
+    };
+    Fit {
+        pose: Transform {
+            translation: centre - turn * (mid * scale),
+            rotation: turn,
+            scale: Vec3::splat(scale),
+        },
+        mid: centre,
+        half: filled,
+    }
+}
+
+/// **What one piece's body is measured as**: its look's committed bounds,
+/// or, for a look nobody has measured, a half-metre cube — which the prop
+/// layer draws as its magenta marker, and which fits the berth anyway.
+fn measured(asset: &str) -> (Vec3, Vec3) {
+    crate::prop::bounds(asset).unwrap_or((Vec3::new(0.0, 0.25, 0.0), Vec3::splat(0.25)))
+}
+
+/// **The fit of `kind`'s look `variant` lying `lie`.**
+#[must_use]
+pub fn fitted(kind: Kind, variant: u8, lie: Lie) -> Fit {
+    fit(
+        measured(crate::wares::look(kind, variant)),
+        berth_box(kind, lie),
+        lie,
+    )
+}
+
+/// A prop root standing in for a piece's body: the root `prop::dress`
+/// hangs the mesh or its box under, marked so that whatever it hangs
+/// there wears the piece's outline mark ([`mask_wares`]) and, under a
+/// lamp, wakes with the lamp ([`wake_fittings`]).
+#[derive(Component)]
+pub struct WareBody;
+
+/// **Hang `kind`'s look under `parent`, fitted lying `lie`.**
+fn ware(rig: &mut RigParts<'_, '_, '_>, piece: &Piece, parent: Entity, lie: Lie) -> Fit {
+    let fit = fitted(piece.kind, piece.variant, lie);
+    let asset = crate::wares::look(piece.kind, piece.variant);
+    let prop = crate::prop::Prop::new(asset, fit.pose.translation)
+        .scale(fit.pose.scale.x)
+        .tilt(fit.pose.rotation);
+    for root in crate::prop::spawn_props(rig.commands, parent, &[prop]) {
+        rig.commands.entity(root).insert(WareBody);
+        rig.mask(root);
+    }
+    fit
+}
+
+/// **Carry a rig's mark onto the bodies its props arrive as.** A prop's
+/// mesh, or its box, is hung under its root by `prop::dress` a frame
+/// after the root is spawned, and a bought mesh's bodies arrive frames
+/// later still, when the loader has read the file; so the root wears the
+/// mark and this hands it down to every body under it that has none.
+///
+/// **The copies are not bodies**, and skipping them is load-bearing:
+/// `outline::paint` cuts each mask proxy as a CHILD of the body it
+/// copies, so marking one would make a body with a copy of its own,
+/// every frame, forever.
+/// A body a prop has hung that carries no mark yet, and is not one of
+/// the outline's own copies.
+type Unmarked = (
+    With<Mesh3d>,
+    Without<crate::outline::MaskBody>,
+    Without<crate::outline::MaskProxy>,
+);
+
+fn mask_wares(
+    mut commands: Commands,
+    roots: Query<(Entity, &crate::outline::MaskBody), With<WareBody>>,
+    kin: Query<&Children>,
+    bare: Query<(), Unmarked>,
+) {
+    for (root, mark) in &roots {
+        for part in kin.iter_descendants(root) {
+            if bare.contains(part) {
+                commands
+                    .entity(part)
+                    .insert(crate::outline::MaskBody::of(mark.piece()));
+            }
+        }
+    }
+}
+
+/// **Build one piece's body**: its look, fitted to its berth, and the
+/// few hand-cut parts that are behaviour rather than drawing — a lamp's
+/// light and bulb, a plant's blossoms, a coat of paint.
+fn build_kind(rig: &mut RigParts, piece: &Piece) {
+    let kind = piece.kind;
+    let home = rig.root;
+    if kind.covering() {
+        // Two bodies, and the berth's layer shows one ([`sync_dressings`]).
+        let packed = dress_form(rig, piece, home, false);
+        ware(rig, piece, packed, Lie::of(kind, false));
+        let laid = dress_form(rig, piece, home, true);
+        if matches!(kind, Kind::PaintTin | Kind::LuminousPaint) {
+            coat(rig, piece, laid);
+        } else {
+            ware(rig, piece, laid, Lie::of(kind, true));
+        }
+        return;
+    }
+    let lie = Lie::of(kind, false);
+    let fit = ware(rig, piece, home, lie);
+    if cargo::lamp(kind) {
+        lamp(rig, piece, &fit, lie);
+    }
+    if kind == Kind::PottedPlant {
+        blossoms(rig, piece, &fit);
+    }
+}
+
+/// **A lamp's live bulb**: dark glass that wakes warm, with the real
+/// point light under it, seated where the lamp's light comes from — under
+/// a hanging shade, in front of a sconce, at the head of a standing lamp.
+/// The light rests dark ([`Dimmable`] base 0) and `sync_fixtures` eases
+/// both toward `lamp_lit`; no shadow maps, per the art direction: the
+/// pool of light is the point.
+fn lamp(rig: &mut RigParts<'_, '_, '_>, piece: &Piece, fit: &Fit, lie: Lie) {
+    let (mid, half) = (fit.mid, fit.half);
+    let at = match lie {
+        Lie::Hang => Vec3::new(mid.x, half.y.mul_add(-0.7, mid.y), mid.z),
+        Lie::Hung => Vec3::new(mid.x, mid.y, half.z.mul_add(0.8, mid.z)),
+        _ => Vec3::new(mid.x, half.y.mul_add(0.7, mid.y), mid.z),
+    };
+    let color = palette::mix(palette::kind_color(piece.kind), palette::GLINT, 0.35);
+    let range = if matches!(lie, Lie::Hang) {
         CEILING_RANGE
     } else {
         LAMP_RANGE
     };
-    let Some(Body::Horn { h, .. }) = shade.body else {
-        panic!("a lamp's bulb is seated in a shade, and a shade is a cone")
-    };
-    Part::new(
-        "bulb",
-        Body::Ball { r: radius },
-        Coat::phosphor(color, 0.0),
-        Transform::from_translation(shade.at.transform_point(Vec3::new(0.0, -h * 0.5, 0.0))),
-    )
-    .role(Role::Bulb { range })
-}
-
-/// A bought body that already carries its lamp's own material copy
-/// ([`wake_fittings`]), so the walk that copies leaves it be.
-#[cfg(not(feature = "whitebox"))]
-#[derive(Component)]
-struct Woken;
-
-/// **A bought lamp's own glass, found as its scene lands.**
-///
-/// A whitebox bulb owns a material instance from the frame it is cut,
-/// and `sync_fixtures` writes the eased level into it. A purchased lamp
-/// arrives frames later as a scene, and a glTF material is shared by
-/// every copy of that scene — write a level into it and every lamp of
-/// that kind aboard wakes at once. So this walks each bought lamp's
-/// descendants the way `art::mask_dressed` does, and gives the lamp its
-/// own copy of every material the pack lit: one whose emissive is a
-/// texture, which is the `emissive` line's atlas — black everywhere the
-/// pack meant no light and the lamp's colour where it did — so the
-/// level scales exactly the faces Synty lit and nothing else. The copy
-/// is filed on the lamp's [`LampGlow`] and written from then on like
-/// the whitebox glass is, and the body is marked [`Woken`] so a rig
-/// carrying a copy is not copied again next frame.
-///
-/// The `glass` line's node gets a copy too, drawn see-through
-/// (`glow::glaze`): the packs that model a shade put the bulb INSIDE
-/// it, and an opaque shade over a lit bulb is a lamp that reads dark.
-/// **The node is not the body that draws it.** The loader spawns a
-/// glTF node under its own name and hangs each primitive that carries
-/// a material as a CHILD of it, named after the mesh — so the name the
-/// manifest spells is an ancestor of the material, never on it, and
-/// what is glazed is everything under the node so named. A body whose
-/// piece hangs no light — a bought crate with a lit panel on it — is
-/// left on the shared material, burning flat as the pack meant; the
-/// level is a lamp's fact and nobody else's.
-///
-/// **A lamp with no such node is said once and drawn as it came**, for
-/// the reason `art::open_doors` says so about a leaf: the resolver
-/// never opens the mesh, so here is the first place the name meets the
-/// file, and a misspelled glass is a shade drawn opaque over the bulb
-/// it was named to reveal.
-#[cfg(not(feature = "whitebox"))]
-fn wake_fittings(
-    mut commands: Commands,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    mut bodies: Query<
-        (
-            Entity,
-            &crate::outline::MaskBody,
-            Option<&mut crate::art::Glazed>,
-        ),
-        With<crate::art::Worn>,
-    >,
-    kin: Query<&Children>,
-    names: Query<&Name>,
-    parts: Query<&MeshMaterial3d<StandardMaterial>, Without<Woken>>,
-    mut lamps: Query<&mut LampGlow>,
-) {
-    use std::collections::HashSet;
-
-    for (root, mark, mut glazed) in &mut bodies {
-        let mut lamp = lamps.iter_mut().find(|lamp| lamp.piece == mark.piece());
-        // The nodes spelled by the glass line, and everything under them.
-        let panes: Vec<Entity> = glazed.as_ref().map_or_else(Vec::new, |glazed| {
-            kin.iter_descendants(root)
-                .filter(|node| {
-                    names
-                        .get(*node)
-                        .is_ok_and(|name| name.as_str() == glazed.node)
-                })
-                .collect()
-        });
-        let glass: HashSet<Entity> = panes
-            .iter()
-            .flat_map(|&node| std::iter::once(node).chain(kin.iter_descendants(node)))
-            .collect();
-        let mut landed = false;
-        for part in kin.iter_descendants(root) {
-            landed = true;
-            let Ok(worn) = parts.get(part) else {
-                continue;
-            };
-            let is_glass = glass.contains(&part);
-            let Some(mut own) = materials.get(&worn.0).cloned() else {
-                continue;
-            };
-            let lit = own.emissive_texture.is_some() && lamp.is_some();
-            if !is_glass && !lit {
-                continue;
-            }
-            if lit && let Some(lamp) = lamp.as_ref() {
-                glow::set_fitting(&mut own, lamp.level);
-            }
-            if is_glass {
-                glow::glaze(&mut own);
-            }
-            let handle = materials.add(own);
-            if lit && let Some(lamp) = lamp.as_mut() {
-                lamp.lit.push(handle.clone());
-            }
-            commands
-                .entity(part)
-                .insert((MeshMaterial3d(handle), Woken));
-        }
-        if let Some(glazed) = glazed.as_mut()
-            && landed
-            && !glazed.looked
-        {
-            glazed.looked = true;
-            if panes.is_empty() {
-                eprintln!(
-                    "art: `{}` names `{}` as its glass, and its scene has no node by that \
-                     name to draw see-through — the lamp keeps its shade as it came. \
-                     `cargo xtask art dex` lists what a file is made of.",
-                    glazed.what, glazed.node
-                );
-            }
-        }
-    }
-}
-
-// ------------------------------------------------------------ the stamping --
-
-/// **Stamp one piece's rig into the world**: every part [`parts`]
-/// describes, spawned in the frame it names, in the order it is
-/// described.
-///
-/// Meshes and coats are cut once each per rig and handed round, which is
-/// what the hand-written builders did by hoisting a shared handle above
-/// a loop — the same drawing, one place to get it right. A part whose
-/// role writes its own material is the exception and says so
-/// ([`Role::alone`]).
-fn build_kind(rig: &mut RigParts, piece: &Piece) {
-    let screens = Screens {
-        sky: rig.sky,
-        map: rig.map_image.is_some(),
-        preview: rig.preview_image.is_some(),
-    };
-    // **A purchased mesh replaces the description; it does not join
-    // it.** Two graphical implementations of one object is the plan, and
-    // "two" means the player sees one of them.
-    #[cfg(not(feature = "whitebox"))]
-    if let Some(dressed) = rig.dressed
-        && let Some((scene, dressing)) = dressed.of(piece.kind)
-    {
-        let body = rig
-            .commands
-            .spawn((
-                bevy::world_serialization::WorldAssetRoot(scene.clone()),
-                dressing.pose(piece.kind),
-                // The one handle anything downstream has on a drawn mesh.
-                crate::art::Worn(piece.kind),
-                ChildOf(rig.root),
-            ))
-            .id();
-        // **The same mark a whitebox part gets, on the only entity there
-        // is to put it on.** The scene's own meshes appear frames later,
-        // when the loader has read the file and the spawner has copied
-        // it in, so this marks the root and `art::mask_dressed` carries
-        // the mark down to each body as it arrives. Without it a bought
-        // mesh selects and never wears the line.
-        rig.mask(body);
-        // **A lamp's shade, named, goes on the root too**, for the pass
-        // that draws it see-through once the scene has landed
-        // (`wake_fittings`) — the same shape as a doorway's `leaf`.
-        if let Some(node) = &dressing.glass {
-            rig.commands
-                .entity(body)
-                .insert(crate::art::Glazed::new(dressing.id.clone(), node.clone()));
-        }
-        // **What it replaces is the DRAWING, and a lamp is not only a
-        // drawing.** Three of this game's kinds are lamps and a fourth
-        // is paint that glows; each of them hangs a real `PointLight`
-        // that lights the ROOM, and that light is the sim answering
-        // `lamp_lit` rather than anything anybody drew. Bought bodies
-        // used to take it with them when they replaced the parts —
-        // which is why the manifest carried a line saying the lamps
-        // were the four kinds it must not dress, and why dressing one
-        // put the bay in the dark.
-        //
-        // So the description is walked anyway and the parts that LIGHT
-        // are kept, in the frames they were described in and with no
-        // glass to wake ([`stamp_light`]). Every part that draws is
-        // dropped, which is the rule above, unchanged.
-        stamp_lighting(rig, piece, screens);
-        return;
-    }
-    let home = rig.root;
-    let mut bodies: Vec<(Body, Handle<Mesh>)> = Vec::new();
-    let mut coats: Vec<(Coat, Handle<StandardMaterial>)> = Vec::new();
-    let mut frames: Vec<(Under, Entity)> = Vec::new();
-    for part in parts(piece, screens) {
-        rig.root = frame_of(rig, piece, home, &mut frames, part.under);
-        stamp(rig, piece, &part, &mut bodies, &mut coats);
-    }
-    rig.root = home;
-}
-
-/// **Everything one kind's description lights the room with**, stamped
-/// under a rig whose body somebody bought.
-///
-/// The whitebox half of [`build_kind`] read backwards: the same parts,
-/// through the same `Under` frames, keeping exactly what [`stamp`]
-/// would have kept the light of and drawing none of it. The frames
-/// matter and are not ceremony: a sconce's bulb hangs off the arm
-/// `sync_fixtures` swings to whichever stile the piece's wall column
-/// touches, so a bought sconce's light changes sides with it. The other
-/// frame that would matter is a covering's — a laid coat's tinge hangs
-/// under the form `sync_dressings` shows only while the coat lies down,
-/// so a canned tin would go dark for nothing more than its parent being
-/// hidden — and no covering is dressed today.
-#[cfg(not(feature = "whitebox"))]
-fn stamp_lighting(rig: &mut RigParts<'_, '_, '_>, piece: &Piece, screens: Screens) {
-    let home = rig.root;
-    let mut frames: Vec<(Under, Entity)> = Vec::new();
-    for part in parts(piece, screens) {
-        if !part.role.lights() {
-            continue;
-        }
-        rig.root = frame_of(rig, piece, home, &mut frames, part.under);
-        stamp_light(rig, piece, &part, None);
-    }
-    rig.root = home;
-}
-
-/// The entity a part's frame hangs on, spawned the first time that frame
-/// is asked for — so the sub-roots appear exactly where the description
-/// first needs them.
-fn frame_of(
-    rig: &mut RigParts<'_, '_, '_>,
-    piece: &Piece,
-    home: Entity,
-    frames: &mut Vec<(Under, Entity)>,
-    under: Under,
-) -> Entity {
-    if matches!(under, Under::Rig) {
-        return home;
-    }
-    if let Some((_, entity)) = frames.iter().find(|(seen, _)| seen.same(under)) {
-        return *entity;
-    }
-    let entity = match under {
-        Under::Rig => home,
-        Under::Arm => rig
-            .commands
-            .spawn((
-                under.rest(),
-                Visibility::default(),
-                WallArm { piece: piece.id },
-                ChildOf(home),
-            ))
-            .id(),
-        Under::Pivot(_) => rig
-            .commands
-            .spawn((
-                under.rest(),
-                Visibility::default(),
-                ChildOf(home),
-                LeverHandle,
-            ))
-            .id(),
-        Under::Laid => dress_form(rig, piece, home, true),
-        Under::Packed => dress_form(rig, piece, home, false),
-    };
-    frames.push((under, entity));
-    entity
-}
-
-/// One described part, made real.
-#[allow(clippy::too_many_lines)]
-fn stamp(
-    rig: &mut RigParts<'_, '_, '_>,
-    piece: &Piece,
-    part: &Part,
-    bodies: &mut Vec<(Body, Handle<Mesh>)>,
-    coats: &mut Vec<(Coat, Handle<StandardMaterial>)>,
-) {
-    let material = match part.cut {
-        Cut::Coat(coat) => {
-            if let Some((_, handle)) = coats.iter().find(|(seen, _)| *seen == coat)
-                && !part.role.alone()
-            {
-                handle.clone()
-            } else {
-                let handle = coat.material(rig.materials, Some(rig.skin));
-                if !part.role.alone() {
-                    coats.push((coat, handle.clone()));
-                }
-                handle
-            }
-        }
-        Cut::Map => rig
-            .map_image
-            .clone()
-            .map(|image| crate::crt::tube_glass(rig.materials, &image))
-            .expect("a mapped screen has its picture"),
-        Cut::Preview => rig
-            .preview_image
-            .clone()
-            .map(|image| crate::crt::tube_glass(rig.materials, &image))
-            .expect("a mapped screen has its picture"),
-        Cut::Sky => crate::viewport::pane_glass(rig.materials),
-        Cut::Art => paint_artwork(rig.images, rig.materials, piece.id),
-    };
-    let Some(body) = part.body else {
-        // A light and no body at all: the luminous coat's own tinge.
-        stamp_light(rig, piece, part, Some(material));
-        return;
-    };
-    let mesh = if let Some((_, handle)) = bodies.iter().find(|(seen, _)| *seen == body) {
-        handle.clone()
-    } else {
-        let handle = rig.meshes.add(body.mesh());
-        bodies.push((body, handle.clone()));
-        handle
-    };
-    let entity = rig
+    let glass = Coat::phosphor(color, 0.0).material(rig.materials);
+    let bulb = rig.meshes.add(ico(BULB_R));
+    let ball = rig
         .commands
         .spawn((
-            Mesh3d(mesh),
-            MeshMaterial3d(material.clone()),
-            part.at,
+            Mesh3d(bulb),
+            MeshMaterial3d(glass.clone()),
+            Transform::from_translation(at),
             ChildOf(rig.root),
         ))
         .id();
-    rig.mask(entity);
-    if part.role.dark() {
-        rig.commands.entity(entity).insert(Visibility::Hidden);
-    }
-    if matches!(part.cut, Cut::Sky) {
-        rig.commands.entity(entity).insert(crate::viewport::SkyPane);
-    }
-    match part.role {
-        Role::Plain | Role::Tinge => {}
-        Role::Bud => {
-            rig.commands
-                .entity(entity)
-                .insert(Blossom { piece: piece.id });
-        }
-        Role::Pulse {
+    rig.mask(ball);
+    rig.commands.spawn((
+        PointLight {
             color,
-            base,
-            amp,
-            freq,
-            phase,
-        } => {
-            rig.commands.entity(entity).insert(Pulse {
-                color,
-                base,
-                amp,
-                freq,
-                phase,
-            });
-        }
-        Role::Needle { reach } => {
-            rig.commands.entity(entity).insert(EtaNeedle { reach });
-        }
-        Role::Arrival => {
-            rig.commands.entity(entity).insert(EtaArrival);
-        }
-        Role::Knob => {
-            rig.commands.entity(entity).insert(LeverLamp);
-        }
-        Role::Halo => {
-            rig.commands.entity(entity).insert(LeverHalo);
-        }
-        Role::Grab => rig.grab = Some(material),
-        Role::Bulb { .. } => stamp_light(rig, piece, part, Some(material)),
+            intensity: 0.0,
+            range,
+            shadow_maps_enabled: false,
+            ..default()
+        },
+        Transform::from_translation(at),
+        Dimmable { intensity: 0.0 },
+        LampGlow {
+            piece: piece.id,
+            color,
+            mat: Some(glass),
+            lit: Vec::new(),
+            level: 0.0,
+        },
+        ChildOf(rig.root),
+    ));
+}
+
+/// A bulb's radius, rig sim units.
+const BULB_R: f32 = 2.6;
+
+/// **A plant's blossoms**: three buds over the top of its body, shown only
+/// while its footprint sits in lamplight (`lit_within_reach`) — the 3D
+/// reading of the bloom.
+fn blossoms(rig: &mut RigParts<'_, '_, '_>, piece: &Piece, fit: &Fit) {
+    let (mid, half) = (fit.mid, fit.half);
+    let top = mid.y + half.y;
+    let bud = Coat::enamel(palette::BLOSSOM).material(rig.materials);
+    let mesh = rig.meshes.add(ico(2.4));
+    for (bx, by, bz) in [(-0.4, 0.5, 0.3), (0.35, 1.5, -0.25), (0.05, 3.0, 0.45)] {
+        let entity = rig
+            .commands
+            .spawn((
+                Mesh3d(mesh.clone()),
+                MeshMaterial3d(bud.clone()),
+                Transform::from_xyz(
+                    half.x.mul_add(bx, mid.x),
+                    top + by,
+                    half.z.mul_add(bz, mid.z),
+                ),
+                Visibility::Hidden,
+                Blossom { piece: piece.id },
+                ChildOf(rig.root),
+            ))
+            .id();
+        rig.mask(entity);
     }
 }
 
-/// **The light one part hangs in the room, spawned** — a lamp's own
-/// point light under its glass, or a luminous coat's tinge — and
-/// nothing at all for a part that lights nothing ([`Role::lights`]).
-///
-/// One spawner rather than two, because there are two callers now and
-/// they must not drift: [`stamp`], which is building the whitebox and
-/// hands the part's own glass in, and [`build_kind`]'s purchased
-/// branch, which hands `None`. What comes out is identical either way —
-/// same colour, same reach, same place, same [`Dimmable`] the omen dims
-/// through fx.rs — because where a kind's light comes from and how far
-/// it carries are facts about the KIND, written once in its
-/// description, and buying a mesh does not buy new answers to them.
-fn stamp_light(
-    rig: &mut RigParts<'_, '_, '_>,
-    piece: &Piece,
-    part: &Part,
-    glass: Option<Handle<StandardMaterial>>,
-) {
-    let coat = match part.cut {
-        Cut::Coat(coat) => Some(coat),
-        _ => None,
-    };
-    match part.role {
-        Role::Bulb { range } => {
-            let color = coat.map_or(palette::GLINT, |coat| coat.color);
-            rig.commands.spawn((
-                PointLight {
-                    color,
-                    intensity: 0.0,
-                    range,
-                    shadow_maps_enabled: false,
-                    ..default()
-                },
-                Transform::from_translation(part.at.translation),
-                Dimmable { intensity: 0.0 },
-                LampGlow {
-                    piece: piece.id,
-                    color,
-                    mat: glass,
-                    lit: Vec::new(),
-                    level: 0.0,
-                },
-                ChildOf(rig.root),
-            ));
-        }
-        Role::Tinge => {
-            let Some(coat) = coat else { return };
-            rig.commands.spawn((
-                PointLight {
-                    color: coat.color,
-                    intensity: 0.0,
-                    range: COAT_RANGE,
-                    shadow_maps_enabled: false,
-                    ..default()
-                },
-                part.at,
-                Dimmable { intensity: 0.0 },
-                CoatGlow {
-                    piece: piece.id,
-                    color: coat.color,
-                    mat: glass,
-                    level: 0.0,
-                },
-                ChildOf(rig.root),
-            ));
-        }
-        _ => {}
+/// **A laid coat of paint**: enamel a hair inside its cell so the berth
+/// edge still reads, coloured by the tin's roll — or, for luminous paint,
+/// glass that wakes with a faint real light under it, fed by
+/// [`sync_dressings`] exactly as a lamp is fed. No pack sells a coat, so
+/// this is cut here, and it is behaviour: the coat is the one state in
+/// which luminous paint lights anything.
+fn coat(rig: &mut RigParts<'_, '_, '_>, piece: &Piece, laid: Entity) {
+    let (mid, half) = berth_box(piece.kind, Lie::of(piece.kind, true));
+    let size = Vec3::new(half.x * 1.68, half.y * 1.68, 0.4);
+    let at = Vec3::new(mid.x, mid.y, 0.2);
+    let mesh = rig.meshes.add(Cuboid::from_size(size));
+    if piece.kind == Kind::LuminousPaint {
+        let hue = palette::mix(
+            palette::kind_color(Kind::LuminousPaint),
+            palette::PHOSPHOR,
+            0.35,
+        );
+        let glass = Coat::phosphor(hue, 0.0).material(rig.materials);
+        let body = rig
+            .commands
+            .spawn((
+                Mesh3d(mesh),
+                MeshMaterial3d(glass.clone()),
+                Transform::from_translation(at),
+                ChildOf(laid),
+            ))
+            .id();
+        rig.mask(body);
+        rig.commands.spawn((
+            PointLight {
+                color: hue,
+                intensity: 0.0,
+                range: COAT_RANGE,
+                shadow_maps_enabled: false,
+                ..default()
+            },
+            Transform::from_xyz(mid.x, mid.y, 6.0),
+            Dimmable { intensity: 0.0 },
+            CoatGlow {
+                piece: piece.id,
+                color: hue,
+                mat: Some(glass),
+                level: 0.0,
+            },
+            ChildOf(laid),
+        ));
+    } else {
+        let enamel = Coat::enamel(palette::enamel_color(piece.variant)).material(rig.materials);
+        let body = rig
+            .commands
+            .spawn((
+                Mesh3d(mesh),
+                MeshMaterial3d(enamel),
+                Transform::from_translation(at),
+                ChildOf(laid),
+            ))
+            .id();
+        rig.mask(body);
     }
 }
-
-// Everything that is not a kind's own body stays with `spawn_rig`: it
-// belongs to every rig alike.
 
 /// A sub-root for one of a covering's two bodies; [`sync_dressings`]
 /// shows exactly one per piece.
@@ -5388,149 +2494,61 @@ fn dress_form(rig: &mut RigParts, piece: &Piece, home: Entity, laid: bool) -> En
         .id()
 }
 
-/// The artwork half of a `Painting`: a 24×16-texel canvas painted once
-/// through the shared [`canvas::Canvas`] at its own scale, then baked
-/// into an emissive texture. Seeded by the piece id over [`SALT_ART`] —
-/// the same picture every boot — choosing one of four archetypes, all
-/// palette-derived inks, at [`ART_GLOW`] so gallery light (the lamps)
-/// matters more than the paint's own faint glow.
-#[allow(clippy::too_many_lines)] // four archetypes, one gallery
-fn paint_artwork(
-    images: &mut Assets<Image>,
-    materials: &mut Assets<StandardMaterial>,
-    id: u32,
-) -> Handle<StandardMaterial> {
-    let field = Rect::new(0.0, 0.0, ART_W, ART_H);
-    let mut cv = canvas::Canvas::new(field);
-    let roll = splitmix(u64::from(id), SALT_ART);
-    let bits = |shift: u64, span: u64| ((roll >> shift) % span) as f32;
-    match roll % 4 {
-        // A horizon under a low sun.
-        0 => {
-            cv.fill(
-                field,
-                canvas::mix(
-                    canvas::ink(palette::POI_NEPTUNE),
-                    canvas::ink(palette::SHADOW),
-                    0.45,
-                ),
-            );
-            let horizon = bits(8, 5).mul_add(2.0, 16.0);
-            cv.fill(
-                Rect::new(0.0, horizon, ART_W, ART_H - horizon),
-                canvas::mix(
-                    canvas::ink(palette::POI_HERMITAGE),
-                    canvas::ink(palette::SHADOW),
-                    0.35,
-                ),
-            );
-            cv.fill(
-                Rect::new(0.0, horizon, ART_W, 2.0),
-                canvas::fade(canvas::ink(palette::AMBER), 0.4),
-            );
-            let sun = SimVec2::new(bits(16, 8).mul_add(3.0, 12.0), horizon - 6.0);
-            cv.dot(sun, 4.0, canvas::ink(palette::AMBER));
-            cv.dot(sun, 2.0, canvas::ink(palette::GLINT));
-        }
-        // Diagonal stripes, hues rolled per band.
-        1 => {
-            cv.fill(
-                field,
-                canvas::mix(
-                    canvas::ink(palette::TRIM_GIVE),
-                    canvas::ink(palette::SHADOW),
-                    0.4,
-                ),
-            );
-            let inks = [
-                palette::AMBER,
-                palette::EERIE,
-                palette::POI_MARS,
-                palette::GLINT,
-            ];
-            for i in 0..4_u64 {
-                let col = canvas::ink(inks[((roll >> (8 + i * 4)) % 4) as usize]);
-                let x = (i as f32).mul_add(12.0, bits(40, 4) - 6.0);
-                cv.seg(
-                    SimVec2::new(x, ART_H + 4.0),
-                    SimVec2::new(x + 18.0, -4.0),
-                    4.0,
-                    canvas::fade(col, 0.85),
-                );
+/// A bought body that already carries its lamp's own material copy
+/// ([`wake_fittings`]), so the walk that copies leaves it be.
+#[derive(Component)]
+struct Woken;
+
+/// **A bought lamp's own glass, found as its scene lands.**
+///
+/// The hand-cut bulb owns a material instance from the frame it is cut,
+/// and `sync_fixtures` writes the eased level into it. A purchased lamp
+/// arrives frames later as a scene, and a glTF material is shared by
+/// every copy of that scene — write a level into it and every lamp of
+/// that look aboard wakes at once. So this walks each lamp's prop and
+/// gives the lamp its own copy of every material the pack lit: one whose
+/// emissive is a texture, which is the manifest's `emissive` atlas —
+/// black everywhere the pack meant no light — so the level scales
+/// exactly the faces Synty lit and nothing else. The copy is filed on
+/// the lamp's [`LampGlow`] and written from then on like the bulb's
+/// glass, and the body is marked [`Woken`] so it is not copied again. A
+/// prop under anything that is not a lamp is left on the shared
+/// material, burning flat as the pack meant.
+fn wake_fittings(
+    mut commands: Commands,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    roots: Query<(Entity, &crate::outline::MaskBody), With<WareBody>>,
+    kin: Query<&Children>,
+    parts: Query<&MeshMaterial3d<StandardMaterial>, Without<Woken>>,
+    mut lamps: Query<&mut LampGlow>,
+) {
+    for (root, mark) in &roots {
+        let Some(mut lamp) = lamps.iter_mut().find(|lamp| lamp.piece == mark.piece()) else {
+            continue;
+        };
+        for part in kin.iter_descendants(root) {
+            let Ok(worn) = parts.get(part) else {
+                continue;
+            };
+            let lit = materials
+                .get(&worn.0)
+                .is_some_and(|material| material.emissive_texture.is_some());
+            if !lit {
+                // Nothing the pack lit: looked at once, and left be.
+                commands.entity(part).insert(Woken);
+                continue;
             }
-        }
-        // An orb over bands.
-        2 => {
-            for (i, tone) in [
-                palette::TRIM_TAKE,
-                palette::TRIM_SHELF,
-                palette::TRIM_RECEIVED,
-                palette::TRIM_GIVE,
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                cv.fill(
-                    Rect::new(0.0, i as f32 * 8.0, ART_W, 8.0),
-                    canvas::mix(canvas::ink(tone), canvas::ink(palette::SHADOW), 0.3),
-                );
-            }
-            let orb = SimVec2::new(bits(8, 10).mul_add(2.0, 14.0), 13.0);
-            cv.dot(orb, 7.0, canvas::ink(palette::POI_URANUS));
-            cv.ring(
-                orb,
-                9.0,
-                1.0,
-                canvas::fade(canvas::ink(palette::GLINT), 0.7),
-            );
-        }
-        // A lone heptagon. The officially published schematics show six.
-        _ => {
-            cv.fill(
-                field,
-                canvas::mix(
-                    canvas::ink(palette::EERIE),
-                    canvas::ink(palette::SHADOW),
-                    0.72,
-                ),
-            );
-            let at = SimVec2::new(24.0, 16.0);
-            let spin = bits(8, 90) * 4.0;
-            cv.poly(at, 7, 10.0, spin, canvas::ink(palette::POI_GUILD));
-            cv.poly_ring(
-                at,
-                7,
-                10.0,
-                spin,
-                1.0,
-                canvas::ink(palette::accent::GUILD_EDGE),
-            );
-            cv.dot(at, 1.5, canvas::fade(canvas::ink(palette::GLINT), 0.8));
+            let Some(mut own) = materials.get(&worn.0).cloned() else {
+                continue;
+            };
+            glow::set_fitting(&mut own, lamp.level);
+            let handle = materials.add(own);
+            lamp.lit.push(handle.clone());
+            commands
+                .entity(part)
+                .insert((MeshMaterial3d(handle), Woken));
         }
     }
-    let (w, h) = (cv.w, cv.h);
-    let mut image = Image::new(
-        Extent3d {
-            width: w,
-            height: h,
-            depth_or_array_layers: 1,
-        },
-        TextureDimension::D2,
-        cv.px,
-        TextureFormat::Rgba8UnormSrgb,
-        RenderAssetUsages::RENDER_WORLD,
-    );
-    image.sampler = ImageSampler::nearest();
-    let image = images.add(image);
-    materials.add(StandardMaterial {
-        base_color: palette::GLINT,
-        base_color_texture: Some(image.clone()),
-        emissive: LinearRgba::WHITE * ART_GLOW,
-        emissive_texture: Some(image),
-        perceptual_roughness: 0.9,
-        metallic: 0.0,
-        ..default()
-    })
 }
 
 #[cfg(test)]
@@ -5561,11 +2579,6 @@ mod tests {
     /// The well's deck.
     fn floor_station() -> Station {
         station_of(Plane::Floor, 8, 12)
-    }
-
-    /// A wall eight long.
-    fn wall_station() -> Station {
-        station_of(Plane::Wall, 8, 4)
     }
 
     /// A wall four long.
@@ -5611,12 +2624,6 @@ mod tests {
     /// sheet-left end.
     fn starboard_cell(along: u8, course: u8) -> (u8, u8) {
         let (x, y, _, h) = rect_of(starboard_station());
-        (x + along, y + h - 1 - course)
-    }
-
-    /// Course `course` of a wall eight long.
-    fn front_cell(along: u8, course: u8) -> (u8, u8) {
-        let (x, y, _, h) = rect_of(wall_station());
         (x + along, y + h - 1 - course)
     }
 
@@ -5700,14 +2707,18 @@ mod tests {
                     .filter(|piece| matches!(piece.loc, Loc::Hold { .. }))
                     .filter_map(|piece| {
                         let rect = layout::piece_rect(rooms, piece);
-                        standing_surface(&charts, piece.kind, rect, berth_at(piece)).map(
-                            |surface| Aimable {
-                                station: Station::Standing,
-                                surface,
-                                riding: Some(piece.id),
-                                in_room: None,
-                            },
+                        standing_surface(
+                            &charts,
+                            (piece.kind, piece.variant),
+                            rect,
+                            berth_at(piece),
                         )
+                        .map(|surface| Aimable {
+                            station: Station::Standing,
+                            surface,
+                            riding: Some(piece.id),
+                            in_room: None,
+                        })
                     }),
             )
             .collect();
@@ -5766,7 +2777,7 @@ mod tests {
             "the backing rule must turn this cabinet to starboard: {:?}",
             rot * Vec3::Z
         );
-        let face = standing_surface(&charts, Kind::Cabinet, rect, (turn, 0))
+        let face = standing_surface(&charts, (Kind::Cabinet, 0), rect, (turn, 0))
             .expect("a standing rig carries a face");
         assert!(
             within(face.rect, rect),
@@ -5849,10 +2860,10 @@ mod tests {
         let starboard = chart(starboard_station());
         // Turned a quarter, so the rig leaves the chart's own lie and
         // carries a face of its own.
-        let (rect, _) = berth_of(starboard_cell(2, 1), Kind::ChartTank);
+        let (rect, _) = berth_of(starboard_cell(2, 1), Kind::WallShelf);
         let turn = Turn::QUARTER;
-        let face = standing_surface(&charts, Kind::ChartTank, rect, (turn, 0))
-            .expect("the turned tank carries a face");
+        let face = standing_surface(&charts, (Kind::WallShelf, 0), rect, (turn, 0))
+            .expect("the turned shelf carries a face");
         let inward = starboard_station().inward(&starboard);
         let off = (face.center - starboard.to_world(rect_center(rect))).dot(inward);
         assert!(off > 0.02, "the face sits in the wall: {off}");
@@ -5884,7 +2895,7 @@ mod tests {
         let (rooms, couch) = standing(rect, turn, Kind::Couch);
         let vial = Piece {
             id: 2,
-            kind: Kind::PerfumeVial,
+            kind: Kind::FineWine,
             ..couch
         };
         let board = [couch, vial];
@@ -5892,8 +2903,13 @@ mod tests {
             let rect = layout::piece_rect(&rooms, piece);
             Aimable {
                 station: Station::Standing,
-                surface: standing_surface(&charts, piece.kind, rect, berth_at(piece))
-                    .expect("a standing rig carries a face"),
+                surface: standing_surface(
+                    &charts,
+                    (piece.kind, piece.variant),
+                    rect,
+                    berth_at(piece),
+                )
+                .expect("a standing rig carries a face"),
                 riding: Some(piece.id),
                 in_room: None,
             }
@@ -5933,84 +2949,6 @@ mod tests {
         assert_eq!(aimed(&vial), Some(vial.id));
     }
 
-    /// The instrument mount, mechanised: the chart tank's station lands
-    /// on the tank's OWN glass — the pane the rig draws at the mount's
-    /// plane — facing into the room, and a ray fired down that normal
-    /// reads `MAP_PANEL` coordinates back. Derived from the starter
-    /// berth through the same call the runtime hangs it with.
-    #[test]
-    fn the_map_rides_the_tanks_glass() {
-        let charts = rig::bay();
-        let (rect, turn) = berth_of(starboard_cell(2, 1), Kind::ChartTank);
-        let (station, surface) = instrument_surface(&charts, Kind::ChartTank, rect, (turn, 0))
-            .expect("the tank mounts the map");
-        assert_eq!(station, Station::Map);
-        assert_eq!(surface.rect, layout::MAP_PANEL);
-        // The berth the rig itself takes, and the glass depth it draws
-        // at: the surface must sit exactly there, not on the wall.
-        let starboard = chart(starboard_station());
-        let (pos, rot, scale) = site_on(
-            starboard_station(),
-            &starboard,
-            Kind::ChartTank,
-            rect,
-            (turn, 0),
-        );
-        let mount = instrument(Kind::ChartTank).expect("mounted");
-        let want = pos + rot * (Vec3::Z * (mount.plane * scale.z));
-        assert!(
-            (surface.center - want).length() < 1e-5,
-            "the map sits at {} instead of the tank's glass at {want}",
-            surface.center
-        );
-        let inward = starboard_station().inward(&starboard);
-        let off = (surface.center - pos).dot(inward);
-        assert!(
-            off > 0.05,
-            "the glass must stand proud of the wall, not in it: {off}"
-        );
-        assert!(
-            surface.normal().dot(inward) > 0.99,
-            "the chart must read into the room"
-        );
-        // And the mapping round-trips: aim at the middle of the glass,
-        // land in the middle of the map.
-        let n = surface.normal();
-        let ray = Ray3d::new(
-            surface.center + n * 0.4,
-            Dir3::new(-n).expect("a unit normal"),
-        );
-        let (_, sim, _) = surface.project(ray).expect("the ray meets the glass");
-        let middle = rect_center(layout::MAP_PANEL);
-        assert!(
-            (sim.x - middle.x).abs() < 1.0 && (sim.y - middle.y).abs() < 1.0,
-            "the glass centre reads {sim:?}, not {middle:?}"
-        );
-        // The launch handle hangs the same way, on its own front-wall
-        // berth, bound to the rect the gesture layer still watches.
-        let (lever_rect, lever_turn) = berth_of(front_cell(2, 0), Kind::LaunchLever);
-        let (station, lever) =
-            instrument_surface(&charts, Kind::LaunchLever, lever_rect, (lever_turn, 0))
-                .expect("the handle mounts its panel");
-        assert_eq!(station, Station::Lever);
-        assert!(
-            lever.rect.contains(rect_center(layout::LAUNCH_LEVER))
-                && lever.rect.w > layout::LAUNCH_LEVER.w,
-            "the lever panel must contain the lever rect with room to pull"
-        );
-    }
-
-    /// The handle rule's click routing, decided (BAY.md): amber handle
-    /// means carry, the rest of a click-functional piece means focus,
-    /// and passive cargo is all grab — plus the answer stops applying
-    /// the moment the instrument leaves its wall.
-    /// [`crate::rig::handle_route`] as a press at `at` meets it with no
-    /// aim: the piece the sim's point-pick answers, routed.
-    fn route(rooms: &Rooms, pieces: &[Piece], at: SimVec2) -> Option<crate::rig::Focus> {
-        layout::piece_at(rooms, pieces, at)
-            .and_then(|piece| crate::rig::handle_route(rooms, piece, at))
-    }
-
     /// The carried ghost promises the berth it would take: it is
     /// [`site_on`]'s pose, so a piece hovering over a starboard cell
     /// stands upright (its chart's upright frame) and one hovering over a
@@ -6027,12 +2965,12 @@ mod tests {
         let up = hover(
             starboard_station(),
             &starboard,
-            Kind::ChartTank,
+            Kind::Painting,
             starboard_cell(2, 1),
         );
         assert!(
             (up * Vec3::Y).y > 0.9,
-            "a hovered tank must stand up, not lie on its side: {:?}",
+            "a hovered painting must stand up, not lie on its side: {:?}",
             up * Vec3::Y
         );
         assert!(
@@ -6040,7 +2978,7 @@ mod tests {
             "and still face into the room"
         );
         // The placed transform is the same one, to the last bit.
-        let placed = site_at(starboard_station(), starboard_cell(2, 1), Kind::ChartTank).1;
+        let placed = site_at(starboard_station(), starboard_cell(2, 1), Kind::Painting).1;
         for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
             assert!(
                 (up * axis - placed * axis).length() < 1e-5,
@@ -6136,7 +3074,6 @@ mod tests {
                         settle: 0.0,
                         body_root,
                         slash: rig_slash,
-                        grab_mat: None,
                     },
                     Transform::default(),
                 ))
@@ -6275,7 +3212,7 @@ mod tests {
         use space_trucking::sim::InputFrame;
 
         let floor = chart(floor_station());
-        let kind = Kind::GasCanister;
+        let kind = Kind::OxygenTank;
         // A point on the deck, `cells` in from its own top-left corner.
         let deck = |across: f32, down: f32| {
             SimVec2::new(
@@ -6673,7 +3610,7 @@ mod tests {
         assert!(placement_check(&Rooms::new(), &[], 0, Kind::Cabinet, spot).is_ok());
         let floor = chart(floor_station());
         let site = site_on(floor_station(), &floor, Kind::Cabinet, rect, (SEVENTH, 0));
-        let face = standing_surface(&charts, Kind::Cabinet, rect, (SEVENTH, 0))
+        let face = standing_surface(&charts, (Kind::Cabinet, 0), rect, (SEVENTH, 0))
             .expect("a standing rig carries a face");
         let (rooms, cabinet) = standing(rect, SEVENTH, Kind::Cabinet);
         // Which quarter of its own face the sim reads a point in: right
@@ -6698,139 +3635,6 @@ mod tests {
                 "a hair into the ({across}, {up}) quarter from the middle reads {sim:?}"
             );
         }
-    }
-
-    /// **A chart tank hung a seventh of a turn crooked answers its amber
-    /// handle exactly**: a hair inside and outside each edge of the band
-    /// it draws, the routing changes from carry to focus exactly where
-    /// the band does, because the point the aim lands on is the point the
-    /// sim carries back into the tank's own frame.
-    #[test]
-    fn a_tank_a_seventh_round_answers_its_handle_exactly() {
-        use crate::rig::Focus;
-
-        let charts = rig::bay();
-        let ship = Rooms::new();
-        let aft = chart(wall_station());
-        let (cx, cy) = layout::fine_at(CABIN, rect_center(aft.rect));
-        let (x, y) = (
-            u16::try_from(cx).expect("on the net"),
-            u16::try_from(cy).expect("on the net"),
-        );
-        let rect = rect_at(x, y, Kind::ChartTank, SEVENTH);
-        let tank = Piece {
-            id: 1,
-            kind: Kind::ChartTank,
-            variant: 0,
-            loc: Loc::Hold {
-                room: CABIN,
-                x,
-                y,
-                turn: SEVENTH,
-                lift: 0,
-            },
-        };
-        assert!(placement_check(&ship, &[], 0, Kind::ChartTank, tank.loc.spot()).is_ok());
-        let site = site_on(wall_station(), &aft, Kind::ChartTank, rect, (SEVENTH, 0));
-        let face = standing_surface(&charts, Kind::ChartTank, rect, (SEVENTH, 0))
-            .expect("a wall rig turned off its chart's lie carries a face");
-        let band = carry_handle(Kind::ChartTank).expect("the tank wears one");
-        let (a, t) = Kind::ChartTank.upright();
-        let whole = Vec2::new(f32::from(a), f32::from(t)) * layout::CELL;
-        // A fraction of the face, +y down, as a point of the rig's own.
-        let local = |fx: f32, fy: f32| Vec2::new((fx - 0.5) * whole.x, (0.5 - fy) * whole.y);
-        let (mx, my) = (band.w.mul_add(0.5, band.x), band.h.mul_add(0.5, band.y));
-        let (hx, hy) = (HAIR / whole.x, HAIR / whole.y);
-        // Its two flanks and its top: the band's foot is the body's own,
-        // and past a body's edge the aim is the chart's to read.
-        for (fx, fy, on) in [
-            (band.x + hx, my, true),
-            (band.x - hx, my, false),
-            (band.x + band.w - hx, my, true),
-            (band.x + band.w + hx, my, false),
-            (mx, band.y + hy, true),
-            (mx, band.y - hy, false),
-        ] {
-            let sim = read_body(&face, site, local(fx, fy));
-            assert_eq!(
-                on_carry_handle(&ship, &tank, sim),
-                on,
-                "a hair {} the band at ({fx}, {fy}) of the face reads {sim:?}",
-                if on { "inside" } else { "outside" }
-            );
-            assert_eq!(
-                route(&ship, &[tank], sim),
-                (!on).then_some(Focus::Tank),
-                "and routes the wrong way"
-            );
-        }
-    }
-
-    /// **A chart tank hung crooked is focused square on to its own
-    /// glass.** Its station rides the turned berth ([`instrument_surface`]),
-    /// and the focus pose is read off the station (`rig::focus_pose`), so
-    /// the camera that flies to a tank hung fifteen degrees off true
-    /// looks straight down the glass's own normal, rolled with it: the
-    /// map stands square and centred in the frame however the tank
-    /// hangs, and the middle of the frame is the middle of the map.
-    #[test]
-    fn a_crooked_tank_is_focused_square_on_to_its_own_glass() {
-        use crate::rig::{Focus, focus_pose};
-
-        let fifteen = Turn(2731);
-        let charts = rig::bay();
-        let aft = chart(wall_station());
-        let (cx, cy) = layout::fine_at(CABIN, rect_center(aft.rect));
-        let rect = rect_at(
-            u16::try_from(cx).expect("on the net"),
-            u16::try_from(cy).expect("on the net"),
-            Kind::ChartTank,
-            fifteen,
-        );
-        let (station, glass) = instrument_surface(&charts, Kind::ChartTank, rect, (fifteen, 0))
-            .expect("a tank on a wall carries its station");
-        assert_eq!(station, Station::Map);
-        let from = glass.center + glass.normal() * 1.2;
-        let (eye, look) = focus_pose(Focus::Tank, &[(station, glass)], from)
-            .expect("the tank's own station is there to focus");
-        let forward = look * Vec3::NEG_Z;
-        assert!(
-            forward.dot(-glass.normal()) > 0.9999,
-            "the focus looks {forward:?}, not square on to the glass"
-        );
-        let up = look * Vec3::Y;
-        assert!(
-            up.dot(-glass.half_v.normalize()) > 0.9999,
-            "the focus is not rolled with the glass: up {up:?}"
-        );
-        assert!(
-            (up.dot(Vec3::Y) - 15_f32.to_radians().cos()).abs() < 1e-3,
-            "the glass is meant to hang fifteen degrees off true"
-        );
-        // Square and centred: each corner of the glass lands in view
-        // where its opposite lands, mirrored through the middle.
-        let view = |at: Vec3| {
-            let v = look.inverse() * (at - eye);
-            Vec2::new(v.x / -v.z, v.y / -v.z)
-        };
-        for (u, v) in [(1.0, 1.0), (1.0, -1.0)] {
-            let a = view(glass.center + glass.half_u * u + glass.half_v * v);
-            let b = view(glass.center - glass.half_u * u - glass.half_v * v);
-            assert!((a + b).length() < 1e-4, "the glass is off centre: {a} {b}");
-        }
-        let across = view(glass.center + glass.half_u);
-        assert!(
-            across.y.abs() < 1e-4,
-            "the glass's own across is not level in view"
-        );
-        let (_, sim, _) = glass
-            .project(Ray3d::new(eye, Dir3::new(forward).expect("a look")))
-            .expect("the middle of the frame is on the glass");
-        let mid = rect_center(layout::MAP_PANEL);
-        assert!(
-            (sim.x - mid.x).abs() < 0.05 && (sim.y - mid.y).abs() < 0.05,
-            "the middle of the frame reads {sim:?}, not the map's middle {mid:?}"
-        );
     }
 
     /// **The boot's own ship with nothing aboard but `cargo`**, ids in
@@ -6902,503 +3706,49 @@ mod tests {
         );
     }
 
-    /// One kind's rig, described.
-    fn rig_of(kind: Kind, screens: Screens) -> Vec<Part> {
-        parts(
-            &Piece {
-                id: 0,
-                kind,
-                variant: 0,
-                loc: Loc::Hold {
-                    room: CABIN,
-                    x: 0,
-                    y: 0,
-                    turn: Turn::ZERO,
-                    lift: 0,
-                },
-            },
-            screens,
-        )
-    }
-
-    /// **Only glass reads differently in the dark.** A headless boot has
-    /// no void and no rasteriser, so the kinds that wear a live screen
-    /// fall back to phosphor with geometry of their own — and every
-    /// other kind must describe the identical rig either way, or the
-    /// sweep would be judging a game nobody plays.
+    /// **A look is fitted to its berth from its bounds** (`fit`):
+    /// uniformly scaled, as large as fits, and set against the face its
+    /// berth gives it — stood on the deck, hung from the deckhead, backed
+    /// onto the wall, laid flat on the chart.
     #[test]
-    fn only_glass_reads_differently_in_a_headless_boot() {
-        for kind in Kind::ALL {
-            let lit = rig_of(kind, Screens::LIVE);
-            let dark = rig_of(kind, Screens::default());
-            let glazed = matches!(
-                kind,
-                Kind::Window
-                    | Kind::Porthole
-                    | Kind::BayWindow
-                    | Kind::ChartTank
-                    | Kind::DestPreview
-            );
-            assert_eq!(
-                lit != dark,
-                glazed,
-                "{kind:?} wears live glass: {glazed}, and reads differently dark: {}",
-                lit != dark
-            );
-        }
-    }
-
-    /// **Every kind that lights the room keeps a light when its body is
-    /// bought, and no other kind claims one.**
-    ///
-    /// This is the invariant [`build_kind`]'s purchased branch stands
-    /// on. A bought mesh replaces the parts a kind DRAWS, and for a year
-    /// that meant it replaced the lamps too: `art/manifest.toml` carried
-    /// a line naming the three lamps and the luminous paint as the four
-    /// kinds it must not dress, because dressing one put the bay in the
-    /// dark. The branch keeps [`Role::lights`] now and drops the rest,
-    /// so what has to hold is that the roles and the sim agree about
-    /// which kinds are light sources — and they are written down in two
-    /// places that cannot see each other, `cargo::lamp` plus the coat
-    /// over in the sim, and a `Role` in a description here.
-    ///
-    /// Both directions, because both are defects. A light source with no
-    /// lighting part is a lamp you can buy that lights nothing the
-    /// moment its mesh arrives; a part that lights on a kind the sim
-    /// does not call a source is light the seedlings'
-    /// bloom and the well-lit-art bonus will never account for.
-    ///
-    /// Asked in both screen states, because a description may draw
-    /// differently headless and a lamp that lit only when the chart tank
-    /// had a picture would be a lamp that goes out in a screenshot.
-    #[test]
-    fn a_bought_light_source_still_lights_the_room() {
-        for kind in Kind::ALL {
-            // The sim's own answer: the three affixed lamps, and the
-            // luminous coat, which `cargo::lit_within_reach` reads as a
-            // source in the same breath as it reads a lamp.
-            let source = cargo::lamp(kind) || kind == Kind::LuminousPaint;
-            for screens in Screens::BOTH {
-                let kept = rig_of(kind, screens)
-                    .iter()
-                    .filter(|part| part.role.lights())
-                    .count();
-                assert_eq!(
-                    source,
-                    kept > 0,
-                    "{kind:?} is {}a light source to the sim and describes {kept} part(s) \
-                     that light with {screens:?} — a purchased body keeps exactly these, \
-                     so the two have to be the same set",
-                    if source { "" } else { "not " }
-                );
-            }
-        }
-    }
-
-    /// **A bought lamp wakes its own glass and nobody else's.**
-    ///
-    /// A glTF material is shared by every copy of its scene, and for a
-    /// year that was the reason a purchased lamp burned flat: writing
-    /// `sync_fixtures`'s level into the shared material would light
-    /// every lamp of that kind aboard at once. So the walk that finds a
-    /// bought lamp's bodies gives each lamp its own copy of every
-    /// material the pack lit, files the copy on that lamp's rig, draws
-    /// the named glass see-through, and leaves the shared material to
-    /// the bodies that hang no light. Asked with two lamps sharing one
-    /// material, a glass line on one of them, and a bought crate the
-    /// pack happened to light.
-    #[cfg(not(feature = "whitebox"))]
-    #[test]
-    #[allow(clippy::too_many_lines)] // two lamps, a crate, and every claim about the copies
-    fn a_bought_lamp_wakes_its_own_glass_and_nobody_elses() {
-        use crate::art::Glazed;
-        use crate::outline::MaskBody;
-
-        let mut app = App::new();
-        app.init_resource::<Assets<StandardMaterial>>()
-            .init_resource::<Assets<Image>>()
-            .add_systems(Update, wake_fittings);
-        let atlas = app
-            .world_mut()
-            .resource_mut::<Assets<Image>>()
-            .add(Image::default());
-        let shared = app
-            .world_mut()
-            .resource_mut::<Assets<StandardMaterial>>()
-            .add(StandardMaterial {
-                emissive_texture: Some(atlas),
-                ..default()
-            });
-
-        // A rig as `build_kind` leaves one: the light with its glow
-        // beside the bought root, and the scene's bodies under the root
-        // as the spawner copies them in — a shade and a pane, one shared
-        // material between them, as the packs really ship a sconce, and
-        // laid out as the loader really lays a scene out: a node under
-        // the name the file gives it, with the primitive that carries
-        // the material a child of it, named after the mesh.
-        let rig = |app: &mut App, piece: u32, glass: Option<&str>| {
-            let root = app.world_mut().spawn(Transform::default()).id();
-            let light = app
-                .world_mut()
-                .spawn((
-                    LampGlow {
-                        piece,
-                        color: palette::GLINT,
-                        mat: None,
-                        lit: Vec::new(),
-                        level: 0.0,
-                    },
-                    ChildOf(root),
-                ))
-                .id();
-            let mut body = app.world_mut().spawn((
-                crate::art::Worn(Kind::WallLamp),
-                MaskBody::of(piece),
-                Transform::default(),
-                ChildOf(root),
-            ));
-            if let Some(node) = glass {
-                body.insert(Glazed::new(String::from("sconce"), String::from(node)));
-            }
-            let body = body.id();
-            let primitive = |app: &mut App, node: &str| {
-                let node = app
-                    .world_mut()
-                    .spawn((Name::new(node.to_owned()), ChildOf(body)))
-                    .id();
-                app.world_mut()
-                    .spawn((
-                        Name::new("Mesh.001"),
-                        MeshMaterial3d(shared.clone()),
-                        ChildOf(node),
-                    ))
-                    .id()
-            };
-            let shade = primitive(app, "SM_Shade");
-            let pane = primitive(app, "SM_Glass");
-            (light, shade, pane)
-        };
-        let (light_a, shade_a, pane_a) = rig(&mut app, 7_001, Some("SM_Glass"));
-        let (light_b, shade_b, pane_b) = rig(&mut app, 7_002, None);
-        // And a bought crate the pack lit a panel on: no light of its own.
-        let crate_root = app
-            .world_mut()
-            .spawn((
-                crate::art::Worn(Kind::SuspiciousCrate),
-                MaskBody::of(7_003),
-                Transform::default(),
-            ))
-            .id();
-        let crate_body = app
-            .world_mut()
-            .spawn((MeshMaterial3d(shared.clone()), ChildOf(crate_root)))
-            .id();
-
-        app.update();
-
-        let drawn = |app: &App, body: Entity| {
-            app.world()
-                .entity(body)
-                .get::<MeshMaterial3d<StandardMaterial>>()
-                .expect("still drawn")
-                .0
-                .clone()
-        };
-        let lit = |app: &App, light: Entity| {
-            app.world()
-                .entity(light)
-                .get::<LampGlow>()
-                .expect("the light")
-                .lit
-                .clone()
-        };
-        let (a_shade, a_pane) = (drawn(&app, shade_a), drawn(&app, pane_a));
-        let (b_shade, b_pane) = (drawn(&app, shade_b), drawn(&app, pane_b));
-        assert_ne!(
-            a_shade, shared,
-            "a bought lamp still draws the material every copy of its scene shares"
+    fn a_look_is_fitted_to_its_berth_and_stood_on_its_surface() {
+        // Two metres across, one tall and half a metre deep, on its base.
+        let couch = (Vec3::new(0.0, 0.5, 0.0), Vec3::new(1.0, 0.5, 0.25));
+        let berth = berth_box(Kind::Couch, Lie::Stand);
+        let (bmid, bhalf) = berth;
+        let stood = fit(couch, berth, Lie::Stand);
+        let s = stood.pose.scale;
+        assert!(
+            (s.x - s.y).abs() < 1e-6 && (s.y - s.z).abs() < 1e-6,
+            "{s:?}"
         );
-        assert_ne!(
-            a_shade, b_shade,
-            "two lamps were handed one copy, which is the shared material with an extra step"
-        );
-        assert_ne!(
-            a_pane, a_shade,
-            "the glass node was not given a copy of its own to draw see-through"
-        );
-        for (light, own, other) in [
-            (light_a, [&a_shade, &a_pane], [&b_shade, &b_pane]),
-            (light_b, [&b_shade, &b_pane], [&a_shade, &a_pane]),
-        ] {
-            let filed = lit(&app, light);
-            assert_eq!(
-                filed.len(),
-                2,
-                "a lamp's rig filed {} copies of two",
-                filed.len()
-            );
-            assert!(
-                own.iter().all(|one| filed.contains(one)),
-                "a lamp's own copies were filed on nobody"
-            );
-            assert!(
-                other.iter().all(|one| !filed.contains(one)),
-                "a lamp was handed the other lamp's glass to wake"
-            );
+        for axis in 0..3 {
+            assert!(stood.half[axis] <= bhalf[axis] + 1e-4, "{stood:?}");
         }
-        {
-            let materials = app.world().resource::<Assets<StandardMaterial>>();
-            let pane = materials.get(&a_pane).expect("the copy exists");
-            assert!(
-                matches!(pane.alpha_mode, AlphaMode::Blend) && pane.base_color.alpha() < 1.0,
-                "the named glass is drawn opaque over the bulb it was named to reveal"
-            );
-            let shade = materials.get(&a_shade).expect("the copy exists");
-            assert!(
-                matches!(shade.alpha_mode, AlphaMode::Opaque),
-                "a shade nobody called glass was drawn see-through"
-            );
-            let unnamed = materials.get(&b_pane).expect("the copy exists");
-            assert!(
-                matches!(unnamed.alpha_mode, AlphaMode::Opaque),
-                "a lamp with no glass line had a node glazed by the other lamp's"
-            );
-            assert_eq!(
-                shade.emissive,
-                LinearRgba::NONE,
-                "a copy taken from a dark lamp was left burning at the scene's own level"
-            );
-            assert!(
-                shade.emissive_texture.is_some(),
-                "the copy lost the atlas that masks the level to the lit faces"
-            );
-        }
-        assert_eq!(
-            drawn(&app, crate_body),
-            shared,
-            "a bought body that hangs no light was given a copy to wake"
+        assert!(
+            (0..3).any(|axis| (stood.half[axis] - bhalf[axis]).abs() < 1e-3),
+            "as large as fits: {stood:?}"
         );
-
-        // A second frame copies nothing again: the bodies are woken.
-        let before = app.world().resource::<Assets<StandardMaterial>>().len();
-        app.update();
-        assert_eq!(
-            app.world().resource::<Assets<StandardMaterial>>().len(),
-            before,
-            "a woken body was copied a second time"
-        );
-        assert_eq!(lit(&app, light_a).len(), 2);
-    }
-
-    /// **A lamp's bulb burns inside the shade that shades it.** Three
-    /// kinds hang a light and every one of them is a cone with a glass
-    /// in its mouth, which is a promise about two parts of one rig and
-    /// not about either part alone: a bulb outside its shade lights the
-    /// room from a bare ball hanging in the air, and the shade it left
-    /// behind reads as an empty dark cup.
-    ///
-    /// Nothing in the harness could ask this. The seven families all
-    /// measure a part against the WORLD — the band it is composed in,
-    /// the plane it fights, the cells it draws inside, the direction its
-    /// own name claims — and a stranded bulb satisfies all of them. It
-    /// is inside `RIG_NEAR..RIG_FAR`, it shares no plane with anything,
-    /// it draws well within its cells, and it makes no claim of its own
-    /// to break. The sconce carried one for a month with a green build.
-    ///
-    /// Stated as a band rather than a point on purpose. The builder
-    /// seats the bulb AT the mouth; what a viewer needs is only that it
-    /// is in the opening — within the mouth's own circle, and no further
-    /// out of it than its own glass — so a lamp may be retuned without
-    /// this becoming a copy of the arithmetic that placed it.
-    #[test]
-    fn a_lamps_bulb_burns_inside_the_shade_that_shades_it() {
-        let mut lit = 0_u32;
-        for kind in Kind::ALL {
-            for screens in Screens::BOTH {
-                let rig = rig_of(kind, screens);
-                for bulb in rig.iter().filter(|p| matches!(p.role, Role::Bulb { .. })) {
-                    let Some(Body::Ball { r }) = bulb.body else {
-                        panic!("{kind:?}'s bulb is not a glass")
-                    };
-                    // The shade it belongs to: the cone hung in the same
-                    // sub-frame, which is the only thing on any of these
-                    // rigs that has a mouth to seat a glass in.
-                    let shade = rig
-                        .iter()
-                        .find(|p| {
-                            p.under.same(bulb.under) && matches!(p.body, Some(Body::Horn { .. }))
-                        })
-                        .unwrap_or_else(|| panic!("{kind:?} lights a bulb under no shade"));
-                    let Some(Body::Horn { r: mouth, h }) = shade.body else {
-                        unreachable!("the shade was found by being a cone")
-                    };
-                    // The bulb's centre, in the shade's own frame, where
-                    // the mouth is the disc at -h/2 about the axis.
-                    let seat =
-                        shade.at.rotation.inverse() * (bulb.at.translation - shade.at.translation);
-                    let off = seat.x.hypot(seat.z);
-                    let past = h.mul_add(0.5, seat.y).abs();
-                    assert!(
-                        off <= mouth,
-                        "{kind:?}'s bulb stands {off:.2} off the axis of the shade whose \
-                         mouth is {mouth:.2} across: it burns beside the cup, not in it"
-                    );
-                    assert!(
-                        past <= r,
-                        "{kind:?}'s bulb sits {past:.2} from its shade's mouth, further \
-                         than the {r:.2} of its own glass"
-                    );
-                    lit += 1;
-                }
-            }
-        }
-        assert!(lit >= 6, "the lamps went dark: {lit} bulbs swept");
-    }
-}
-
-#[cfg(all(test, not(feature = "whitebox")))]
-mod band {
-    use super::*;
-
-    // ------------------------------------------------------ the mask --
-
-    /// Which piece the rig a guard is about belongs to. A resource
-    /// because [`stamp_one`] is a system, and a system takes its
-    /// arguments from the world.
-    #[derive(Resource, Clone, Copy)]
-    struct Stamping(Piece);
-
-    /// **Stamp one piece's rig for real**, the way `sync_pieces` does:
-    /// a baked skin, the shared bits, and whatever the build has to
-    /// dress the kind with. Nothing here stands in for anything —
-    /// what is being asked about is the marks the builders leave, and
-    /// builders handed a stand-in leave stand-in marks.
-    fn stamp_one(
-        mut commands: Commands,
-        what: Res<Stamping>,
-        mut meshes: ResMut<Assets<Mesh>>,
-        mut materials: ResMut<Assets<StandardMaterial>>,
-        mut images: ResMut<Assets<Image>>,
-        #[cfg(not(feature = "whitebox"))] dressed: Res<crate::art::Dressed>,
-    ) -> Entity {
-        let skin = Skin::build(&mut meshes, &mut materials, &mut images);
-        let shared = SharedBits {
-            slash: materials.add(StandardMaterial::default()),
-            flash: materials.add(StandardMaterial::default()),
-            glyph: materials.add(StandardMaterial::default()),
-        };
-        spawn_rig(
-            &mut commands,
-            &mut meshes,
-            &mut materials,
-            &mut images,
-            &skin,
-            &shared,
-            &ScreenGlasses::default(),
-            #[cfg(not(feature = "whitebox"))]
-            Some(&dressed),
-            &what.0,
-            Transform::default(),
-        )
-    }
-
-    /// The world a stamped rig stands in, and its root.
-    fn stamped(
-        piece: Piece,
-        #[cfg(not(feature = "whitebox"))] dressed: crate::art::Dressed,
-    ) -> (bevy::ecs::world::World, Entity) {
-        use bevy::ecs::system::RunSystemOnce as _;
-
-        let mut world = bevy::ecs::world::World::new();
-        world.insert_resource(Assets::<Mesh>::default());
-        world.insert_resource(Assets::<StandardMaterial>::default());
-        world.insert_resource(Assets::<Image>::default());
-        world.insert_resource(Stamping(piece));
-        #[cfg(not(feature = "whitebox"))]
-        world.insert_resource(dressed);
-        let root = world.run_system_once(stamp_one).expect("a rig is stamped");
-        (world, root)
-    }
-
-    /// A crate on the cabin floor: one cell, nothing
-    /// clever about where it is berthed.
-    const fn a_crate() -> Piece {
-        Piece {
-            id: 4_242,
-            kind: Kind::SuspiciousCrate,
-            variant: 0,
-            loc: Loc::Hold {
-                room: space_trucking::sim::room::SHIP,
-                x: cargo::fine(2),
-                y: cargo::fine(2),
-                turn: Turn::ZERO,
-                lift: 0,
-            },
-        }
-    }
-
-    /// Every entity under `root`, however deep.
-    fn under(world: &bevy::ecs::world::World, root: Entity) -> Vec<Entity> {
-        let mut out = Vec::new();
-        let mut stack = vec![root];
-        while let Some(at) = stack.pop() {
-            let entity = world.entity(at);
-            if let Some(kids) = entity.get::<Children>() {
-                stack.extend(kids.iter());
-            }
-            if at != root {
-                out.push(at);
-            }
-        }
-        out.sort_unstable();
-        out
-    }
-
-    /// **A dressed kind hands its mark to the scene it spawns.**
-    ///
-    /// The purchased body has no meshes yet — the loader has not read
-    /// the file and the spawner has not copied it in — so the only
-    /// entity `build_kind` has to mark is the scene's root, and
-    /// `art::mask_dressed` carries the mark down from there as the
-    /// bodies appear. Leave the root bare and there is nothing for it to
-    /// carry: the crate selects, and the line is never drawn.
-    #[cfg(not(feature = "whitebox"))]
-    #[test]
-    fn a_dressed_kind_hands_its_mark_to_the_scene_it_spawns() {
-        let piece = a_crate();
-        let mut dressed = crate::art::Dressed::default();
-        dressed.dress(
-            piece.kind,
-            Handle::default(),
-            crate::art::Dressings::read(&format!(
-                "[asset.bought]\ndresses = \"cargo/{}\"\nglb = \"glb/abc.glb\"\n",
-                crate::art::snake(piece.kind)
-            ))
-            .expect("the dialect the resolver writes")
-            .of(piece.kind)
-            .expect("the fixture dresses the kind it names")
-            .clone(),
-        );
-
-        let (world, root) = stamped(piece, dressed);
-        let worn: Vec<Entity> = under(&world, root)
-            .into_iter()
-            .filter(|at| world.entity(*at).contains::<crate::art::Worn>())
-            .collect();
-        assert_eq!(
-            worn.len(),
-            1,
-            "a dressed kind stands one purchased body in place of its whitebox parts"
-        );
-        let mark = world
-            .entity(worn[0])
-            .get::<crate::outline::MaskBody>()
-            .expect(
-                "the purchased body's root carries no mask, so nothing can carry one down \
-                 to the meshes it becomes — a dressed kind that selects and never wears \
-                 the line",
-            );
-        assert_eq!(mark.piece(), piece.id);
+        // Its sole is on the floor of the box, a step into it, and the
+        // mesh's own base is what stands there.
+        let sole = stood.mid.y - stood.half.y;
+        assert!((sole - (bmid.y - bhalf.y - SOLE_BURY)).abs() < 1e-3);
+        assert!((stood.pose.translation.y - sole).abs() < 1e-3);
+        // A pendant hangs from the top of its box.
+        let (hmid, hhalf) = berth_box(Kind::CeilingLamp, Lie::Hang);
+        let hung = fit(couch, (hmid, hhalf), Lie::Hang);
+        assert!(((hung.mid.y + hung.half.y) - (hmid.y + hhalf.y + SOLE_BURY)).abs() < 1e-3);
+        // A long gun on a wall turns to lie along it, its back on the wall.
+        let rifle = (Vec3::ZERO, Vec3::new(0.04, 0.1, 0.6));
+        let racked = fit(rifle, berth_box(Kind::Firearm, Lie::Hung), Lie::Hung);
+        assert!(racked.half.x > racked.half.z * 3.0, "{racked:?}");
+        assert!(((racked.mid.z - racked.half.z) + SOLE_BURY).abs() < 1e-3);
+        // A rug lies flat: its thin axis is the chart's normal, and it
+        // lies on the chart.
+        let rug = (Vec3::new(0.0, 0.05, 0.0), Vec3::new(1.0, 0.05, 1.4));
+        let flat = Lie::Laid { flat: true };
+        let laid = fit(rug, berth_box(Kind::Rug, flat), flat);
+        assert!(laid.half.z < laid.half.x.min(laid.half.y), "{laid:?}");
+        assert!((laid.mid.z - laid.half.z).abs() < 1e-4);
     }
 }

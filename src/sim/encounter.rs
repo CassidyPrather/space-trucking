@@ -185,20 +185,7 @@ impl Encounters {
                 cues.push(Cue::EncounterStart);
                 let h = splitmix(seed ^ SALT_ENCOUNTER, legs ^ 0xF107);
                 return match enc.kind {
-                    EncounterKind::Derelict => {
-                        // A hold's worth of somebody's story, adrift. One
-                        // piece odd, one piece hummed over.
-                        let odd = match h % 3 {
-                            0 => Kind::GildedIdol,
-                            1 => Kind::CryoCore,
-                            _ => Kind::BrinePearls,
-                        };
-                        if (h >> 32) % 3 == 0 {
-                            vec![odd, Kind::MysteriousCrate]
-                        } else {
-                            vec![odd, Kind::ScrapAlloy]
-                        }
-                    }
+                    EncounterKind::Derelict => salvage(h),
                     _ => Vec::new(),
                 };
             }
@@ -257,4 +244,41 @@ impl Encounters {
     pub const fn casino_coin(seed: u64, tick: u64) -> bool {
         splitmix(seed ^ SALT_CASINO, tick) % 2 == 0
     }
+}
+
+/// **What a derelict's hold holds** (docs/ECONOMY.md, 4.3), from the
+/// encounter's hash: one or two dead letters, two or three pieces of the
+/// research-ship salvage Saturn also refurbishes, a piece of rubbish, a
+/// mysterious crate one time in three and a specimen one in eight.
+/// Everything stands where it stood: the lamps go on the hold's deckhead
+/// and its walls, the rest on its deck.
+fn salvage(h: u64) -> Vec<Kind> {
+    const MAIL: [Kind; 2] = [Kind::Letters, Kind::Parcel];
+    const GOODS: [Kind; 8] = [
+        Kind::ShipPart,
+        Kind::Monitor,
+        Kind::CeilingLamp,
+        Kind::WallLamp,
+        Kind::Bed,
+        Kind::LabGlassware,
+        Kind::RationBricks,
+        Kind::ScrapAlloy,
+    ];
+    const RUBBISH: [Kind; 3] = [Kind::TrashBag, Kind::BrokenPanel, Kind::CablePile];
+    let pick = |pool: &[Kind], salt: u64| pool[(splitmix(h, salt) % pool.len() as u64) as usize];
+    let mut out = Vec::new();
+    for i in 0..=h % 2 {
+        out.push(pick(&MAIL, i));
+    }
+    for i in 0..2 + (h >> 8) % 2 {
+        out.push(pick(&GOODS, 0x10 + i));
+    }
+    out.push(pick(&RUBBISH, 0x20));
+    if (h >> 32) % 3 == 0 {
+        out.push(Kind::MysteriousCrate);
+    }
+    if (h >> 40) % 8 == 0 {
+        out.push(Kind::Specimen);
+    }
+    out
 }

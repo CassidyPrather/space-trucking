@@ -15,7 +15,6 @@ mod neptune;
 mod parlor;
 mod pump;
 mod saturn;
-mod umbra;
 mod uranus;
 mod venus;
 mod wanderer;
@@ -33,7 +32,6 @@ pub const fn look(host: Host) -> &'static Look {
         Host::Neptune => neptune::look(),
         Host::Guild => guild::look(),
         Host::Saturn => saturn::look(),
-        Host::Umbra => umbra::look(),
         Host::Hermitage => hermitage::look(),
         Host::Wanderer => wanderer::look(),
         Host::Wreck => wreck::look(),

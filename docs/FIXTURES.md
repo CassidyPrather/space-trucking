@@ -78,11 +78,18 @@ accepted during prototyping, per DESIGN.md's compatibility stance.
    In the hold the reading is literal adjacency (`lit_adjacent` on the
    painting's footprint), which is the halo/spotlight cue frontends
    draw, not a priced state.
-3. **Blooming seedlings** (presentation only): `Seedlings` adjacent to a
+3. **Blooming seedlings** (presentation only; the kind is `PottedPlant`
+   now, docs/ECONOMY.md): `Seedlings` adjacent to a
    lit lamp draw in bloom, both frontends. No sim state changes — it is
    a pure reading of placement, like the placement hints.
 
 ## Value columns (base `VALUE` additions, 0..=6, lore-directed)
+
+> **Superseded by [ECONOMY.md](ECONOMY.md).** The value table is the
+> default economy's now: Earth and Saturn export the lights, Venus
+> exports the paintings, and the Umbra Market — and its zero for every
+> lamp — went with Mercury. The well-lit-art bonus and the bloom are
+> unchanged.
 
 Venus buys tack (`Painting` 6, lamps high); Earth rations light; Saturn
 treasures working fixtures (salvage); the **Umbra Market pays zero for

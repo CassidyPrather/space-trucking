@@ -51,7 +51,7 @@ pub struct Converted {
 /// inputs changing — the arguments it passes and the files it stages are
 /// as much a part of a conversion as the program that reads them, and
 /// nothing else here would notice them moving.
-const RECIPE: u32 = 2;
+const RECIPE: u32 = 3;
 
 /// How much of the recipe digest goes in the file name. Twelve hex digits
 /// distinguish the handful of recipes one machine will ever hold, and
@@ -172,6 +172,13 @@ impl Cache {
     /// directory per package. See [`crate::unity::Package`].
     pub fn unity(&self, pack: &str, package: &str) -> PathBuf {
         self.root.join("unity").join(pack).join(package)
+    }
+
+    /// **Every image a converted file draws with, once each**, named by
+    /// the digest of its bytes. The `.glb`s name these by a relative
+    /// `uri` rather than carrying them; see [`crate::glb`].
+    pub fn textures(&self) -> PathBuf {
+        self.root.join("tex")
     }
 
     pub fn index(&self) -> PathBuf {

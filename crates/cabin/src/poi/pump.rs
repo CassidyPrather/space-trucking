@@ -494,8 +494,12 @@ fn shop(out: &mut Vec<Prop>) {
     out.push(p("pump_fridges", -5.0, 0.0, D + 0.55));
     out.push(p("pump_fridges", -0.35, 0.0, D + 0.55));
     // A drinks cooler on the starboard wall.
-    out.push(p("pump_cooler", SHOP_X - 0.6, 0.0, -17.2).yaw(FACE_NEG_X));
-    out.push(p("pump_cooler_drinks", SHOP_X - 0.6, 0.0, -17.2).yaw(FACE_NEG_X));
+    out.push(p("pump_cooler", SHOP_X - 0.6, 0.0, -18.6).yaw(FACE_NEG_X));
+    out.push(p("pump_cooler_drinks", SHOP_X - 0.6, 0.0, -18.6).yaw(FACE_NEG_X));
+    // A claw machine in the corner by the glass, lit, full of prizes
+    // nobody has ever won.
+    out.push(p("pump_claw", 1.55, 0.0, -15.95).yaw(FACE_NEG_Z));
+    out.push(p("pump_claw_prizes", 1.55, 0.0, -15.95).yaw(FACE_NEG_Z));
     // The snack racks, back to back, down the middle.
     for x in [-5.6, -4.2, -2.8] {
         out.push(p("pump_rack", x, 0.0, -18.2));
@@ -613,6 +617,8 @@ fn lamps() -> Vec<Lamp> {
         l(-2.5, 1.4, -21.4, CYAN, 350_000.0, 6.0),
         // The shop's light spilling out through its glass.
         l(-3.5, 1.8, -13.2, SHOP, 450_000.0, 8.0),
+        // The claw machine's glow through the glass.
+        l(1.55, 2.0, -15.4, CYAN, 220_000.0, 4.5),
         // The vending machine's glow on the asphalt.
         l(1.75, 1.4, -14.0, CYAN, 260_000.0, 5.0),
         // The stair, lit from its head.

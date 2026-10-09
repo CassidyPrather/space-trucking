@@ -363,3 +363,19 @@ pack = "shops"
 source = "SourceFiles/FBX/SM_Bld_Base_Wall_Quarter_01.fbx"
 texture = "SourceFiles/Textures/PolygonShops_Building_Concrete_Stripe_01.png"
 sha256 = "448ffee50cac386c1cba86b5973745be2bcd4a7f6cbb1136b0216c33cc0e1260"
+
+# A cylindrical arcade cabinet with a glowing cyan glass body, an orange base, and a silver …
+[asset.pump_claw]
+pack = "cyber_city"
+source = "SourceFiles/FBX/Props/SM_Prop_Claw_Machine_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCyberCity_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonCyberCity_01_A_Emissive.png"
+sha256 = "b11c6f01a649883b9090c6e59640e4ec0f949dbb60f77d0ce742bbc90377e7f9"
+
+# A compact, irregular mound of small, brightly coloured prizes, including spheres, cubes, …
+[asset.pump_claw_prizes]
+pack = "cyber_city"
+source = "SourceFiles/FBX/Props/SM_Prop_Claw_Machine_01_Insert_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCyberCity_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonCyberCity_01_A_Emissive.png"
+sha256 = "968de2b464cc102df0c4b9fc14bff7edfa180523e848840d1572497a70ec02ad"

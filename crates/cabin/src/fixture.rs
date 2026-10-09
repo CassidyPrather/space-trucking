@@ -28,6 +28,36 @@ pub fn docked_at(poi: space_trucking::sim::map::PoiId) -> String {
     sim.save_string()
 }
 
+/// `save` with `bits` thrown in slot `slot`'s switch word (`--throw`):
+/// how a host's design agent photographs its toggles' on states without
+/// walking up to each one. A save with no `switches` line is returned
+/// untouched.
+#[must_use]
+pub fn thrown(save: &str, slot: usize, bits: u16) -> String {
+    save.lines()
+        .map(|line| {
+            let Some(words) = line.strip_prefix("switches ") else {
+                return line.to_owned();
+            };
+            let mut words: Vec<u16> = words
+                .split_whitespace()
+                .map(|word| word.parse().unwrap_or(0))
+                .collect();
+            if let Some(word) = words.get_mut(slot) {
+                *word |= bits;
+            }
+            let words: Vec<String> = words.iter().map(u16::to_string).collect();
+            format!("switches {}", words.join(" "))
+        })
+        .collect::<Vec<_>>()
+        .join(
+            "
+",
+        )
+        + "
+"
+}
+
 /// How many seeds [`alongside`] tries before it admits defeat.
 const SEED_SWEEP: u64 = 2000;
 
@@ -89,6 +119,7 @@ pub fn alongside(host: Host) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use super::{docked_at, thrown};
     use space_trucking::sim::Sim;
     use space_trucking::sim::cargo::berth_check;
 
@@ -109,5 +140,32 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// `--throw` ORs its bits into the one slot's word and leaves the
+    /// rest of the save as it was, and the save still loads.
+    #[test]
+    fn a_throw_lands_in_its_own_slot() {
+        let save = docked_at(7);
+        let thrown = thrown(&save, 1, 0b101);
+        assert!(
+            thrown.contains(
+                "
+switches 0 5 0
+"
+            ),
+            "{thrown}"
+        );
+        assert_eq!(
+            save.lines()
+                .filter(|line| !line.starts_with("switches"))
+                .count(),
+            thrown
+                .lines()
+                .filter(|line| !line.starts_with("switches"))
+                .count()
+        );
+        let sim = Sim::from_save(&thrown).expect("a thrown save loads");
+        assert!(sim.switch(1, 0) && !sim.switch(1, 1) && sim.switch(1, 2));
     }
 }

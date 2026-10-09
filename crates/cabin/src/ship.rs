@@ -191,7 +191,15 @@ fn window_or_wall(chart: &Chart, at: Vec3) -> &'static str {
 /// (`crate::helm`), and the nav computer humming on the port shoulder.
 fn helm(out: &mut Vec<Prop>) {
     let deck = up();
-    out.push(Prop::new("sm_prop_cockpit_01", Vec3::new(0.0, deck + 0.2, -7.4)).scale(0.72));
+    // The flight desk: the kit's two corner consoles, which meet at their
+    // shared origin (the aft middle of the pair) and wrap forward round
+    // the pilot. Their feet stand 0.27 m under that origin; the pair is
+    // 3.8 m across and 2 m deep at full size, so at 0.8 it fills the
+    // nose under the glass and stops short of the chair.
+    let size = 0.8;
+    let console = Vec3::new(0.0, 0.27f32.mul_add(size, deck), -7.1);
+    out.push(Prop::new("sm_prop_cockpit_l_01", console).scale(size));
+    out.push(Prop::new("sm_prop_cockpit_r_01", console).scale(size));
     out.push(Prop::new("sm_bld_bridge_chair_01", Vec3::new(0.0, deck, -6.3)).yaw(PI));
     out.push(Prop::new("sm_prop_maptable_01", Vec3::new(0.0, deck, -5.0)).scale(0.62));
     out.push(Prop::new("sm_prop_supercomputer_01", Vec3::new(-3.6, deck, -5.6)).scale(0.7));

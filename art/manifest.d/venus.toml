@@ -38,13 +38,6 @@ source = "SourceFiles/FBX/Base_Buildings/SM_Bld_Base_Wall_Half_02.fbx"
 texture = "SourceFiles/Textures/Building/WallPaper_Tex_05.png"
 sha256 = "a647e2b64d88e08c2212e946f1b65565ffe6afa8052f60b30aa9571df4246cea"
 
-# A flat, square ceiling panel with a recessed central section and a raised border, …
-[asset.venus_ceiling]
-pack = "horror_mansion"
-source = "SourceFiles/FBX/SM_Bld_Ceiling_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonHorror_Texture_01_A.png"
-sha256 = "96f52800f6624b304eaf0d9a8ce2bdd6a581302c5acbfe4d3a89cf65d7da169f"
-
 # A slender, fluted white column with a square, flat golden capital and base, resting …
 [asset.venus_column]
 pack = "casino"
@@ -52,25 +45,11 @@ source = "SourceFiles/FBX/Props/SM_Prop_Pillar_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
 sha256 = "178efdd5c95adf415160bd1f94e0d79c20942c71dd37a8cc55b7937fe18b60b5"
 
-# A stout, fluted column with a wide, flat orange cap and a gold-trimmed collar, …
-[asset.venus_column_red]
-pack = "casino"
-source = "SourceFiles/FBX/Props/SM_Prop_Pillar_02.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
-sha256 = "a792b1ebd9e91c535ded1bdfb183648b078f79e4146852a520c27878ef87f5a8"
-
-# A straight, single-flight staircase with a solid, dark brown wooden balustrade and …
-[asset.venus_stair]
-pack = "horror_mansion"
-source = "SourceFiles/FBX/SM_Bld_Base_Stairs_Ornate_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonHorror_Texture_01_A.png"
-sha256 = "19f68131f4f944169421f7fa56b4a65f63658bddcc8d27c62ebec13b58283bc7"
-
 # A straight flight of stairs with a slight flare at the base, rendered in a deep …
 [asset.venus_stair_carpet]
 pack = "horror_mansion"
 source = "SourceFiles/FBX/SM_Bld_Base_Stairs_Ornate_01_Carpet.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonHorror_Texture_01_A.png"
+texture = "SourceFiles/Textures/Building/Carpet_04.png"
 sha256 = "b7bdda16a43c4c9972c754c073ba17d01930bd8508da7e4b0fc8a8726633f827"
 
 # A straight, weathered wooden balustrade with a flat top rail, a base rail, and nine …
@@ -101,13 +80,6 @@ source = "SourceFiles/FBX/Props/SM_Prop_Chandelier_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
 emissive = "SourceFiles/Textures/Emissive/PolygonCasino_Emissive_01_A.png"
 sha256 = "9bef16556b33bbc3358d1a618e8f6c3af6e38de62cdd7e3d7e247bf9898ce742"
-
-# A weathered, ornate chandelier with a central stem and multiple curved arms, finished …
-[asset.venus_chandelier_small]
-pack = "horror_mansion"
-source = "SourceFiles/FBX/SM_Prop_Light_Chandelier_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonHorror_Texture_01_A.png"
-sha256 = "3c1c7458a2d40e7fa1809fda386fb93a01fea1df7153fd21e7f29a2d1a9e0104"
 
 # A five-arm candelabra with a tiered, fluted base and ornate scrolling arms, all in a …
 [asset.venus_candelabra]
@@ -186,33 +158,12 @@ source = "SourceFiles/FBX/Props/SM_Prop_Disco_Ball_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonClub_Texture_01_A.png"
 sha256 = "9bb9e3d915e1830629e1bcad5faea1ce46e0c0c2f7c14c8aeca2dfced9450e5b"
 
-# A pale blue ice luge with a long, sloped channel, supported by two pillars and a …
-[asset.venus_luge]
-pack = "nightclubs"
-source = "SourceFiles/FBX/Props/SM_Prop_Ice_Luge_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonClub_Texture_01_A.png"
-sha256 = "4e664efa4656292f2225099f19c8df459a33dea44c1e9eb5f13f05d6c33e3e57"
-
 # A low-backed chaise lounge with a sweeping, asymmetrical profile, upholstered in deep …
 [asset.venus_chaise]
 pack = "horror_mansion"
 source = "SourceFiles/FBX/SM_Prop_Couch_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonHorror_Texture_01_A.png"
 sha256 = "87335baebd9e039fdd950c891d07984a1fc085a1544a062f95dd5d91c1d03aee"
-
-# A low, circular seat with a thick, tufted red leather cushion, a pale metal band, and …
-[asset.venus_ottoman]
-pack = "horror_mansion"
-source = "SourceFiles/FBX/SM_Prop_Ottoman_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonHorror_Texture_01_A.png"
-sha256 = "d646f1f95080f89159f40eeb39235c928ebc74e66e366502d864c2133519a169"
-
-# A high-backed wing chair with a worn, dark brown leather finish, featuring a tufted …
-[asset.venus_armchair]
-pack = "horror_mansion"
-source = "SourceFiles/FBX/SM_Prop_ArmChair_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonHorror_Texture_01_A.png"
-sha256 = "d1c948246dc24435d501c2835301ee80585faceb07cbd2ea9e9cb057ec3a7fc8"
 
 # A dark wooden pelmet mounts a pair of mustard-yellow curtains, each tied back at the …
 [asset.venus_drape]
@@ -249,20 +200,6 @@ source = "SourceFiles/FBX/SM_Prop_Piano_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonHorror_Texture_01_A.png"
 sha256 = "fb7559abe7fe091d3c3eecd0172d590abde9c21c9c6a0464f600daaad50d66c8"
 
-# A weathered, pale-wood birdcage with a domed top and a ring finial, featuring a …
-[asset.venus_birdcage]
-pack = "horror_mansion"
-source = "SourceFiles/FBX/SM_Prop_Bird_Cage_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonHorror_Texture_01_A.png"
-sha256 = "49d1782c6f6c45f16bae66895565bd844a2b5a3748b7cb027cde68af3fe8b569"
-
-# A boxy, dark wooden cabinet with a flared, golden horn and a curved silver crank, …
-[asset.venus_gramophone]
-pack = "horror_mansion"
-source = "SourceFiles/FBX/SM_Prop_Gramophone_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonHorror_Texture_01_A.png"
-sha256 = "08167583f163fc06becbc1848648104ab26e1d783f16de59f0742e9ed0210ce1"
-
 # A flat rectangular rug with a deep red field, a purple inner border, and a cream …
 [asset.venus_rug]
 pack = "horror_mansion"
@@ -284,13 +221,6 @@ source = "SourceFiles/FBX/Props/SM_Prop_Wall_Decor_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
 sha256 = "94122cfb56012f0cadd89cb1327594b392650f38b8522beaaa3caf11d0d5679f"
 
-# A tall, ornate wall plaque with a dark, scrolling iron frame and a cluster of …
-[asset.venus_filigree]
-pack = "casino"
-source = "SourceFiles/FBX/Props/SM_Prop_Wall_Art_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
-sha256 = "6c4a833544da0b7c70956feef32d7d9a5742def1ccb5f645ca5dd0d29185d161"
-
 # A low, rounded white pot holds a pair of slender, twisting brown trunks that support …
 [asset.venus_palm]
 pack = "casino"
@@ -304,13 +234,6 @@ pack = "apocalypse"
 source = "Source_Files/FBX/SM_Prop_Flamingo_01.fbx"
 texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
 sha256 = "aa4a4b0e62686e4e45de449523b62e69fbc7886cd82dec6d354d77e3ac9f4ebd"
-
-# A pink low-poly flamingo with a curved neck and a black-tipped yellow beak, standing …
-[asset.venus_flamingo_b]
-pack = "apocalypse"
-source = "Source_Files/FBX/SM_Prop_Flamingo_02.fbx"
-texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
-sha256 = "033e428f01516a7165549efad04f96686c48b84e88598f92c0cba148c7b1b814"
 
 # A rectangular stack of flat, pale tan planks, tightly bound by two dark brown straps, …
 [asset.venus_goldpile]
@@ -326,54 +249,12 @@ source = "SourceFiles/FBX/Props/SM_Prop_Front_Desk_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
 sha256 = "37d28e3551ef237ba7ceaf992a586346daccdcc32391ba73d385e80e0c49b3e6"
 
-# A faceted, bright yellow dome with a small cylindrical top button, resting on a dark …
-[asset.venus_bell]
-pack = "casino"
-source = "SourceFiles/FBX/Props/SM_Prop_Reception_Bell_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
-sha256 = "741de75d31112c75e604a2ebdfeeb46b082f20d5d23c26c246529791dce9cbd3"
-
-# A wide, fluted white bowl on a pedestal base, filled with angular ice chunks and …
-[asset.venus_bucket]
-pack = "casino"
-source = "SourceFiles/FBX/Props/SM_Prop_Champagne_Bucket_02.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
-sha256 = "d0f36bcc708bc176f6e9a45592e427cbcc443ab884a60bbe42e711b8c3e941fd"
-
-# A squat, faceted vessel with a wide, open mouth, rendered in low-poly style. It …
-[asset.venus_flute]
-pack = "casino"
-source = "SourceFiles/FBX/Props/SM_Prop_Champagne_Glass_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
-sha256 = "3cb8228ec453d08514be677d8fa3d73e6bfc1c7089bd27c97a3d67f42755d5d9"
-
 # A low, wide decagonal table with a dark charcoal top and a light tan wooden rim, …
 [asset.venus_table]
 pack = "casino"
 source = "SourceFiles/FBX/Props/SM_Prop_Table_Suite_02.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
 sha256 = "437abbbe35e3b9da65cbf0ee395b20df9d1acb077f08c4b90062a5bc85ec057e"
-
-# A stylized white maneki-neko with a red collar, black ear tips, and a gold coin …
-[asset.venus_cat]
-pack = "casino"
-source = "SourceFiles/FBX/Props/SM_Prop_Lucky_Cat_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
-sha256 = "cac63bcfe029ec44dba4c54e6793063bcfab81dbd8490a962ee84d523fd19a99"
-
-# Two oversized tan dice with black pips are stacked vertically, the upper die tilted …
-[asset.venus_dice]
-pack = "casino"
-source = "SourceFiles/FBX/Props/SM_Prop_CasinoSculpture_04.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
-sha256 = "17dd24617d5f220eb60d176de2a9c21996915391cf293e1138abf45ffaafaac8"
-
-# A tall, slender rectangular panel with a warm golden-orange finish, featuring an …
-[asset.venus_lattice]
-pack = "casino"
-source = "SourceFiles/FBX/Building/SM_Bld_Wall_Divider_02.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
-sha256 = "2df4e2266b251cb5d5cf94a8266426c764877c296d6630d03bdec361bb29d74c"
 
 # A white stone arch with fluted columns, a stepped base, and a flat top beam, draped …
 [asset.venus_arch]
@@ -396,13 +277,6 @@ source = "SourceFiles/FBX/SM_Bld_Base_Stairs_Ornate_Pillar_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonHorror_Texture_01_A.png"
 sha256 = "e9ca5ae5c70c8079d8808d515582611a1979fa30ae1a17ca1d238348bbbe9c8f"
 
-# A flat, square floor tile with a pale, off-white surface marked by scattered brown …
-[asset.venus_gilt_ceiling]
-pack = "horror_mansion"
-source = "SourceFiles/FBX/Base_Buildings/SM_Bld_Base_Floor_01.fbx"
-texture = "SourceFiles/Textures/Building/WallPaper_Tex_03.png"
-sha256 = "cb3c268af17c1919a28e116c8c73fd022876ffe33827cca78c943f3658728f56"
-
 # A flat, square ceiling panel with a recessed central section and a raised border, …
 [asset.venus_coffer]
 pack = "horror_mansion"
@@ -416,17 +290,3 @@ pack = "horror_mansion"
 source = "SourceFiles/FBX/SM_Prop_Cabinet_Wine_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonHorror_Texture_01_A.png"
 sha256 = "de7dc7b058d7a1a9c378183b7035131490cb318ac08a0480e70afe5cb518d055"
-
-# A dense, irregular cluster of wine bottles, some with dusty green glass and others in …
-[asset.venus_wine_bottles]
-pack = "horror_mansion"
-source = "SourceFiles/FBX/SM_Prop_Cabinet_Wine_01_Insert_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonHorror_Texture_01_A.png"
-sha256 = "2cb1779ecdc23f6999642e1a96799dce0a3689bc6999ac34940046d82c007dc7"
-
-# A stout, faceted bottle with a short neck and a black cap with a gold band, rendered …
-[asset.venus_bottle]
-pack = "nightclubs"
-source = "SourceFiles/FBX/Props/SM_Prop_Bottle_Large_04.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonClub_Texture_01_A.png"
-sha256 = "38d30c05277cdcee753f972e421bcfc549b934fc0dda062eda70bfbc54404eac"

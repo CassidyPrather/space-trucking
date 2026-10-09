@@ -136,6 +136,15 @@ const fn props() -> Out {
             }
             s += 1;
         }
+        let mut f = 0;
+        while f < FLASHES.len() {
+            let mut k = 0;
+            while k < FLASHES[f].kick.len() {
+                o.push(FLASHES[f].kick[k]);
+                k += 1;
+            }
+            f += 1;
+        }
     }
     o
 }
@@ -356,10 +365,8 @@ const fn hall(o: &mut Out) {
     // A sunburst over it.
     o.push(Prop::new("venus_sunburst", v(0.0, 5.3, -0.02)).scale(0.9));
     // The concierge's desk against the port wall, facing the hall, its
-    // candelabra and its lucky cat on top.
+    // candelabra on top (it rattles when the bell is rung).
     o.push(Prop::new("venus_desk", v(-6.8, 0.0, -4.0)).yaw(FRAC_PI_2));
-    o.push(Prop::new("venus_candelabra", v(-6.8, 1.28, -6.2)).yaw(FRAC_PI_2));
-    o.push(Prop::new("venus_cat", v(-6.7, 1.28, -4.3)).yaw(FRAC_PI_2));
     // The chandeliers over the hall.
     o.push(Prop::new("venus_chandelier", v(0.0, ROOF, -5.0)).scale(1.2));
     o.push(Prop::new("venus_chandelier", v(-4.5, ROOF, -4.0)).scale(0.8));
@@ -371,14 +378,14 @@ const fn hall(o: &mut Out) {
     // The martini, the flamingos, the palms.
     o.push(Prop::new("venus_martini", v(5.6, 0.0, -2.2)).yaw(-0.5));
     o.push(Prop::new("venus_flamingo", v(-4.4, 0.0, -1.6)).yaw(0.6));
-    o.push(Prop::new("venus_flamingo_b", v(-5.0, 0.0, -2.4)).yaw(-0.3));
+    o.push(Prop::new("venus_flamingo", v(-5.0, 0.0, -2.4)).yaw(-0.9));
     o.push(Prop::new("venus_flamingo", v(4.0, 0.0, -1.4)).yaw(2.4));
     o.push(Prop::new("venus_palm", v(-6.8, 0.0, -0.8)));
     o.push(Prop::new("venus_palm", v(6.8, 0.0, -0.8)));
     o.push(Prop::new("venus_palm", v(6.7, 0.0, -9.2)));
     o.push(Prop::new("venus_palm", v(-6.7, 0.0, -9.2)));
-    // The dice, stacked on the starboard side as if they were art.
-    o.push(Prop::new("venus_dice", v(6.6, 0.0, -6.5)).yaw(0.4));
+    // A second martini, because one was not enough.
+    o.push(Prop::new("venus_martini", v(6.4, 0.0, -6.6)).yaw(0.9).scale(0.7));
     // Mirrors and sconces down both flanks.
     let mut i = 0;
     while i < 3 {
@@ -401,9 +408,7 @@ const fn hall(o: &mut Out) {
 const fn grotto(o: &mut Out) {
     o.push(Prop::new("venus_fountain", v(0.0, 0.0, -17.6)).scale(0.72));
     o.push(Prop::new("venus_wine_cabinet", v(-7.05, 0.0, -17.6)).yaw(FRAC_PI_2));
-    o.push(Prop::new("venus_wine_bottles", v(-7.05, 0.0, -17.6)).yaw(FRAC_PI_2));
     o.push(Prop::new("venus_wine_cabinet", v(7.05, 0.0, -17.6)).yaw(-FRAC_PI_2));
-    o.push(Prop::new("venus_wine_bottles", v(7.05, 0.0, -17.6)).yaw(-FRAC_PI_2));
     o.push(Prop::new("venus_goldpile", v(-2.6, 0.0, -19.2)).yaw(0.3));
     o.push(Prop::new("venus_goldpile", v(2.6, 0.0, -19.2)).yaw(-0.3));
     let xs = [-6.0, -4.5, 4.5, 6.0];
@@ -414,19 +419,17 @@ const fn grotto(o: &mut Out) {
     }
 }
 
-/// **The lounge**: chaises, the piano, the gramophone, the bird cage, the
-/// champagne, the portrait's frame.
+/// **The lounge**: chaises, the piano, palms, a flamingo that wandered
+/// upstairs, the champagne, the portrait's frame.
 const fn lounge(o: &mut Out) {
     o.push(Prop::new("venus_rug", v(0.0, MEZZ, -17.6)).yaw(FRAC_PI_2).scale(1.6));
     o.push(Prop::new("venus_chaise", v(-1.6, MEZZ, -16.2)).yaw(PI));
     o.push(Prop::new("venus_chaise", v(1.6, MEZZ, -18.6)));
-    o.push(Prop::new("venus_ottoman", v(0.0, MEZZ, -17.4)).scale(0.8));
     o.push(Prop::new("venus_piano", v(5.6, MEZZ, -17.8)).yaw(-0.3));
-    o.push(Prop::new("venus_gramophone", v(3.2, MEZZ, -19.5)).scale(0.8));
-    o.push(Prop::new("venus_birdcage", v(-3.4, MEZZ, -19.5)));
-    o.push(Prop::new("venus_armchair", v(-3.6, MEZZ, -16.4)).yaw(2.6));
+    o.push(Prop::new("venus_palm", v(3.4, MEZZ, -19.4)));
+    o.push(Prop::new("venus_palm", v(-3.4, MEZZ, -19.4)));
+    o.push(Prop::new("venus_flamingo", v(-3.4, MEZZ, -16.3)).yaw(2.2));
     o.push(Prop::new("venus_table", v(-5.6, MEZZ, -17.6)));
-    o.push(Prop::new("venus_tower", v(-5.6, MEZZ + 0.52, -17.6)));
     o.push(Prop::new("venus_frame", v(0.0, 4.5, -DEEP)).scale(2.0));
     o.push(Prop::new("venus_candelabra", v(-1.9, MEZZ, -19.6)));
     o.push(Prop::new("venus_candelabra", v(1.9, MEZZ, -19.6)));
@@ -564,17 +567,14 @@ const FLASHES: [Flash; 2] = [
     Flash {
         n: POP,
         lamp: Some(Lamp::new(v(-5.6, 4.6, -17.6), GOLD, 500_000.0, 7.0)),
-        kick: &[
-            Prop::new("venus_bucket", v(-4.7, MEZZ, -17.0)),
-            Prop::new("venus_bottle", v(-5.6, MEZZ + 1.47, -17.6)),
-        ],
-        travel: Vec3::new(0.0, 0.6, 0.0),
+        kick: &[Prop::new("venus_tower", v(-5.6, MEZZ + 0.52, -17.6))],
+        travel: Vec3::new(0.0, 0.25, 0.0),
         secs: 0.9,
     },
     Flash {
         n: DING,
         lamp: Some(Lamp::new(v(-6.2, 1.9, -5.4), WARM, 160_000.0, 4.0)),
-        kick: &[Prop::new("venus_bell", v(-6.6, 1.28, -5.4))],
+        kick: &[Prop::new("venus_candelabra", v(-6.8, 1.28, -5.6)).yaw(FRAC_PI_2)],
         travel: Vec3::new(0.0, 0.12, 0.0),
         secs: 0.5,
     },

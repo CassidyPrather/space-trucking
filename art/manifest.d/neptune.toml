@@ -1,0 +1,256 @@
+# A manifest fragment: `[asset.*]` tables in art/manifest.toml's dialect, one
+# id namespace with it, and no packs (those stay in the main file).
+# `cargo xtask art adopt <mesh> --into neptune` appends here.
+
+# A flat, rectangular wall panel with a dark grey, matte surface and a lighter grey, bevelled …
+[asset.neptune_wall]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Bld_Wall_05.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+emissive = "SourceFiles/Textures/PolygonSciFiSpace_Emissive_01.png"
+sha256 = "bf290ca16bec726e495725eacc836c37dd4219dac2b5be6ec8d09830fd74b16a"
+
+# A flat, rectangular wall panel with a stepped, recessed front face, featuring a horizontal …
+[asset.neptune_wall_vent]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Bld_Wall_06.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "47a6d342a19c311e95977bb522f5b9647ab08e56cf19b32cf20f5ec5fc81e671"
+
+# A flat, rectangular wall panel with a dark, matte grey face and a light grey frame
+[asset.neptune_wall_strip]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Bld_Wall_02.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+emissive = "SourceFiles/Textures/PolygonSciFiSpace_Emissive_01.png"
+sha256 = "333e7073fdbaee14ffba907a2b7470cdce613632bab9072d7a9edc7f04252794"
+
+# A flat, square slab of dark grey metal, divided into four large rectangular panels by …
+[asset.neptune_floor]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Bld_Floor_04.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "5c69da50ec209f9359c8001cec6d08493c194f269f231e8746a9e3b5540023a4"
+
+# A low, square floor plate with a dark grey metal frame and a recessed, textured grate …
+[asset.neptune_grate]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Bld_Floor_Small_04.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+emissive = "SourceFiles/Textures/PolygonSciFiSpace_Emissive_01.png"
+sha256 = "8fe812db79a352b37edd2d6c369f5e86bd36e053da7665af5891d00e937c4961"
+
+# A flat, square ceiling panel with a subtle recessed inner square, finished in a uniform …
+[asset.neptune_ceiling]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Bld_Ceiling_02.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "5975c85823013ad4dcc9d75606e624f45424ad76be68d1853c8b1ddec0fa6e22"
+
+# A tall, slender pillar with a dark grey, faceted cap and base, featuring a pale blue-grey …
+[asset.neptune_pillar]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Bld_Wall_Pillar_04.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+emissive = "SourceFiles/Textures/PolygonSciFiSpace_Emissive_01.png"
+sha256 = "dbcf5bad8dcbd8ee05c81788522538ac65016f6a4e777e484eff12dc432dbe28"
+
+# A thick, square outer frame with a chamfered inner opening and a low, angled sill across …
+[asset.neptune_mouth]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Bld_Wall_Doorframe_Outer_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "44c5fe089df2499fb74125488efd5e25b0e316f2a0045e6725e6916b8517d724"
+
+# A short, freestanding section of railing with two dark grey, tapered posts on flared bases, …
+[asset.neptune_rail]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Bld_Floor_Small_Hand_Rail_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+emissive = "SourceFiles/Textures/PolygonSciFiSpace_Emissive_01.png"
+sha256 = "89bd5c5217846a97bd9da2a0d7cfc8836bf8d036ea8d6321fb4a10defe42ef15"
+
+# A tall, narrow cylindrical lantern with a dark metal frame and amber glass panels, topped …
+[asset.neptune_lantern]
+pack = "pirate_realm"
+source = "FBX/SM_Bld_Ship_Light_02.fbx"
+texture = "Textures/Alts/PolygonPirateRealm_01_A.png"
+emissive = "Textures/Emissive/PolygonPirateRealm_01_A_Emissive.png"
+sha256 = "ccaa8a5651feceb299865eb51e7c762e5ff163fe34ec95cf5f657982ddaebdf3"
+
+# A gently sagging rectangular span of pale, weathered netting, framed by two thin, …
+[asset.neptune_net]
+pack = "pirate_realm"
+source = "FBX/SM_Bld_Ropebridge_Net_01.fbx"
+texture = "Textures/Alts/PolygonPirateRealm_01_A.png"
+sha256 = "e749342759d383e427656002358113b76ca11e8ca36f44372c644396187bb585"
+
+# A weathered wooden ship's wheel with eight turned spokes and red-painted handles, mounted …
+[asset.neptune_wheel]
+pack = "pirate_realm"
+source = "FBX/SM_Prop_Drive_Wheel_03.fbx"
+texture = "Textures/Alts/PolygonPirateRealm_01_A.png"
+sha256 = "4971f2d4dee03c4f98691716145136bc8ab35d9e84144a20ab7323531f9e2cd4"
+
+# A pale blue fish hangs vertically from a thin rope tied around its tail, its body tapering …
+[asset.neptune_fish_a]
+pack = "pirate_realm"
+source = "FBX/SM_Prop_Fish_Hanging_01.fbx"
+texture = "Textures/Alts/PolygonPirateRealm_01_A.png"
+sha256 = "b433dd28bea7082ae3dd6bbf82ff6d6c63b6950248d4c20452e5f243fcca0eca"
+
+# A small, dried fish hangs vertically from a thin rope tied around its tail, its body stiff …
+[asset.neptune_fish_b]
+pack = "pirate_realm"
+source = "FBX/SM_Prop_Fish_Hanging_02.fbx"
+texture = "Textures/Alts/PolygonPirateRealm_01_A.png"
+sha256 = "ecb2193999427a272b83c8b21a476a5117e713fcf1e9ca835a05649ee84d8502"
+
+# A low, weathered wooden railing with two square posts and a single sagging rope strung …
+[asset.neptune_rope_rail]
+pack = "pirate_realm"
+source = "FBX/SM_Bld_Dock_Railing_01.fbx"
+texture = "Textures/Alts/PolygonPirateRealm_01_A.png"
+sha256 = "f870d8e40fa4e24dc72ada58cefd7988a6f71bc2bae3261a32b7d9833b60ed86"
+
+# A long, low wooden walkway or pier segment, built from uneven planks with visible gaps and …
+[asset.neptune_pier]
+pack = "pirate_realm"
+source = "FBX/SM_Bld_Dock_Long_01.fbx"
+texture = "Textures/Alts/PolygonPirateRealm_01_A.png"
+sha256 = "8d21d4dd3cc35b53432ff4a465f2e502c5be9a700750028674a50efe1eb3f8e9"
+
+# A weathered, dark iron anchor with a classic admiralty silhouette, featuring a thick shank, …
+[asset.neptune_anchor]
+pack = "pirate_realm"
+source = "FBX/SM_Prop_Anchor_02.fbx"
+texture = "Textures/Alts/PolygonPirateRealm_01_A.png"
+sha256 = "8946d5e53dc5d566c052c7832484c2817de5b1eaaae0743f24e419d60770a446"
+
+# A stout, low-poly wooden barrel with a bulging midsection, bound by two dark iron hoops and …
+[asset.neptune_barrel]
+pack = "pirate_realm"
+source = "FBX/SM_Prop_Barrel_01.fbx"
+texture = "Textures/Alts/PolygonPirateRealm_01_A.png"
+sha256 = "624b904bedff955b2a031f86377dbe6f64eaa0bbc24b9900f1da38ce43c9c33e"
+
+# A stout, open-topped wooden bucket with a dark, curved rope handle draped loosely over its …
+[asset.neptune_bucket]
+pack = "pirate_realm"
+source = "FBX/SM_Prop_Bucket_01.fbx"
+texture = "Textures/Alts/PolygonPirateRealm_01_A.png"
+sha256 = "e98291b5f422455997bd7a251bab63e022fa60a1e214fc9ba402e583c695f800"
+
+# A slender, weathered wooden post with a squared profile, rising vertically with a dark, …
+[asset.neptune_pole]
+pack = "pirate_realm"
+source = "FBX/SM_Bld_Dock_Pole_01.fbx"
+texture = "Textures/Alts/PolygonPirateRealm_02_A.png"
+sha256 = "d83b92e408941af324d923d71301a113245abe2995e31e1df51ccd0688412acb"
+
+# A weathered wooden gantry crane with a crossbeam, two rope-hung hooks, and heavy block …
+[asset.neptune_gantry]
+pack = "pirate_realm"
+source = "FBX/SM_Prop_Fish_Crane_01.fbx"
+texture = "Textures/Alts/PolygonPirateRealm_01_A.png"
+sha256 = "d2a5a6cb36c99cbc081267f1692ea9af313ae1509d5f77da4458ddfabc5e45b3"
+
+# A stylized, low-poly whale with a deep blue body, white underbelly, and a pale, weathered …
+[asset.neptune_whale]
+pack = "pirate_realm"
+source = "FBX/SM_Prop_Fish_Crane_01_Insert_01.fbx"
+texture = "Textures/Alts/PolygonPirateRealm_01_A.png"
+sha256 = "4951192d7e3fd98b13dc4c66dfdfe748a678f45c2e46916badeddc0ca4fcdda4"
+
+# A squat, wide stone furnace with a broad circular opening and a glowing orange interior, …
+[asset.neptune_smelter]
+pack = "dungeon_realms"
+source = "SourceFiles/FBX/SM_Env_Dwarf_Forge_Smelter_02.fbx"
+texture = "SourceFiles/Textures/Dungeons_2_Texture_01_A.png"
+sha256 = "ee84eadb68d01e54aaa57a3f93dc466ebbb1fccf012ce7fee5022ee3efdbd6a4"
+
+# A shallow, rectangular stone tray with a raised rim, featuring a flat, recessed interior …
+[asset.neptune_mould]
+pack = "dungeon_realms"
+source = "SourceFiles/FBX/SM_Prop_Dwarf_Smelter_Mould_01.fbx"
+texture = "SourceFiles/Textures/Dungeons_2_Texture_01_A.png"
+sha256 = "c5e2ba92bfe9e16915688eafdae8e7c0592f27917007358e948be956b85aab80"
+
+# A flat, rectangular slab of bright orange metal, resembling a simple ingot or plate, with a …
+[asset.neptune_mould_metal]
+pack = "dungeon_realms"
+source = "SourceFiles/FBX/SM_Prop_Dwarf_Smelter_Mould_01_Metal.fbx"
+texture = "SourceFiles/Textures/Dungeons_2_Texture_01_A.png"
+sha256 = "f29a588bad0992c6d58b4ea29f84188fe4503a01b5cc84b5a4704794c782df50"
+
+# A weathered grey stone horn with a flared golden rim, mounted on a tiered stone base with a …
+[asset.neptune_horn]
+pack = "dungeon_realms"
+source = "SourceFiles/FBX/SM_Prop_BigHorn_01.fbx"
+texture = "SourceFiles/Textures/Dungeons_2_Texture_01_A.png"
+sha256 = "901472cecf3b3dfb9382d58fa0fc9ce655b8065a7a2c5952f067b78c7347c96f"
+
+# A compact, heavy-duty winch with a cylindrical drum wrapped in thick cable, framed by a …
+[asset.neptune_winch]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Vehicles/SM_Veh_Attach_Winch_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "9b9c0f3f2bcecd08fddae66c2add1f882aa4aba17cf8d6ec031790990dfaed66"
+
+# A four-post wooden market stall with a weathered grey canvas canopy, sagging and patched …
+[asset.neptune_awning]
+pack = "pirate_realm"
+source = "FBX/SM_Bld_Awning_02.fbx"
+texture = "Textures/Alts/PolygonPirateRealm_01_A.png"
+sha256 = "107361a2d8394345d6ae250f31ca6d6818d931d78922fcdbf989da1a70e7f452"
+
+# A sturdy, low rectangular table with a thick plank top and a carved, decorative apron
+[asset.neptune_desk]
+pack = "pirate_realm"
+source = "FBX/SM_Prop_Desk_01.fbx"
+texture = "Textures/Alts/PolygonPirateRealm_01_A.png"
+sha256 = "77eb532761b67b0e89dcb057a36ec7bb169129a2c59c730a7a4a57fc3d5a833c"
+
+# A low, irregular stack of four pale parchment scrolls, each bound with a dark red strap, …
+[asset.neptune_scrolls]
+pack = "pirate_realm"
+source = "FBX/SM_Prop_Scroll_Pile_02.fbx"
+texture = "Textures/Alts/PolygonPirateRealm_01_A.png"
+sha256 = "47772f9e7b44b1eb1caa58978f46ae1072a70598327c88cab0e4ab4e6ee44a7d"
+
+# A chunky, irregularly faceted rock with a broad, rounded top tapering to a narrower base, …
+[asset.neptune_moonrock]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Env_Astroid_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "ce6fbe944b4fa1cc542787653312b3fe1847c0761f3383f7d00c290d46b69127"
+
+# A slim, elongated tube of glowing cyan light, framed by a dark grey metal housing with …
+[asset.neptune_strip_cyan]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Light_Small_04.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+emissive = "SourceFiles/Textures/PolygonSciFiSpace_Emissive_01.png"
+sha256 = "daab9217c8d865356da3a8dad388ead826d6f06855bdef9213c01380d6409e4b"
+
+# A slim, elongated rectangular light fixture with a bright white glowing diffuser panel set …
+[asset.neptune_strip_white]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Light_Small_06.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+emissive = "SourceFiles/Textures/PolygonSciFiSpace_Emissive_01.png"
+sha256 = "87a8160834f4bd6d69d7adc9d09a828384003a552262f1864631faca9768a859"
+
+# A squat, faceted black buoy with a single top loop, resembling a heavy mooring float or …
+[asset.neptune_buoy]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Buoy_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "02ec74110cb051f600305b1a4f1431ddbf2c28dba10d0aac399dfae353528f43"
+
+# A chunky, octagonal porthole-style door with a thick, faceted grey frame and a dark, …
+[asset.neptune_porthole]
+pack = "military"
+source = "SourceFiles/Fbx/SM_Prop_Laundry_Washer_Door_01.fbx"
+texture = "SourceFiles/Textures/PolygonMilitary_Texture_01_A.png"
+sha256 = "07a09e5d1b00b1820fec2c08b5203e0d5a58ff45d8a240c812b36b13c4805c46"

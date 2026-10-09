@@ -181,6 +181,11 @@ title = "POLYGON Snow Kit"
 dir = "POLYGON - Snow Kit"
 download = "POLYGON Snow Kit, the Source Files download"
 
+[pack.pirate_realm]
+title = "POLYGON Pirate Realm"
+dir = "POLYGON - Pirate Realm"
+download = "POLYGON Pirate Realm, the Source Files download"
+
 # ---------------------------------------------------------------------
 # Assets
 #

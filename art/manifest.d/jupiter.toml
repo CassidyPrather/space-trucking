@@ -120,3 +120,31 @@ pack = "construction"
 source = "SourceFiles/FBX/SM_Prop_Elevator_Frame_02.fbx"
 texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
 sha256 = "8106f0c8e30d78e197773dfcb0b7d561e825c051bec7f64db1f1fc3ea7584abc"
+
+# A tall, narrow hand trolley with a low, flat base plate and a high, open frame of red and …
+[asset.jup_trolley]
+pack = "construction"
+source = "SourceFiles/FBX/SM_Prop_HandTrolley_01.fbx"
+texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
+sha256 = "d09242e55d6b331ede76741ab606d6433ab3d94d9b4198b238e1672b92a9ee09"
+
+# A tall, rectangular black cabinet with a slanted top, featuring a recessed front panel with …
+[asset.jup_pump]
+pack = "apocalypse_wasteland"
+source = "SourceFiles/FBX/Props/SM_Prop_Pump_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
+sha256 = "354255c69a123ed7bf2433c2ce9665c0feaa260450a262bf7492b863fb6651e2"
+
+# A boxy, rust-red jerry can with a raised top handle and a black spout angled from the front …
+[asset.jup_jerrycan]
+pack = "construction"
+source = "SourceFiles/FBX/SM_Prop_GasCan_01.fbx"
+texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
+sha256 = "147f83363d1f22440aa6ffa7194c741c192d1844ee446260a63b8255d3ee7026"
+
+# A low-poly diner stool with a chunky, faceted red cushion seat and a pale grey metal …
+[asset.jup_stool]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Bld_Diner_Stool_02.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "d6e62ab98bda8a27341b46a8ca72d5ecb7ce5c51eebd380eb999ba2e96373ce3"

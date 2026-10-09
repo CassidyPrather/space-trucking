@@ -36,6 +36,9 @@
 //! Its net is `space_trucking::sim::hosts::jupiter`; everything here is in
 //! its frame, in metres (the mouth at the origin, the depth to −Z, Y up).
 
+// Layout arithmetic reads as `start + i * step`; fused forms would hide it.
+#![allow(clippy::suboptimal_flops)]
+
 use std::f32::consts::{FRAC_PI_2, PI};
 use std::sync::OnceLock;
 
@@ -49,25 +52,14 @@ use crate::prop::Prop;
 /// Jupiter's look, built once.
 pub fn look() -> &'static Look {
     static LOOK: OnceLock<Look> = OnceLock::new();
-    LOOK.get_or_init(|| {
-        // TEMP(jupiter-dev): JUP_ON shows every switch thrown.
-        let (mut lamps, mut props, mut switches) = (lamps(), props(), switches());
-        if std::env::var("JUP_ON").is_ok() {
-            for s in &switches {
-                props.extend_from_slice(s.on);
-                lamps.extend_from_slice(s.lamps);
-            }
-            switches.clear();
-        }
-        Look {
-            hides_shell: true,
-            hides_fixtures: false,
-            lamps: leak(lamps),
-            props: leak(props),
-            switches: leak(switches),
-            flashes: leak(flashes()),
-            windows: leak(windows()),
-        }
+    LOOK.get_or_init(|| Look {
+        hides_shell: true,
+        hides_fixtures: false,
+        lamps: leak(lamps()),
+        props: leak(props()),
+        switches: leak(switches()),
+        flashes: leak(flashes()),
+        windows: leak(windows()),
     })
 }
 
@@ -123,7 +115,7 @@ const fn v(x: f32, y: f32, z: f32) -> Vec3 {
     Vec3::new(x, y, z)
 }
 
-fn p(asset: &'static str, x: f32, y: f32, z: f32) -> Prop {
+const fn p(asset: &'static str, x: f32, y: f32, z: f32) -> Prop {
     Prop::new(asset, v(x, y, z))
 }
 
@@ -139,7 +131,6 @@ const POST: &str = "sm_prop_industrialwalkway_beam_01";
 const BUNDLE: &str = "sm_prop_pipe_large_bundle_01";
 const PIPE: &str = "sm_prop_pipe_straight_full_01";
 const CABLE: &str = "sm_prop_cable_01";
-const CAGE: &str = "sm_prop_cage_01";
 const BAR_LIGHT: &str = "sm_prop_light_03";
 const GREEBLE: &str = "sm_prop_greeble_06";
 
@@ -160,6 +151,11 @@ const COMPRESSOR: &str = "jup_compressor";
 const RECEIVER: &str = "jup_receiver";
 const INTAKE: &str = "jup_vent";
 const CAR: &str = "jup_car";
+const TROLLEY: &str = "jup_trolley";
+const GAUGES: &str = "sm_prop_greeble_pipe_01";
+const PUMP: &str = "jup_pump";
+const JERRYCAN: &str = "jup_jerrycan";
+const STOOL: &str = "jup_stool";
 const GUIDE: &str = "jup_guide";
 const BOTTLE: &str = "cargo_oxygen_tank_2";
 const SQUAT: &str = "cargo_oxygen_tank_3";
@@ -269,9 +265,9 @@ fn fabric(k: &mut Kit) {
     // The storeys over it.
     for s in 1..3 {
         let y = UP * s as f32;
-        for j in 0..8 {
+        for (j, &glass) in PORT_GLASS.iter().enumerate() {
             let z = Z1 + j as f32 * M;
-            let port = if s == 1 { PORT_GLASS[j] } else { j % 2 == 0 };
+            let port = if s == 1 { glass } else { j % 2 == 0 };
             k.wall_px(if port { BAY } else { WALL }, X0, y, z);
             let stbd = if s == 1 { j % 3 != 2 } else { j % 2 == 1 };
             k.wall_nx(if stbd { BAY } else { WALL }, X1, y, z);
@@ -321,7 +317,11 @@ fn well(k: &mut Kit) {
     );
     // Collars on the trunk where it passes the deck and the roof.
     for y in [0.3, 3.3, ROOF - 0.5] {
-        k.put(p(WHEEL, 0.0, y, TRUNK_Z).tilt(Quat::from_rotation_x(FRAC_PI_2)).scale(3.4));
+        k.put(
+            p(WHEEL, 0.0, y, TRUNK_Z)
+                .tilt(Quat::from_rotation_x(FRAC_PI_2))
+                .scale(3.4),
+        );
     }
     // The car's guide frames, up the shaft from the clouds to the roof.
     for x in [-2.0, 2.0] {
@@ -342,8 +342,16 @@ fn well(k: &mut Kit) {
         2,
     );
     // Railings round the other three sides.
-    k.run(p(RAIL, -2.5, 0.0, WELL_FAR).yaw(FACE_POS_X), v(0.0, 0.0, 2.5), 2);
-    k.run(p(RAIL, 2.5, 0.0, WELL_FAR).yaw(FACE_POS_X), v(0.0, 0.0, 2.5), 2);
+    k.run(
+        p(RAIL, -2.5, 0.0, WELL_FAR).yaw(FACE_POS_X),
+        v(0.0, 0.0, 2.5),
+        2,
+    );
+    k.run(
+        p(RAIL, 2.5, 0.0, WELL_FAR).yaw(FACE_POS_X),
+        v(0.0, 0.0, 2.5),
+        2,
+    );
     k.run(p(RAIL, -2.5, 0.0, WELL_FAR), v(2.5, 0.0, 0.0), 2);
 
     // The meter valve, beside its plate on the parapet (x 0.6..1.25):
@@ -398,9 +406,8 @@ fn gallery(k: &mut Kit) {
     for i in 0..5 {
         k.put(p(BOTTLE, X0 + 0.4, UP, -11.0 + i as f32 * 0.38).yaw(i as f32));
     }
-    k.put(p(CAGE, X0 + 1.2, UP, -9.0).yaw(FACE_NEG_X).scale(0.8));
     for i in 0..3 {
-        k.put(p(SQUAT, X0 + 0.9, UP, -9.6 + i as f32 * 0.5));
+        k.put(p(SQUAT, X0 + 0.35, UP, -9.9 + i as f32 * 0.5));
     }
 
     // The dispatchers' desk on the back gallery, facing the hall over the
@@ -410,7 +417,11 @@ fn gallery(k: &mut Kit) {
     k.put(p("sm_prop_supercomputer_01", -2.9, UP, Z1 + 1.2).scale(0.6));
     k.put(p(GREEBLE, 3.8, UP, Z1 + 0.1).scale(0.8));
     k.put(p(GREEBLE, -0.6, UP, Z1 + 0.1).scale(0.8));
-    k.put(p("sm_prop_bunk_bed_01", 6.4, UP, -18.4).yaw(FACE_NEG_X).scale(0.85));
+    k.put(
+        p("sm_prop_bunk_bed_01", 6.4, UP, -18.4)
+            .yaw(FACE_NEG_X)
+            .scale(0.85),
+    );
 }
 
 // ---- The great window ----
@@ -430,7 +441,11 @@ fn great_window(k: &mut Kit) {
     // The flare header: up the starboard pier from the gallery to a
     // burner nozzle in front of the glass, where the pilot burns.
     k.put(p(PILLAR, 4.4, UP, Z1 + 0.6));
-    k.put(p(ORANGE, 4.4, UP + 3.8, Z1 + 0.2).yaw(FACE_NEG_X).scale(0.8));
+    k.put(
+        p(ORANGE, 4.4, UP + 3.8, Z1 + 0.2)
+            .yaw(FACE_NEG_X)
+            .scale(0.8),
+    );
 }
 
 // ---- The pump bay ----
@@ -494,7 +509,11 @@ fn mouth(k: &mut Kit) {
     // The bell, on a bracket off the port hull, its rope down to the
     // pull at z −1.9..−1.25.
     k.put(p(BUNDLE, X0, 5.75, -1.6).scale(0.28));
-    k.run(p(CABLE, -7.3, 1.9, -1.55).tilt(plumb_x()), v(0.0, 2.5, 0.0), 2);
+    k.run(
+        p(CABLE, -7.3, 1.9, -1.55).tilt(plumb_x()),
+        v(0.0, 2.5, 0.0),
+        2,
+    );
     // The empties, stood in rows against the mouth wall to go back down.
     for i in 0..4 {
         for j in 0..2 {
@@ -549,12 +568,38 @@ fn roof(k: &mut Kit) {
     }
     k.put(p(MAIN, X0 + 0.6, 6.3, Z1 + 0.6).tilt(plumb_z()).scale(0.3));
     k.run(p(BUNDLE, X0, ROOF - 0.6, -4.0), v(5.0, 0.0, 0.0), 3);
+    clutter(k);
     k.run(p(BUNDLE, X0, ROOF - 0.6, -15.5), v(5.0, 0.0, 0.0), 3);
     // Floods along the flanks, aimed down.
     for z in [-5.0, -11.0, -17.0] {
         k.put(p(FLOOD, X0 + 0.3, 7.8, z).yaw(0.0));
         k.put(p(FLOOD, X1 - 0.3, 7.8, z).yaw(PI));
     }
+}
+
+// ---- The clutter ----
+
+/// **What a shift leaves lying about**: gauge risers on the walls, the
+/// dispensing pump by the cradle, a bottle trolley, jerrycans, stools.
+fn clutter(k: &mut Kit) {
+    // Gauge risers: on the back wall by the walk, in the pump bay, and on
+    // the mouth wall over the rack's near end.
+    k.put(p(GAUGES, -3.8, 0.0, Z1));
+    k.put(p(GAUGES, X0, 0.0, -12.0).yaw(FRAC_PI_2));
+    k.put(p(GAUGES, 5.0, 0.0, 0.0).yaw(PI));
+    // The dispensing pump, beside the cradle at the parapet's end.
+    k.put(p(PUMP, 3.4, 0.0, -7.1).yaw(PI));
+    k.put(p(JERRYCAN, 3.0, 0.0, -6.5).yaw(0.4));
+    // A trolley with a bottle on it, left by the empties.
+    k.put(p(TROLLEY, -3.3, 0.0, -2.0).yaw(2.6));
+    k.put(p(BOTTLE, -3.3, 0.12, -2.25).yaw(0.3));
+    // Jerrycans by the compressor.
+    k.put(p(JERRYCAN, -6.9, 0.0, -8.1).yaw(FRAC_PI_2));
+    k.put(p(JERRYCAN, -6.4, 0.0, -8.0).yaw(1.2));
+    // Stools at the dispatchers' desk and the filler.
+    k.put(p(STOOL, 1.0, UP, -17.9));
+    k.put(p(STOOL, 2.3, UP, -18.0));
+    k.put(p(STOOL, -6.3, UP, -14.9));
 }
 
 // ---- Light ----
@@ -629,8 +674,12 @@ fn switches() -> Vec<Switch> {
             bit: FLARE,
             on: leak(vec![
                 Prop::new(FLAME, NOZZLE).scale(6.0),
-                Prop::new(FLAME, NOZZLE + v(-0.15, -0.1, 0.1)).scale(4.5).yaw(1.0),
-                Prop::new(FLAME, NOZZLE + v(0.15, -0.05, 0.0)).scale(4.0).yaw(2.0),
+                Prop::new(FLAME, NOZZLE + v(-0.15, -0.1, 0.1))
+                    .scale(4.5)
+                    .yaw(1.0),
+                Prop::new(FLAME, NOZZLE + v(0.15, -0.05, 0.0))
+                    .scale(4.0)
+                    .yaw(2.0),
             ]),
             off: leak(vec![Prop::new(FLAME, NOZZLE).scale(2.5)]),
             lamps: leak(vec![
@@ -705,9 +754,9 @@ fn windows() -> Vec<Window> {
     ];
     for s in 1..3 {
         let y = UP * s as f32 + BAY_MID;
-        for j in 0..8 {
+        for (j, &glass) in PORT_GLASS.iter().enumerate() {
             let z = Z1 + M * j as f32 + M * 0.5;
-            let port = if s == 1 { PORT_GLASS[j] } else { j % 2 == 0 };
+            let port = if s == 1 { glass } else { j % 2 == 0 };
             if port {
                 out.push(Window {
                     at: v(X0 - HALF, y, z),

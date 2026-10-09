@@ -125,10 +125,7 @@ fn build() -> Net {
     );
     // The pipe rack slung over the starboard aisle: what hangs is hung
     // from it. Its first row is at the back.
-    let overhead = staging(
-        &mut b,
-        Chart::ceiling([c(8), up, c(-28)], 4, 26, REACH),
-    );
+    let overhead = staging(&mut b, Chart::ceiling([c(8), up, c(-28)], 4, 26, REACH));
 
     // ---- The trade ----
     // The bottle rack: goods hung on the starboard hull (its first cell

@@ -654,18 +654,26 @@ const fn hangar(kit: &mut Kit) {
 
 // ---- Light ----
 
-static LAMPS: [Lamp; 9] = [
+static LAMPS: [Lamp; 14] = [
     // The vestibule's cold work light.
-    Lamp::new(p(0.0, 2.6, -2.5), palette::POI_COMET, 150_000.0, 8.0),
-    // The hall, under the high deckhead.
-    Lamp::new(p(-3.0, 4.6, -8.5), palette::GLINT, 450_000.0, 16.0),
-    Lamp::new(p(-1.0, 4.6, -16.0), palette::GLINT, 400_000.0, 16.0),
-    // The counter's strip lights, under the gallery.
-    Lamp::new(p(4.6, 2.6, -13.0), palette::POI_COMET, 250_000.0, 10.0),
-    // The cage.
-    Lamp::new(p(-6.2, 2.0, -12.5), palette::AMBER, 120_000.0, 6.0),
+    Lamp::new(p(0.0, 2.6, -2.5), palette::POI_COMET, 320_000.0, 9.0),
+    // The hall, under the high deckhead: the bureau's hard white.
+    Lamp::new(p(-3.0, 4.6, -8.5), palette::GLINT, 900_000.0, 18.0),
+    Lamp::new(p(-1.0, 4.6, -16.0), palette::GLINT, 800_000.0, 18.0),
+    // The counter's strip lights, under the gallery, and the key over
+    // the offer floor in front of the chit press.
+    Lamp::new(p(4.6, 2.6, -9.0), palette::POI_COMET, 400_000.0, 10.0),
+    Lamp::new(p(3.8, 2.7, -16.5), palette::GLINT, 650_000.0, 10.0),
+    // The cage: the bonded stock, lit like evidence.
+    Lamp::new(p(-6.2, 2.4, -11.0), palette::AMBER, 420_000.0, 9.0),
+    Lamp::new(p(-6.2, 2.4, -15.5), palette::AMBER, 380_000.0, 9.0),
     // The gallery.
-    Lamp::new(p(5.0, 5.3, -12.5), palette::AMBER, 200_000.0, 10.0),
+    Lamp::new(p(5.0, 5.3, -12.5), palette::AMBER, 300_000.0, 10.0),
+    // The Guild's violet, washed up the port wall over the cage and
+    // across the far end, where the hall gives onto the dark.
+    Lamp::new(p(-6.6, 5.6, -9.0), palette::EERIE, 600_000.0, 12.0),
+    Lamp::new(p(-4.0, 5.6, -18.0), palette::EERIE, 500_000.0, 12.0),
+    Lamp::new(p(0.5, 2.8, -19.6), palette::EERIE_BRIGHT, 350_000.0, 8.0),
     // The hangar: whatever is out there has its own electricity.
     Lamp::new(p(-6.0, 0.0, -30.0), palette::EERIE, 9_000_000.0, 32.0),
     Lamp::new(p(8.0, 2.0, -40.0), palette::EERIE_BRIGHT, 9_000_000.0, 35.0),

@@ -532,28 +532,32 @@ fn lamps() -> Vec<Lamp> {
     let night = Color::srgb(0.35, 0.5, 1.0);
     vec![
         // The hall's key, over the offer square, low enough to pool.
-        Lamp::new(Vec3::new(1.5, 4.8, -5.5), warm, 1_000_000.0, 15.0),
+        Lamp::new(Vec3::new(1.5, 4.8, -5.5), warm, 1_400_000.0, 16.0),
         // The booth.
-        Lamp::new(Vec3::new(6.0, 2.4, -5.6), candle, 220_000.0, 6.0),
-        // The racks.
-        Lamp::new(Vec3::new(-5.6, 3.6, -5.5), warm, 550_000.0, 10.0),
+        Lamp::new(Vec3::new(6.0, 2.4, -5.6), candle, 300_000.0, 7.0),
+        // The racks, near and far.
+        Lamp::new(Vec3::new(-5.6, 3.6, -4.0), warm, 900_000.0, 12.0),
+        Lamp::new(Vec3::new(-5.6, 3.0, -9.0), cool, 400_000.0, 9.0),
         // The pool, from under the water and from over it.
-        Lamp::new(Vec3::new(0.0, WATER + 0.5, POOL_MID), deep, 400_000.0, 9.0),
-        Lamp::new(Vec3::new(0.0, 6.5, POOL_MID), cool, 300_000.0, 12.0),
+        Lamp::new(Vec3::new(0.0, WATER + 0.5, POOL_MID), deep, 600_000.0, 10.0),
+        Lamp::new(Vec3::new(0.0, 6.5, POOL_MID), cool, 450_000.0, 13.0),
         // The net loft.
-        Lamp::new(Vec3::new(-5.0, 3.8, -14.0), warm, 220_000.0, 9.0),
-        // The cellar, and the smelter's mouth.
-        Lamp::new(Vec3::new(-3.5, 2.5, -22.0), candle, 260_000.0, 9.0),
-        Lamp::new(Vec3::new(4.0, 1.4, -21.4), ember, 160_000.0, 7.0),
+        Lamp::new(Vec3::new(-5.0, 3.8, -14.0), warm, 380_000.0, 10.0),
+        // The cellar's goods, and the smelter's mouth.
+        Lamp::new(Vec3::new(-3.5, 2.5, -22.0), candle, 550_000.0, 11.0),
+        Lamp::new(Vec3::new(2.0, 2.5, -23.6), candle, 350_000.0, 9.0),
+        Lamp::new(Vec3::new(4.0, 1.4, -21.4), ember, 220_000.0, 8.0),
         // The winch deck.
-        Lamp::new(Vec3::new(0.0, 6.8, -22.0), cool, 260_000.0, 11.0),
+        Lamp::new(Vec3::new(0.0, 6.8, -22.0), cool, 450_000.0, 12.0),
         // The stair.
-        Lamp::new(Vec3::new(5.5, 4.4, -14.0), warm, 150_000.0, 8.0),
-        // Washes up either flank, so the hull reads in the dark.
-        Lamp::new(Vec3::new(-5.5, 8.5, -6.0), night, 600_000.0, 14.0),
-        Lamp::new(Vec3::new(5.5, 8.5, -16.0), night, 600_000.0, 14.0),
+        Lamp::new(Vec3::new(5.5, 4.4, -14.0), warm, 250_000.0, 9.0),
+        // The deep blue: washes up either flank and over the pool's far
+        // side, so the hull reads as the cold it is, not as nothing.
+        Lamp::new(Vec3::new(-4.5, 7.0, -5.0), night, 1_300_000.0, 18.0),
+        Lamp::new(Vec3::new(4.5, 7.0, -16.0), night, 1_300_000.0, 18.0),
+        Lamp::new(Vec3::new(0.0, 8.5, -19.0), night, 900_000.0, 16.0),
         // The mouth.
-        Lamp::new(Vec3::new(0.0, 3.2, -1.8), candle, 120_000.0, 7.0),
+        Lamp::new(Vec3::new(0.0, 3.2, -1.8), candle, 200_000.0, 8.0),
     ]
 }
 

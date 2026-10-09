@@ -18,10 +18,11 @@
 //!   z   0 ┌──┬door┬──┐            the mouth; the ship lies beyond
 //!         │ vestibule │ x −6..6
 //!   z  −8 ┌────┘       └──────┬──┐
-//!         │ armoury     stair ║ c│ gallery (up) x 4..12
-//!         │ (stock)     ▲     ║ o│ counter at x 9
-//!         │             ║ lnd ║ u│
-//!         │                offer n│
+//!         │ cage         gallery │ (up, x 4..12, over the counter)
+//!         │ (stock)          │ c │ counter face at x 9
+//!   z −22 │            ┌─┐   │ o │
+//!         │      stair │▲│offer u│ stair x 0..4, rising to −Z
+//!   z −28 │            │ │   │ n │ landing (up) x 0..4, z −32..−28
 //!   z −32 └────┐overlook┌──────┴──┘ railing; the hangar beyond
 //!         z −36└──console┘
 //!            x −12        0    4   9 12
@@ -89,8 +90,7 @@ fn build() -> Net {
 
     // ---- The hall: two storeys tall, open at its far end ----
     // The floor, round the stair's footprint (x 0..4, z −28..−22).
-    let armoury_floor =
-        b.chart(Chart::floor([c(-12), 0, c(-32)], 12, 24, H).based(Tile::Staging));
+    let armoury_floor = b.chart(Chart::floor([c(-12), 0, c(-32)], 12, 24, H).based(Tile::Staging));
     b.chart(Chart::floor([0, 0, c(-32)], 4, 4, H).based(Tile::Staging));
     b.chart(Chart::floor([0, 0, c(-22)], 4, 14, H).based(Tile::Staging));
     let counter_floor = b.chart(Chart::floor([c(4), 0, c(-32)], 5, 24, H).based(Tile::Staging));
@@ -105,8 +105,7 @@ fn build() -> Net {
         b.chart(Chart::wall(Dir::NegX, [c(9), 0, c(-32)], 24, 2, 21).based(Tile::Staging));
     // The overlook, jutting out over the hangar, and its console.
     b.chart(Chart::floor([c(-4), 0, c(-36)], 8, 4, H).based(Tile::Staging));
-    let console =
-        b.chart(Chart::wall(Dir::PosZ, [c(-2), 0, c(-36)], 4, 2, 4).based(Tile::Staging));
+    let console = b.chart(Chart::wall(Dir::PosZ, [c(-2), 0, c(-36)], 4, 2, 4).based(Tile::Staging));
 
     // ---- The gallery: the dispatch floor, one storey up ----
     b.chart(Chart::floor([c(4), up, c(-32)], 8, 24, H).based(Tile::Staging));
@@ -143,7 +142,15 @@ fn build() -> Net {
     b.fixture(console, Rect::new(2, 0, 1, 1), Verb::Toggle(verbs::FLOODS));
     b.fixture(console, Rect::new(1, 0, 1, 1), Verb::Press(verbs::KLAXON));
     // The gallery: the blinds' pull, and the pneumatic tube.
-    b.fixture(gallery_stbd, Rect::new(5, 1, 1, 1), Verb::Toggle(verbs::BLINDS));
-    b.fixture(gallery_near, Rect::new(6, 1, 1, 1), Verb::Press(verbs::TUBE));
+    b.fixture(
+        gallery_stbd,
+        Rect::new(5, 1, 1, 1),
+        Verb::Toggle(verbs::BLINDS),
+    );
+    b.fixture(
+        gallery_near,
+        Rect::new(6, 1, 1, 1),
+        Verb::Press(verbs::TUBE),
+    );
     b.finish()
 }

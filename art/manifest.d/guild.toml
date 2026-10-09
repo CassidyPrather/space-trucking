@@ -16,76 +16,6 @@ source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Kiosk_03.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "beb2e8f10645fc2f5114a9a529ae25d714baa5052a44ecd4d25ff229609a5dc4"
 
-# A compact, upright rectangular cabinet on a low, stepped base, finished in dark grey with …
-[asset.guild_weapon_rack]
-pack = "scifi_horror"
-source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Weapon_Rack_01.fbx"
-texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
-sha256 = "a6e9c30abbd68f46075b3d532f1e85d24770052c50671a84d9dd3f967556378f"
-
-# A boxy, retro-futuristic vending machine with a cream casing, dark grey top and base, and a …
-[asset.guild_vending]
-pack = "scifi_horror"
-source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Vending_Machine_01.fbx"
-texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
-sha256 = "25e4c819d2495ba7b8c5d7dbe927c24cce2ce2d55ec2e9a17b9345decec7ab63"
-
-# A squat, faceted cone with a flat top, resembling a heavy industrial marker or bollard
-[asset.guild_cone_beacon]
-pack = "scifi_horror"
-source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Light_05.fbx"
-texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
-sha256 = "b325ade51ad0ce44fc1966f9514822c1d34c323f4f1d7677198a71578ee4730f"
-
-# A scattered cluster of crumpled, off-white paper sheets, some bearing faint, illegible …
-[asset.guild_papers]
-pack = "scifi_horror"
-source = "SourceFiles/Generic/FBX/SM_Gen_Prop_Papers_01.fbx"
-texture = "SourceFiles/Generic/Textures/Generic_01_A.png"
-sha256 = "0a0747e472f062b22d777addda12d87ada8ff51884f3e2e7106152885c94f5b3"
-
-# A flat, rectangular folder with a tan cover and a white spine, featuring a small white …
-[asset.guild_folder]
-pack = "scifi_horror"
-source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Folder_01.fbx"
-texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
-sha256 = "77aac076c75d9e781504fe3f58dfb95e9d5ebafe7fade12f9467f03c45b90fa8"
-
-# A chunky, retro-futuristic CRT terminal in off-white plastic with a dark screen, a red …
-[asset.guild_crt]
-pack = "scifi_horror"
-source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Monitor_01.fbx"
-texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
-sha256 = "80df4ed1468d9b6eb30c06a963c209e2efba24d30d9264d1c71a64fbc37ffd1b"
-
-# A utilitarian swivel chair with a tan padded seat and backrest, framed by a grey plastic …
-[asset.guild_swivel]
-pack = "scifi_horror"
-source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Chair_03.fbx"
-texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
-sha256 = "26a5284adc807d78c22cba5514d3f649b17126022db81703f68aabf38d53fe54"
-
-# A chunky, retro-futuristic desk microphone on a broad, wedge-shaped base, featuring a …
-[asset.guild_desk_mic]
-pack = "scifi_horror"
-source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Microphone_01.fbx"
-texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
-sha256 = "5c7e3328325718b0f7b0ed3906991a59b6b133d79d5248524b243f8662a54d6f"
-
-# A tall, angular grey monolith with a deep, jagged cutaway running down one side, exposing a …
-[asset.guild_pillar_large]
-pack = "scifi_horror"
-source = "SourceFiles/SciFiHorror/FBX/Buildings/SM_Bld_Pillar_Large_01.fbx"
-texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
-sha256 = "e116c4e3e5cca426ca0dd9dad8b601380cd22644334946ca3e7bfa351492b7d4"
-
-# A flat, square panel with a beige, worn finish, featuring four dark circular vents or …
-[asset.guild_flood_panel]
-pack = "scifi_horror"
-source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Light_04.fbx"
-texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
-sha256 = "19313be988e8522eeaf90dc3cad722b05ec5bfed91d6ae801b9b1cf657322513"
-
 # A compact, faceted red dome with a glossy finish sits atop a dark grey, low-poly octagonal …
 [asset.guild_beacon]
 pack = "scifi_space"
@@ -121,20 +51,6 @@ source = "SourceFiles/FBX/SM_Prop_Screen_Small_01.fbx"
 texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
 sha256 = "34d2cbf10bea5c0aa52f16f10304638c231d75f70379bf5a7f8c9e5a7eeddd34"
 
-# A slim, grey metal pole rises from a wide, octagonal base, topped with a ridged, …
-[asset.guild_queue_post]
-pack = "police_station"
-source = "SourceFiles/FBX/SM_Prop_Belt_Barrier_Pole_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
-sha256 = "8292c29612cb89df5510d1bf882702fc55904248fe36bf0553f99afb454c80c0"
-
-# A single dark grey metal bar, slightly tapered at the ends, with a subtle sheen suggesting …
-[asset.guild_queue_belt]
-pack = "police_station"
-source = "SourceFiles/FBX/SM_Prop_Belt_Barrier_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
-sha256 = "296337c4c9bd0be8b73dd23fae9c7a43900fa8656c160ca4bab705ae3ac4a7cf"
-
 # A four-seat tandem bench with a segmented brown padded backrest and seat, supported by a …
 [asset.guild_bench]
 pack = "police_station"
@@ -142,166 +58,12 @@ source = "SourceFiles/FBX/SM_Prop_Seating_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
 sha256 = "22be1c93cb5ffa8f11de45e6e0179f5074e408857f8cf87579bbd0c0732ae6db"
 
-# A tall, narrow, dark grey office cabinet with four drawers, each featuring a silver handle …
-[asset.guild_filing_tall]
-pack = "police_station"
-source = "SourceFiles/FBX/SM_Prop_Filing_Cabinet_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
-sha256 = "663d09dbe7987eef09406146f7f40fdcdfc5d18aae11c3f7418e15a1e117f293"
-
-# A tall, narrow rectangular cabinet with three columns of five drawers, each with a small …
-[asset.guild_filing_wide]
-pack = "police_station"
-source = "SourceFiles/FBX/SM_Prop_Filing_Cabinet_02.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
-sha256 = "eae0e30ea6809a8d81121e0d1e3c25ee7a20551135ac2a08080aa4328b0d7872"
-
-# A rectangular office desk with a pale grey top and a matching grey pedestal on the left …
-[asset.guild_desk]
-pack = "police_station"
-source = "SourceFiles/FBX/SM_Prop_Desk_03.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
-sha256 = "08ea6668239d764631fdc390e092097987eff0598d3e0dae9a499507fd205b52"
-
-# A dark grey industrial pendant lamp with a wide, shallow shade and a caged wire guard over …
-[asset.guild_pendant]
-pack = "police_station"
-source = "SourceFiles/FBX/SM_Prop_Light_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
-sha256 = "92884dbcce484ded8d3634f68a4ee93f0924e7f5b34eabb3a7306f2a42d5fd93"
-
-# A plain, flat rectangular board with a thick, bevelled frame, rendered in a muted tan-brown
-[asset.guild_corkboard]
-pack = "police_station"
-source = "SourceFiles/FBX/SM_Prop_Corkboard_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
-sha256 = "0d0e6530a7f46c5fa7ca125aefa823f54cdabfef8fd152818f6c116a04888138"
-
-# A tall, narrow cabinet with a dark grey top and base, featuring a tan body and a front face …
-[asset.guild_gun_locker]
-pack = "police_station"
-source = "SourceFiles/FBX/SM_Prop_Weapon_Locker_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
-sha256 = "cdbdb4ce8b5c4788665e3b6f9efdcbd800d5876ba48ca90b4e99e784d20b83e9"
-
-# A compact, rectangular hard case with a rugged, low-poly design, featuring a dark grey, …
-[asset.guild_gun_case]
-pack = "police_station"
-source = "SourceFiles/FBX/SM_Prop_Gun_Case_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
-sha256 = "2d1b1cf201be3e9343989b4fbed59f3ba447b16d765f90e90bf173bc6cc157ba"
-
-# A minimalist wall clock with a dark grey circular face and a matching rim, featuring twelve …
-[asset.guild_clock]
-pack = "police_station"
-source = "SourceFiles/FBX/SM_Prop_Clock_02.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
-sha256 = "ea54b85cee9410db763ac2a990c5987b125293af18fa3bb35150d7e12d368baf"
-
-# A flat, rectangular set of horizontal grey slats, framed by a thin darker border, with a …
-[asset.guild_blinds]
-pack = "police_station"
-source = "SourceFiles/FBX/SM_Prop_Blinds_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
-sha256 = "c7bbe80993c40dc6f3816434cd8c2e0abfbde1a75697f50ffa010d2c7d650147"
-
-# A compact, low-poly dome security camera with a dark, faceted glass canopy set into a …
-[asset.guild_camera_dome]
-pack = "police_station"
-source = "SourceFiles/FBX/SM_Prop_Security_Camera_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
-sha256 = "9ada309e7ffa96f07d040c6e98ca566c4b6a08bebee9e6fee168501177b8f6c4"
-
-# A chunky, angular desk phone with a raised handset, a tilted keypad, and a small green …
-[asset.guild_phone]
-pack = "police_station"
-source = "SourceFiles/FBX/SM_Prop_Phone_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
-sha256 = "0b9624b824241bbeb05d216596c2d1000d541038329c3cbee9d4f9fcb4181079"
-
-# A compact desk lamp with a heavy, rounded rectangular base and a thick, dark grey …
-[asset.guild_desk_lamp]
-pack = "police_station"
-source = "SourceFiles/FBX/SM_Prop_Lamp_02.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
-sha256 = "e61a8900b6e98e5f3b1d6cb4b38d5847bd7806672a33e7856854577f912d90fc"
-
-# A tall, narrow white cabinet with a blue-grey ribbed top and a recessed front panel, …
-[asset.guild_water_cooler]
-pack = "police_station"
-source = "SourceFiles/FBX/SM_Prop_WaterCooler_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
-sha256 = "bb48c1b867c7ec8a5464a185af3125c519e13a8cdbaeebd3dffd25a5e57fe6db"
-
-# A small, irregular stack of three flat, rectangular parcels wrapped in tan paper and sealed …
-[asset.guild_parcels]
-pack = "police_station"
-source = "SourceFiles/FBX/SM_Prop_Package_Pile_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
-sha256 = "dae4fa824ed90d2c3801bb68ba1d0252dee71e6f796ccdf323ac046bcce08927"
-
-# A flat, rectangular manila folder with a white label and a metal clip, holding a few …
-[asset.guild_case_file]
-pack = "police_station"
-source = "SourceFiles/FBX/SM_Prop_Case_File_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
-sha256 = "f91799564d4a5253e67b767bec28a09d4d0031ccf2a4e7e77924684779d5975d"
-
-# A low, cylindrical grey pot holds a cluster of broad, dark green leaves that fan outward …
-[asset.guild_plant]
-pack = "police_station"
-source = "SourceFiles/FBX/SM_Prop_Pot_Plant_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
-sha256 = "42ff4f84ce50323dea80b78f668b4102ccfc45807c6d004d7d93cfa78efdf9c8"
-
-# A dark grey, open-topped cylindrical waste bin with a flared rim and vertical ribbed panels …
-[asset.guild_bin]
-pack = "police_station"
-source = "SourceFiles/FBX/SM_Prop_Bin_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
-sha256 = "1fbe3bb7e46235f9b8e28b765677f7b9426c112c9204c2103adb85362c6f0f29"
-
-# A flat, rectangular panel of dark grey metal bars forming a dense grid, framed by a thicker …
-[asset.guild_bars_kick]
-pack = "police_station"
-source = "SourceFiles/FBX/SM_Bld_Wall_Cell_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
-sha256 = "ee2ed8d895de58f175e4845093bd8353e39be1ca750605790581df8c034386e9"
-
-# A modern office swivel chair with a tall, contoured backrest and a five-point star base on …
-[asset.guild_office_chair]
-pack = "police_station"
-source = "SourceFiles/FBX/SM_Prop_Chair_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
-sha256 = "d4e02ee93f2fdf517b69545dc0164d8a2da2cef1adfa647c1fe70b48a247f1c2"
-
-# A low, wide office shelving unit with four open tiers, framed by dark grey side panels and …
-[asset.guild_shelf]
-pack = "police_station"
-source = "SourceFiles/FBX/SM_Prop_Shelf_04.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
-sha256 = "6236ebb960963581e7be5a81dc3911f69bb70b7484d3d36cf2cdfc69a27e80c8"
-
-# A faceted, bright yellow dome with a small cylindrical top button, resting on a dark brown, …
-[asset.guild_bell]
-pack = "casino"
-source = "SourceFiles/FBX/Props/SM_Prop_Reception_Bell_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
-sha256 = "741de75d31112c75e604a2ebdfeeb46b082f20d5d23c26c246529791dce9cbd3"
-
 # A long, low rectangular counter with a cream top and base, and a dark brown body
 [asset.guild_counter]
 pack = "casino"
 source = "SourceFiles/FBX/Props/SM_Prop_Front_Desk_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
 sha256 = "37d28e3551ef237ba7ceaf992a586346daccdcc32391ba73d385e80e0c49b3e6"
-
-# A chunky L-shaped corner counter with a cream top and dark maroon base, featuring a …
-[asset.guild_counter_corner]
-pack = "casino"
-source = "SourceFiles/FBX/Props/SM_Prop_Front_Desk_Corner_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
-sha256 = "c84e938f5c0a3582dd9c6303f44f4c38624e313492e75f7d5fdacdcc828a071f"
 
 # A pair of boxy, industrial floodlight heads mounted on a single horizontal crossbar, each …
 [asset.guild_flood_pair]
@@ -317,41 +79,6 @@ source = "Source_Files/FBX/SM_Bld_Crane_Hook_01.fbx"
 texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
 sha256 = "9addc1f73f11d7aab0e0d178f5f1b1b72ae78d7cabe78f5c527e3e3988807d89"
 
-# A single, slender, dark grey cable or wire, rendered as a thin vertical line with a subtle …
-[asset.guild_crane_wire]
-pack = "apocalypse"
-source = "Source_Files/FBX/SM_Bld_Crane_Hook_Wire_01.fbx"
-texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
-sha256 = "71c65198f08fd15e1f75be18d98e33102114242b71c168c72baf0506e0619249"
-
-# A compact, faceted megaphone with a flared octagonal bell and a short cylindrical handle, …
-[asset.guild_pa_horn]
-pack = "apocalypse"
-source = "Source_Files/FBX/SM_Prop_Loud_Speaker_Cone_01.fbx"
-texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
-sha256 = "027d72bfd85d5884e792e1dbb3ab878a6f59cb6fefdbd92c1042fdea0f17b29e"
-
-# A tall, slender pole rises from a small, weighted base, topped with a cluster of weathered …
-[asset.guild_flood_mast]
-pack = "apocalypse_wasteland"
-source = "SourceFiles/FBX/Props/SM_Prop_Light_Standing_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
-sha256 = "7ec0e060c2510e8f8bcd5879743ff5602b53f975ff806e6e3ae9e9a80716e9f3"
-
-# A long, low, open rectangular lattice of rusted steel beams, forming a horizontal truss …
-[asset.guild_truss]
-pack = "apocalypse_wasteland"
-source = "SourceFiles/FBX/Props/SM_Prop_Gantry_02.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
-sha256 = "2fd8f92beb74d8e8c3094bc62b11a69b1eb801f478fdf3f75c29057ec0a23932"
-
-# A tall, narrow lattice tower with a solid, blocky base and a small open platform at the …
-[asset.guild_truss_tower]
-pack = "apocalypse_wasteland"
-source = "SourceFiles/FBX/Props/SM_Prop_Gantry_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
-sha256 = "28dddf1181a1137a5be8409e4c78f3e2b4eca0c588e151a7c93bb62750d39d7d"
-
 # A long, low industrial roller conveyor on six dark, slender legs with small circular feet
 [asset.guild_roller]
 pack = "construction"
@@ -359,16 +86,3 @@ source = "SourceFiles/FBX/SM_Prop_Roller_Track_01.fbx"
 texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
 sha256 = "a5daea4ddc7c015886ae9fc91b3b80fe76b2af43d3ab9dd6e00ec16c18ce294f"
 
-# A boxy desktop tower in dark charcoal grey with a lighter grey front panel, featuring a …
-[asset.guild_computer]
-pack = "police_station"
-source = "SourceFiles/FBX/SM_Prop_Computer_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
-sha256 = "b40e901cfacfefda1ab48191d55e8156d01071126d80ff93732a3bdb81801712"
-
-# A squat, rectangular enclosure with a solid dark grey roof and base, framed by vertical …
-[asset.guild_cage]
-pack = "police_station"
-source = "SourceFiles/FBX/SM_Prop_Cage_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
-sha256 = "8dec15c9a95ca3af42bd45dd9092ca416d52aeadd6b97685ff76b32dd56944c5"

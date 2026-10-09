@@ -6,7 +6,7 @@
 //! time (`poi::look` is a `const fn`), so the loops below are `while`
 //! loops filling a fixed [`Kit`].
 
-use std::f32::consts::{FRAC_PI_2, PI};
+use std::f32::consts::{FRAC_1_SQRT_2, FRAC_PI_2, PI};
 
 use bevy::prelude::*;
 
@@ -57,7 +57,6 @@ const FACE_NEG_X: f32 = FRAC_PI_2;
 
 /// The yaws that turn a bought prop's front (its own +Z) to look along
 /// an axis.
-const LOOK_PZ: f32 = 0.0;
 const LOOK_NZ: f32 = PI;
 const LOOK_PX: f32 = FRAC_PI_2;
 const LOOK_NX: f32 = -FRAC_PI_2;
@@ -66,9 +65,9 @@ const LOOK_NX: f32 = -FRAC_PI_2;
 const UPSIDE_DOWN: Quat = Quat::from_xyzw(1.0, 0.0, 0.0, 0.0);
 /// A quarter turn about X, its own +Y onto −Z: a panel laid flat, or
 /// (the same turn) a pipe's own +Z stood up.
-const QUARTER_X: Quat = Quat::from_xyzw(-0.707_106_8, 0.0, 0.0, 0.707_106_8);
+const QUARTER_X: Quat = Quat::from_xyzw(-FRAC_1_SQRT_2, 0.0, 0.0, FRAC_1_SQRT_2);
 /// A quarter turn about Z, its own +X down: a cable hung plumb.
-const PLUMB: Quat = Quat::from_xyzw(0.0, 0.0, -0.707_106_8, 0.707_106_8);
+const PLUMB: Quat = Quat::from_xyzw(0.0, 0.0, -FRAC_1_SQRT_2, FRAC_1_SQRT_2);
 /// The seizure line's pitch: its −Z end down, about 20°.
 const DOWNHILL: Quat = Quat::from_xyzw(-0.174_1, 0.0, 0.0, 0.984_7);
 
@@ -87,6 +86,9 @@ struct Kit {
 }
 
 impl Kit {
+    // Only ever evaluated at compile time, into a static: the big array
+    // never touches a runtime stack.
+    #[allow(clippy::large_stack_arrays)]
     const fn new() -> Self {
         Self {
             props: [Prop::new("", Vec3::ZERO); MAX],
@@ -152,25 +154,30 @@ impl Kit {
         let mut k = 0;
         while k < halves / 2 {
             let s = k as f32 * M;
-            self.put(Prop::new("sm_bld_railing_01", p(at.x + dx * s, at.y, at.z + dz * s)).yaw(yaw));
+            self.put(
+                Prop::new("sm_bld_railing_01", p(at.x + dx * s, at.y, at.z + dz * s)).yaw(yaw),
+            );
             k += 1;
         }
         if halves % 2 == 1 {
             let s = (halves / 2) as f32 * M;
             self.put(
-                Prop::new("sm_bld_railing_half_01", p(at.x + dx * s, at.y, at.z + dz * s))
-                    .yaw(yaw),
+                Prop::new(
+                    "sm_bld_railing_half_01",
+                    p(at.x + dx * s, at.y, at.z + dz * s),
+                )
+                .yaw(yaw),
             );
         }
     }
 
-    /// A stepped heap of `asset` (each cell `w` wide, `h` tall, `d`
-    /// deep) on a base `nx` by `nz`, its middle at `at`, every crate
+    /// A stepped heap of `asset` (each cell `wide` by `tall` by `deep`
+    /// metres) on a base `nx` by `nz`, its middle at `at`, every crate
     /// turned `skew` and then a little more.
     const fn heap(
         &mut self,
         asset: &'static str,
-        (w, h, d): (f32, f32, f32),
+        (wide, tall, deep): (f32, f32, f32),
         at: Vec3,
         (nx, nz): (u32, u32),
         skew: f32,
@@ -181,11 +188,11 @@ impl Kit {
             while i < ax {
                 let mut j = 0;
                 while j < az {
-                    let x = at.x + (i as f32 - (ax - 1) as f32 * 0.5) * w;
-                    let z = at.z + (j as f32 - (az - 1) as f32 * 0.5) * d;
+                    let x = at.x + (i as f32 - (ax - 1) as f32 * 0.5) * wide;
+                    let z = at.z + (j as f32 - (az - 1) as f32 * 0.5) * deep;
                     // Set down by a machine that does not care.
                     let wobble = ((i * 7 + j * 3 + layer * 5) % 5) as f32 * 0.06 - 0.12;
-                    let spot = p(x, at.y + layer as f32 * h, z);
+                    let spot = p(x, at.y + layer as f32 * tall, z);
                     self.put(Prop::new(asset, spot).yaw(skew + wobble));
                     j += 1;
                 }
@@ -211,7 +218,7 @@ const fn step(yaw: f32) -> (f32, f32) {
     }
 }
 
-const BUILT: Kit = build();
+static BUILT: Kit = build();
 const N: usize = BUILT.n;
 static PROPS: [Prop; N] = trim(&BUILT);
 
@@ -318,6 +325,11 @@ const fn fabric(kit: &mut Kit) {
     kit.rail(p(2.5, 0.0, -20.0), FACE_NEG_X, 2);
     kit.rail(p(-2.5, 0.0, -22.5), FACE_NEG_Z, 1);
     kit.rail(p(1.25, 0.0, -22.5), FACE_NEG_Z, 1);
+    // The overlook's console: a stub of plate the floods and the klaxon
+    // are set into, a warning lamp on top.
+    kit.put(Prop::new(QUARTER, p(1.25, 0.0, -22.5 - WALL_HALF)).yaw(FACE_POS_Z));
+    kit.put(Prop::new(QUARTER, p(0.0, 0.0, -22.5 - WALL_HALF)).yaw(FACE_POS_Z));
+    kit.put(Prop::new("guild_beacon", p(0.0, 1.5, -22.62)));
     kit.rail(p(0.0, UP, -20.0), FACE_NEG_Z, 6);
     kit.rail(p(2.5, UP, -5.0), FACE_NEG_X, 10);
     kit.rail(p(0.0, UP, -17.5), FACE_NEG_X, 2);
@@ -341,17 +353,29 @@ const fn fabric(kit: &mut Kit) {
 
     // The stair, the ship's own pattern: its head on the landing.
     let s = 1.031;
-    kit.put(Prop::new("sm_bld_walkway_stairs_01", p(0.0, UP - 0.29 * s, -17.5 - 0.31)).scale(s));
+    kit.put(
+        Prop::new(
+            "sm_bld_walkway_stairs_01",
+            p(0.0, UP - 0.29 * s, -17.5 - 0.31),
+        )
+        .scale(s),
+    );
 }
 
-/// ---- The vestibule: take a number ----
+// ---- The vestibule: take a number ----
 
 const fn vestibule(kit: &mut Kit) {
     // The queue: posts either side of the way in.
-    let posts = [(-1.7, -0.9), (-1.7, -2.45), (-1.7, -4.0), (1.7, -0.9), (1.7, -4.0)];
+    let posts = [
+        (-1.7, -0.9),
+        (-1.7, -2.45),
+        (-1.7, -4.0),
+        (1.7, -0.9),
+        (1.7, -4.0),
+    ];
     let mut i = 0;
     while i < posts.len() {
-        kit.put(Prop::new("guild_queue_post", p(posts[i].0, 0.0, posts[i].1)));
+        kit.put(Prop::new(PILLAR, p(posts[i].0, 0.0, posts[i].1)).scale(0.34));
         i += 1;
     }
     // The ticket kiosk on the starboard flank, by its button.
@@ -364,7 +388,11 @@ const fn vestibule(kit: &mut Kit) {
     kit.put(Prop::new("guild_crate_wide", p(-3.1, 0.0, -0.7)).yaw(LOOK_PX + 0.1));
     kit.put(Prop::new("guild_crate_wide", p(-3.1, 0.61, -0.75)).yaw(LOOK_PX - 0.08));
     // The work light.
-    kit.put(Prop::new("sm_prop_light_03", p(0.0, 2.95, -2.5)).yaw(LOOK_PX));
+    kit.put(
+        Prop::new("hangar_strip", p(0.0, 2.88, -2.5))
+            .tilt(UPSIDE_DOWN)
+            .scale(2.0),
+    );
 }
 
 // ---- The hall ----
@@ -380,10 +408,17 @@ const fn hall(kit: &mut Kit) {
     kit.put(Prop::new("plant_vase", p(-6.9, 0.0, -5.7)).yaw(2.0));
 
     // The pendants, caged, hung from the high deckhead.
-    let pendants = [(-4.0, -8.0), (-4.0, -14.5), (0.5, -9.0), (0.5, -15.0), (-1.75, -19.0)];
+    let pendants = [
+        (-4.0, -8.0),
+        (-4.0, -14.5),
+        (0.5, -9.0),
+        (0.5, -15.0),
+        (-1.75, -19.0),
+    ];
     let mut i = 0;
     while i < pendants.len() {
-        kit.put(Prop::new("guild_pendant", p(pendants[i].0, 2.0 * UP, pendants[i].1)).scale(1.4));
+        let at = p(pendants[i].0, 2.0 * UP - 0.12, pendants[i].1);
+        kit.put(Prop::new("hangar_strip", at).tilt(UPSIDE_DOWN).scale(2.0));
         i += 1;
     }
     // The pipe runs along the deckhead, port side, toward the hangar.
@@ -424,7 +459,11 @@ const fn armoury(kit: &mut Kit) {
     kit.put(Prop::new("cell_grille", p(-7.5, UP, CAGE.1)).tilt(QUARTER_X));
     kit.put(Prop::new("cell_grille", p(-7.5, UP, CAGE.1 - M)).tilt(QUARTER_X));
     // Its lamp, inside, and the warning light on its roof.
-    kit.put(Prop::new("guild_pendant", p(-6.2, UP, -12.5)));
+    kit.put(
+        Prop::new("hangar_strip", p(-6.2, UP - 0.12, -12.5))
+            .tilt(UPSIDE_DOWN)
+            .scale(1.5),
+    );
     kit.put(Prop::new("guild_beacon", p(CAGE_X - 0.3, UP + 0.02, -12.5)).scale(1.4));
     // Ammunition, stacked the way a quartermaster stacks it, either side.
     let crates = [
@@ -465,7 +504,11 @@ const fn counter(kit: &mut Kit) {
     }
     let top = COUNTER_TOP;
     // On it: the chit press's machine, and the clerks' screens.
-    kit.put(Prop::new("guild_stamp_machine", p(6.3, top, -17.2)).yaw(LOOK_NX).scale(0.8));
+    kit.put(
+        Prop::new("guild_stamp_machine", p(6.3, top, -17.2))
+            .yaw(LOOK_NX)
+            .scale(0.8),
+    );
     let screens = [-6.4, -8.6, -12.6, -15.6];
     let mut i = 0;
     while i < screens.len() {
@@ -477,22 +520,24 @@ const fn counter(kit: &mut Kit) {
     let chairs = [-7.4, -12.2, -16.6];
     let mut i = 0;
     while i < chairs.len() {
-        kit.put(Prop::new("guild_office_chair", p(7.0, 0.0, chairs[i])).yaw(LOOK_NX + 0.3));
+        kit.put(Prop::new("sm_bld_bridge_chair_01", p(7.0, 0.0, chairs[i])).yaw(LOOK_NX + 0.3));
         i += 1;
     }
-    kit.put(Prop::new("guild_filing_wide", p(7.2, 0.0, -10.0)).yaw(LOOK_NX));
-    kit.put(Prop::new("guild_filing_wide", p(7.2, 0.0, -14.4)).yaw(LOOK_NX));
-    kit.put(Prop::new("guild_filing_wide", p(7.2, 0.0, -18.9)).yaw(LOOK_NX));
+    kit.put(Prop::new("guild_crate_wide", p(7.1, 0.0, -10.0)).yaw(LOOK_NX));
+    kit.put(Prop::new("guild_crate_wide", p(7.1, 0.61, -10.05)).yaw(LOOK_NX + 0.1));
+    kit.put(Prop::new("guild_crate_wide", p(7.1, 0.0, -14.4)).yaw(LOOK_NX));
+    kit.put(Prop::new("guild_crate_wide", p(7.1, 0.0, -18.9)).yaw(LOOK_NX));
+    kit.put(Prop::new("guild_crate_wide", p(7.1, 0.61, -18.85)).yaw(LOOK_NX - 0.1));
     // The strip lights under the gallery.
     let mut k = 0;
     while k < 3 {
         let at = p(4.6, UP - 0.06, -8.0 - k as f32 * 5.0);
-        kit.put(Prop::new("sm_prop_light_03", at).yaw(LOOK_PX));
+        kit.put(Prop::new("hangar_strip", at).tilt(UPSIDE_DOWN).scale(2.0));
         k += 1;
     }
     // The line to the counter.
-    kit.put(Prop::new("guild_queue_post", p(2.2, 0.0, -11.0)));
-    kit.put(Prop::new("guild_queue_post", p(2.2, 0.0, -8.6)));
+    kit.put(Prop::new(PILLAR, p(2.2, 0.0, -11.0)).scale(0.34));
+    kit.put(Prop::new(PILLAR, p(2.2, 0.0, -8.6)).scale(0.34));
     // The "now serving" lamp over the counter.
     kit.put(Prop::new("guild_beacon", p(4.6, UP - 0.01, -16.6)).tilt(UPSIDE_DOWN));
 }
@@ -506,16 +551,16 @@ const fn gallery(kit: &mut Kit) {
     let mut i = 0;
     while i < desks.len() {
         let z = desks[i];
-        kit.put(Prop::new("guild_desk", p(5.0, deck, z)).yaw(LOOK_NX));
-        kit.put(Prop::new("guild_office_chair", p(6.1, deck, z + 0.2)).yaw(LOOK_NX + 0.25));
+        kit.put(Prop::new("sm_prop_desk_small_01", p(5.0, deck, z)).yaw(LOOK_NX));
+        kit.put(Prop::new("sm_bld_bridge_chair_01", p(6.1, deck, z + 0.2)).yaw(LOOK_NX + 0.25));
         let screen = p(4.85, deck + 0.82 + 0.29, z - 0.5);
         kit.put(Prop::new("guild_wall_screen", screen).yaw(LOOK_PX + 0.15));
         kit.put(Prop::new("guild_ammo_crate", p(5.0, deck + 0.82, z + 0.6)).yaw(0.3 * i as f32));
         i += 1;
     }
     // The cabinets along the starboard wall, and the contract boards.
-    kit.put(Prop::new("guild_filing_wide", p(7.2, deck, -6.3)).yaw(LOOK_NX));
-    kit.put(Prop::new("guild_corkboard", p(7.38, deck + 1.6, -18.75)).yaw(LOOK_NX));
+    kit.put(Prop::new("guild_crate_wide", p(7.1, deck, -6.6)).yaw(LOOK_NX));
+    kit.put(Prop::new("guild_crate_wide", p(7.1, deck + 0.61, -6.6)).yaw(LOOK_NX + 0.12));
     // The dispatch screens, in a block.
     let mut r = 0;
     while r < 2 {
@@ -528,23 +573,21 @@ const fn gallery(kit: &mut Kit) {
         r += 1;
     }
     // The pneumatic tube, floor to deckhead by the near wall.
-    kit.put(Prop::new("sm_prop_pipe_straight_full_01", p(7.05, deck, -5.25)).tilt(QUARTER_X));
-    kit.put(
-        Prop::new("sm_prop_pipe_straight_full_01", p(7.05, deck + 2.5, -5.25)).tilt(QUARTER_X),
-    );
+    kit.put(Prop::new(PILLAR, p(7.05, deck, -5.3)).scale(0.5));
+    kit.put(Prop::new(PILLAR, p(7.05, deck + 1.5, -5.3)).scale(0.5));
     // The PA desk at the hangar rail.
-    kit.put(Prop::new("guild_desk", p(5.0, deck, -19.0)));
-    kit.put(Prop::new("guild_office_chair", p(5.0, deck, -18.1)).yaw(LOOK_NZ));
+    kit.put(Prop::new("sm_prop_desk_small_01", p(5.0, deck, -19.0)));
+    kit.put(Prop::new("sm_bld_bridge_chair_01", p(5.0, deck, -18.1)).yaw(LOOK_NZ));
     // Floods on the rails, aimed down into the hangar.
-    kit.put(Prop::new("guild_flood_pair", p(3.3, deck + 1.12, -20.05)).yaw(LOOK_PX).scale(1.5));
-    kit.put(Prop::new("guild_flood_pair", p(6.7, deck + 1.12, -20.05)).yaw(LOOK_PX).scale(1.5));
-    kit.put(Prop::new("guild_flood_pair", p(-1.9, 1.12, -22.55)).yaw(LOOK_PX).scale(1.5));
+    kit.put(Prop::new("guild_flood_pair", p(3.3, deck + 1.12, -20.05)).yaw(LOOK_PX));
+    kit.put(Prop::new("guild_flood_pair", p(6.7, deck + 1.12, -20.05)).yaw(LOOK_PX));
+    kit.put(Prop::new("guild_flood_pair", p(-1.9, 1.12, -22.55)).yaw(LOOK_PX));
 }
 
 // ---- The hangar: look, do not enter ----
 
 /// The hangar's floor, a long way down.
-const PIT: f32 = -16.0;
+const PIT: f32 = -9.0;
 /// A suspicious crate's own box (`crate_ribbed`), with a little air.
 const CRATE: (f32, f32, f32) = (1.08, 0.73, 0.78);
 
@@ -557,8 +600,16 @@ const fn hangar(kit: &mut Kit) {
         let z = -26.0 - k as f32 * 12.0;
         kit.put(Prop::new(PILLAR, p(-28.0, PIT, z)).scale(9.0));
         kit.put(Prop::new(PILLAR, p(28.0, PIT, z)).scale(9.0));
-        kit.put(Prop::new("hangar_strip", p(-26.0, 9.0, z)).yaw(LOOK_PX).scale(3.0));
-        kit.put(Prop::new("hangar_strip", p(26.0, 9.0, z)).yaw(LOOK_NX).scale(3.0));
+        kit.put(
+            Prop::new("hangar_strip", p(-26.0, 9.0, z))
+                .yaw(LOOK_PX)
+                .scale(3.0),
+        );
+        kit.put(
+            Prop::new("hangar_strip", p(26.0, 9.0, z))
+                .yaw(LOOK_NX)
+                .scale(3.0),
+        );
         k += 1;
     }
     // The heaps. Every one of these was somebody's suspicious crate.
@@ -567,11 +618,22 @@ const fn hangar(kit: &mut Kit) {
     kit.heap("crate_ribbed", CRATE, p(-4.0, PIT, -50.0), (8, 6), 0.05);
     kit.heap("crate_ribbed", CRATE, p(15.0, PIT, -56.0), (5, 4), 0.3);
     kit.heap("crate_ribbed", CRATE, p(-17.0, PIT, -60.0), (6, 5), -0.1);
-    kit.heap("crate_small", (0.8, 0.62, 0.75), p(2.0, PIT, -27.0), (3, 3), 0.5);
+    kit.heap(
+        "crate_small",
+        (0.8, 0.62, 0.75),
+        p(2.0, PIT, -27.0),
+        (3, 3),
+        0.5,
+    );
     // The gantry over it all, on two legs.
-    kit.put(Prop::new("guild_truss", p(-16.8, 6.0 - 7.18 * 3.5, -36.0)).scale(3.5));
-    kit.put(Prop::new(PILLAR, p(-15.0, PIT, -36.0)).scale(7.4));
-    kit.put(Prop::new(PILLAR, p(15.5, PIT, -36.0)).scale(7.4));
+    let mut k = 0;
+    while k < 6 {
+        let at = p(-15.0 + k as f32 * 5.0, 6.0, -36.0);
+        kit.put(Prop::new("sm_prop_pipe_large_bundle_01", at));
+        k += 1;
+    }
+    kit.put(Prop::new(PILLAR, p(-15.0, PIT, -36.0)).scale(5.0));
+    kit.put(Prop::new(PILLAR, p(15.5, PIT, -36.0)).scale(5.0));
     // The seizure line: from a hatch by the counter's far end, down into
     // the dark, crates riding it.
     let mut k = 0;
@@ -580,7 +642,11 @@ const fn hangar(kit: &mut Kit) {
         kit.put(Prop::new("guild_roller", at).tilt(DOWNHILL));
         if k % 3 == 1 {
             let on = p(at.x, at.y + 0.66, at.z);
-            kit.put(Prop::new("crate_ribbed", on).yaw(0.02 * k as f32).tilt(DOWNHILL));
+            kit.put(
+                Prop::new("crate_ribbed", on)
+                    .yaw(0.02 * k as f32)
+                    .tilt(DOWNHILL),
+            );
         }
         k += 1;
     }
@@ -588,7 +654,7 @@ const fn hangar(kit: &mut Kit) {
 
 // ---- Light ----
 
-static LAMPS: [Lamp; 8] = [
+static LAMPS: [Lamp; 9] = [
     // The vestibule's cold work light.
     Lamp::new(p(0.0, 2.6, -2.5), palette::POI_COMET, 150_000.0, 8.0),
     // The hall, under the high deckhead.
@@ -601,8 +667,9 @@ static LAMPS: [Lamp; 8] = [
     // The gallery.
     Lamp::new(p(5.0, 5.3, -12.5), palette::AMBER, 200_000.0, 10.0),
     // The hangar: whatever is out there has its own electricity.
-    Lamp::new(p(0.0, -4.0, -34.0), palette::EERIE, 900_000.0, 45.0),
-    Lamp::new(p(0.0, 9.0, -55.0), palette::EERIE, 900_000.0, 45.0),
+    Lamp::new(p(-6.0, 0.0, -30.0), palette::EERIE, 9_000_000.0, 32.0),
+    Lamp::new(p(8.0, 2.0, -40.0), palette::EERIE_BRIGHT, 9_000_000.0, 35.0),
+    Lamp::new(p(-8.0, 4.0, -56.0), palette::EERIE, 12_000_000.0, 40.0),
 ];
 
 static SWITCHES: [Switch; 3] = [
@@ -612,9 +679,9 @@ static SWITCHES: [Switch; 3] = [
         on: &[],
         off: &[],
         lamps: &[
-            Lamp::new(p(-10.0, 0.0, -30.0), palette::GLINT, 2_500_000.0, 40.0),
-            Lamp::new(p(8.0, 2.0, -42.0), palette::GLINT, 2_500_000.0, 40.0),
-            Lamp::new(p(-6.0, 4.0, -55.0), palette::GLINT, 2_500_000.0, 40.0),
+            Lamp::new(p(-10.0, 0.0, -30.0), palette::GLINT, 10_000_000.0, 40.0),
+            Lamp::new(p(8.0, 2.0, -42.0), palette::GLINT, 10_000_000.0, 40.0),
+            Lamp::new(p(-6.0, 4.0, -55.0), palette::GLINT, 10_000_000.0, 40.0),
         ],
     },
     // Lockdown: the cage's gate swings shut, and its roof light burns red.
@@ -639,8 +706,8 @@ static SWITCHES: [Switch; 3] = [
     Switch {
         bit: BLINDS,
         on: &[
-            Prop::new("guild_blinds", p(7.2, UP + 2.35, -12.5)).yaw(LOOK_NX).scale(0.62),
-            Prop::new("guild_blinds", p(7.2, UP + 2.35, -17.5)).yaw(LOOK_NX).scale(0.62),
+            Prop::new(HALF, p(7.5 - 0.22, UP + 0.8, -10.0)).yaw(FACE_NEG_X),
+            Prop::new(HALF, p(7.5 - 0.22, UP + 0.8, -15.0)).yaw(FACE_NEG_X),
         ],
         off: &[],
         lamps: &[],
@@ -659,15 +726,25 @@ static FLASHES: [Flash; 4] = [
     // The bell: a ding, and the clerk's lamp.
     Flash {
         n: BELL,
-        lamp: Some(Lamp::new(p(5.8, 1.9, -15.0), palette::GLINT, 150_000.0, 4.0)),
-        kick: &[Prop::new("guild_bell", p(5.95, COUNTER_TOP, -15.0))],
+        lamp: Some(Lamp::new(
+            p(5.8, 1.9, -15.0),
+            palette::GLINT,
+            150_000.0,
+            4.0,
+        )),
+        kick: &[Prop::new("guild_beacon", p(5.95, COUNTER_TOP, -15.0))],
         travel: Vec3::new(0.0, 0.06, 0.0),
         secs: 0.5,
     },
     // The klaxon: the hangar flashes red and the hook drops a little.
     Flash {
         n: KLAXON,
-        lamp: Some(Lamp::new(p(0.0, 3.0, -25.0), palette::LAMP_NO, 3_000_000.0, 40.0)),
+        lamp: Some(Lamp::new(
+            p(0.0, 3.0, -25.0),
+            palette::LAMP_NO,
+            3_000_000.0,
+            40.0,
+        )),
         kick: &[
             Prop::new("sm_prop_cable_01", p(3.0, 6.0, -36.0)).tilt(PLUMB),
             Prop::new("sm_prop_cable_01", p(3.0, 3.5, -36.0)).tilt(PLUMB),
@@ -682,8 +759,13 @@ static FLASHES: [Flash; 4] = [
     // The tube: a capsule shoots up to wherever the Guild keeps its mind.
     Flash {
         n: TUBE,
-        lamp: Some(Lamp::new(p(7.0, UP + 1.5, -5.6), palette::EERIE, 120_000.0, 4.0)),
-        kick: &[Prop::new("guild_capsule", p(7.05, UP + 0.05, -5.25)).scale(0.5)],
+        lamp: Some(Lamp::new(
+            p(7.0, UP + 1.5, -5.6),
+            palette::EERIE,
+            120_000.0,
+            4.0,
+        )),
+        kick: &[Prop::new("guild_capsule", p(7.05, UP + 0.05, -5.6)).scale(0.5)],
         travel: Vec3::new(0.0, 2.6, 0.0),
         secs: 0.9,
     },

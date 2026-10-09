@@ -1462,6 +1462,17 @@ impl Sim {
     /// Work a room's handshake: the one physical act that commits.
     fn work_handshake(&mut self, room: RoomId) {
         match self.rooms.role(room) {
+            // ??? has no barter: three crates on its offer are taken as
+            // they land, and the handshake asks again for the ones that
+            // were not (`wanderer_retry`), refusing softly when there is
+            // nothing to take.
+            Some(Role::Trade) if self.ship.state == ShipState::Docked(WANDERER) => {
+                let before = self.next_piece;
+                self.wanderer_retry();
+                if self.next_piece == before && !self.cues.contains(&Cue::Reject { hard: false }) {
+                    self.cues.push(Cue::Reject { hard: false });
+                }
+            }
             Some(Role::Trade) => self.strike_deal(room),
             Some(Role::Wreck) => self.claim_salvage(room),
             Some(Role::Parlor) => self.spin_wager(room),

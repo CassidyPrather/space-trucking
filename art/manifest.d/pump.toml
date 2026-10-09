@@ -1,0 +1,381 @@
+# A manifest fragment: `[asset.*]` tables in art/manifest.toml's dialect, one
+# id namespace with it, and no packs (those stay in the main file).
+# `cargo xtask art adopt <mesh> --into pump` appends here.
+
+# A flat, square ground tile with a subtle grey asphalt texture and a darker rectangular …
+[asset.pump_ground]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Env_Ground_Small_01.fbx"
+texture = "SourceFiles/Textures/PolygonStreetRacer_Ground_01.png"
+sha256 = "49217e686fbf51ec52f4cc878ca526e6a0a34aa9e94a55e8a78169a66664cb37"
+
+# A flat, rectangular wall panel with a dark, curved cutout in the lower right corner, …
+[asset.pump_wall]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Bld_Base_Wall_01.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Building_Concrete_Stripe_01.png"
+sha256 = "f74123492de1ffb0b0bcbf8bd0e5cda43c364a0c0f1dc9da8fe459315e2d323d"
+
+# A flat, square slab of muted brown, appearing as a simple floor tile with a subtle darker …
+[asset.pump_floor]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Bld_Base_Floor_01.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Building_Tile_05.png"
+sha256 = "cb3c268af17c1919a28e116c8c73fd022876ffe33827cca78c943f3658728f56"
+
+# A weathered, retro-style fuel dispenser with a tall, boxy body, a pale grey casing, and a …
+[asset.pump_pump]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Gaspump_02.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+emissive = "Source_Files/Textures/Misc/PolygonApocalypse_Emissive_01.png"
+sha256 = "afe6b6cad8db4b6a82796483190354b433f74690d3c964e0af0f80bc5a1c104d"
+
+# A low, flat, rounded rectangular concrete slab with a weathered grey surface, supported by …
+[asset.pump_island]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Gaspump_Base_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "fb0bc952a8438d30f32bef4032d656763a66a39c4f4c38ca3e7aea7f7b411ec6"
+
+# A tall, dark grey cabinet with a flat top and a recessed base, featuring a large dark …
+[asset.pump_vend]
+pack = "cyber_city"
+source = "SourceFiles/FBX/Props/SM_Prop_Food_Shelf_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCyberCity_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonCyberCity_01_A_Emissive.png"
+sha256 = "910334b55048f09f2a1852d49c0fc7bad66014c64e95fe1222cfa4b1d43537fb"
+
+# A tall, narrow shelving unit holding four tiers of low-poly food items, including blue and …
+[asset.pump_vend_goods]
+pack = "cyber_city"
+source = "SourceFiles/FBX/Props/SM_Prop_Food_Shelf_02_Insert_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCyberCity_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonCyberCity_01_A_Emissive.png"
+sha256 = "68033e8db713c37955dcd83408cb28634d2262168207973c1e007c02ec56374a"
+
+# A tall, narrow rectangular cabinet with a flat top, featuring a recessed front panel filled …
+[asset.pump_fridges]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Prop_Market_Wall_Fridge_02_Preset_01.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Texture_01_A.png"
+emissive = "SourceFiles/Textures/PolygonShops_Texture_01_Emissive.png"
+sha256 = "0c3c164466a8fe39f688c4dcdbc2c34a970817691ea25d50fc048dd0cc779057"
+
+# A compact, blocky checkout counter with a tall rear cabinet, a flat side shelf, and a small …
+[asset.pump_checkout]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Prop_Market_Shelf_Checkout_01.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Texture_01_A.png"
+sha256 = "08e647260a7173d87f90b013c6cd434c7bc407fafcba57195202f3cfb99208f1"
+
+# A chunky, low-poly cash register with a wide, tilted display screen mounted on a thick …
+[asset.pump_register]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Prop_Shop_Cash_Register_01.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Texture_01_A.png"
+sha256 = "0073e61278ef79c0f98cb5e8db91cd2b87be4f94cb49f0e57e55a08afcd12071"
+
+# A chunky, low-poly market display unit with three sloped shelves holding irregular, lumpy …
+[asset.pump_rack]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Prop_Market_Checkout_Shelf_Large_01.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Texture_01_A.png"
+sha256 = "930c0219534e7ba4dd29850837c3c9dc98563a1edacb5fb88c545deb45fb15c6"
+
+# A low, wide rectangular chest with a flat, hinged lid and a small latch on the front, …
+[asset.pump_freezer]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Prop_Market_Freezer_01.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Texture_01_A.png"
+sha256 = "04821173cd43af7b2eac73f4f65ffacb3d38447fc4728deeeb7d31c3b06acb41"
+
+# A boxy, freestanding counter unit with a recessed front alcove housing three dispensing …
+[asset.pump_slushie]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Prop_Kitchen_Ice_Cream_Machine_01.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Texture_01_A.png"
+sha256 = "f05008a282b57f8756bb5e2faa3b0f093180fd2ad1dff8fb4217156bbe601637"
+
+# A freestanding, open-fronted privacy cubicle with two tall side panels and a low back wall, …
+[asset.pump_stall]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Prop_Toilet_Stall_01.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Texture_01_A.png"
+sha256 = "1552b32da9761d835f854e72f887cc5298b0c784783741f587bf27602b9b33e2"
+
+# A wall-mounted basin with a chunky, low-poly silhouette, featuring a curved faucet and a …
+[asset.pump_sink]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Prop_Toilet_Sink_Single_01.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Texture_01_A.png"
+sha256 = "671fd062422a44801eb9178076f1635392d6e91488e0307080d8890632e2c1ad"
+
+# A stout, square waste bin with a chamfered lid and a small rectangular opening, rendered in …
+[asset.pump_bin]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Prop_Rubbish_Bin_02.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Texture_01_A.png"
+sha256 = "3f222e32ac3251f65b0e69ac157307b4d507b147edd0a084e5a544593abdfbcf"
+
+# Two low-poly brown sacks, each with a tied-off neck, sit side by side with one slightly …
+[asset.pump_bags]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Prop_Trash_Bags_01.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Texture_01_A.png"
+sha256 = "e8667fbfb364d1a9c00d6f6e29378c582989d7d9f2152a0b6640da0248418620"
+
+# A weathered olive-green industrial dumpster with an open, angled top and a rusted, chipped …
+[asset.pump_dumpster]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Dumpster_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "9fbbb793025ef5e80716bda86b7d604d3e1181d99c4733148625aeaddc31a051"
+
+# A stack of three low-poly tyres, with two light grey tyres resting on a darker charcoal …
+[asset.pump_tyres]
+pack = "street_racer"
+source = "SourceFiles/FBX/SM_Prop_Barrier_Tyre_StackA_01.fbx"
+texture = "SourceFiles/Textures/PolygonStreetRacer_Texture_01_A.png"
+sha256 = "74131e3ea516bbe90697e3505db53c4e215e698268f152c4e09dabfc00046c88"
+
+# A tall, rectangular jerrycan with a beige plastic body, a dark blue inset front panel, and …
+[asset.pump_oilcan]
+pack = "street_racer"
+source = "SourceFiles/FBX/SM_Prop_OilCan_01.fbx"
+texture = "SourceFiles/Textures/PolygonStreetRacer_Texture_01_A.png"
+sha256 = "ed90ccb0d1876d5654282d9d0884cb1e45360a3d15844c4da9e0b75fe00e6e01"
+
+# A portable, wheeled air compressor with a horizontal white tank, a dark grey motor and pump …
+[asset.pump_compressor]
+pack = "street_racer"
+source = "SourceFiles/FBX/SM_Prop_AirCompressorTank_01.fbx"
+texture = "SourceFiles/Textures/PolygonStreetRacer_Texture_01_A.png"
+sha256 = "620cae09da356074e38fc3b2d02832cdf3039069e9904cf8f607d3df08e4589b"
+
+# A tall, square-based tapered pylon in muted brown with a lighter, stepped base, featuring a …
+[asset.pump_cone]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Prop_Safety_Cone_01.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Texture_01_A.png"
+sha256 = "4d8ee53b6eaed0662b6194d2201297c35dbe63cc361e9811e4bf20e9e22a1e61"
+
+# A slim, rectangular bar with a dark, weathered wood finish and a small, darker mounting …
+[asset.pump_tube]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Prop_Lighting_Ceiling_Bar_05.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Texture_01_A.png"
+emissive = "SourceFiles/Textures/PolygonShops_Texture_01_Emissive.png"
+sha256 = "14bcc7d6847fb5a9c72f2bc065bd9020fcf902f8a353c1a371ddc2acec95cce2"
+
+# A chunky, low-poly fuel pump with a dark navy body and a bright blue rectangular screen, …
+[asset.pump_icon_pump]
+pack = "icons"
+source = "_SourceFiles/FBX/SM_Icon_GasStation_01.fbx"
+texture = "_SourceFiles/Textures/PolygonIcons_Texture_02.png"
+sha256 = "3bd8284fda774cb53f54b294a0d71a6fb004a79b64ff0f63533baf7910457a48"
+
+# A tall, faceted blue cup with a dark lid and a black hexagonal emblem on its front, …
+[asset.pump_icon_cup]
+pack = "icons"
+source = "_SourceFiles/FBX/SM_Icon_Food_Coffee_Cup_01.fbx"
+texture = "_SourceFiles/Textures/PolygonIcons_Texture_02.png"
+sha256 = "c3d8267759583d81421d2b84e85a4b6908e03ead677c98cf68c0cd290cf3a6ce"
+
+# A tall, faceted cup with a domed lid and a thick, angled straw, rendered in a solid, matte …
+[asset.pump_icon_slush]
+pack = "icons"
+source = "_SourceFiles/FBX/SM_Icon_Food_Frozen_Drink_Cup_01.fbx"
+texture = "_SourceFiles/Textures/PolygonIcons_Texture_02.png"
+sha256 = "73fd563d0487420fcddcaf966db0acfa63279dc26981a280811ac912d10e1674"
+
+# A chunky, faceted blue arrowhead pointing right, built from thick, angular planes with a …
+[asset.pump_icon_arrow]
+pack = "icons"
+source = "_SourceFiles/FBX/SM_Icon_Arrow_01.fbx"
+texture = "_SourceFiles/Textures/PolygonIcons_Texture_02.png"
+sha256 = "016b924c7b0723de13612f84ea91d6e493ec66b0cb0034129b77b94d7b14926b"
+
+# A slender, square-sectioned post in a matte, dark reddish-brown finish, with a subtle …
+[asset.pump_post]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Bld_Base_Pillar_Metal_01.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Texture_01_A.png"
+sha256 = "ec0138a31dba19bbe087275e640969fc8a68a5c3d513bf59d6213bedf87504a2"
+
+# A tall, narrow rectangular panel of pale, weathered grey wood, capped by a single …
+[asset.pump_shutter]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Bld_Wall_Shutter_01.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Texture_01_A.png"
+sha256 = "c0fb591a1e9a6997b07ddcec4636d46a6926e298feba85450194b851ee8e9d14"
+
+# A tall, flat, unadorned rectangular door in a muted brown, featuring a single small metal …
+[asset.pump_door]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Bld_Base_Door_01.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Texture_01_A.png"
+sha256 = "f3db02d7421a279b45e06487baf175913f61292f19ebf24343c0df70b2d27918"
+
+# A slender, square-sectioned wooden post with a dark, weathered brown finish, featuring …
+[asset.pump_mullion]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Bld_Base_Pillar_05.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Building_Concrete_01.png"
+sha256 = "29a674d498be830c57a2820ad18d94dcff949685686fda8425637ef7b2dba81f"
+
+# A flat, square plane in a muted reddish-brown, appearing as a simple ceiling tile or floor …
+[asset.pump_ceiling]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Bld_Base_Ceiling_01.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Building_Tile_01.png"
+sha256 = "9502af68dcced672320959753c0b7ceebf701647b4dbe2e2a069bb70386f613b"
+
+# A tall, rectangular cabinet in a matte chocolate-brown finish, featuring a recessed front …
+[asset.pump_cooler]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Prop_Market_Drinks_Fridge_01.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Texture_01_A.png"
+emissive = "SourceFiles/Textures/PolygonShops_Texture_01_Emissive.png"
+sha256 = "7918606e794d2f92420c5330d26ff20028bb4ac46e7cc5b46231f73b6c74fcc0"
+
+# A tall, narrow rack of dark brown bottles, arranged in four tight rows of six, with a …
+[asset.pump_cooler_drinks]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Prop_Market_Drinks_Fridge_01_Insert_01.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Texture_01_A.png"
+sha256 = "e9750cd6f015288f7af5cf7fdf68c95bd401d805cb3402605ed827cb2def5ab5"
+
+# A flat, rectangular wall panel in dusty brown with a recessed dark window opening, fitted …
+[asset.pump_booth]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Bld_Wall_Window_Security_01.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Building_Concrete_Stripe_01.png"
+sha256 = "ef24c8abb3b299e66154c5a856b0ffc6453ef8445017e45be6e46509d4d3faec"
+
+
+# A tall, cylindrical can with a black cap and a small black nozzle, wrapped in a red label …
+[asset.pump_can]
+pack = "cyber_city"
+source = "SourceFiles/FBX/Props/SM_Prop_Drink_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCyberCity_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonCyberCity_01_A_Emissive.png"
+sha256 = "7ca8061017d0a016a95f5803f66c0f8dd2447448e3cb66233cf6b11959f9bc8f"
+
+# A flat, square slab of reddish-brown stone or packed earth with a slightly rough, mottled …
+[asset.pump_floor_loo]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Bld_Base_Floor_Combined_01.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Building_Toilet_01.png"
+sha256 = "f5b84781b088a6b65cfecfe3530dea6f0b7bc0be52d2562631d68f1c8166758b"
+
+# A low, backless bench with a segmented grey padded top and a bright orange frame, accented …
+[asset.pump_bench]
+pack = "cyber_city"
+source = "SourceFiles/FBX/Props/SM_Prop_Bench_Seat_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCyberCity_Texture_01_A.png"
+sha256 = "02bd2bd712fb8c42d9044facd636dadda10ece08a8b2792a149997eb7d828fc7"
+
+# A flat, rectangular sheet of paper with a pale pink border and a solid magenta center, …
+[asset.pump_litter]
+pack = "cyber_city"
+source = "SourceFiles/FBX/Props/SM_Prop_Junk_Paper_02.fbx"
+texture = "SourceFiles/Textures/Misc/Posters_01.png"
+sha256 = "eac67dd26bc438d0e9529532b50a3bcd0dbabceed97d593d6b582dc38b7f44d5"
+
+# A low, octagonal cover with a radial pattern of raised ribs and a recessed center, finished …
+[asset.pump_drain]
+pack = "cyber_city"
+source = "SourceFiles/FBX/Props/SM_Prop_Manholes_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCyberCity_Texture_01_A.png"
+sha256 = "eef96213924df8da26c6ceaed88d674f09dcc88736c762a37156a2b402c7424e"
+
+# A hexagonal, light-grey waste bin with a dark, recessed lid, featuring a bold, glowing cyan …
+[asset.pump_litter_can]
+pack = "cyber_city"
+source = "SourceFiles/FBX/Props/SM_Prop_Junk_Can_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCyberCity_Texture_01_A.png"
+sha256 = "95733271ad36fdf23fe42a3cfd5baf18b99834c802010100a9d6adbc6411c624"
+
+# A rectangular, wall-mounted sign with a light grey frame and a dark green face, featuring …
+[asset.pump_loo_sign]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Sign_Toilet_01.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Signs_01.png"
+emissive = "SourceFiles/Textures/Signs_01_Emissive.png"
+sha256 = "056da29f40fff90dd919f450baba5aba8248a9911a5a63b6fcc4647631735bbf"
+
+# A flat, square plaque with a white beveled frame, featuring a dark green face and a crisp …
+[asset.pump_loo_man]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Prop_Sign_Toilets_Male_01.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Signs_01.png"
+sha256 = "1c66989b6aa1cb8348f25671fb6d93e47b9cd9ff34412fb7592436e27e271b8e"
+
+# A chunky, stylised blue jerry can with a raised cross on each side, a top handle, and a …
+[asset.pump_icon_can]
+pack = "icons"
+source = "_SourceFiles/FBX/SM_Icon_GasCan_01.fbx"
+texture = "_SourceFiles/Textures/PolygonIcons_Texture_02.png"
+sha256 = "bea1f5585840c80f861198913b599236851ee039a487aaed5818a6e75e7f9aeb"
+
+# A low, wide rectangular panel with a dark grey metal frame and a recessed black face, …
+[asset.pump_panel]
+pack = "cyber_city"
+source = "SourceFiles/FBX/Props/SM_Prop_Greebles_12.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCyberCity_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonCyberCity_01_A_Emissive.png"
+sha256 = "d79f5376b393ccf2b2ddab36a4066059c7548cdb0ef0a0713769b4617f3f6e5e"
+
+# A compact, boxy utility unit with a bright orange casing and a dark grey front panel, …
+[asset.pump_fusebox]
+pack = "cyber_city"
+source = "SourceFiles/FBX/Props/SM_Prop_Greebles_19.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCyberCity_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonCyberCity_01_A_Emissive.png"
+sha256 = "fd4862f076512fc0ad3e6f365851ea0d066b6819251ae715e6558e30ad33311c"
+
+# A compact, chamfered cabinet in bright safety orange with a dark grey base, featuring a …
+[asset.pump_utility]
+pack = "cyber_city"
+source = "SourceFiles/FBX/Props/SM_Prop_Electrical_Box_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCyberCity_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonCyberCity_01_A_Emissive.png"
+sha256 = "2d4989d8385c1ff6305c35df0ff594c298bfe192298239234ad60662950018db"
+
+# A long, low rectangular block with a slightly sloped top, finished in a muted reddish-brown …
+[asset.pump_fascia]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Bld_Roof_Edge_01.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Texture_01_A.png"
+sha256 = "0c08f9e2d7480ecdb19cc4bdd1265ff988f20e5ffd72aa2eb0f1c42e931a9410"
+
+# A tall, thin rectangular wall segment in a dark, weathered brown, with a subtle mottled …
+[asset.pump_wall_narrow]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Bld_Base_Wall_Half_02.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Building_Concrete_Stripe_01.png"
+sha256 = "a647e2b64d88e08c2212e946f1b65565ffe6afa8052f60b30aa9571df4246cea"
+
+# A flat, rectangular wall segment with a dark, brick-like texture in muted browns, featuring …
+[asset.pump_wall_quarter]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Bld_Base_Wall_Quarter_01.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Building_Concrete_Stripe_01.png"
+sha256 = "448ffee50cac386c1cba86b5973745be2bcd4a7f6cbb1136b0216c33cc0e1260"
+
+# A cylindrical arcade cabinet with a glowing cyan glass body, an orange base, and a silver …
+[asset.pump_claw]
+pack = "cyber_city"
+source = "SourceFiles/FBX/Props/SM_Prop_Claw_Machine_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCyberCity_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonCyberCity_01_A_Emissive.png"
+sha256 = "b11c6f01a649883b9090c6e59640e4ec0f949dbb60f77d0ce742bbc90377e7f9"
+
+# A compact, irregular mound of small, brightly coloured prizes, including spheres, cubes, …
+[asset.pump_claw_prizes]
+pack = "cyber_city"
+source = "SourceFiles/FBX/Props/SM_Prop_Claw_Machine_01_Insert_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCyberCity_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonCyberCity_01_A_Emissive.png"
+sha256 = "968de2b464cc102df0c4b9fc14bff7edfa180523e848840d1572497a70ec02ad"

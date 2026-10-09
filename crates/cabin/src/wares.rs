@@ -136,7 +136,9 @@ pub const fn ware(kind: Kind) -> Ware {
             ],
             "cargo_painting_5",
         ),
-        Kind::Poster => plain(&["cargo_poster_1", "cargo_poster_2", "cargo_poster_3"]),
+        // Not `cargo_poster_2`: its sheet reads "WANT YOU!" up close, and
+        // nothing in the game carries legible text.
+        Kind::Poster => plain(&["cargo_poster_1", "cargo_poster_3"]),
         Kind::Rug => plain(&["rug_woven", "cargo_rug_2", "cargo_rug_3", "cargo_rug_4"]),
         Kind::GildedIdol => won(
             &["bust_pharaoh", "cargo_gilded_idol_2", "cargo_gilded_idol_3"],

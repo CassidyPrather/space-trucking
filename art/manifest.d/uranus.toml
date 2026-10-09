@@ -1,0 +1,326 @@
+# A manifest fragment: `[asset.*]` tables in art/manifest.toml's dialect, one
+# id namespace with it, and no packs (those stay in the main file).
+# Uranus's look: crates/cabin/src/poi/uranus.rs.
+
+# A flat, square sci-fi platform with a low-poly, angular design, featuring a bright magen …
+[asset.uranus_plate_a]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Bld_Platform_Large_01.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "60a39432525af21d1f15e256d73f9514aeb06c4b2bdc80d551b2850b8231ac26"
+
+# A flat, square platform with a low profile, its surface is broken into four quadrants by …
+[asset.uranus_plate_b]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Bld_Platform_Large_03.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "c9646a3190d3c0b79835b4266bf94190da13131f22ffc2747f93c1e38cde26c4"
+
+# A flat, square slab of dark grey metal, its surface broken by a grid of small, recessed  …
+[asset.uranus_plate_c]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Bld_Platform_Large_07.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "d785a29df6a0fb1278c12c10c410e32e31e65874fed805adb8cd02838cfd596c"
+
+# A flat, low-profile hexagonal platform with a dark grey surface and bright cyan glowing  …
+[asset.uranus_plate_small]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Bld_Platform_Small_01.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "631e2e6958aed89784818fd043e18b16006fedd1d3bd31d654c1276fb94c53af"
+
+# A low, wide flight of stairs with a bright magenta frame and orange treads, marked with  …
+[asset.uranus_plate_stairs]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Bld_Platform_Stairs_01.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "eafcb6257a4d8aba4202a2a4237b72387164b59b52f4accc9aaa50b12c134643"
+
+# A long, low rectangular barrier with a dark grey metal frame and a central panel of worn …
+[asset.uranus_barrier]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Bld_Platform_Barrier_Long_01.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "beb25d9c9ab5837b958cc2d3e59153aab7bebe726f091a6256190ff47507f278"
+
+# A slender, square-section pillar with a flared base and a stepped, overhanging cap, wrap …
+[asset.uranus_barrier_post]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Bld_Platform_Barrier_Pillar_01.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "44651d9936142f4953c3bbaa4c7308a414ae7a30b93582760a6b700315cd5826"
+
+# A tall, slender cylindrical column with a dark, metallic core, wrapped in a vibrant blue …
+[asset.uranus_pillar]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Bld_Pillar_02.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "c62a4fa877fa3e782e4092c0e913920fa40525650d4331d98482fc5f191a009b"
+
+# A heavy, recessed double door set in a dark grey frame, with each leaf split into a brig …
+[asset.uranus_door_double]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Bld_Door_Double_01.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "7253f911cac45e16300dfa22df342c1631f840d8e0e6965d5829bfe60005f88e"
+
+# A slender, vertical pillar with a rounded top and base, featuring three dark metal bands …
+[asset.uranus_light_post]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Bld_Light_01.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "78a9b126c3c4af5a8ba150f2a45d822df51a6298f875a8b0a958ebaabb60f9d7"
+
+# A compact, faceted wall fixture with a dark grey body and a bright cyan rim, featuring a …
+[asset.uranus_light_pend]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Bld_Light_05.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "e463c2120a55dc498cf0c95fa20909f4603180f568998988d19b03014f4d159c"
+
+# A low, flat, circular fixture with a jagged, saw-toothed black rim, a bright magenta inn …
+[asset.uranus_light_panel]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Bld_Light_09.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "b32a99294690144bbbf1ab3ed3d05da43357aca95fa282c1d6c370697bad38da"
+
+# A flat, rectangular frame with a wide central cutout, resembling a low-poly sci-fi wall  …
+[asset.uranus_light_flood]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Bld_Light_11.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "93c387238ff7eb76526f03293b7515fbdb8880af3f1899c6985d919dc233a320"
+
+# A stout, cylindrical industrial tank with a domed top, ringed by a dark metal frame and  …
+[asset.uranus_tank]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Bld_Corp_Containment_01.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "1ad56ee1646c038504d59d066d049bbbfa01d970cd99a5e69b803080ab7f9906"
+
+# A squat, cylindrical tank with a domed top, wrapped in a red and yellow hazard-striped b …
+[asset.uranus_watertank]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Bld_Watertank_01.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "28b05b19a24dce87bd9b864c660ef3edf537dbbd8fe4b9ac21d471bc182be48d"
+
+# A compact hexagonal canister with a pale grey body, dark grey caps, and a bright magenta …
+[asset.uranus_canister]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Crate_13.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "6ef87fa1df2f1f6efe975c046a9168626c5655c86197985cfccef9f456757408"
+
+# A squat, cylindrical sci-fi canister with a wide, flared base and a recessed top, built  …
+[asset.uranus_canister_tall]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Crate_06.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "26b60b6ee3af6a9589822289ed8e0bfadae0f7423cf1fee2a14ff28af2fcdd62"
+
+# A dark, full-body pressure suit suspended from a wall rack, featuring a bulky backpack a …
+[asset.uranus_suit]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Suit_Hanging_01.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "bdaa1948def2877272891d91d5da076fcc6527689bd4805d855f62e112017a6f"
+
+# A tall, narrow locker with a magenta and black colour scheme, featuring a recessed front …
+[asset.uranus_locker]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Locker_01.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "8e9725b2f7f221eab446342c4486345174e75e4b31b3710d1648d7b3874d2542"
+
+# A low, wide, wedge-shaped console with a slanted dark screen, flanked by angled side pan …
+[asset.uranus_console]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Monitor_08.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "c54d2887c70519a9b04d6cb6e0f25106f9ac5354f7711bcdb58059176e7d7c74"
+
+# A rectangular desk with a glossy magenta top and a dark, T-shaped metal base, featuring  …
+[asset.uranus_desk]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Table_Medium_01.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "5f99e3d5d0f508acebdc6e88ad59d1890ab137010d0128185aada7a1d6d30c5f"
+
+# A futuristic office chair with a boxy, angular silhouette, featuring a high backrest and …
+[asset.uranus_chair]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Chair_02.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "2b3d98a7033b63b8177ee05719bb7b2b618a60ebc8776b948547e5483a3eb993"
+
+# A horizontal cylindrical unit with rounded magenta end caps and a pale lavender mid-sect …
+[asset.uranus_generator]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_PowerGenerator_02.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "2049ace00ddc1abbc7451c5ac49ee1e253ace42d4ac68b641ce5834170427429"
+
+# A squat, cylindrical industrial drill with a magenta top cap and a cyan-ringed base, sur …
+[asset.uranus_drill]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Drill_03.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "3fc0ed0c73bb133c2ed91079b9297f7bb5815fe0be95aa127c564b129d8c6f33"
+
+# A tall, open-backed rectangular frame with rounded corner posts, featuring a glowing mag …
+[asset.uranus_wall_unit]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Wall_Unit_01.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "86f26262d4bacb0c393394d4c1884e3affa828c7d112764f3ccdd1f23332beca"
+
+# A cylindrical dark grey tower with a flared base, wrapped in a glowing cyan spiral condu …
+[asset.uranus_greeble]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Bld_Greeble_10.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "15f84d0d69b6f85a8083adaccb3777b975b65677e018392d0f6c8bf3dbe28eae"
+
+# A low, wide, half-cylinder pipe segment with a flat rectangular top plate, capped by fla …
+[asset.uranus_pipe]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Bld_Scav_Refinery_Pipe_02_Half_01.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "e70f1623a9f3b163dd441d544945bb4f89889b32e03ef3423b0c23b18663f4c5"
+
+# A low, three-armed Y-shaped fixture with a central hub, clad in dark grey metal and inse …
+[asset.uranus_window]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Bld_Window_13.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "62bb765c9c790a8a6e73a649a8a3e414c852532d1b3d8319ab1889db1e528c0c"
+
+# A compact, boxy red vending machine with a rounded top, featuring a glowing yellow displ …
+[asset.uranus_vending]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Vending_Machine_05.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+sha256 = "75f85bf4e8ddf0d7ac06b009490b0b02b246f269700ef87275cd5e4c591e1698"
+
+# A pale, icy-blue stalactite with a broad, faceted base that tapers to a sharp point, its …
+[asset.uranus_icicle_a]
+pack = "alpine"
+source = "SourceFiles/FBX/Environment/SM_Env_Stalactite_03.fbx"
+texture = "SourceFiles/Textures/Ice_Texture_01.png"
+sha256 = "55852efe4649298dab320ec31e073c762f9018a10e1a8909aa0d7717229e70d8"
+
+# A pale, icy-blue stalactite with a chunky, faceted top that tapers into a long, jagged p …
+[asset.uranus_icicle_b]
+pack = "alpine"
+source = "SourceFiles/FBX/Environment/SM_Env_Stalactite_06.fbx"
+texture = "SourceFiles/Textures/Ice_Texture_01.png"
+sha256 = "dd04920df04949e169a1cba4e21c642e3fee2ef9bc48d9c14f0a73f6417db793"
+
+# A cluster of pale, icy-blue stalactites hangs from a shared rocky base, with several lon …
+[asset.uranus_icicles]
+pack = "alpine"
+source = "SourceFiles/FBX/Environment/SM_Env_Stalactite_07.fbx"
+texture = "SourceFiles/Textures/Ice_Texture_01.png"
+sha256 = "c0da84cee23272eca2cc1329ed8398d7f0266bc1518de66961fc42686a50e95b"
+
+# A stylized snowman with a bright red top hat, red stick arms, and red buttons, standing  …
+[asset.uranus_snowman]
+pack = "snow_kit"
+source = "SourceFiles/FBX/SM_Prop_Snowman.fbx"
+texture = "SourceFiles/Textures/PolygonSnow_Texture_01_A.png"
+sha256 = "fc8ed5ca2f150af6f7d1fd609d7bf28886ce6ec86245daaab42bfaefe488a2bc"
+
+# A low, flat wooden sled with two long runners and a simple slatted deck, painted a faded …
+[asset.uranus_sled]
+pack = "snow_kit"
+source = "SourceFiles/FBX/SM_Prop_Sled_01.fbx"
+texture = "SourceFiles/Textures/PolygonSnow_Texture_01_A.png"
+sha256 = "324cbd20f4e65ef8e9c3dcf4e867758581e9b6712341e478bc4d10f10419f24e"
+
+# A tall, narrow banner on a simple pole, with a slightly weathered white cloth bearing a  …
+[asset.uranus_flag]
+pack = "snow_kit"
+source = "SourceFiles/FBX/SM_Prop_Flag_01.fbx"
+texture = "SourceFiles/Textures/PolygonSnow_Texture_01_A.png"
+sha256 = "e78ac17064eaeace01c6b0565cf1ff2f05134464777fb20b94345c6a1d22e64d"
+
+# A pair of long, slender skis with slightly upturned tips, rendered in a flat, bright cor …
+[asset.uranus_skis]
+pack = "snow_kit"
+source = "SourceFiles/FBX/SM_Prop_Ski_L_06.fbx"
+texture = "SourceFiles/Textures/PolygonSnow_Texture_01_A.png"
+sha256 = "15dd5453ed3d3a251c32eeea4c6be7d1265b312113b38e7f01ed32ce706274af"
+
+# A flat, irregularly shaped slab of ice with a pale, frosted white top and a translucent  …
+[asset.uranus_ice_slab]
+pack = "adventure"
+source = "SourceFiles/FBX/SM_Env_Ice_01.fbx"
+texture = "SourceFiles/Textures/PolyAdventureTexture_01.png"
+sha256 = "625cd3b37f24ba08394a1ed37aadf6130b69b74cfd83f376afd516c52c54d4d3"
+
+# A cluster of three jagged, faceted purple crystals, with the tallest central spire flank …
+[asset.uranus_crystals]
+pack = "dungeon_realms"
+source = "SourceFiles/FBX/SM_Env_Crystals_Cluster_Large_04.fbx"
+texture = "SourceFiles/Textures/Dungeons_2_Texture_01_A.png"
+sha256 = "ade033cac63fbbf26d7a5edddd4e0946230b6eef89d068a641c480be343a5f73"
+
+# The structural kit's wall plate, in the cold-store alternate: grey plate
+# over a band of blue quilted insulation.
+[asset.uranus_wall]
+pack = "scifi_horror"
+source = "SourceFiles/Generic/FBX/Base/SM_Bld_Base_Wall_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Walls/Wall_01_Alt_02.png"
+sha256 = "56c02a5363b381f286b7781ce75a8a6fccab3df8954b5c9fa9cfebda6d1e36ee"
+
+# The same, half height.
+[asset.uranus_wall_half]
+pack = "scifi_horror"
+source = "SourceFiles/Generic/FBX/Base/SM_Bld_Base_Wall_Half_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Walls/Wall_01_Alt_02.png"
+sha256 = "02a333b8c7f23a83b8db4021c3f6c36ca109c36646f2340f2bb061eb227c8022"
+
+# The same, with a doorway: the airlock's frame.
+[asset.uranus_wall_door]
+pack = "scifi_horror"
+source = "SourceFiles/Generic/FBX/Base/SM_Bld_Base_Wall_Door_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Walls/Wall_01_Alt_02.png"
+sha256 = "3b5351875d44ca2cd9e9802dcd8f2446150433ff69ee332e0bc21dcc3a2cc58f"
+
+# A stylised, chunky thermometer with a rounded bulb and a thick, faceted stem, rendered i …
+[asset.uranus_sign_thermo]
+pack = "icons"
+source = "_SourceFiles/FBX/SM_Icon_Thermometer_01.fbx"
+texture = "_SourceFiles/Textures/PolygonIcons_Texture_02.png"
+sha256 = "1cc60e710d5696e7a74fa1db88d867c48d20652782087dfac001918ce00d8f63"
+
+# A faceted, deep-blue crystal with a broad, flat top and a sharp, tapering point, rendere …
+[asset.uranus_sign_gem]
+pack = "icons"
+source = "_SourceFiles/FBX/SM_Icon_Gem_01.fbx"
+texture = "_SourceFiles/Textures/PolygonIcons_Texture_02.png"
+sha256 = "14be7d73bbd75abdbaf62853ee3fa2d1adb2a646e77b599413f7fb9448a243a0"
+
+# A chunky, low-poly radiation trefoil with three broad, faceted blades radiating from a s …
+[asset.uranus_sign_atom]
+pack = "icons"
+source = "_SourceFiles/FBX/SM_Icon_Nuclear_02.fbx"
+texture = "_SourceFiles/Textures/PolygonIcons_Texture_02.png"
+sha256 = "b03b5b1e668367040fcca451c6b7f3e67d2f0a3c2a1636cc6ecb8956e7e76e44"
+
+# A low-poly blue popsicle on a stick, with a two-tone split between a lighter top and a d …
+[asset.uranus_sign_lolly]
+pack = "icons"
+source = "_SourceFiles/FBX/SM_Icon_Food_Iceblock_01.fbx"
+texture = "_SourceFiles/Textures/PolygonIcons_Texture_02.png"
+sha256 = "a5700f457ef94aed8af56b69749a0dcd212aaa723288b060414656a4b198f58b"
+
+# A low-poly mountain icon with a sharp, snow-capped peak and a smaller secondary ridge, r …
+[asset.uranus_sign_mountain]
+pack = "icons"
+source = "_SourceFiles/FBX/SM_Icon_Mountains_01.fbx"
+texture = "_SourceFiles/Textures/PolygonIcons_Texture_02.png"
+sha256 = "35c189f8d2193222dc3e2417b916a18f7ca8bcab9eb2c7faffe42b3e1775832f"

@@ -148,7 +148,8 @@ fn ground(out: &mut Vec<Prop>) {
     for i in 0..6 {
         let x0 = -HX + i as f32 * M;
         for z0 in [-17.5, -20.0, D] {
-            let stairwell = x0 == SHOP_X && z0 > -20.5;
+            // The stairwell is the fifth column's front two tiles.
+            let stairwell = i == 4 && z0 > -20.5;
             if !stairwell {
                 out.push(p("earth_carpet", x0, LOFT, z0));
             }
@@ -188,8 +189,8 @@ fn walls(out: &mut Vec<Prop>) {
     // The mouth, from outside the port wall so the doorway is centred.
     for i in 0..7 {
         let x0 = -8.75 + i as f32 * M;
-        for &y in &rows {
-            if i == 3 && y == 0.0 {
+        for (r, &y) in rows.iter().enumerate() {
+            if i == 3 && r == 0 {
                 continue;
             }
             panel(out, "pump_wall", Vec3::new(x0, y, WALL_HALF), Vec3::X);
@@ -199,11 +200,16 @@ fn walls(out: &mut Vec<Prop>) {
     // middle storey over the forecourt (z −2.5..−12.5).
     for j in 0..9 {
         let z0 = -(j as f32) * M;
-        for &y in &rows {
-            if y == 3.0 && (1..=4).contains(&j) {
+        for (r, &y) in rows.iter().enumerate() {
+            if r == 1 && (1..=4).contains(&j) {
                 continue;
             }
-            panel(out, "pump_wall", Vec3::new(-HX - WALL_HALF, y, z0), -Vec3::Z);
+            panel(
+                out,
+                "pump_wall",
+                Vec3::new(-HX - WALL_HALF, y, z0),
+                -Vec3::Z,
+            );
         }
     }
     // Starboard, the whole depth.
@@ -216,8 +222,8 @@ fn walls(out: &mut Vec<Prop>) {
     // The back, from starboard: the office's window in its middle storey.
     for i in 0..6 {
         let x0 = HX - i as f32 * M;
-        for &y in &rows {
-            if y == 3.0 && i == 2 {
+        for (r, &y) in rows.iter().enumerate() {
+            if r == 1 && i == 2 {
                 continue;
             }
             panel(out, "pump_wall", Vec3::new(x0, y, D - WALL_HALF), -Vec3::X);
@@ -248,7 +254,9 @@ fn walls(out: &mut Vec<Prop>) {
     }
     mullion(out, 2.5, LOFT, FACE);
     // The restroom's front, its doorway (x 5..6.25) and its pictograms.
-    panel(out, "pump_wall_quarter", Vec3::new(LOO_X, 1.875, FACE), Vec3::X);
+    for x0 in [LOO_X, LOO_X + 0.3125] {
+        out.push(p("pump_wall_quarter", x0, 1.875, FACE).scale(0.75));
+    }
     panel(out, "pump_wall_narrow", Vec3::new(6.25, 0.0, FACE), Vec3::X);
     out.push(p("pump_loo_sign", 6.9, 2.35, FACE + 0.62).yaw(FACE_POS_X));
     out.push(p("pump_loo_man", 7.1, 1.4, FACE + 0.02).scale(1.8));
@@ -329,13 +337,22 @@ fn forecourt(out: &mut Vec<Prop>) {
     // A bin by the door.
     out.push(p("pump_bin", -2.25, 0.0, FACE + 0.4));
     // An arrow round the side to the restroom, and one up the stair.
-    out.push(p("pump_icon_arrow", 4.95, 2.4, FACE + 0.15).yaw(0.0).scale(2.0));
+    out.push(
+        p("pump_icon_arrow", 4.95, 2.4, FACE + 0.15)
+            .yaw(0.0)
+            .scale(2.0),
+    );
     // A bench by the stair's foot, for waiting for nobody.
     out.push(p("pump_bench", HX - 0.45, 0.0, -12.9).yaw(FACE_NEG_X));
     // Drains, and the litter the air handlers push about.
     out.push(p("pump_drain", 1.5, 0.0, -4.2));
     out.push(p("pump_drain", -5.6, 0.0, -12.2));
-    for (x, z, r) in [(0.8, -2.2, 0.3), (-4.9, -6.4, 2.0), (3.6, -11.6, 1.1), (5.9, -14.2, 2.6)] {
+    for (x, z, r) in [
+        (0.8, -2.2, 0.3),
+        (-4.9, -6.4, 2.0),
+        (3.6, -11.6, 1.1),
+        (5.9, -14.2, 2.6),
+    ] {
         out.push(p("pump_litter", x, 0.0, z).yaw(r));
     }
     out.push(p("pump_litter_can", -0.6, 0.0, -12.4).tilt(Quat::from_rotation_z(FRAC_PI_2)));
@@ -429,8 +446,16 @@ fn canopy(out: &mut Vec<Prop>) {
     for k in 0..4 {
         let z = z0 - k as f32 * 4.0;
         let z = z.max(z1 + 4.0);
-        out.push(p("pump_fascia", x0, CANOPY_Y + 0.08, z).yaw(FRAC_PI_2).scale(s));
-        out.push(p("pump_fascia", x1, CANOPY_Y + 0.08, z).yaw(FRAC_PI_2).scale(s));
+        out.push(
+            p("pump_fascia", x0, CANOPY_Y + 0.08, z)
+                .yaw(FRAC_PI_2)
+                .scale(s),
+        );
+        out.push(
+            p("pump_fascia", x1, CANOPY_Y + 0.08, z)
+                .yaw(FRAC_PI_2)
+                .scale(s),
+        );
     }
     for x in [x0, x1 - 4.0] {
         out.push(p("pump_fascia", x, CANOPY_Y + 0.08, z0).scale(s));

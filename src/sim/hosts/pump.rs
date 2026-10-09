@@ -86,7 +86,15 @@ fn staging(b: &mut Build, chart: Chart) -> u8 {
     b.chart(chart.based(Tile::Staging))
 }
 
-fn walls(b: &mut Build, facing: Dir, lo: [i32; 3], w: u8, h: u8, reach: u8, gaps: &[Gap]) -> Vec<u8> {
+fn walls(
+    b: &mut Build,
+    facing: Dir,
+    lo: [i32; 3],
+    w: u8,
+    h: u8,
+    reach: u8,
+    gaps: &[Gap],
+) -> Vec<u8> {
     let ids = b.wall(facing, lo, w, h, reach, gaps);
     for &id in &ids {
         b.base(id, Tile::Staging);
@@ -141,8 +149,14 @@ fn build() -> Net {
         }],
     );
     // Port and starboard, two storeys and a half of them.
-    staging(&mut b, Chart::wall(Dir::PosX, [c(-12), 0, c(-24)], 24, 12, 24));
-    staging(&mut b, Chart::wall(Dir::NegX, [c(12), 0, c(-24)], 24, 12, 24));
+    staging(
+        &mut b,
+        Chart::wall(Dir::PosX, [c(-12), 0, c(-24)], 24, 12, 24),
+    );
+    staging(
+        &mut b,
+        Chart::wall(Dir::NegX, [c(12), 0, c(-24)], 24, 12, 24),
+    );
 
     // ---- The building at the back: shop, stair, restroom ----
     // Its face to the forecourt, the ground storey (gaps count from
@@ -183,7 +197,10 @@ fn build() -> Net {
     // ---- The shop: X −12..4, Z −24..−36, under a 3 m ceiling ----
     // Cell (x, y) is X = −12 + x, Z = −24 − y.
     let shop = staging(&mut b, Chart::floor([c(-12), 0, c(-36)], 16, 12, storey));
-    staging(&mut b, Chart::ceiling([c(-12), LOFT, c(-36)], 16, 12, storey));
+    staging(
+        &mut b,
+        Chart::ceiling([c(-12), LOFT, c(-36)], 16, 12, storey),
+    );
     // Its glass front from inside (cell x is X = −12 + x), its back
     // wall where the fridges stand (cell x is X = 4 − x), and its sides.
     walls(
@@ -199,8 +216,14 @@ fn build() -> Net {
             h: 3,
         }],
     );
-    staging(&mut b, Chart::wall(Dir::PosZ, [c(-12), 0, c(-36)], 16, H, 12));
-    staging(&mut b, Chart::wall(Dir::PosX, [c(-12), 0, c(-36)], 12, H, 16));
+    staging(
+        &mut b,
+        Chart::wall(Dir::PosZ, [c(-12), 0, c(-36)], 16, H, 12),
+    );
+    staging(
+        &mut b,
+        Chart::wall(Dir::PosX, [c(-12), 0, c(-36)], 12, H, 16),
+    );
     staging(&mut b, Chart::wall(Dir::NegX, [c(4), 0, c(-36)], 12, H, 16));
 
     // ---- The stair: X 4..8, rising toward −Z to the office ----
@@ -274,7 +297,11 @@ fn build() -> Net {
     // Z −6.25..−6.875) and the second's counter (Z −9.375..−10). The
     // canopy's leg, on the island's nose.
     b.fixture(island_stbd, Rect::new(7, 2, 1, 1), Verb::Handshake);
-    b.fixture(island_stbd, Rect::new(2, 2, 1, 1), Verb::Press(verbs::COUNTER));
+    b.fixture(
+        island_stbd,
+        Rect::new(2, 2, 1, 1),
+        Verb::Press(verbs::COUNTER),
+    );
     b.fixture(island_nose, Rect::new(1, 1, 1, 1), Verb::Press(verbs::TUBE));
     // The sign's breaker, on the mouth wall to port of the door.
     b.fixture(mouth[0], Rect::new(8, 2, 1, 1), Verb::Toggle(verbs::SIGN));

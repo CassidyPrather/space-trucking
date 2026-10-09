@@ -181,16 +181,28 @@ struct Answering {
 fn describer(dir: &Path) -> Answering {
     let tally = dir.join("asked.txt");
     let prompts = dir.join("prompts.txt");
+    // `describe` runs several describers at once, and two appends to one
+    // file at the same moment can land at the same offset — one call
+    // lost, a tally of three where four were asked, about one run in
+    // four on Windows. A directory made with `mkdir` is the lock both
+    // dialects have: making it either succeeds or fails, atomically.
+    let lock = dir.join("asked.lock");
     let program = stand_in(
         dir,
         "describe",
         &format!(
-            "printf 'x\\n' >> '{tally}'\ncat \"$1\" >> '{prompts}'\ncat \"$1\"\n",
+            "until mkdir '{lock}' 2>/dev/null; do sleep 0.01; done\n\
+             printf 'x\\n' >> '{tally}'\ncat \"$1\" >> '{prompts}'\n\
+             rmdir '{lock}'\ncat \"$1\"\n",
+            lock = lock.display(),
             tally = tally.display(),
             prompts = prompts.display(),
         ),
         &format!(
-            ">>\"{tally}\" echo x\r\ntype \"%~1\" >>\"{prompts}\"\r\ntype \"%~1\"\r\n",
+            ":wait\r\nmkdir \"{lock}\" 2>nul || goto wait\r\n\
+             >>\"{tally}\" echo x\r\ntype \"%~1\" >>\"{prompts}\"\r\n\
+             rmdir \"{lock}\"\r\ntype \"%~1\"\r\n",
+            lock = lock.display(),
             tally = tally.display(),
             prompts = prompts.display(),
         ),

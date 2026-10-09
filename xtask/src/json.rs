@@ -53,6 +53,93 @@ impl Json {
         }
     }
 
+    /// One member of an object, to change in place.
+    pub fn get_mut(&mut self, key: &str) -> Option<&mut Self> {
+        match self {
+            Self::Map(members) => members
+                .iter_mut()
+                .find(|(name, _)| name == key)
+                .map(|(_, value)| value),
+            _ => None,
+        }
+    }
+
+    /// Set one member of an object, replacing it where it was or adding
+    /// it at the end. Nothing, for anything that is not an object.
+    pub fn set(&mut self, key: &str, value: Self) {
+        if let Self::Map(members) = self {
+            match members.iter_mut().find(|(name, _)| name == key) {
+                Some((_, slot)) => *slot = value,
+                None => members.push((key.to_owned(), value)),
+            }
+        }
+    }
+
+    /// Take one member out of an object.
+    pub fn remove(&mut self, key: &str) -> Option<Self> {
+        match self {
+            Self::Map(members) => {
+                let at = members.iter().position(|(name, _)| name == key)?;
+                Some(members.remove(at).1)
+            }
+            _ => None,
+        }
+    }
+
+    /// The number this is, as a whole one, or `None`.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    pub fn index(&self) -> Option<usize> {
+        match self {
+            Self::Number(number) if *number >= 0.0 && number.fract() == 0.0 => {
+                Some(*number as usize)
+            }
+            _ => None,
+        }
+    }
+
+    /// **This value as JSON text**, compact. Numbers are written the way
+    /// Rust writes an `f64` — the shortest text that reads back as the
+    /// same number, and a whole number with no `.0` — so a document read
+    /// and written again means exactly what it meant.
+    pub fn write(&self) -> String {
+        let mut out = String::new();
+        self.write_into(&mut out);
+        out
+    }
+
+    fn write_into(&self, out: &mut String) {
+        match self {
+            Self::Null => out.push_str("null"),
+            Self::Bool(value) => out.push_str(if *value { "true" } else { "false" }),
+            Self::Number(number) => {
+                let _ = write!(out, "{number}");
+            }
+            Self::Text(text) => out.push_str(&quoted(text)),
+            Self::List(items) => {
+                out.push('[');
+                for (at, item) in items.iter().enumerate() {
+                    if at > 0 {
+                        out.push(',');
+                    }
+                    item.write_into(out);
+                }
+                out.push(']');
+            }
+            Self::Map(members) => {
+                out.push('{');
+                for (at, (name, value)) in members.iter().enumerate() {
+                    if at > 0 {
+                        out.push(',');
+                    }
+                    out.push_str(&quoted(name));
+                    out.push(':');
+                    value.write_into(out);
+                }
+                out.push('}');
+            }
+        }
+    }
+
     /// The string this is, or `None` if it is not one. A number where a
     /// string was wanted is a shape nobody here can act on, so it reads
     /// as an absence rather than as a rendering of the number.

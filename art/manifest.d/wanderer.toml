@@ -1,0 +1,192 @@
+# A manifest fragment: `[asset.*]` tables in art/manifest.toml's dialect, one
+# id namespace with it, and no packs (those stay in the main file).
+# `cargo xtask art adopt <mesh> --into wanderer` appends here.
+
+# A flat, rectangular wall panel with a white frame and a large, muted blue-grey inset, …
+[asset.wanderer_wall]
+pack = "town"
+source = "Source_Files/FBX/SM_Bld_House_InteriorWall_01.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "845f1765d177cca7cb651f0dc8322fb9e69206176b15d11f973deef8495d5e43"
+
+# A slender, vertical post with a pale blue-grey painted upper section and a white lower …
+[asset.wanderer_jamb]
+pack = "town"
+source = "Source_Files/FBX/SM_Bld_House_InteriorWall_Corner_01.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "b461f65531a31422fb549d39ff8254809b6ce92c9eecc2cf043598ca5b2de35a"
+
+# A thin, flat white strip with a subtle bevel, appearing as a simple rectangular plank or …
+[asset.wanderer_trim]
+pack = "town"
+source = "Source_Files/FBX/SM_Bld_House_InteriorWall_UpperFloorFiller_01.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "288eaeea1f663c40a5ffe22188a339a2956c9718a8ed6e77b199cc387d04c123"
+
+# A flat, square plane in a muted terracotta red, appearing as a simple floor tile with a …
+[asset.wanderer_floor]
+pack = "town"
+source = "Source_Files/FBX/SM_Bld_House_Interior_Floor_01.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "d722ccafbcf4703467233eed446885c055be9d04362060e9972f9706f72fc53f"
+
+# A flat, square ceiling panel divided into four recessed quadrants by a subtle cross-shaped …
+[asset.wanderer_ceiling]
+pack = "town"
+source = "Source_Files/FBX/SM_Bld_House_Interior_Ceiling_01.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "06cc1674a4277d048bdaf326d4601369be1f9fd2101cd3ac73fee56f1ce754e5"
+
+# A straight flight of wooden stairs with a simple, unadorned design, featuring a light tan …
+[asset.wanderer_stairs]
+pack = "town"
+source = "Source_Files/FBX/SM_Bld_House_Interior_Stairs_01.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "2fb2228e9c88dbe88b52e904ef864e8688e1fc3caf9a9141a0acc7bb30d579a2"
+
+# A straight flight of stairs with a wooden handrail and balusters on the right side, set …
+[asset.wanderer_stair_rail]
+pack = "town"
+source = "Source_Files/FBX/SM_Bld_House_Interior_StairsRail_Right_01.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "8cc3ee5cbea9c767b436b7bfba460d702b47d94201eec0a22237dab00f75f8b0"
+
+# A straight, low-poly wooden railing with a flat top rail, a matching bottom rail, and nine …
+[asset.wanderer_rail]
+pack = "town"
+source = "Source_Files/FBX/SM_Bld_House_Interior_Rail_01.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "34d8371bf7024e61ff7f211f262ed78aa384c1118b0d5cbc87cb22f0371f35ee"
+
+# A slender, weathered wooden post with a square cap and a mid-height collar, showing a worn …
+[asset.wanderer_newel]
+pack = "town"
+source = "Source_Files/FBX/SM_Bld_House_Interior_Rail_02.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "37c56de5b44f636c55dcafbb9f80fea996c3f98b70033ef933834b6231de6de8"
+
+# A stout, rectangular fireplace with a flat mantelpiece and a deep, dark firebox framed by …
+[asset.wanderer_fireplace]
+pack = "town"
+source = "Source_Files/FBX/SM_Prop_Fireplace_01.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "d4700c2c29d3bb25fe5858121e5a0addc86b616ee9c44a9695f932047322d683"
+
+# A boxy, low-poly three-seater sofa in a warm tan leather-like finish, featuring two …
+[asset.wanderer_couch]
+pack = "town"
+source = "Source_Files/FBX/SM_Prop_Couch_05.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "8be835ed280a08dc540dddb1a46d83b20731abc61a408c726e7b2bbbc8db9fc3"
+
+# A plush, off-white barrel armchair with a curved, wraparound back and a thick, boxy seat …
+[asset.wanderer_armchair]
+pack = "town"
+source = "Source_Files/FBX/SM_Prop_Couch_07.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "853c149169c647118bc8db27701a527d5607cf405c3060ef8b206b8fb44b5b84"
+
+# A boxy upright piano with a tall, flat back and a projecting keyboard shelf supported by …
+[asset.wanderer_piano]
+pack = "town"
+source = "Source_Files/FBX/SM_Prop_Piano_01.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "cf45bb25b3f44d7a3d72e06ad2031088591af1950975b7301b8a3700c88863d6"
+
+# A tall, narrow rectangular wall clock with a thick, plain brown wooden frame and a flat …
+[asset.wanderer_clock]
+pack = "town"
+source = "Source_Files/FBX/SM_Prop_Clock_02.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "574d685f254532a9c7bcb65b844a931ab2238e8bfce07e60e1ae1ec48376f25f"
+
+# A flat, rectangular rug with a soft off-white base and a grey border, featuring a nested, …
+[asset.wanderer_rug]
+pack = "town"
+source = "Source_Files/FBX/SM_Prop_Rug_02.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "f60d7e8214bb5f00fc50786ec67327015d9f6383351e39b0a606d342ae29d8fb"
+
+# A bulky, boxy CRT-style television with a deep, chunky rear casing and a slightly recessed …
+[asset.wanderer_tv]
+pack = "town"
+source = "Source_Files/FBX/SM_Prop_Television_Old_01.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "d82f4a4cb4e675472761a81eea928a92a0cc90f431023c6497eac7091c0f854a"
+
+# A low, rectangular media console with a flat top and a slight overhang, supported by four …
+[asset.wanderer_tv_cabinet]
+pack = "town"
+source = "Source_Files/FBX/SM_Prop_TVCabinet_02.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "1741c88fc277e4bef2ecad26bb5b4e565533775d9d5c4c6b0047fae77c7ca12d"
+
+# A rectangular wooden dining table with a light beige top and a darker tan frame, supported …
+[asset.wanderer_table]
+pack = "town"
+source = "Source_Files/FBX/SM_Prop_DiningTable_01.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "2087f141088020ccc541c356d03be279944d301d759138a8c25ff47a1b26b592"
+
+# A simple, sturdy wooden dining chair with a solid, slightly curved backrest and a light …
+[asset.wanderer_chair]
+pack = "town"
+source = "Source_Files/FBX/SM_Prop_DiningChair_01.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "be0b2e3810be342ae164c90ede82e7ffb4b9cecb53328a6d18e466715caa3f12"
+
+# A low, flat, decagonal disc with a shallow, faceted rim and a slightly recessed centre, …
+[asset.wanderer_plate]
+pack = "town"
+source = "Source_Files/FBX/SM_Prop_Plate_01.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "41c78b6c20e9f6b2117efc334fb735d689dcbe0d9a46498533e072dfc91dcc13"
+
+# A tall, narrow wooden bookcase with five open shelves and a solid back panel, finished in a …
+[asset.wanderer_bookshelf]
+pack = "town"
+source = "Source_Files/FBX/SM_Prop_Bookshelf_01.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "1040e93996694db29a5664b80926c0a979e8b77282891da60d99d56ae3403efc"
+
+# A tight cluster of six upright books, leaning against each other with a teal hardcover at …
+[asset.wanderer_books]
+pack = "town"
+source = "Source_Files/FBX/SM_Prop_Book_Group_01.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "638df4f655d5d7ca323c8be410abbe520bd8b0b51fcfeea793f62e43b709ab19"
+
+# A squat terracotta pot holds a small, stylized palm with two slender trunks, one taller and …
+[asset.wanderer_plant]
+pack = "town"
+source = "Source_Files/FBX/SM_Prop_Plant_02.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "769e2f63854e7ffe7591810a09995b9cc0adbf242c8bf181f30d565401010399"
+
+# A small table lamp with a faceted, hexagonal white shade that tapers upward, revealing a …
+[asset.wanderer_table_lamp]
+pack = "town"
+source = "Source_Files/FBX/SM_Prop_Lamp_01.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "6221efec6acfacfc1c88d901c3125704bf99c4b63162bc590ba1400ad16b0843"
+
+# A low, rectangular table with a thick, flat top and a sturdy frame of chunky square legs …
+[asset.wanderer_side_table]
+pack = "town"
+source = "Source_Files/FBX/SM_Prop_CoffeeTable_01.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "7f92187036c17e1798fdab85e013b2f7e5841adc6c803b7a5823fde05eb825b5"
+
+# A tall, rectangular frame with a plain, unadorned opening, shown with two distinct …
+[asset.wanderer_frame]
+pack = "horror_mansion"
+source = "SourceFiles/FBX/SM_Prop_PaintingFrame_04.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonHorror_Texture_01_A.png"
+sha256 = "ca7903f1928980367511b19a2144b198c1ace7499bc0a12b2d7b9eca22887c36"
+
+# A bulky, boxy CRT television in dark grey, with a slightly curved front and a recessed …
+[asset.wanderer_tv_static]
+pack = "horror_mansion"
+source = "SourceFiles/FBX/SM_Prop_Television_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonHorror_Texture_01_A.png"
+sha256 = "da66f48c8f7a37cffa81dabee6ae48c151ef2902ffd7490828116a8f886c6fb9"

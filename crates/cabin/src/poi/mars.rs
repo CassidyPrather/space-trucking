@@ -63,6 +63,9 @@ struct Kit {
 }
 
 impl Kit {
+    // Only ever evaluated at compile time (`BUILT`): the array never
+    // touches a runtime stack.
+    #[allow(clippy::large_stack_arrays)]
     const fn new() -> Self {
         Self {
             props: [Prop::new("", Vec3::ZERO); CAP],
@@ -84,6 +87,8 @@ const fn p(asset: &'static str, x: f32, y: f32, z: f32) -> Prop {
     Prop::new(asset, v(x, y, z))
 }
 
+/// The props, built by the compiler; only `PROPS` reaches the binary.
+#[allow(clippy::large_const_arrays)]
 const BUILT: Kit = build();
 static PROPS: [Prop; CAP] = BUILT.props;
 
@@ -141,7 +146,12 @@ const fn fabric(k: &mut Kit) {
     while i < 5 {
         let mut j = 0;
         while j < 5 {
-            k.add(p("sm_bld_bunker_floor_wood_01", -HX + i as f32 * M, -0.25, -(j as f32) * M));
+            k.add(p(
+                "sm_bld_bunker_floor_wood_01",
+                -HX + i as f32 * M,
+                -0.25,
+                -(j as f32) * M,
+            ));
             // The roof, corrugated, at 6 m.
             k.add(p(
                 "sm_bld_bunker_ceiling_corrugated_01",
@@ -224,7 +234,7 @@ const fn fabric(k: &mut Kit) {
 const fn checkpoint(k: &mut Kit) {
     // Sandbags either side of the way in, a chicane you walk round.
     k.add(p("sm_prop_sandbag_wall_01", -3.4, 0.19, -1.15).yaw(FRAC_PI_2));
-    k.add(p("sm_prop_sandbag_wall_02", 2.4, 0.15, -2.7).yaw(FRAC_PI_2));
+    k.add(p("sm_prop_sandbag_wall_02", 2.9, 0.15, -3.1).yaw(FRAC_PI_2 + 0.25));
     // A crate of something somebody confiscated.
     k.add(p("sm_prop_crate_01", -5.6, 0.0, -2.6).yaw(0.2));
     k.add(p("sm_prop_crate_01", -4.8, 0.0, -2.9).yaw(-0.3));
@@ -235,9 +245,21 @@ const fn checkpoint(k: &mut Kit) {
 
 const fn market(k: &mut Kit) {
     // Three stalls under corrugated canopies, open to the hall.
-    k.add(p("sm_prop_market_stall_02", -4.95, 0.27, -2.9).yaw(-FRAC_PI_2).scale(0.92));
-    k.add(p("sm_prop_market_stall_02", -4.95, 0.27, -6.25).yaw(-FRAC_PI_2).scale(0.92));
-    k.add(p("sm_prop_market_stall_02", -4.95, 0.27, -9.6).yaw(-FRAC_PI_2).scale(0.92));
+    k.add(
+        p("sm_prop_market_stall_02", -4.95, 0.27, -2.9)
+            .yaw(-FRAC_PI_2)
+            .scale(0.92),
+    );
+    k.add(
+        p("sm_prop_market_stall_02", -4.95, 0.27, -6.25)
+            .yaw(-FRAC_PI_2)
+            .scale(0.92),
+    );
+    k.add(
+        p("sm_prop_market_stall_02", -4.95, 0.27, -9.6)
+            .yaw(-FRAC_PI_2)
+            .scale(0.92),
+    );
     // Produce, under them and spilling out of them.
     k.add(p("sm_prop_box_carrot_01", -5.7, 0.0, -2.0).yaw(FRAC_PI_2));
     k.add(p("sm_prop_box_apple_01", -5.7, 0.0, -3.0).yaw(FRAC_PI_2));
@@ -268,7 +290,7 @@ const fn desk(k: &mut Kit) {
     k.add(p("sm_prop_sandbag_wall_02", 1.0, 0.15, -9.24).yaw(FRAC_PI_2 + 0.03));
     k.add(p("sm_prop_table_02", 0.0, 0.0, -10.15).yaw(FRAC_PI_2));
     k.add(p("sm_prop_crate_01", 0.6, 0.71, -10.1).yaw(0.3).scale(0.4));
-        k.add(p("sm_prop_chair_folding_01", 0.2, 0.0, -11.1).yaw(PI));
+    k.add(p("sm_prop_chair_folding_01", 0.2, 0.0, -11.1).yaw(PI));
     k.add(p("sm_prop_chair_folding_01", -1.0, 0.0, -11.0).yaw(PI - 0.3));
     // The republic's flag behind the committee.
     k.add(p("sm_prop_banner_03_e", -1.9, 3.6, -10.9));
@@ -283,7 +305,7 @@ const fn loft(k: &mut Kit) {
     while j < 3 {
         let z0 = -5.0 - j as f32 * M;
         k.add(p("sm_bld_bunker_floor_wood_01", HX - M, LOFT - 0.25, z0));
-        k.add(p("sm_bld_platform_railing_02", HX - M + 0.08, LOFT, z0));
+        k.add(p("sm_prop_fence_wood_01", HX - M + 0.05, LOFT, z0).yaw(FRAC_PI_2));
         j += 1;
     }
     k.add(p("sm_bld_bunker_beam_wood_01", HX - M + 0.15, 0.0, -5.15).scale(0.9));
@@ -292,9 +314,11 @@ const fn loft(k: &mut Kit) {
     // The stair, up from the mouth end.
     let s = 1.031;
     k.add(p("sm_bld_walkway_stairs_01", HX - M, LOFT - 0.29 * s, -5.31).scale(s));
-    // The mess: a picnic table, the grill, the gramophone and its
+    // The mess: a trestle table and crates for stools, the grill, the
     // speaker, a radio, folding chairs.
-    k.add(p("mars_picnic_table", 5.0, LOFT, -9.2).yaw(FRAC_PI_2));
+    k.add(p("sm_prop_table_02", 5.0, LOFT, -9.2));
+    k.add(p("sm_prop_crate_01", 5.85, LOFT, -9.6).scale(0.55));
+    k.add(p("sm_prop_crate_01", 5.85, LOFT, -8.6).yaw(0.4).scale(0.55));
     k.add(p("sm_prop_grill_01", 4.3, LOFT, -11.0));
     k.add(p("sm_prop_gramophone_01", 5.55, LOFT, -6.6).yaw(PI + 0.4));
     k.add(p("sm_prop_chair_folding_01", 4.2, LOFT, -7.4).yaw(0.6));
@@ -302,10 +326,18 @@ const fn loft(k: &mut Kit) {
     // The watch post at the far end: a crate stand with the rooster on
     // it, and the scarecrow on sentry in a militia's idea of a uniform.
     k.add(p("sm_prop_crate_01", 5.75, LOFT, -12.0));
-    k.add(p("sm_prop_weathervane_01", 5.75, LOFT + 0.82, -12.0).yaw(-0.8).scale(0.8));
-    k.add(p("sm_prop_scarecrow_01", 4.2, LOFT + 0.67, -12.0).yaw(-0.5).scale(0.8));
-    // The klaxon: a traffic light, hung from the roof over the post.
-    k.add(p("sm_prop_traffic_light_02", 5.0, ROOF - 0.15, -11.8).yaw(-FRAC_PI_2));
+    k.add(
+        p("sm_prop_weathervane_01", 5.75, LOFT + 0.82, -12.0)
+            .yaw(-0.8)
+            .scale(0.8),
+    );
+    k.add(
+        p("sm_prop_scarecrow_01", 4.2, LOFT + 0.67, -12.0)
+            .yaw(-0.5)
+            .scale(0.8),
+    );
+    // The klaxon lamp, hung from the roof over the post.
+    k.add(p("sm_prop_light_04", 5.0, ROOF, -11.8).scale(0.7));
 }
 
 // ---- The livestock pens, under the loft ----
@@ -320,7 +352,11 @@ const fn pens(k: &mut Kit) {
     // Hay, a trough, the coop and its run.
     k.add(p("sm_prop_hay_bale_square_01", 5.3, 0.47, -6.0).yaw(0.1));
     k.add(p("sm_prop_hay_pile_01", 5.0, 0.0, -7.6).scale(0.7));
-    k.add(p("sm_prop_trough_01", 5.6, 0.07, -8.7).yaw(FRAC_PI_2).scale(0.8));
+    k.add(
+        p("sm_prop_trough_01", 5.6, 0.07, -8.7)
+            .yaw(FRAC_PI_2)
+            .scale(0.8),
+    );
     k.add(p("sm_prop_chicken_coop_01", 5.1, 0.19, -11.2).scale(0.95));
     k.add(p("sm_prop_tool_pitchfork_01", 3.9, 1.5, -11.9).yaw(0.3));
     k.add(p("sm_prop_wheelbarrow_metal_01", 3.2, 0.0, -11.6).yaw(-2.4));
@@ -349,11 +385,15 @@ const fn greenhouse(k: &mut Kit) {
     k.add(p("sm_prop_plant_bush_02_tomato", 3.1, 0.0, -16.1).yaw(1.0));
     k.add(p("sm_prop_sunflower_01", 3.0, 0.0, -16.9));
     k.add(p("sm_prop_plant_corn_01_l", 3.0, 0.0, -17.7).yaw(0.6));
-    k.add(p("sm_prop_hay_bale_square_01", 3.0, 0.47, -18.9).yaw(FRAC_PI_2).scale(0.8));
+    k.add(
+        p("sm_prop_hay_bale_square_01", 3.0, 0.47, -18.9)
+            .yaw(FRAC_PI_2)
+            .scale(0.8),
+    );
     // The bed down the middle: corn, tomatoes, peppers, sunflowers.
     k.add(p("sm_prop_plantbox_large_01", 0.0, 0.06, -15.6).scale(0.5));
-    k.add(p("sm_prop_plant_corn_01_l", -0.5, 0.25, -14.2));
-    k.add(p("sm_prop_plant_corn_01_l", 0.5, 0.25, -14.6).yaw(1.3));
+    k.add(p("sm_prop_plant_bush_01_pepper", -0.5, 0.25, -14.2));
+    k.add(p("sm_prop_plant_bush_02_tomato", 0.5, 0.25, -14.6).yaw(1.3));
     k.add(p("sm_prop_plant_bush_02_tomato", -0.5, 0.25, -15.5));
     k.add(p("sm_prop_plant_bush_01_pepper", 0.5, 0.25, -15.6).yaw(0.7));
     k.add(p("sm_prop_plant_bush_02_tomato", 0.0, 0.25, -16.6).yaw(2.2));
@@ -364,13 +404,18 @@ const fn greenhouse(k: &mut Kit) {
     k.add(p("sm_prop_sprinkler_01", 1.25, 0.0, -17.6).yaw(PI));
     // The potted plants for sale stand on the Stock benches by the far
     // glass; these two are the co-op's own and not for sale.
-    k.add(p("sm_prop_pot_plants_01", -3.0, 0.0, -19.1).scale(0.8));
-    k.add(p("sm_prop_pot_plants_01", 3.0, 0.0, -19.1).yaw(1.2).scale(0.8));
-    // Grow-light bars hung from the roof beams.
-    k.add(p("sm_prop_light_01", 0.0, GH, -14.4).scale(0.55));
-    k.add(p("sm_prop_light_01", 0.0, GH, -16.8).scale(0.55));
-    k.add(p("sm_prop_light_01", -2.9, GH, -15.4).yaw(FRAC_PI_2).scale(0.5));
-    k.add(p("sm_prop_light_01", 2.9, GH, -15.4).yaw(FRAC_PI_2).scale(0.5));
+    k.add(p("sm_prop_sunflower_01", -3.2, 0.0, -19.2).yaw(0.5));
+    k.add(p("sm_prop_sunflower_01", -2.8, 0.0, -19.5).yaw(2.5));
+    k.add(p("sm_prop_plant_corn_01_l", 3.2, 0.0, -19.4).yaw(1.2));
+    // Grow lamps hung from the roof beams.
+    let mut j = 0;
+    while j < 3 {
+        let z = -14.0 - j as f32 * 1.6;
+        k.add(p("sm_prop_light_04", -0.6, GH, z).scale(0.6));
+        k.add(p("sm_prop_light_04", 0.6, GH, z - 0.4).scale(0.6));
+        k.add(p("sm_prop_light_04", 2.9, GH, z - 0.2).scale(0.6));
+        j += 1;
+    }
     // Tools against a post.
     k.add(p("sm_prop_tool_pitchfork_01", 3.55, 1.5, -12.75).yaw(0.4));
     k.add(p("sm_prop_tool_pitchfork_01", -3.55, 1.5, -19.75).yaw(-0.5));
@@ -380,9 +425,12 @@ const fn greenhouse(k: &mut Kit) {
 // ---- The irrigation: tank, pump, pipes ----
 
 const fn irrigation(k: &mut Kit) {
-    // The yellow tank in the far port corner, and the hand pump beside
+    // The water drums in the far port corner, and the hand pump beside
     // the greenhouse's mouth.
-    k.add(p("sm_prop_water_tank_01", -5.2, 0.0, -10.8).yaw(FRAC_PI_2));
+    k.add(p("sm_prop_barrel_water_01", -5.5, 0.0, -10.4));
+    k.add(p("sm_prop_barrel_water_01", -4.7, 0.0, -10.9).yaw(1.0));
+    k.add(p("sm_prop_barrel_water_01", -5.5, 0.0, -11.3).yaw(2.0));
+    k.add(p("sm_prop_barrel_water_01", -5.4, 1.05, -10.8).yaw(0.6));
     k.add(p("sm_prop_barrel_water_01", -5.8, 0.0, -9.1));
     // Pipe runs along the greenhouse's glass, at its sill and its eaves.
     k.add(p("sm_prop_pipes_rusted_01", -GX, 0.25, -16.25));
@@ -425,23 +473,26 @@ const EMBER: Color = Color::srgb(1.0, 0.42, 0.22);
 const CANDLE: Color = Color::srgb(1.0, 0.8, 0.58);
 const LEAF: Color = Color::srgb(0.78, 1.0, 0.7);
 
-const LAMPS: [Lamp; 8] = [
+const LAMPS: [Lamp; 10] = [
     // The hall's key, high over the offer square.
-    Lamp::new(v(0.0, 4.2, -5.5), AMBER, 260_000.0, 14.0),
+    Lamp::new(v(0.0, 4.2, -5.5), AMBER, 480_000.0, 16.0),
     // The stalls.
-    Lamp::new(v(-4.5, 4.2, -5.0), CANDLE, 120_000.0, 8.0),
+    Lamp::new(v(-4.3, 2.3, -3.5), CANDLE, 150_000.0, 6.0),
+    Lamp::new(v(-4.3, 2.3, -8.5), CANDLE, 150_000.0, 6.0),
     // The committee's desk.
-    Lamp::new(v(0.0, 4.8, -9.0), CANDLE, 90_000.0, 6.0),
+    Lamp::new(v(0.0, 3.4, -8.4), CANDLE, 160_000.0, 7.0),
     // The loft's mess.
-    Lamp::new(v(5.0, 5.0, -9.5), EMBER, 110_000.0, 7.0),
+    Lamp::new(v(5.0, 5.0, -9.5), EMBER, 170_000.0, 8.0),
     // The pens under the loft.
-    Lamp::new(v(5.0, 2.4, -8.5), AMBER, 50_000.0, 5.0),
+    Lamp::new(v(5.0, 2.4, -8.5), AMBER, 90_000.0, 6.0),
     // The greenhouse, green-white.
-    Lamp::new(v(0.0, 2.6, -15.5), LEAF, 130_000.0, 8.0),
+    Lamp::new(v(0.0, 2.7, -15.0), LEAF, 220_000.0, 10.0),
     // The checkpoint, red.
-    Lamp::new(v(0.0, 2.6, -1.4), EMBER, 70_000.0, 6.0),
+    Lamp::new(v(0.0, 2.6, -1.4), EMBER, 130_000.0, 7.0),
     // The far port corner, the tank and the pump.
-    Lamp::new(v(-4.5, 2.6, -11.0), AMBER, 50_000.0, 5.0),
+    Lamp::new(v(-4.5, 2.6, -11.0), AMBER, 80_000.0, 6.0),
+    // The stair.
+    Lamp::new(v(5.0, 3.6, -2.5), AMBER, 80_000.0, 6.0),
 ];
 
 // ---- Switches ----
@@ -458,17 +509,17 @@ const SWITCHES: [Switch; 4] = [
         on: &[],
         off: &[],
         lamps: &[
-            Lamp::new(v(0.0, 2.2, -14.4), MAGENTA, 140_000.0, 6.0),
-            Lamp::new(v(0.0, 2.2, -16.8), MAGENTA, 140_000.0, 6.0),
-            Lamp::new(v(0.0, 2.4, -19.0), MAGENTA, 90_000.0, 5.0),
+            Lamp::new(v(0.0, 2.2, -14.4), MAGENTA, 230_000.0, 7.0),
+            Lamp::new(v(0.0, 2.2, -16.8), MAGENTA, 230_000.0, 7.0),
+            Lamp::new(v(0.0, 2.4, -19.0), MAGENTA, 150_000.0, 6.0),
         ],
     },
     // 1: the sprinklers. The beds wet over and shine.
     Switch {
         bit: 1,
         on: &[
-            p("mars_water_plane", -1.05, 0.3, -17.5).scale(0.42),
-            p("mars_water_plane", -1.05, 0.3, -15.4).scale(0.42),
+            p("mars_water_plane", -0.9, 0.3, -17.3).scale(0.36),
+            p("mars_water_plane", -0.9, 0.3, -15.6).scale(0.36),
             p("mars_water_plane", 1.0, 0.0, -13.8).scale(0.25),
         ],
         off: &[],
@@ -481,10 +532,16 @@ const SWITCHES: [Switch; 4] = [
     Switch {
         bit: 2,
         on: &[
-            p("sm_prop_flags_rope_06", -3.75, 5.2, -6.0).yaw(FRAC_PI_2).scale(1.1),
-            p("sm_prop_flags_rope_06", 3.0, 5.4, -6.0).yaw(FRAC_PI_2).scale(1.1),
+            p("sm_prop_flags_rope_06", -3.75, 5.2, -6.0)
+                .yaw(FRAC_PI_2)
+                .scale(1.1),
+            p("sm_prop_flags_rope_06", 3.0, 5.4, -6.0)
+                .yaw(FRAC_PI_2)
+                .scale(1.1),
             p("sm_prop_flags_rope_06", 0.0, 5.3, -10.0).scale(1.24),
-            p("sm_prop_flags_rope_06", 0.0, 4.6, -11.0).scale(1.24).yaw(0.05),
+            p("sm_prop_flags_rope_06", 0.0, 4.6, -11.0)
+                .scale(1.24)
+                .yaw(0.05),
             p("sm_prop_banner_03_e", 6.0, 5.8, -6.6).yaw(-FRAC_PI_2),
         ],
         off: &[],
@@ -629,6 +686,9 @@ mod tests {
         assert!(near(at, -3.0, -6.0), "stopped short of the stalls at {at}");
         let at = walk(&env, (0.0, 0.6), &[(-2.5, -11.0), (0.0, -19.4)]);
         assert!(near(at, 0.0, -19.4), "stopped short of the glass at {at}");
+        let at = walk(&env, (0.0, 0.6), &[(2.0, -9.0), (5.0, -10.0)]);
+        assert!(near(at, 5.0, -10.0), "stopped short of the pens at {at}");
+        assert!(at.y < EYE_HEIGHT + 0.1, "the pens are on the floor: {at}");
         let at = walk(
             &env,
             (0.0, 0.6),

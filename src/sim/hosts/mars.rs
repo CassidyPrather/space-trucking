@@ -52,7 +52,11 @@ fn build() -> Net {
 
     // ---- The hall ----
     // Floor: cell (x, y) is X = −10 + x, Z = −y.
-    let hall = staging(&mut b, Chart::floor([c(-10), 0, c(-20)], 20, 20, HALL_H));
+    let hall = staging(&mut b, Chart::floor([c(-10), 0, c(-20)], 16, 20, HALL_H));
+    // The starboard strip is broken by the loft's stair (z −2..−8), which
+    // is its own ground: a strip at the mouth, and the pens beyond.
+    staging(&mut b, Chart::floor([c(6), 0, c(-2)], 4, 2, HALL_H));
+    staging(&mut b, Chart::floor([c(6), 0, c(-20)], 4, 12, 4));
     staging(
         &mut b,
         Chart::ceiling([c(-10), 2 * LOFT, c(-20)], 20, 20, HALL_H),

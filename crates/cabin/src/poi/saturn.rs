@@ -23,11 +23,11 @@
 //!   magnet and its load drops; throw the claw and a hulk's nose comes up
 //!   out of the heap.
 //! - **The weighbridge** beside the pit is the offer; **the tally hopper**
-//!   on the back wall is the handshake; **the crusher** beside it bales
+//!   on the back wall is the handshake; **the baler** beside it crushes
 //!   whatever the baron decides is not worth a chit (a red button).
 //! - **The baron's balcony** across the back: a throne of scrap facing the
 //!   hall, a gong to summon nobody, and behind it the great window onto
-//!   the ring, with curtains a crew can draw.
+//!   the ring, with storm shutters a crew can roll down.
 //! - **The repo siren** by the doorway washes the whole hall red.
 
 use std::f32::consts::{FRAC_1_SQRT_2, FRAC_PI_2};
@@ -326,7 +326,6 @@ const fn pit(b: &mut Buf) {
     b.put(p(HEAP, -4.0, floor + 0.15, -12.2).scale(0.26).yaw(-1.4));
     b.put(p("sat_env_debris_shell_04", -4.3, floor + 0.9, -8.4).yaw(1.0));
     b.put(p("sat_env_debris_shell_06", -0.7, floor + 1.4, -11.2).yaw(2.4).tilt(TIPPED));
-    b.put(p("sat_env_debris_structure_01", -4.4, floor + 1.6, -14.3).yaw(0.3).tilt(TIPPED));
     b.put(p("sat_veh_part_misc_018", -3.0, floor + 0.7, -14.2).yaw(1.9));
 }
 
@@ -389,7 +388,8 @@ const fn counter(b: &mut Buf) {
     b.put(p("sm_prop_supercomputer_01", 5.6, 0.0, Z1 + 1.2).scale(0.7));
     b.put(p("sm_prop_locker_01", 6.9, 0.0, Z1 + 0.05));
     // The crusher, its maw to the hall.
-    b.put(p("sat_prop_shredder_01", -2.5, 0.0, -17.6).scale(0.42));
+    b.put(p("sat_prop_detail_struts_01", -2.5, 0.0, -19.4).scale(0.75));
+    b.put(p("sat_prop_battery_03", -2.5, 0.32, -17.7).scale(1.6).yaw(ALONG_Z));
     b.put(p("sat_signborder_warning_01", -1.0, 2.2, Z1 + 0.08).scale(0.45));
 }
 
@@ -398,8 +398,8 @@ const fn counter(b: &mut Buf) {
 /// **The baron's balcony**: the throne facing the hall over a heap of its
 /// own, a strongbox, and the gong's cable on the port pier.
 const fn balcony(b: &mut Buf) {
-    b.put(p("sat_prop_throne_02", 1.25, UP, -19.0));
-    b.put(p("sat_prop_crate_wide_01", -3.2, UP, -19.4));
+    b.put(p("sat_prop_throne_02", 1.25, UP, -18.4));
+    b.put(p("sat_prop_detail_box_03", -3.2, UP, -19.4).yaw(-0.2));
     b.put(p("sat_prop_detail_box_03", 4.6, UP, -19.4).yaw(0.2));
     b.put(p(CABLE, -5.9, 6.2, Z1 + 0.3).tilt(LAID));
 }
@@ -410,18 +410,16 @@ const fn balcony(b: &mut Buf) {
 /// case — and the junk by the mouth.
 const fn stalls(b: &mut Buf) {
     b.put(p("sm_prop_cage_01", X0 + 0.7, 0.0, -18.3).yaw(ALONG_NEG_Z));
-    b.put(p("sat_veh_part_engine_01", X0 + 0.9, 0.75, -14.2));
-    b.put(p("sat_veh_part_misc_017", X0 + 0.9, 0.35, -11.2).yaw(0.6));
-    b.put(p("sat_veh_part_landinggear_flat_01", X0 + 0.9, 1.5, -9.0).yaw(0.3));
-    b.put(p("sat_veh_part_wing_013", X0 + 0.2, 1.7, -12.4).tilt(STOOD).yaw(ALONG_NEG_Z));
+    b.put(p("sat_veh_part_engine_02", X0 + 1.0, 0.92, -13.2).scale(0.8));
+    b.put(p("sat_veh_part_misc_018", X0 + 0.9, 0.88, -9.3).yaw(0.3));
     b.put(p("sat_signborder_rocket_01", X0 + 0.08, 2.3, -16.0).yaw(FRAC_PI_2 + ALONG_Z).scale(0.45));
     // By the mouth: cargo, a cage, a tank, a heap nobody has sorted.
     b.put(p("sm_prop_cargo_01", -4.2, 0.0, -0.8).yaw(0.1));
     b.put(p("sat_prop_detail_box_03", -3.0, 0.0, -0.7).yaw(-0.3));
     b.put(p(HEAP, -6.3, 0.0, -1.2).scale(0.16).yaw(0.4));
     b.put(p("sm_prop_cage_01", 4.4, 0.0, -0.8).yaw(0.2));
-    b.put(p("sat_prop_detail_tank_01", 5.8, 0.0, -0.6));
-    b.put(p("sat_prop_crate_wide_01", 6.7, 0.0, -0.6).yaw(0.4));
+    b.put(p("sm_prop_cargo_01", 5.8, 0.0, -0.6).yaw(-0.3));
+    b.put(p("sat_prop_detail_box_03", 6.8, 0.0, -0.7).yaw(0.4));
 }
 
 // ---- The trophies ----
@@ -445,7 +443,7 @@ const GOLD: Color = Color::srgb(1.0, 0.8, 0.35);
 const SIREN: Color = Color::srgb(1.0, 0.08, 0.05);
 const ARC: Color = Color::srgb(0.55, 0.75, 1.0);
 
-static LAMPS: [Lamp; 7] = [
+static LAMPS: [Lamp; 9] = [
     // The mouth.
     Lamp::new(v(0.0, 2.6, -2.0), WORK, 200_000.0, 10.0),
     // The work light over the weighbridge, slung under the beam.
@@ -460,12 +458,16 @@ static LAMPS: [Lamp; 7] = [
     Lamp::new(v(1.25, 5.2, -18.6), GOLD, 200_000.0, 8.0),
     // The stalls under the mezzanine.
     Lamp::new(v(-6.25, 2.2, -13.0), SODIUM, 150_000.0, 8.0),
+    // The hulk's nose over the mouth, lit like a trophy.
+    Lamp::new(v(0.5, 5.2, -3.5), GOLD, 250_000.0, 10.0),
+    // The hall's middle, at the storey line.
+    Lamp::new(v(1.5, 4.0, -7.0), SODIUM, 250_000.0, 11.0),
 ];
 
 // ---- The toys ----
 
-/// The curtains drawn over the great window, and gathered on its piers.
-const DRAPE: &str = "sat_prop_fabric_drape_05";
+/// The storm shutters over the great window.
+const SHUTTER: &str = "sat_bld_wall_04";
 
 static SWITCHES: [Switch; 4] = [
     // Toggle 0: the jewellery wall's display lights.
@@ -488,21 +490,19 @@ static SWITCHES: [Switch; 4] = [
             Lamp::new(v(4.0, 7.5, -15.0), SIREN, 300_000.0, 16.0),
         ],
     },
-    // Toggle 2: the curtains over the great window.
+    // Toggle 2: the storm shutters over the great window — six hull
+    // plates off some other ship, rolled down against the ring's grit.
     Switch {
         bit: 2,
         on: &[
-            p(DRAPE, -3.4, ROOF - 0.1, Z1 + 0.5).scale(1.1),
-            p(DRAPE, 0.0, ROOF - 0.1, Z1 + 0.5).scale(1.1),
-            p(DRAPE, 3.4, ROOF - 0.1, Z1 + 0.5).scale(1.1),
-            p(DRAPE, -3.4, ROOF - 2.9, Z1 + 0.5).scale(1.1),
-            p(DRAPE, 0.0, ROOF - 2.9, Z1 + 0.5).scale(1.1),
-            p(DRAPE, 3.4, ROOF - 2.9, Z1 + 0.5).scale(1.1),
+            p(SHUTTER, -4.5, UP + 0.6, Z1 + 0.3).scale(0.6),
+            p(SHUTTER, -1.5, UP + 0.6, Z1 + 0.3).scale(0.6),
+            p(SHUTTER, 1.5, UP + 0.6, Z1 + 0.3).scale(0.6),
+            p(SHUTTER, -4.5, UP + 3.6, Z1 + 0.3).scale(0.6),
+            p(SHUTTER, -1.5, UP + 3.6, Z1 + 0.3).scale(0.6),
+            p(SHUTTER, 1.5, UP + 3.6, Z1 + 0.3).scale(0.6),
         ],
-        off: &[
-            p(DRAPE, -6.0, ROOF - 0.1, Z1 + 0.5),
-            p(DRAPE, 6.0, ROOF - 0.1, Z1 + 0.5),
-        ],
+        off: &[],
         lamps: &[],
     },
     // Toggle 3: the claw. Down, the nose lies in the heap and the hook

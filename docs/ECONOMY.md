@@ -478,8 +478,9 @@ Answered questions keep their wording and say what was done.
 11. **Pack declarations.** Most of the packs named here (farm, office,
     military, gang warfare, street racer and so on) need `[pack.*]`
     entries in `art/manifest.toml` before anything can be bound. Is the
-    download budget (85 MB) fine with about 20 more atlases? *Still
-    open.*
+    download budget (85 MB) fine with about 20 more atlases? *Answered:
+    fine for development; a shipped build's pipeline must cut the bloat
+    (only what the game places, at the size it is drawn).*
     This pass declared no new packs: every new look is from a pack
     already in `art/manifest.toml`.
 12. **Small things drawn large.** A look is fitted *uniformly* into its
@@ -495,7 +496,9 @@ Answered questions keep their wording and say what was done.
     (§4.3).
 14. **The hull's windows.** The windows left cargo, and nothing cuts
     the hull's own glass yet, so the ship has no window at all and the
-    `pane` screenshot presets stand at nothing. *Still open.*
+    `pane` screenshot presets stand at nothing. *Answered: done.* The
+    hull is glazed on its Synty window walls (`ship.rs`, `glazing`), each
+    with a sky pane cut to its real opening (docs/SHIP.md).
 
 ## 6. What was implemented differently, and why
 

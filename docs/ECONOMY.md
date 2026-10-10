@@ -538,7 +538,7 @@ Answered questions keep their wording and say what was done.
   can be stocked with its middle on the shelf.
 - **Looks.** 311 meshes are bound, 128 newly adopted
   (`art/manifest.d/cargo.toml`) and a few borrowed from the hosts'
-  fragments (`parlor_video_poker`, `jup_jerrycan`, `earth_desk` …);
+  fragments (`parlor_bandit`, `jup_jerrycan`, `earth_desk` …);
   most kinds have three to ten looks, and the places that make a kind
   their own way have pools of their own (Saturn's benches, desks, tanks
   and strip lights; the wreck's cots, gurneys and dead screens; the
@@ -548,9 +548,10 @@ Answered questions keep their wording and say what was done.
   legible text: both old slot machines ("JACKPOT", an arcade marquee),
   `cargo_poster_1`, the "SYNTO'S" cereal box, the two "NERVNET"
   monitors, the "SYNCOMM" radio and specimen chamber, the stickered
-  medkit and tool cabinet; and the rat on a tray (rats are cut). The
-  slot machines are now a video poker cabinet, a one-armed bandit and a
-  lotto drum. The metal ingots are the military gold stacks untinted.
+  medkit and tool cabinet, the video poker cabinet (its marquee and
+  paytable glow as lettering); and the rat on a tray (rats are cut). The
+  slot machines are now a one-armed bandit and a lotto drum. The metal
+  ingots are the military gold stacks untinted.
 - **Everything else in the night went with the market:** the input
   frame's night bit and the cabin's clock read (wire `SNP9`).
 

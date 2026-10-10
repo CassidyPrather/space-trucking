@@ -485,11 +485,7 @@ pub const fn ware(kind: Kind) -> Ware {
             "cargo_casino_chip_3",
             "cargo_casino_chip_4",
         ]),
-        Kind::SlotMachine => plain(&[
-            "parlor_video_poker",
-            "parlor_bandit",
-            "cargo_slot_machine_3",
-        ]),
+        Kind::SlotMachine => plain(&["parlor_bandit", "cargo_slot_machine_3"]),
         Kind::TrashBag => plain(&[
             "cargo_trash_bag_1",
             "cargo_trash_bag_2",
@@ -639,9 +635,10 @@ mod tests {
     /// retired for their lettering stay retired.
     #[test]
     fn no_look_carries_lettering() {
-        const LETTERED: [&str; 9] = [
+        const LETTERED: [&str; 10] = [
             "cargo_slot_machine_1", // "JACKPOT"
             "cargo_slot_machine_2", // an arcade marquee
+            "parlor_video_poker",   // a lettered marquee and paytable
             "cargo_poster_1",       // "GET BACK TO WORK"
             "cargo_poster_2",       // "WE WANT YOU"
             "cargo_ration_bricks_2",

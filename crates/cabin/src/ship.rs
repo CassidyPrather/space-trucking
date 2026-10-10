@@ -205,7 +205,9 @@ fn glazing(mid: Vec3, inward: Vec3) -> &'static str {
 
 /// **The helm**, forward on the bridge: the flight desk in the nose, its
 /// wings, the pilot's chair, the chart table the helm's CRT is laid in
-/// (`crate::helm`), and the nav computer humming on the port shoulder.
+/// (`crate::helm`), a reactor bank on the port shoulder and the radio on
+/// its pedestal to starboard. The kit's supercomputer ("NERVNET") and
+/// workbench ("SYNCOMM") stood there once and went for their lettering.
 fn helm(out: &mut Vec<Prop>) {
     let deck = up();
     // The flight desk: the kit's two corner consoles, which meet at their
@@ -219,9 +221,23 @@ fn helm(out: &mut Vec<Prop>) {
     out.push(Prop::new("sm_prop_cockpit_r_01", console).scale(size));
     out.push(Prop::new("sm_bld_bridge_chair_01", Vec3::new(0.0, deck, -6.3)).yaw(PI));
     out.push(Prop::new("sm_prop_maptable_01", Vec3::new(0.0, deck, -5.0)).scale(0.62));
-    out.push(Prop::new("sm_prop_supercomputer_01", Vec3::new(-3.6, deck, -5.6)).scale(0.7));
-    out.push(Prop::new("sm_prop_workbench_03", Vec3::new(3.7, deck, -5.6)).yaw(FRAC_PI_2));
-    out.push(Prop::new("sm_prop_radio_01", Vec3::new(3.7, deck + 1.23, -5.4)).yaw(FRAC_PI_2));
+    let s = 0.6;
+    out.push(
+        Prop::new(
+            "sm_bld_wall_reactor_02",
+            Vec3::new(3.13f32.mul_add(s, -4.55), deck, -5.6),
+        )
+        .scale(s)
+        .yaw(FRAC_PI_2),
+    );
+    out.push(
+        Prop::new(
+            "sm_prop_console_03",
+            Vec3::new(3.7, 1.857f32.mul_add(s, deck), -5.6),
+        )
+        .scale(s),
+    );
+    out.push(Prop::new("sm_prop_radio_01", Vec3::new(3.7, deck + 1.14, -5.6)).yaw(FRAC_PI_2));
 }
 
 /// **The well**: railings round every edge of the upper deck that looks
@@ -283,8 +299,9 @@ fn well(out: &mut Vec<Prop>) {
             .yaw(FRAC_PI_2),
         );
     }
-    // A cargo cage and strapped bundles in the well: the hold's own.
-    out.push(Prop::new("sm_prop_cage_01", Vec3::new(-1.6, 0.0, 2.6)).yaw(0.2));
+    // Strapped bundles in the well: the hold's own. (The kit's cargo cage
+    // went: its shelves carry lettered paper notices.)
+    out.push(Prop::new("sm_prop_cargo_01", Vec3::new(-1.6, 0.0, 2.6)).yaw(0.2));
     out.push(Prop::new("sm_prop_cargo_01", Vec3::new(1.8, 0.0, -3.0)).yaw(-0.4));
 }
 

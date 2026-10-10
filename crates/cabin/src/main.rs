@@ -523,7 +523,7 @@ fn main() {
 fn show_props(name: &str, shot: Option<String>) {
     let Some(props) = prop::demo(name) else {
         eprintln!(
-            "--props: no prop set called `{name}`; the sets are `demo`, `walls` and `guises`"
+            "--props: no prop set called `{name}`; the sets are `demo`, `walls`, `guises` and `wares` (`wares2` …)"
         );
         std::process::exit(2);
     };

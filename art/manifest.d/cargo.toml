@@ -1009,6 +1009,8 @@ pack = "casino"
 source = "SourceFiles/FBX/Props/SM_Prop_Lotto_Machine_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
 sha256 = "d9f8e0c4e297964a6b81a894184222d7cd6f4a959d1cbc661d9787df4bfda1b7"
+# The JACKPOT banner over the tubes (games_01's vertical banner), plain red.
+unletter = [[0.39, 0.83, 0.43, 0.96, 0.75, 0.875]]
 
 # A stout, woven basket with a flared rim, filled to the brim with broad, leafy green …
 [asset.cargo_produce_crate_4]

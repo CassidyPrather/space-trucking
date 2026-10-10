@@ -531,10 +531,47 @@ pub fn index_glbs(text: &str) -> Result<Vec<(String, String)>, String> {
         .collect())
 }
 
+/// **A colourway as the index carries it** (`[skin.*]`, written by
+/// `cargo xtask art resolve` from `art/manifest.d/skins.toml`): the
+/// shared texture a converted file's material wears, and the one to wear
+/// in its place — both relative to the cache root, so `to` is what the
+/// asset server loads and `from` is matched by file name against the
+/// image a loaded material already holds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SkinPaths {
+    pub from: String,
+    pub to: String,
+    /// The same swap for the emission atlas, where the pack ships one
+    /// per colourway.
+    pub emissive: Option<(String, String)>,
+}
+
+/// **Every colourway the index names, by skin id.**
+///
+/// # Errors
+/// The line that does not read, and why.
+pub fn index_skins(text: &str) -> Result<Vec<(String, SkinPaths)>, String> {
+    Ok(tables(text)?
+        .into_iter()
+        .filter(|table| table.table == "skin")
+        .filter_map(|table| {
+            let paths = SkinPaths {
+                from: table.string("from")?.to_owned(),
+                to: table.string("to")?.to_owned(),
+                emissive: table
+                    .string("emissive_from")
+                    .zip(table.string("emissive_to"))
+                    .map(|(from, to)| (from.to_owned(), to.to_owned())),
+            };
+            Some((table.id, paths))
+        })
+        .collect())
+}
+
 // ------------------------------------------------------- the loading half --
 
 #[cfg(not(feature = "whitebox"))]
-pub use loading::{Cache, Dressed, Shelf, cache_root, plugin, shelf_plugin};
+pub use loading::{Cache, Dressed, Shelf, Worn, cache_root, plugin, shelf_plugin};
 
 #[cfg(not(feature = "whitebox"))]
 mod loading {
@@ -641,9 +678,62 @@ mod loading {
     pub struct Shelf {
         glb: std::collections::HashMap<String, String>,
         loaded: std::collections::HashMap<String, Handle<WorldAsset>>,
+        /// The colourways the index names, by skin id, and the ones a
+        /// prop has asked to wear so far, loaded.
+        skins: std::collections::HashMap<String, super::SkinPaths>,
+        worn: std::collections::HashMap<String, Worn>,
+    }
+
+    /// **A colourway, loaded**: the file name of the shared texture it
+    /// replaces, and the image it replaces it with — the colour atlas,
+    /// and the emission atlas where the skin swaps one.
+    #[derive(Clone, Debug)]
+    pub struct Worn {
+        pub from: String,
+        pub to: Handle<Image>,
+        pub emissive: Option<(String, Handle<Image>)>,
+    }
+
+    /// The file name a cache-relative path ends in: what a loaded
+    /// material's image path is matched on.
+    fn leaf(path: &str) -> String {
+        path.rsplit('/').next().unwrap_or(path).to_owned()
     }
 
     impl Shelf {
+        /// **The colourway `id`, loaded the first time it is asked for**;
+        /// `None` where the index names no such skin or its picture is
+        /// not on the disk — the prop then wears its own colours.
+        pub fn skin(&mut self, id: &str, cache: &Cache, assets: &AssetServer) -> Option<Worn> {
+            if let Some(worn) = self.worn.get(id) {
+                return Some(worn.clone());
+            }
+            let paths = self.skins.get(id)?;
+            let on_disk = |path: &str| cache.0.join(path).is_file();
+            if !on_disk(&paths.to) {
+                return None;
+            }
+            let worn = Worn {
+                from: leaf(&paths.from),
+                to: assets.load(paths.to.clone()),
+                emissive: paths
+                    .emissive
+                    .as_ref()
+                    .filter(|(_, to)| on_disk(to))
+                    .map(|(from, to)| (leaf(from), assets.load(to.clone()))),
+            };
+            self.worn.insert(id.to_owned(), worn.clone());
+            Some(worn)
+        }
+
+        /// Every colourway image asked for so far — what a screenshot
+        /// waits on beside [`Shelf::scenes`].
+        pub fn images(&self) -> impl Iterator<Item = &Handle<Image>> {
+            self.worn.values().flat_map(|worn| {
+                std::iter::once(&worn.to).chain(worn.emissive.as_ref().map(|(_, to)| to))
+            })
+        }
+
         /// The scene for one asset id, asked of the asset server the
         /// first time, or `None` where the index names no file for it or
         /// the file it names is not on the disk — which is the whitebox's
@@ -687,6 +777,9 @@ mod loading {
                 "art: {} does not read ({why}) — every prop draws as its box",
                 index.display()
             ),
+        }
+        if let Ok(skins) = super::index_skins(&text) {
+            shelf.skins = skins.into_iter().collect();
         }
     }
 

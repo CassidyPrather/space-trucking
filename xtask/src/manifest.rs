@@ -206,10 +206,42 @@ impl Asset {
     pub const NO_DIGEST_YET: &'static str = "";
 }
 
+/// **A colourway: one pack atlas painted over another, on meshes that
+/// are already converted.**
+///
+/// A Synty pack UVs every mesh into one shared swatch atlas and ships
+/// that atlas again in other colours (`PolygonSciFiHorror_01_A` → `_02_B`,
+/// `PolygonFarm_Texture_01_A` → `_03_C`). Same mesh, same UVs, another
+/// picture: so a colourway is not a second mesh and not a second
+/// conversion. It is two images — the atlas the converted files already
+/// point at (`from`) and the one to point at instead (`to`) — and the
+/// cabin swaps one for the other on the materials of whichever prop is
+/// placed wearing it (`Prop::skin`). The mesh data is read once, however
+/// many colourways it is drawn in, and a colourway costs one texture for
+/// the whole pack.
+///
+/// `emissive_from` and `emissive_to` are the same pair for a pack that
+/// ships its emission atlases per colourway too, and go together.
+pub struct Skin {
+    pub id: String,
+    pub pack: String,
+    /// The atlas the converted files point at, inside the pack.
+    pub from: String,
+    /// The atlas to point at instead, inside the same pack.
+    pub to: String,
+    pub emissive_from: Option<String>,
+    pub emissive_to: Option<String>,
+    pub file: PathBuf,
+    pub line: usize,
+}
+
 pub struct Manifest {
     pub path: PathBuf,
     pub packs: BTreeMap<String, Pack>,
     pub assets: BTreeMap<String, Asset>,
+    /// The colourways, by id — a namespace of their own, since code names
+    /// a skin and an asset in different places (`Prop::skin`, `Prop::new`).
+    pub skins: BTreeMap<String, Skin>,
 }
 
 /// **Where a manifest's fragments live**: `manifest.d/` beside it.
@@ -259,21 +291,23 @@ impl Manifest {
     }
 
     /// The main file, then each fragment. A fragment may hold assets and
-    /// nothing else, and an id already taken — in the main file or in an
+    /// skins and nothing else, and an id already taken — in the main file or in an
     /// earlier fragment — is refused naming both places.
     pub fn parse_with(
         path: &Path,
         text: &str,
         fragments: &[(PathBuf, String)],
     ) -> Result<Self, Complaint> {
-        let mut grouped = group(path, scan(path, text)?, &["pack", "asset"])?;
+        let mut grouped = group(path, scan(path, text)?, &["pack", "asset", "skin"])?;
         let mut manifest = Self {
             path: path.to_path_buf(),
             packs: BTreeMap::new(),
             assets: BTreeMap::new(),
+            skins: BTreeMap::new(),
         };
         manifest.read_packs(path, grouped.remove("pack").unwrap_or_default())?;
         manifest.read_assets(path, grouped.remove("asset").unwrap_or_default())?;
+        manifest.read_skins(path, grouped.remove("skin").unwrap_or_default())?;
         for (file, text) in fragments {
             let entries = scan(file, text)?;
             if let Some(pack) = entries.iter().find(|entry| entry.table == "pack") {
@@ -287,8 +321,9 @@ impl Manifest {
                     ),
                 });
             }
-            let mut grouped = group(file, entries, &["asset"])?;
+            let mut grouped = group(file, entries, &["asset", "skin"])?;
             manifest.read_assets(file, grouped.remove("asset").unwrap_or_default())?;
+            manifest.read_skins(file, grouped.remove("skin").unwrap_or_default())?;
         }
         Ok(manifest)
     }
@@ -429,6 +464,58 @@ impl Manifest {
                     offset,
                     rotation,
                     fill,
+                    file: path.to_path_buf(),
+                    line,
+                },
+            );
+        }
+        Ok(())
+    }
+
+    /// The `[skin.*]` tables: a pack that exists, two images in it, and
+    /// an emissive pair that is a pair. Whether the images are really
+    /// there is the resolver's question, asked where the packs are.
+    fn read_skins(&mut self, path: &Path, skins: BTreeMap<String, Draft>) -> Result<(), Complaint> {
+        for (id, mut draft) in skins {
+            let line = draft.line;
+            let complain = |message: String| Complaint {
+                file: path.to_path_buf(),
+                line,
+                message,
+            };
+            if let Some(held) = self.skins.get(&id) {
+                return Err(complain(format!(
+                    "`[skin.{id}]` is already declared at {}:{}",
+                    held.file.display(),
+                    held.line
+                )));
+            }
+            let pack = draft.take_str("pack", "skin", &id, path)?;
+            let from = draft.take_str("from", "skin", &id, path)?;
+            let to = draft.take_str("to", "skin", &id, path)?;
+            let emissive_from = draft.take_optional_str("emissive_from", "skin", &id, path)?;
+            let emissive_to = draft.take_optional_str("emissive_to", "skin", &id, path)?;
+            draft.refuse_leftovers("skin", &id, path)?;
+            if !self.packs.contains_key(&pack) {
+                return Err(complain(format!(
+                    "skin `{id}` comes out of pack `{pack}`, and no `[pack.{pack}]` says \
+                     where that is"
+                )));
+            }
+            if let Some(reason) =
+                skin_trouble(&from, &to, emissive_from.as_deref(), emissive_to.as_deref())
+            {
+                return Err(complain(format!("skin `{id}`: {reason}")));
+            }
+            self.skins.insert(
+                id.clone(),
+                Skin {
+                    id,
+                    pack,
+                    from,
+                    to,
+                    emissive_from,
+                    emissive_to,
                     file: path.to_path_buf(),
                     line,
                 },
@@ -807,6 +894,50 @@ fn lone_emissive(id: &str, texture: Option<&str>, emissive: Option<&str>) -> Opt
              painted on as Base Color — a mesh the colour of its own light. Declare the \
              colour atlas too."
         ));
+    }
+    None
+}
+
+/// Why a skin's images cannot be used, or `None` if they can.
+///
+/// PNG only: the cabin's image loader reads PNG and nothing else
+/// (`crates/cabin/Cargo.toml`), and a skin is loaded by the game as it
+/// stands rather than through the converter, which would have turned a
+/// `.tga` into something readable on the way.
+fn skin_trouble(
+    from: &str,
+    to: &str,
+    emissive_from: Option<&str>,
+    emissive_to: Option<&str>,
+) -> Option<String> {
+    for (part, value) in [
+        ("from", Some(from)),
+        ("to", Some(to)),
+        ("emissive_from", emissive_from),
+        ("emissive_to", emissive_to),
+    ] {
+        let Some(value) = value else { continue };
+        if let Some(reason) = unusable_path(value) {
+            return Some(format!("`{part}` {reason}"));
+        }
+        if !value.to_ascii_lowercase().ends_with(".png") {
+            return Some(format!(
+                "`{part}` is `{value}`, and a skin is drawn by the game as it stands, \
+                 which reads PNG and nothing else"
+            ));
+        }
+    }
+    if from == to {
+        return Some(format!(
+            "`from` and `to` are both `{from}`, which recolours nothing"
+        ));
+    }
+    if emissive_from.is_some() != emissive_to.is_some() {
+        return Some(
+            "names one of `emissive_from` and `emissive_to` and not the other; an emission \
+             atlas is swapped for another, so they go together"
+                .to_owned(),
+        );
     }
     None
 }
@@ -1325,10 +1456,66 @@ pub fn fill_trouble(asset: &Asset, measured: Bounds) -> Option<String> {
     ))
 }
 
+/// **One colourway as the index carries it**: both images as paths
+/// relative to the cache root, in the shared `tex/` the converted files
+/// already point into — so `from` is spelled exactly as a glb's own
+/// image is, and the cabin can tell a material wearing it by file name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ResolvedSkin {
+    pub id: String,
+    pub from: String,
+    pub to: String,
+    pub emissive: Option<(String, String)>,
+}
+
+/// **The `[skin.*]` tables of an index**, appended after its assets.
+pub fn render_skins(skins: &[ResolvedSkin]) -> String {
+    use std::fmt::Write as _;
+    let mut text = String::new();
+    if skins.is_empty() {
+        return text;
+    }
+    text.push_str(
+        "\n# `[skin.*]`: a colourway. A material whose image is `from` draws `to`\n\
+         # instead on a prop placed wearing the skin; `emissive` the same for its glow.\n",
+    );
+    for skin in skins {
+        let _ = write!(
+            text,
+            "\n[skin.{}]\nfrom = \"{}\"\nto = \"{}\"\n",
+            skin.id, skin.from, skin.to
+        );
+        if let Some((from, to)) = &skin.emissive {
+            let _ = write!(text, "emissive_from = \"{from}\"\nemissive_to = \"{to}\"\n");
+        }
+    }
+    text
+}
+
+/// The `[skin.*]` tables of an index, read back.
+pub fn read_index_skins(path: &Path, text: &str) -> Result<Vec<ResolvedSkin>, Complaint> {
+    let mut grouped = group(path, scan(path, text)?, &["asset", "skin"])?;
+    let mut skins = Vec::new();
+    for (id, mut draft) in grouped.remove("skin").unwrap_or_default() {
+        let from = draft.take_str("from", "skin", &id, path)?;
+        let to = draft.take_str("to", "skin", &id, path)?;
+        let emissive_from = draft.take_optional_str("emissive_from", "skin", &id, path)?;
+        let emissive_to = draft.take_optional_str("emissive_to", "skin", &id, path)?;
+        draft.refuse_leftovers("skin", &id, path)?;
+        skins.push(ResolvedSkin {
+            id,
+            from,
+            to,
+            emissive: emissive_from.zip(emissive_to),
+        });
+    }
+    Ok(skins)
+}
+
 /// Read an index back. Only the guard below and a future art build need
 /// this, and both need it to be the same dialect the manifest is.
 pub fn read_index(path: &Path, text: &str) -> Result<Vec<Resolved>, Complaint> {
-    let mut grouped = group(path, scan(path, text)?, &["asset"])?;
+    let mut grouped = group(path, scan(path, text)?, &["asset", "skin"])?;
     let assets = grouped.remove("asset").unwrap_or_default();
     let mut resolved = Vec::new();
     for (id, mut draft) in assets {
@@ -1373,6 +1560,78 @@ mod tests {
     }
 
     const PACK: &str = "[pack.demo]\ntitle = \"A Pack\"\ndir = \"a-pack\"\n";
+
+    /// **A skin is two pictures out of one pack, and reaches the index
+    /// as two shared textures.** Declared in the main file or a
+    /// fragment; refused when it names no pack, a picture the game
+    /// cannot read, the same picture twice, or half an emissive pair.
+    #[test]
+    fn a_skin_is_two_pictures_of_one_pack_and_survives_the_index() {
+        let skin = "[skin.demo_b]\npack = \"demo\"\nfrom = \"T/Atlas_01_A.png\"\n\
+                    to = \"T/Atlas_01_B.png\"\n";
+        let main = Path::new("manifest.toml");
+        let read = parse(&format!("{PACK}{skin}")).expect("a skin in the main file");
+        assert_eq!(read.skins["demo_b"].to, "T/Atlas_01_B.png");
+        assert!(read.skins["demo_b"].emissive_from.is_none());
+        let fragment = (PathBuf::from("manifest.d/skins.toml"), skin.to_owned());
+        let read = Manifest::parse_with(main, PACK, std::slice::from_ref(&fragment))
+            .expect("a skin in a fragment");
+        assert_eq!(read.skins["demo_b"].file, fragment.0);
+        let twice = Manifest::parse_with(main, &format!("{PACK}{skin}"), &[fragment]);
+        assert!(twice.is_err(), "one skin id declared twice");
+
+        for (body, wrong) in [
+            (
+                "pack = \"nope\"\nfrom = \"a.png\"\nto = \"b.png\"\n",
+                "nope",
+            ),
+            ("pack = \"demo\"\nfrom = \"a.png\"\nto = \"b.tga\"\n", "PNG"),
+            (
+                "pack = \"demo\"\nfrom = \"a.png\"\nto = \"a.png\"\n",
+                "nothing",
+            ),
+            (
+                "pack = \"demo\"\nfrom = \"a.png\"\nto = \"b.png\"\nemissive_to = \"c.png\"\n",
+                "together",
+            ),
+            ("pack = \"demo\"\nfrom = \"a.png\"\n", "to"),
+            (
+                "pack = \"demo\"\nfrom = \"a.png\"\nto = \"b.png\"\ntint = \"red\"\n",
+                "tint",
+            ),
+        ] {
+            let complaint = parse(&format!("{PACK}[skin.bad]\n{body}"))
+                .err()
+                .expect(body)
+                .to_string();
+            assert!(complaint.contains(wrong), "{body}: {complaint}");
+        }
+
+        let skins = [
+            ResolvedSkin {
+                id: "demo_b".to_owned(),
+                from: "tex/aaa.png".to_owned(),
+                to: "tex/bbb.png".to_owned(),
+                emissive: None,
+            },
+            ResolvedSkin {
+                id: "demo_c".to_owned(),
+                from: "tex/aaa.png".to_owned(),
+                to: "tex/ccc.png".to_owned(),
+                emissive: Some(("tex/ddd.png".to_owned(), "tex/eee.png".to_owned())),
+            },
+        ];
+        let text = render_index(&[]) + &render_skins(&skins);
+        assert_eq!(
+            read_index_skins(Path::new("index.toml"), &text).expect("its own dialect"),
+            skins
+        );
+        assert!(
+            read_index(Path::new("index.toml"), &text)
+                .expect("an index with skins still reads its assets")
+                .is_empty()
+        );
+    }
 
     /// **A fragment shares the main file's id namespace, and holds no
     /// packs.** Code names an asset by id alone, so two fragments each

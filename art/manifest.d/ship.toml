@@ -79,13 +79,6 @@ source = "SourceFiles/SciFiHorror/FBX/Buildings/SM_Bld_Airlock_01.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "9778d6c32a4c5baa11fd6e188248f0c6ec057c5300a86ae9c65049d3cd358eb1"
 
-# A bulky, low-slung command console with a wide, angled control panel, a recessed central …
-[asset.sm_prop_cockpit_01]
-pack = "scifi_horror"
-source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Cockpit_01.fbx"
-texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
-sha256 = "eff28c93023948c72ba3b75417c1fb4c98a9496aa1035ffe2591b22b0d68002a"
-
 # A chunky, L-shaped control console with a dark grey base and off-white top, featuring a …
 [asset.sm_prop_cockpit_l_01]
 pack = "scifi_horror"

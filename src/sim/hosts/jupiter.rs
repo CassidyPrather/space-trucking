@@ -132,8 +132,8 @@ fn build() -> Net {
     // is at the mouth), the deck along its foot, and the pipe rack over
     // both.
     b.paint(rack, Rect::new(3, 0, 24, 2), Tile::Stock);
-    b.paint(front, Rect::new(18, 2, 2, 10), Tile::Stock);
-    b.paint(aisle, Rect::new(6, 0, 2, 14), Tile::Stock);
+    b.paint(front, Rect::new(17, 2, 3, 10), Tile::Stock);
+    b.paint(aisle, Rect::new(5, 0, 3, 14), Tile::Stock);
     b.paint(overhead, Rect::new(2, 2, 2, 22), Tile::Stock);
     // The cradle, in front of the well: what goes down the riser.
     b.paint(front, Rect::new(4, 5, 8, 7), Tile::Offer);

@@ -242,6 +242,10 @@ pub const fn kind_color(kind: Kind) -> Color {
 /// **A potted plant's blossom** in lamplight: the bloom's pink.
 pub const BLOSSOM: Color = hex(0xd987a6);
 
+/// **Rot**: the sickly olive-brown a spoiled crate of food is pulled
+/// toward, and the mould furring it (docs/ECONOMY.md, 5, question 5).
+pub const ROT: Color = hex(0x5c6b2e);
+
 /// **A placed prop with no art behind it** (`crate::prop`): the box its
 /// measured bounds claim, in a light primer grey a step above [`PLATE`]
 /// so the stand-ins read as objects standing in a room and not as more
@@ -276,7 +280,7 @@ pub fn whitebox_prop(asset: &str) -> Color {
 /// mustard, slate blue — the muted register, so a coated cell reads as
 /// paintwork on a working hull rather than a highlight.
 #[must_use]
-pub const fn enamel_color(variant: u8) -> Color {
+pub const fn enamel_color(variant: u16) -> Color {
     match variant % 4 {
         0 => hex(0x8c3f2e),
         1 => hex(0x2e6b62),

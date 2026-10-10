@@ -369,7 +369,9 @@ mod tests {
             Piece {
                 id,
                 kind,
-                variant: 0,
+                look: crate::sim::cargo::Look::PLAIN,
+                addressee: None,
+                rot: 0,
                 loc: if laid { spot.laid() } else { spot.hold() },
             }
         };

@@ -246,6 +246,33 @@ impl Encounters {
     }
 }
 
+/// A derelict's post: its dead letters.
+const MAIL: [Kind; 2] = [Kind::Letters, Kind::Parcel];
+
+/// A derelict's salvage: what Saturn also refurbishes.
+const GOODS: [Kind; 8] = [
+    Kind::ShipPart,
+    Kind::Monitor,
+    Kind::CeilingLamp,
+    Kind::WallLamp,
+    Kind::Bed,
+    Kind::LabGlassware,
+    Kind::RationBricks,
+    Kind::ScrapAlloy,
+];
+
+/// A derelict's rubbish.
+const RUBBISH: [Kind; 3] = [Kind::TrashBag, Kind::BrokenPanel, Kind::CablePile];
+
+/// Whether a derelict's hold may ever hold `kind` ([`salvage`]).
+#[cfg(test)]
+pub fn salvage_can_hold(kind: Kind) -> bool {
+    MAIL.contains(&kind)
+        || GOODS.contains(&kind)
+        || RUBBISH.contains(&kind)
+        || matches!(kind, Kind::MysteriousCrate | Kind::Specimen)
+}
+
 /// **What a derelict's hold holds** (docs/ECONOMY.md, 4.3), from the
 /// encounter's hash: one or two dead letters, two or three pieces of the
 /// research-ship salvage Saturn also refurbishes, a piece of rubbish, a
@@ -253,18 +280,6 @@ impl Encounters {
 /// Everything stands where it stood: the lamps go on the hold's deckhead
 /// and its walls, the rest on its deck.
 fn salvage(h: u64) -> Vec<Kind> {
-    const MAIL: [Kind; 2] = [Kind::Letters, Kind::Parcel];
-    const GOODS: [Kind; 8] = [
-        Kind::ShipPart,
-        Kind::Monitor,
-        Kind::CeilingLamp,
-        Kind::WallLamp,
-        Kind::Bed,
-        Kind::LabGlassware,
-        Kind::RationBricks,
-        Kind::ScrapAlloy,
-    ];
-    const RUBBISH: [Kind; 3] = [Kind::TrashBag, Kind::BrokenPanel, Kind::CablePile];
     let pick = |pool: &[Kind], salt: u64| pool[(splitmix(h, salt) % pool.len() as u64) as usize];
     let mut out = Vec::new();
     for i in 0..=h % 2 {

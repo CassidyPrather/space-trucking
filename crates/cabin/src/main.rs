@@ -334,16 +334,28 @@ fn main() {
             |bits| fixture::thrown(save, usize::from(slot), bits),
         )
     };
-    let met = met.map(|save| throw_into(&save, STARBOARD));
+    // `--showcase`: whichever board was asked for, with the ship's
+    // rubbish swept out and the economy's tells set out instead — fresh
+    // and spoiled food, stamped post, big and small things at their own
+    // size (`fixture::showcase`).
+    let showcase = args.iter().any(|arg| arg == "--showcase");
+    let dress = |save: String| {
+        if showcase {
+            fixture::showcase(&save)
+        } else {
+            save
+        }
+    };
+    let met = met.map(|save| dress(throw_into(&save, STARBOARD)));
     let mut bridge = {
         met.as_deref().map_or_else(
             || {
                 if underway {
                     Bridge::boot_fixture(&cast_off(7, 0.75))
                 } else if let Some(poi) = docked {
-                    Bridge::boot_fixture(&throw_into(&fixture::docked_at(poi), PORT))
-                } else if fixture {
-                    Bridge::boot_fixture(&fixture::SAVE)
+                    Bridge::boot_fixture(&dress(throw_into(&fixture::docked_at(poi), PORT)))
+                } else if fixture || showcase {
+                    Bridge::boot_fixture(&dress(fixture::SAVE.clone()))
                 } else {
                     Bridge::boot(dev)
                 }
@@ -1090,7 +1102,7 @@ mod session {
             let rect = layout::piece_rect(sim.rooms(), piece);
             if let Some(face) = crate::pieces::standing_surface(
                 &charts,
-                (piece.kind, piece.variant),
+                (piece.kind, piece.look),
                 rect,
                 crate::pieces::berth_at(piece),
             ) {
@@ -1346,7 +1358,7 @@ mod session {
                     for (kind, x, y) in pieces {
                         let _ = writeln!(
                             save,
-                            "piece {next} {} 0 hold {CABIN} {x} {y} 0 0",
+                            "piece {next} {} 100 0 - 0 hold {CABIN} {x} {y} 0 0",
                             kind.index()
                         );
                         next += 1;

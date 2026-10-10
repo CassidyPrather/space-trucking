@@ -624,7 +624,8 @@ Answered questions keep their wording and say what was done.
   monitors, the "SYNCOMM" radio and specimen chamber, the stickered
   medkit and tool cabinet, the video poker cabinet (its marquee and
   paytable glow as lettering); and the rat on a tray (rats are cut). The
-  slot machines are now a one-armed bandit and a lotto drum. The metal
+  slot machines are now a one-armed bandit and a lotto drum, their
+  JACKPOT marquee and banner painted plain red (`unletter`). The metal
   ingots are the military gold stacks untinted.
 - **Colour means contents.** About eighty looks are guises: bought meshes
   in another of their pack's colourways, a palette-role tint or a
@@ -701,8 +702,9 @@ its swatch strip, so most props on the strip do not change at all. The
 Military pack's gold plate (the old ingot), its ammo boxes, the Farm and
 Town packs' props, the Office computers and the Battle Royale guns look
 the same in every scheme. That is why the ingots are tinted rather than
-skinned. The casino schemes also relabel the slot machine screens, so no
-slot machine wears them.
+skinned. The casino schemes also repaint the casino atlas's slot screens,
+which carry words; the two slot machines in the pool read their reels
+off the games sheet instead, so they wear the schemes safely.
 
 #### ProduceCrate (6)
 

@@ -622,7 +622,15 @@ pub const fn ware(kind: Kind) -> Ware {
             "chip_stack+casino_gold",
             "cargo_casino_chip_2+casino_gold",
         ]),
-        Kind::SlotMachine => plain(&["parlor_bandit", "cargo_slot_machine_3"]),
+        // Both lettered marquees painted out (`unletter`); their screens
+        // are on the games sheet, which no casino skin moves, so they
+        // can wear the casino's schemes.
+        Kind::SlotMachine => plain(&[
+            "parlor_bandit",
+            "cargo_slot_machine_3",
+            "parlor_bandit+casino_rose",
+            "cargo_slot_machine_3+casino_violet",
+        ]),
         Kind::TrashBag => plain(&[
             "cargo_trash_bag_1",
             "cargo_trash_bag_2",
@@ -906,6 +914,14 @@ pub const GUISES: &[(&str, Guise)] = &[
     (
         "cargo_chair_4+casino_gold",
         Guise::of("cargo_chair_4").skin("casino_gold"),
+    ),
+    (
+        "parlor_bandit+casino_rose",
+        Guise::of("parlor_bandit").skin("casino_rose"),
+    ),
+    (
+        "cargo_slot_machine_3+casino_violet",
+        Guise::of("cargo_slot_machine_3").skin("casino_violet"),
     ),
     (
         "cargo_table_4+casino_gold",

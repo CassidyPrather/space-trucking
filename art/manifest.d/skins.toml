@@ -83,8 +83,9 @@ from = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 to = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_04_C.png"
 
 # POLYGON Casino: the number repaints the chips, the bottles, the
-# leather and the chandelier crystal (and the slot screens, which carry
-# lettering: no slot machine wears these). Named after the chips:
+# leather and the chandelier crystal (and the atlas's slot screens, which
+# carry lettering: the bandit and lotto drum read theirs off `games_01`,
+# so only they of the slot machines wear these). Named after the chips:
 # `_01` red (as bought), `_02` rose, `_03` violet, `_04` gold.
 
 [skin.casino_rose]

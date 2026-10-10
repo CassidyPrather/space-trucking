@@ -58,6 +58,16 @@ pub fn thrown(save: &str, slot: usize, bits: u16) -> String {
 "
 }
 
+/// One thing the showcase sets out: its top-left cell on the well deck,
+/// its kind, its maker, its address and its rot.
+type ShowcaseItem = (
+    (u8, u8),
+    space_trucking::sim::Kind,
+    space_trucking::sim::cargo::Origin,
+    Option<u8>,
+    u8,
+);
+
 /// **The economy's tells, set out side by side** (`--showcase`): `save`
 /// with the ship's rubbish swept out (its lamps stay lit) and, wherever the
 /// game's own fitting scan (`cargo::first_fit`) puts them, the things
@@ -95,34 +105,56 @@ pub fn showcase(save: &str) -> String {
         .expect("a swept board parses");
     let mut pieces: Vec<Piece> = sim.pieces().to_vec();
     let mars = Origin::Station(2);
-    let set: [(Kind, Origin, Option<u8>, u8); 21] = [
-        (Kind::ProduceCrate, mars, None, 0),
-        (Kind::ProduceCrate, mars, None, 16),
-        (Kind::CheeseWheel, mars, None, 0),
-        (Kind::CheeseWheel, mars, None, 24),
-        (Kind::GrainSack, mars, None, 40),
-        (Kind::ReactorCell, Origin::Station(4), None, 0),
-        (Kind::Letters, Origin::Station(6), Some(0), 0),
-        (Kind::Letters, Origin::Station(6), Some(1), 0),
-        (Kind::Parcel, Origin::Station(6), Some(2), 0),
-        (Kind::Letters, Origin::Wreck, Some(4), 0),
-        (Kind::Parcel, Origin::Station(6), Some(5), 0),
-        (Kind::Letters, Origin::Station(6), Some(7), 0),
-        (Kind::Couch, Origin::Station(7), None, 0),
-        (Kind::Bed, Origin::Station(7), None, 0),
-        (Kind::SlotMachine, Origin::Casino, None, 0),
-        (Kind::AuthChip, Origin::Station(6), None, 0),
-        (Kind::Medicine, Origin::Station(0), None, 0),
-        (Kind::CasinoChip, Origin::Casino, None, 0),
-        (Kind::FineWine, Origin::Station(0), None, 0),
-        (Kind::Couch, Origin::Casino, None, 0),
-        (Kind::Chandelier, Origin::Station(0), None, 0),
+    let guild = Origin::Station(6);
+    // Laid out in rows on the well deck (eight across, twelve deep), by
+    // each footprint's top-left cell: food, post, the big furniture, and
+    // the small things along the far edge.
+    let set: [ShowcaseItem; 23] = [
+        ((0, 0), Kind::ProduceCrate, mars, None, 0),
+        ((2, 0), Kind::ProduceCrate, mars, None, 16),
+        ((4, 0), Kind::CheeseWheel, mars, None, 0),
+        ((5, 0), Kind::CheeseWheel, mars, None, 24),
+        ((6, 0), Kind::GrainSack, mars, None, 40),
+        ((7, 0), Kind::ReactorCell, Origin::Station(4), None, 0),
+        ((0, 2), Kind::Letters, guild, Some(0), 0),
+        ((1, 2), Kind::Letters, guild, Some(1), 0),
+        ((2, 2), Kind::Parcel, guild, Some(2), 0),
+        ((3, 2), Kind::Letters, Origin::Wreck, Some(4), 0),
+        ((4, 2), Kind::Parcel, guild, Some(5), 0),
+        ((5, 2), Kind::Letters, guild, Some(7), 0),
+        ((0, 4), Kind::Couch, Origin::Station(7), None, 0),
+        ((4, 4), Kind::Couch, Origin::Casino, None, 0),
+        ((0, 7), Kind::Bed, Origin::Station(7), None, 0),
+        ((5, 7), Kind::SlotMachine, Origin::Casino, None, 0),
+        ((0, 11), Kind::AuthChip, guild, None, 0),
+        ((1, 11), Kind::Medicine, Origin::Station(0), None, 0),
+        ((2, 11), Kind::CasinoChip, Origin::Casino, None, 0),
+        ((3, 11), Kind::FineWine, Origin::Station(0), None, 0),
+        ((6, 10), Kind::FloorLamp, Origin::Station(1), None, 0),
+        ((7, 3), Kind::FloorLamp, Origin::Station(1), None, 0),
+        ((3, 6), Kind::FloorLamp, Origin::Station(1), None, 0),
     ];
+    let ship = sim.rooms().net(SHIP).expect("the ship");
+    let well = ship
+        .surfs()
+        .map(|surf| ship.chart_rect(surf))
+        .find(|&(_, _, w, h)| (w, h) == (8, 12))
+        .expect("the ship has a well");
     let mut out = swept;
-    for (i, (kind, origin, addressee, rot)) in set.into_iter().enumerate() {
-        let Some(spot) = cargo::first_fit(sim.rooms(), &pieces, next, kind) else {
+    for (i, ((dx, dy), kind, origin, addressee, rot)) in set.into_iter().enumerate() {
+        let corner = (cargo::fine(well.0 + dx), cargo::fine(well.1 + dy));
+        let Some((x, y, turn)) = cargo::anchored(ship, kind, corner.0, corner.1) else {
             continue;
         };
+        let spot = cargo::Spot {
+            room: SHIP,
+            x,
+            y,
+            turn,
+        };
+        if cargo::berth_check(sim.rooms(), &pieces, next, kind, spot.hold()).is_err() {
+            continue;
+        }
         let look = Look::new(origin, u16::try_from(i).unwrap_or(0));
         pieces.push(Piece {
             addressee,

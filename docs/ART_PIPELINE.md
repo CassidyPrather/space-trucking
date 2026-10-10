@@ -289,8 +289,8 @@ machine missing a pack keeps the numbers another machine wrote; an id
 the manifest drops is dropped. With `$ART_MANIFEST` set nothing is
 written unless `$ART_BOUNDS` says where.
 
-**`art/manifest.d/*.toml` are fragments**: `[asset.*]` tables in the
-same dialect, read after `art/manifest.toml` in name order. One id
+**`art/manifest.d/*.toml` are fragments**: `[asset.*]` tables (and
+`[skin.*]` ones, below) in the same dialect, read after `art/manifest.toml` in name order. One id
 namespace — an id declared twice is refused naming both files — and no
 packs, which are declared once, in the main file. A fragment per scene
 is what lets several people place props without editing one file.
@@ -337,6 +337,112 @@ box (`pieces::drawn_box`). Adding a look is `cargo xtask art adopt
 <pack>/<mesh> --into cargo --as cargo_<kind>_<n>`, a `resolve`, and one id
 in the table. What is still cut by hand is only what behaves: a lamp's
 light and bulb, a plant's blossoms, a coat of paint.
+
+## Colourways and sizes: one mesh, many looks
+
+The pool is wider than the manifest's 801 meshes, because every Synty
+pack is built to be recoloured: each mesh is UV-mapped onto flat
+swatches of one shared atlas, and the pack ships that atlas again in
+other colours with the swatch layout held fixed. Same mesh, another
+picture. Three multipliers come out of that, none of which models or
+converts anything twice (`crates/cabin/src/guise.rs`):
+
+**A colourway** is a `[skin.*]` table — in `art/manifest.d/skins.toml`
+or any fragment — naming two pictures in one pack:
+
+```toml
+[skin.horror_red]
+pack = "scifi_horror"
+from = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+to = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_03_B.png"
+emissive_from = "SourceFiles/SciFiHorror/Textures/Emissive/PolygonSciFiHorror_Emissive_01_A.png"
+emissive_to = "SourceFiles/SciFiHorror/Textures/Emissive/PolygonSciFiHorror_Emissive_03_B.png"
+```
+
+`from` is the atlas the converted files already wear (the asset's own
+`texture` line, nearly always the pack's `_01_A`); `to` is the one to
+wear instead; the `emissive_` pair is optional and goes together. PNG
+only, because the game loads `to` itself. `resolve` finds both in the
+pack, copies `to` into `tex/` under its digest — the same naming the
+converted files' own images get, so the index can spell `from` exactly
+as a glb does — writes a `[skin.*]` table into the index, and says how
+many of the manifest's meshes wear `from`:
+
+```text
+  skin horror_red               recolours 108 of 801 assets  (PolygonSciFiHorror_01_A.png -> PolygonSciFiHorror_03_B.png)
+```
+
+A count of zero is a skin whose `from` no mesh wears: said, not refused.
+
+The cabin places a prop wearing one with `Prop::new(id, at).skin("horror_red")`.
+When the prop's scene lands, every material whose image is `from` is
+drawn with a copy whose image is `to` (and the same for the emission
+slot); materials that wear anything else — a wall's tiling texture, a
+screen — keep the shared original. The copies are cached per material
+and colourway, so a hundred red lockers share one material per material
+of the locker. The `.glb`, its mesh buffers and its own atlas are the
+same files as the uncoloured prop's.
+
+**This is the cheap form of `room`** ("`room`: one mesh, many colours",
+below): there a second `texture` line converts the mesh again into a
+second `.glb`. A skin is a manifest table, no conversion, and any prop
+off the pack can wear it.
+
+**What it costs: one texture per colourway for the whole pack**, and
+that texture is shrunk on arrival. A Synty colour atlas is 4096² (the
+Sci-Fi Space one 2048²): 64 MiB of VRAM unmipped. A skin's atlas is box
+filtered to `guise::SKIN_EDGE` (1024²) in the frame it loads, before the
+render world ever sees it — 4 MiB, and every swatch still dozens of
+texels across, which at 480×270 is indistinguishable from the original
+(the `--props guises` shot side by side). So twelve colourways of one
+pack cost 48 MiB, under one of the pack's own atlases.
+
+**A tint** is `Prop::tint(color)`: a colour multiplied onto every base
+colour of the prop, no texture at all. It is coarser — it darkens the
+whole body toward the tint, greys and all, where a colourway repaints
+the panels and leaves the metal metal — and it is the cabin authoring a
+colour on a bought material, which `docs/ART_DIRECTION_3D.md` ("Two
+voices") keeps for the palette: a tint is a palette role (the demo's are
+two ports' own `POI_*` colours), never a literal. In the whitebox build
+the tint reaches the box; a colourway does not, since a box has no
+atlas.
+
+**A size** is `Prop::stretch(Vec3)`, per axis of the mesh, on top of the
+uniform `scale`: a crate half as tall again, a drum squatter. In a look
+table, `guise::Guise` bundles the three — `Guise::of("cargo_chemical_drum_1")
+.skin("horror_green").size(0.8)` — and `Guise::bounds` is the mesh's
+committed box at that size, which is what to hand `pieces::fit` so a
+stretched look is fitted as the shape it is drawn (`Guise::fitted` does
+both and returns the fit and the prop). Under a fit that scales every
+look to fill its berth, a uniform `size` changes nothing and a stretch
+changes the body's proportions; under one that honours real sizes, a
+`size` is what makes the large crate large.
+
+`cargo run -p cabin --release -- --props guises --shot out.png` is the
+check: lockers, consoles, drums and toolboxes as bought and in two
+colourways each, a crate in four sizes, and the tint beside them.
+
+### What the packs ship
+
+Read off the Source Files zips in `$SYNTY_STORE` for the 30 packs this
+manifest declares (a colour atlas counts when it is a whole-pack atlas
+in the pack's own `NN_X` naming; the bought one included):
+
+| colourways | packs |
+| --- | --- |
+| 24 | Sci-Fi Space (`Texture_01..04` × `A..F`, plus six of its signs atlas) — but only its accent strips change |
+| 15 | Ancient Egypt (12, and `_01_A` in Gold, Onyx and Stone), Police Station (`01..05` × `A..C`), Apocalypse Wasteland (`01..05`, plus 12 for its characters and 12 for its oasis) |
+| 13 | Horror Mansion (12 and a `Basic`) |
+| 12 | Sci-Fi Horror (each with its own emission atlas, and five alternates each of `Wall_01` and `Trims_01`), Apocalypse (and a `Burnt`, and six vehicle `Mud`s), Casino, Construction, Sci-Fi Cyber City (and 39 wall, brick and wood alternates), Sci-Fi Worlds (and 12 skin-tone alternates), Shops, Dungeon Realms, Farm, Fantasy Kingdom, Military (and 13 for its aircraft), Dark Fortress, Office, Street Racer, Gang Warfare, Town, Elven Realm (and 24 roof and brick tiles), Battle Royale, Nightclubs, Alpine Mountain, Snow Kit, Pirate Realm |
+| 1 | Adventure, Icons, Dwarven Dungeon |
+
+**27 of the 30 packs ship a dozen colourways or more: about 320
+alternate atlases over 27 bought ones, and 763 of the manifest's 801
+meshes (95%) come out of a pack that has them.** How far a colourway
+moves a mesh depends on the pack: Sci-Fi Horror's repaint the panels
+(orange, green, blue, yellow, red — a different owner at a glance),
+Construction's the machinery paint, Sci-Fi Space's only the accent
+strips. Look before declaring; `--props guises` is the place.
 
 ## The catalogue: searching art by what it looks like
 

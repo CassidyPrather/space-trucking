@@ -1,0 +1,56 @@
+# Colourways: `[skin.*]` tables in art/manifest.toml's dialect.
+#
+# A Synty pack paints every mesh from one shared swatch atlas and ships
+# that atlas again in other colours. A skin names the atlas the converted
+# files already wear (`from`) and the one to wear instead (`to`), both
+# inside one pack; `cargo xtask art resolve` puts `to` into the shared
+# `tex/` and says how many declared meshes wear `from`. A prop is placed
+# wearing one with `Prop::skin("<id>")` — the same mesh, one more texture
+# for the whole pack, and no second conversion. See docs/ART_PIPELINE.md,
+# "Colourways and sizes", for which packs ship how many.
+
+# POLYGON Sci-Fi Horror: twelve colourways, `_01_A` .. `_04_C`, each with
+# its own emission atlas. The `_A/_B/_C` letter recolours the painted
+# panels (orange, green, blue on `_01`); the number moves the whole
+# scheme. These four read as four different owners at 480x270.
+
+[skin.horror_green]
+pack = "scifi_horror"
+from = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+to = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_B.png"
+emissive_from = "SourceFiles/SciFiHorror/Textures/Emissive/PolygonSciFiHorror_Emissive_01_A.png"
+emissive_to = "SourceFiles/SciFiHorror/Textures/Emissive/PolygonSciFiHorror_Emissive_01_B.png"
+
+[skin.horror_blue]
+pack = "scifi_horror"
+from = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+to = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_C.png"
+emissive_from = "SourceFiles/SciFiHorror/Textures/Emissive/PolygonSciFiHorror_Emissive_01_A.png"
+emissive_to = "SourceFiles/SciFiHorror/Textures/Emissive/PolygonSciFiHorror_Emissive_01_C.png"
+
+[skin.horror_yellow]
+pack = "scifi_horror"
+from = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+to = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_02_B.png"
+emissive_from = "SourceFiles/SciFiHorror/Textures/Emissive/PolygonSciFiHorror_Emissive_01_A.png"
+emissive_to = "SourceFiles/SciFiHorror/Textures/Emissive/PolygonSciFiHorror_Emissive_02_B.png"
+
+[skin.horror_red]
+pack = "scifi_horror"
+from = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+to = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_03_B.png"
+emissive_from = "SourceFiles/SciFiHorror/Textures/Emissive/PolygonSciFiHorror_Emissive_01_A.png"
+emissive_to = "SourceFiles/SciFiHorror/Textures/Emissive/PolygonSciFiHorror_Emissive_03_B.png"
+
+# POLYGON Construction: twelve, `_01_A` .. `_04_C`. The number is the
+# machinery paint (yellow, orange, grey, green); the letter, the ground.
+
+[skin.construction_orange]
+pack = "construction"
+from = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
+to = "SourceFiles/Textures/PolygonConstruction_Texture_02_A.png"
+
+[skin.construction_green]
+pack = "construction"
+from = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
+to = "SourceFiles/Textures/PolygonConstruction_Texture_04_A.png"

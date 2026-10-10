@@ -25,6 +25,7 @@ mod fixture;
 mod fx;
 mod gesture;
 mod glow;
+mod guise;
 mod helm;
 mod keys;
 mod look;
@@ -492,7 +493,9 @@ fn main() {
 /// the shutter when one was asked for.
 fn show_props(name: &str, shot: Option<String>) {
     let Some(props) = prop::demo(name) else {
-        eprintln!("--props: no prop set called `{name}`; the sets are `demo` and `walls`");
+        eprintln!(
+            "--props: no prop set called `{name}`; the sets are `demo`, `walls` and `guises`"
+        );
         std::process::exit(2);
     };
     let mut app = App::new();
@@ -592,11 +595,13 @@ fn gauge(
 
 /// Let the scene settle, capture the window once, exit when the write
 /// lands. Drives the in-container visual verification loop.
+#[allow(clippy::too_many_arguments)] // a system: its arguments are its queries
 fn shoot(
     mut commands: Commands,
     mut mode: ResMut<ShotMode>,
     capturing: Query<(), With<bevy::render::view::screenshot::Capturing>>,
     mut exit: MessageWriter<AppExit>,
+    images: Res<Assets<Image>>,
     #[cfg(not(feature = "whitebox"))] dressed: Option<Res<art::Dressed>>,
     #[cfg(not(feature = "whitebox"))] shelf: Option<Res<art::Shelf>>,
     #[cfg(not(feature = "whitebox"))] assets: Res<AssetServer>,
@@ -623,14 +628,41 @@ fn shoot(
         dressed
             .as_deref()
             .is_none_or(|dressed| dressed.scenes().all(landed))
-            && shelf
-                .as_deref()
-                .is_none_or(|shelf| shelf.scenes().all(landed))
+            && shelf.as_deref().is_none_or(|shelf| {
+                shelf.scenes().all(landed)
+                    && shelf.images().all(|image| {
+                        !matches!(
+                            assets.load_state(image),
+                            bevy::asset::LoadState::NotLoaded | bevy::asset::LoadState::Loading
+                        )
+                    })
+            })
     };
     #[cfg(feature = "whitebox")]
     let settled = true;
     if !mode.fired && mode.frames > SHOT_SETTLE && settled {
         mode.fired = true;
+        // What the frame holds in textures, said once: the number a
+        // change to the art's VRAM is judged by (docs/ART_PIPELINE.md,
+        // "Colourways and sizes"). Counted as RGBA8 texels.
+        let (count, texels, large) =
+            images
+                .iter()
+                .fold((0, 0u64, 0), |(count, texels, large), (_, image)| {
+                    let size = image.texture_descriptor.size;
+                    (
+                        count + 1,
+                        texels
+                            + u64::from(size.width)
+                                * u64::from(size.height)
+                                * u64::from(size.depth_or_array_layers),
+                        large + usize::from(size.width.max(size.height) >= 2048),
+                    )
+                });
+        eprintln!(
+            "shot: {count} images, {large} of them 2048 or larger, {} MiB as RGBA8",
+            texels * 4 / (1024 * 1024)
+        );
         commands
             .spawn(bevy::render::view::screenshot::Screenshot::primary_window())
             .observe(bevy::render::view::screenshot::save_to_disk(

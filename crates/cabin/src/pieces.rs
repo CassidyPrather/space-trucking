@@ -35,11 +35,10 @@ use space_trucking::sim::layout::{self, Rect};
 use space_trucking::sim::room::{Plane, RoomId, Rooms};
 use space_trucking::sim::{
     Cue, Kind, Loc, Look, Mount, Piece, Surf, Tag, Turn, Vec2 as SimVec2, Violation, cargo,
-    lamp_lit,
 };
 
 use crate::coat::Coat;
-use crate::rig::{Dimmable, Skin};
+use crate::rig::{Dimmable, Skin, Unpowered};
 use crate::surface::{SimSurface, Station, VirtualPointer};
 use crate::{Phase, Shell, glow, palette};
 
@@ -216,6 +215,7 @@ impl Plugin for PiecesPlugin {
                     wake_fittings,
                     rot_wares,
                     sync_fixtures,
+                    sync_screens,
                     sync_dressings,
                     xray_focus,
                     carry_held,
@@ -374,6 +374,20 @@ struct LampGlow {
     /// A bought lamp's own copies of the materials its pack lit.
     lit: Vec<Handle<StandardMaterial>>,
     /// Eased lit level, `0..=1`.
+    level: f32,
+}
+
+/// **A screen's living glass**: a monitor's or a tower's own copies of
+/// the materials its pack lit ([`wake_fittings`]), each with the emissive
+/// the pack gave it, and the eased level they burn at. The glass dies
+/// where a ruin fragment's hum reaches it (`cargo::hushed`) and in the
+/// blackout (`Sim::light`), and comes back when either lets it go.
+#[derive(Component)]
+struct ScreenGlow {
+    piece: u32,
+    /// The screen's own material copies, each with its pack emissive.
+    lit: Vec<(Handle<StandardMaterial>, LinearRgba)>,
+    /// Eased level, `0..=1`.
     level: f32,
 }
 
@@ -1366,14 +1380,23 @@ fn sync_fixtures(
 ) {
     let pieces = shell.bridge.sim.pieces();
     let rooms = shell.bridge.sim.rooms();
+    let power = shell.bridge.sim.light();
     let step = time.delta_secs() / LAMP_WAKE;
     for (mut lamp, mut dimmable) in &mut lamps {
         let piece = pieces.iter().find(|piece| piece.id == lamp.piece);
-        let lit = piece.is_some_and(lamp_lit);
+        // Lit, and not hushed by a ruin fragment's hum beside it.
+        let lit = piece.is_some_and(|piece| cargo::lamp_burning(rooms, pieces, piece));
         lamp.level = if lit {
             (lamp.level + step).min(1.0)
         } else {
             (lamp.level - step).max(0.0)
+        };
+        // The glass goes with the power in the blackout, as the light
+        // under it does (fx.rs); candles keep theirs.
+        let shine = if piece.is_some_and(|piece| cargo::electric(piece.kind)) {
+            lamp.level * power
+        } else {
+            lamp.level
         };
         let lumens = match piece.map(|piece| piece.kind) {
             Some(Kind::CeilingLamp | Kind::Chandelier) => CEILING_LUMENS,
@@ -1384,11 +1407,11 @@ fn sync_fixtures(
         if let Some(glass) = &lamp.mat
             && let Some(mut mat) = materials.get_mut(glass)
         {
-            glow::set_lamp(&mut mat, lamp.color, lamp.level);
+            glow::set_lamp(&mut mat, lamp.color, shine);
         }
         for fitting in &lamp.lit {
             if let Some(mut mat) = materials.get_mut(fitting) {
-                glow::set_fitting(&mut mat, lamp.level);
+                glow::set_fitting(&mut mat, shine);
             }
         }
     }
@@ -1407,6 +1430,41 @@ fn sync_fixtures(
         } else {
             Visibility::Hidden
         };
+    }
+}
+
+/// **Screens go dead in the hum and the blackout**: each monitor's and
+/// tower's lit glass eases toward dark while a ruin fragment stands within
+/// its reach (`cargo::hushed_in`) or the ship's power is out
+/// (`Sim::light`), and back as either passes — the pack's own glow, never
+/// brighter.
+fn sync_screens(
+    time: Res<Time>,
+    shell: Res<Shell>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut screens: Query<&mut ScreenGlow>,
+) {
+    let sim = &shell.bridge.sim;
+    let (pieces, rooms) = (sim.pieces(), sim.rooms());
+    let step = time.delta_secs() / LAMP_WAKE;
+    for mut screen in &mut screens {
+        let alive = pieces
+            .iter()
+            .find(|piece| piece.id == screen.piece)
+            .is_some_and(|piece| {
+                matches!(piece.loc, Loc::Hold { .. }) && !cargo::hushed_in(rooms, pieces, piece)
+            });
+        let target = if alive { sim.light() } else { 0.0 };
+        screen.level = if screen.level < target {
+            (screen.level + step).min(target)
+        } else {
+            (screen.level - step).max(target)
+        };
+        for (glass, pack) in &screen.lit {
+            if let Some(mut mat) = materials.get_mut(glass) {
+                mat.emissive = *pack * screen.level;
+            }
+        }
     }
 }
 
@@ -2378,6 +2436,15 @@ fn build_kind(rig: &mut RigParts, piece: &Piece) {
     let fit = ware(rig, piece, home, lie);
     if cargo::lamp(kind) {
         lamp(rig, piece, &fit, lie);
+    } else if cargo::electric(kind) {
+        rig.commands.spawn((
+            ScreenGlow {
+                piece: piece.id,
+                lit: Vec::new(),
+                level: 1.0,
+            },
+            ChildOf(rig.root),
+        ));
     }
     if kind == Kind::PottedPlant {
         blossoms(rig, piece, &fit);
@@ -2531,25 +2598,32 @@ fn lamp(rig: &mut RigParts<'_, '_, '_>, piece: &Piece, fit: &Fit, lie: Lie) {
         ))
         .id();
     rig.mask(ball);
-    rig.commands.spawn((
-        PointLight {
-            color,
-            intensity: 0.0,
-            range,
-            shadow_maps_enabled: false,
-            ..default()
-        },
-        Transform::from_translation(at),
-        Dimmable { intensity: 0.0 },
-        LampGlow {
-            piece: piece.id,
-            color,
-            mat: Some(glass),
-            lit: Vec::new(),
-            level: 0.0,
-        },
-        ChildOf(rig.root),
-    ));
+    let light = rig
+        .commands
+        .spawn((
+            PointLight {
+                color,
+                intensity: 0.0,
+                range,
+                shadow_maps_enabled: false,
+                ..default()
+            },
+            Transform::from_translation(at),
+            Dimmable { intensity: 0.0 },
+            LampGlow {
+                piece: piece.id,
+                color,
+                mat: Some(glass),
+                lit: Vec::new(),
+                level: 0.0,
+            },
+            ChildOf(rig.root),
+        ))
+        .id();
+    if !cargo::electric(piece.kind) {
+        // A chandelier's candles: the blackout passes them by.
+        rig.commands.entity(light).insert(Unpowered);
+    }
 }
 
 /// A bulb's radius, rig sim units.
@@ -2621,6 +2695,8 @@ fn coat(rig: &mut RigParts<'_, '_, '_>, piece: &Piece, laid: Entity) {
             },
             Transform::from_xyz(mid.x, mid.y, 6.0),
             Dimmable { intensity: 0.0 },
+            // Luminous paint glows on its own; the blackout cannot touch it.
+            Unpowered,
             CoatGlow {
                 piece: piece.id,
                 color: hue,
@@ -2687,11 +2763,16 @@ fn wake_fittings(
     kin: Query<&Children>,
     parts: Query<&MeshMaterial3d<StandardMaterial>, Without<Woken>>,
     mut lamps: Query<&mut LampGlow>,
+    mut screens: Query<&mut ScreenGlow>,
 ) {
     for (root, mark) in &roots {
-        let Some(mut lamp) = lamps.iter_mut().find(|lamp| lamp.piece == mark.piece()) else {
+        let mut lamp = lamps.iter_mut().find(|lamp| lamp.piece == mark.piece());
+        let mut screen = screens
+            .iter_mut()
+            .find(|screen| screen.piece == mark.piece());
+        if lamp.is_none() && screen.is_none() {
             continue;
-        };
+        }
         for part in kin.iter_descendants(root) {
             let Ok(worn) = parts.get(part) else {
                 continue;
@@ -2707,9 +2788,18 @@ fn wake_fittings(
             let Some(mut own) = materials.get(&worn.0).cloned() else {
                 continue;
             };
-            glow::set_fitting(&mut own, lamp.level);
+            let pack = own.emissive;
+            if let Some(lamp) = lamp.as_mut() {
+                glow::set_fitting(&mut own, lamp.level);
+            } else if let Some(screen) = screen.as_ref() {
+                own.emissive = pack * screen.level;
+            }
             let handle = materials.add(own);
-            lamp.lit.push(handle.clone());
+            if let Some(lamp) = lamp.as_mut() {
+                lamp.lit.push(handle.clone());
+            } else if let Some(screen) = screen.as_mut() {
+                screen.lit.push((handle.clone(), pack));
+            }
             commands
                 .entity(part)
                 .insert((MeshMaterial3d(handle), Woken));

@@ -95,6 +95,10 @@ const MAX_FRAME_DT: f32 = 0.25;
 /// Mysterious crates ??? asks for, and consumes, in one exchange.
 pub const WANDERER_TOLL: u32 = 3;
 
+/// Chance denominator for a ruin fragment in the comet's ice: one
+/// harvest in four (docs/ECONOMY.md, 4.3).
+const COMET_FRAGMENT_CHANCE: u64 = 4;
+
 /// Salt for the comet harvest rolls, distinct from every other stream.
 const SALT_HARVEST: u64 = 0xC0_3E71;
 
@@ -991,10 +995,21 @@ impl Sim {
         self.last_violation
     }
 
-    /// Console light, `0..=1`. The suspicious-jump omen dims it.
+    /// **Electric light aboard**, `0..=1`: 1 normally, eased to nothing in
+    /// the blackout omen and back as the jump lands. Every electric light
+    /// a frontend draws follows it; fire, candles and luminous paint do
+    /// not (`cargo::electric`). Rules that read light do not: the dark
+    /// lasts seconds, and nothing is priced or bloomed in transit.
     #[must_use]
     pub const fn light(&self) -> f32 {
         self.omen.light
+    }
+
+    /// The progress tick this leg's blackout omen starts at, if the leg
+    /// rolled one. Dev tooling reads it to stand in the dark on purpose.
+    #[must_use]
+    pub const fn omen_at(&self) -> Option<u64> {
+        self.omen.jump_at
     }
 
     /// Departures so far this run: how many legs the ship has ever flown.
@@ -2609,8 +2624,9 @@ impl Sim {
 
     /// Docked at the comet: chip off some ice, free. One to three shards
     /// (as the room's edges allow — ice hugs the hull like any cryo cargo)
-    /// plus, one visit in three, something odd frozen inside. Once per
-    /// apparition: a comet is not a vending machine, and a second dock in
+    /// plus something odd frozen inside: a mysterious crate one visit in
+    /// three, a specimen one in eight, a ruin fragment one in four. Once
+    /// per apparition: a comet is not a vending machine, and a second dock in
     /// the same perihelion pass finds only chisel marks.
     fn harvest_comet(&mut self, visit: u32) {
         /// What the comet gives up is the comet's own.
@@ -2635,6 +2651,13 @@ impl Sim {
         }
         // Sometimes there is something else in the ice.
         if (h >> 40) % 8 == 0 && self.spawn_in_hold(Kind::Specimen, ICE) {
+            placed += 1;
+        }
+        // And sometimes the something is a fragment of a ruin, frozen in
+        // since before anyone was counting — one apparition in four, and
+        // only into a hold that has no other (the singleton is its rule).
+        if (h >> 48) % COMET_FRAGMENT_CHANCE == 0 && self.spawn_in_hold(Kind::SuspiciousCrate, ICE)
+        {
             placed += 1;
         }
         if placed > 0 {
@@ -3161,6 +3184,15 @@ mod tests {
         sim.held(player).map_or(0, |held| held.origin.lift())
     }
 
+    /// The first seed from `from` up whose first leg goes dark with a
+    /// fragment aboard ([`Omen::due`]): the omen is rare by design, so a
+    /// test that wants one asks for a leg that has one.
+    fn dark_seed(from: u64) -> u64 {
+        (from..from + 1000)
+            .find(|&seed| Omen::due(seed, 1))
+            .expect("some leg goes dark")
+    }
+
     /// A docked sim with the ship emptied — yard junk and starter goods,
     /// standing and laid — so tests can lay exact boards.
     fn cleared(seed: u64) -> Sim {
@@ -3656,7 +3688,7 @@ mod tests {
 
     #[test]
     fn save_load_continues_mid_omen() {
-        let mut sim = cleared(0x00C0_FFEE);
+        let mut sim = cleared(dark_seed(0x00C0_FFEE));
         inject_hold(&mut sim, Kind::SuspiciousCrate, deck(1, 1));
         launch(&mut sim, SATURN);
         let mut fired = false;
@@ -3705,7 +3737,7 @@ mod tests {
 
     #[test]
     fn fast_forward_matches_stepwise_across_an_omen_jump() {
-        let mut stepwise = cleared(0x0BAD_F00D);
+        let mut stepwise = cleared(dark_seed(0x0BAD_F00D));
         inject_hold(&mut stepwise, Kind::SuspiciousCrate, deck(1, 1));
         launch(&mut stepwise, SATURN);
         let mut jumped = stepwise.clone();
@@ -4858,7 +4890,7 @@ mod tests {
 
     #[test]
     fn omen_fires_exactly_once_at_the_derived_tick() {
-        let mut sim = cleared(0x00C0_FFEE);
+        let mut sim = cleared(dark_seed(0x00C0_FFEE));
         inject_hold(&mut sim, Kind::SuspiciousCrate, deck(1, 1));
         launch(&mut sim, SATURN);
         let leg = leg_of(&sim);
@@ -4871,6 +4903,66 @@ mod tests {
         }
         assert_eq!(starts, 1);
         assert_eq!(jumps, 1);
+    }
+
+    /// **The blackout is very occasional** (DESIGN.md, Lore): about one
+    /// leg in [`event::OMEN_CHANCE`] with a fragment aboard goes dark, and
+    /// a leg that is not due never does, fragment or no.
+    #[test]
+    fn the_blackout_is_very_occasional() {
+        let dark = (0..4000_u64).filter(|&seed| Omen::due(seed, 1)).count();
+        let expected = 4000 / event::OMEN_CHANCE as usize;
+        assert!(
+            dark * 4 > expected * 3 && dark * 4 < expected * 5,
+            "{dark}/4000 legs went dark, expected about {expected}"
+        );
+        let seed = (0x00C0_FFEE..0x00C0_FFEE + 1000)
+            .find(|&seed| !Omen::due(seed, 1))
+            .expect("some leg stays lit");
+        let mut sim = cleared(seed);
+        inject_hold(&mut sim, Kind::SuspiciousCrate, deck(1, 1));
+        launch(&mut sim, SATURN);
+        assert_eq!(sim.omen_at(), None);
+        for _ in 0..leg_of(&sim) {
+            sim.advance(TICK_DT, &InputFrame::default());
+            assert!(
+                !sim.cues()
+                    .iter()
+                    .any(|c| matches!(c, Cue::OmenStart | Cue::Jump))
+            );
+            assert!(sim.light() >= 1.0, "a lit leg dimmed");
+        }
+    }
+
+    /// **The blackout goes all the way dark**, swells the hum to full, and
+    /// gives the light back as the jump lands.
+    #[test]
+    fn the_blackout_is_dark_and_the_jump_brings_the_lights_back() {
+        let mut sim = cleared(dark_seed(0x00C0_FFEE));
+        inject_hold(&mut sim, Kind::SuspiciousCrate, deck(1, 1));
+        launch(&mut sim, SATURN);
+        let mut darkest = 1.0_f32;
+        let mut loudest = 0.0_f32;
+        let mut after_jump = None;
+        for _ in 0..leg_of(&sim) + 10 {
+            sim.advance(TICK_DT, &InputFrame::default());
+            if after_jump.is_none() {
+                darkest = darkest.min(sim.light());
+                loudest = loudest.max(sim.omen());
+            }
+            if sim.cues().iter().any(|c| matches!(c, Cue::Jump)) {
+                after_jump = Some(0_u32);
+            } else if let Some(t) = &mut after_jump {
+                *t += 1;
+                if *t == 60 {
+                    break;
+                }
+            }
+        }
+        assert!(after_jump.is_some(), "no jump");
+        assert!(darkest <= 0.0, "the blackout only dimmed to {darkest}");
+        assert!(loudest >= 1.0, "the hum only swelled to {loudest}");
+        assert!(sim.light() >= 1.0, "the lights stayed down after the jump");
     }
 
     #[test]

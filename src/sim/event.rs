@@ -1,10 +1,15 @@
 //! The suspicious-cargo omen: the game's first event, plus ambient creaks.
 //!
-//! Departing with a suspicious crate aboard schedules an omen somewhere in
-//! the middle half of the leg. The omen dims the console light and swells the
-//! hum, the jump skips most of the remaining distance, and then everything
-//! eases back to normal. All timing derives from `splitmix(seed, legs)`, so
-//! the whole episode replays and saves exactly.
+//! **The blackout** (DESIGN.md, Lore; docs/ECONOMY.md, 4.3). Departing
+//! with a ruin fragment aboard, *very* occasionally — one leg in
+//! [`OMEN_CHANCE`] — schedules an omen somewhere in the middle half of the
+//! leg. The ship's electric light dies to nothing ([`Omen::light`] goes to
+//! zero; fire, candles and luminous paint burn on, because they never ran
+//! on the ship's power), the fragment's hum swells loud, and then the
+//! lights come back as the jump lands and skips most of the remaining
+//! distance. Whether a leg rolls one and when it starts both derive from
+//! the seed and the leg count, so the whole episode replays and saves
+//! exactly.
 //!
 //! Structurally [`Omen`] is an event sibling (encounters are the other):
 //! its own state struct, a deterministic schedule hashed off
@@ -15,17 +20,28 @@
 
 use super::{Cue, TICK_DT, splitmix, step_toward};
 
-/// Omen duration before the jump fires: 3 s.
-const OMEN_LEAD_TICKS: u32 = 180;
+/// **How rarely a leg with a fragment aboard goes dark**, as a chance
+/// denominator: one leg in eight. Owner direction: *very* occasional. A
+/// fragment usually rides one or two legs, Venus or the outer ring to
+/// the Guild, so a crew sees it once in several hauls.
+pub const OMEN_CHANCE: u64 = 8;
+
+/// Salt for the omen's roll, so whether a leg goes dark never correlates
+/// with when in it the dark would come.
+const OMEN_SALT: u64 = 0x0B1A_C0D7;
+
+/// The dark, before the jump fires: 5 s.
+const OMEN_LEAD_TICKS: u32 = 300;
 
 /// Wake duration after the jump before the omen ends: 1.5 s.
 const OMEN_TAIL_TICKS: u32 = 90;
 
-/// Console light while an omen is on.
-const LIGHT_DIM: f32 = 0.2;
+/// Electric light while an omen is on: none at all.
+const LIGHT_DARK: f32 = 0.0;
 
-/// Light easing rate: full-to-dim over 2 s.
-const LIGHT_RATE: f32 = (1.0 - LIGHT_DIM) / 2.0;
+/// Light easing rate: full to dark (and back) over 0.6 s. The lights die
+/// fast, the way a brownout takes a ship, not a fade.
+const LIGHT_RATE: f32 = 1.0 / 0.6;
 
 /// Omen swell rate: silence-to-full over 2 s.
 const OMEN_RATE: f32 = 0.5;
@@ -60,7 +76,8 @@ pub struct Omen {
     /// Progress tick the omen starts at, if this leg carries one.
     pub jump_at: Option<u64>,
     pub phase: Phase,
-    /// Console light, `0..=1`, eased every tick.
+    /// Electric light aboard, `0..=1`, eased every tick: 1 normally, 0 in
+    /// the blackout.
     pub light: f32,
     /// Omen intensity for the hum swell, `0..=1`, eased every tick.
     pub swell: f32,
@@ -76,10 +93,18 @@ impl Omen {
         }
     }
 
+    /// Whether leg `legs` of the run seeded `seed` would go dark, were a
+    /// fragment aboard when it departs: one leg in [`OMEN_CHANCE`].
+    #[must_use]
+    pub const fn due(seed: u64, legs: u64) -> bool {
+        splitmix(seed ^ OMEN_SALT, legs) % OMEN_CHANCE == 0
+    }
+
     /// Called once per departure with the run's leg count: if a suspicious
-    /// crate is aboard, schedule an omen in `[leg_ticks / 2, leg_ticks * 3 / 4)`.
+    /// crate is aboard and the leg is [`due`](Self::due) one, schedule an
+    /// omen in `[leg_ticks / 2, leg_ticks * 3 / 4)`.
     pub fn on_depart(&mut self, seed: u64, legs: u64, leg_ticks: u64, suspicious: bool) {
-        self.jump_at = suspicious.then(|| {
+        self.jump_at = (suspicious && Self::due(seed, legs)).then(|| {
             let lo = leg_ticks / 2;
             let hi = leg_ticks * 3 / 4;
             lo + splitmix(seed, legs) % (hi - lo).max(1)
@@ -132,12 +157,12 @@ impl Omen {
     }
 
     /// Every tick, traveling or docked: ease light and swell toward what the
-    /// current phase asks for.
+    /// current phase asks for. Dark and humming until the jump; the jump
+    /// brings the lights back and lets the hum go.
     pub fn on_tick(&mut self) {
         let (light_target, swell_target) = match self.phase {
-            Phase::Idle => (1.0, 0.0),
-            Phase::Omen { .. } => (LIGHT_DIM, 1.0),
-            Phase::Wake { .. } => (LIGHT_DIM, 0.0),
+            Phase::Idle | Phase::Wake { .. } => (1.0, 0.0),
+            Phase::Omen { .. } => (LIGHT_DARK, 1.0),
         };
         self.light = step_toward(self.light, light_target, LIGHT_RATE * TICK_DT);
         self.swell = step_toward(self.swell, swell_target, OMEN_RATE * TICK_DT);

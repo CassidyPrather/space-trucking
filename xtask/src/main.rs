@@ -256,13 +256,19 @@ fn report(converting: bool) -> Result<(), String> {
         for trouble in troubles.iter().chain(&skin_troubles) {
             println!("\n{trouble}");
         }
-        return Err(format!(
-            "{} of {} assets and {} of {} skins are not on this machine",
-            troubles.len(),
-            manifest.assets.len(),
-            skin_troubles.len(),
-            manifest.skins.len(),
-        ));
+        let assets = format!("{} of {} assets", troubles.len(), manifest.assets.len());
+        return Err(if manifest.skins.is_empty() {
+            format!(
+                "{assets} {} not on this machine",
+                if troubles.len() == 1 { "is" } else { "are" }
+            )
+        } else {
+            format!(
+                "{assets} and {} of {} skins are not on this machine",
+                skin_troubles.len(),
+                manifest.skins.len(),
+            )
+        });
     }
     if !converting {
         println!("art: every asset found. `cargo xtask art resolve` converts them.");

@@ -45,9 +45,9 @@ pub struct Guise {
     pub size: Vec3,
 }
 
-// The look table (`crate::wares`) is what will name guises, and it is
-// being rewritten beside this; until it does, the fitting half is read
-// by the guards below and the `--props guises` stage alone.
+// `crate::wares` names guises and `pieces` fits them through `bounds` and
+// `posed`; `fitted` is the two in one for a caller with a berth of its
+// own, and only the guards below use it yet.
 #[allow(dead_code)]
 impl Guise {
     /// The mesh as bought.
@@ -558,13 +558,13 @@ mod tests {
                 RenderAssetUsages::default(),
             )
         };
-        // Four texels in a row, two black and two white: halved, one of
-        // each; a pair, halved, one grey.
+        // Two rows of four texels, two black and two white: halved, one
+        // of each; a pair, halved, one grey.
         let mut data = Vec::new();
-        for value in [0u8, 0, 255, 255] {
+        for value in [0u8, 0, 255, 255, 0, 0, 255, 255] {
             data.extend([value, value, value, 255]);
         }
-        let wide = image(4, 1, TextureFormat::Rgba8UnormSrgb, data);
+        let wide = image(4, 2, TextureFormat::Rgba8UnormSrgb, data);
         assert!(shrink(&wide, 4).is_none(), "already small enough");
         let halved = shrink(&wide, 2).expect("halved");
         assert_eq!((halved.width(), halved.height()), (2, 1));
@@ -578,10 +578,10 @@ mod tests {
         assert!(shrink(&half, 1).is_none(), "only eight-bit RGBA");
 
         let mut data = Vec::new();
-        for value in [0u8, 255] {
+        for value in [0u8, 255, 0, 255] {
             data.extend([value, value, value, 255]);
         }
-        let pair = shrink(&image(2, 1, TextureFormat::Rgba8UnormSrgb, data), 1).expect("one");
+        let pair = shrink(&image(2, 2, TextureFormat::Rgba8UnormSrgb, data), 1).expect("one");
         assert_eq!(pair.data.as_deref(), Some(&[128u8, 128, 128, 255][..]));
         let big = image(
             4096,

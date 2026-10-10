@@ -162,6 +162,8 @@ source = "SourceFiles/FBX/Props/SM_Prop_Video_Poker_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
 emissive = "SourceFiles/Textures/Emissive/PolygonCasino_Emissive_01_A.png"
 sha256 = "48b3337a4c9efd90425274418de5e1c5cb3a48a5c04e3e9b43742058ab5022cd"
+# The VIDEO POKER marquee, painted its own plain red.
+unletter = [[0.0, 0.115, 0.21, 0.24, 0.1187, 0.1638]]
 
 # A low-backed chair with a padded, tufted seat and backrest in dark grey, supported by  …
 [asset.parlor_stool]

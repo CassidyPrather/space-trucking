@@ -174,6 +174,19 @@ pub fn shared_textures(glb: &Path) -> Vec<String> {
         .collect()
 }
 
+/// **The `uri`s of the images a `.glb` names**, relative to the file
+/// itself — what a bundle has to carry beside it. Empty for a file that
+/// does not read.
+pub fn texture_uris(glb: &Path) -> Vec<String> {
+    let Ok(bytes) = std::fs::read(glb) else {
+        return Vec::new();
+    };
+    let Ok(Some(parsed)) = read(&bytes) else {
+        return Vec::new();
+    };
+    uris(&parsed.json)
+}
+
 fn uris(json: &Json) -> Vec<String> {
     let mut found = Vec::new();
     let mut at = 0;

@@ -85,6 +85,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Cockpit_L_01.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "d29d676f8b36e6b0118fad85fc71f3c7fb91ebdc946a211d6f0b877ad21efd3c"
+# NERVNET and SYNCOMM decals on the side tower, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.25, 0.44, 0.31, 0.475, 0.2817, 0.4397], [0.428, 0.366, 0.46, 0.428, 0.436, 0.3892], [0.178, 0.116, 0.21, 0.178, 0.186, 0.1392], [0.0, 0.44, 0.06, 0.475, 0.0317, 0.4397]]
 
 # A blocky, angular grey console with a raised, cream-colored control panel and a small …
 [asset.sm_prop_cockpit_r_01]
@@ -183,6 +185,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Supercomputer_01.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "64bd986bccc80264b846006c2c4b09e8a054a2be95efc86c0817201a5267782d"
+# NERVNET (tower and eye) and SYNCOMM decals, painted out.
+unletter = [[0.25, 0.44, 0.31, 0.475, 0.2817, 0.4397], [0.428, 0.366, 0.46, 0.428, 0.436, 0.3892], [0.0, 0.44, 0.06, 0.475, 0.0317, 0.4397]]
 
 # A tall, slender square column of grey brickwork, capped with a simple flat top and a …
 [asset.sm_bld_base_pillar_01]
@@ -225,6 +229,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_WorkBench_03.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "6b017c43304247113ee3ad21cdb9c3b852699e46e0574f326be43d3e1a4c07a4"
+# NERVNET and SYNCOMM decals, painted out.
+unletter = [[0.25, 0.44, 0.31, 0.475, 0.2817, 0.4397], [0.428, 0.366, 0.46, 0.428, 0.436, 0.3892]]
 
 # A low, flat rectangular slab of pale grey concrete, with a raised border and a recessed …
 [asset.sm_bld_base_floor_half_01]
@@ -267,6 +273,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Cage_01.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "df8cca87a45251d51a9a6c4bc46eef52e134b68e3193293cbfbd4414e35f3c97"
+# The panes are UV'd across half the atlas, room names and all, and convert opaque.
+drop = ["SM_Prop_Cage_01_Glass_01", "SM_Prop_Cage_01_Glass_02"]
 
 # A chunky, retro-futuristic radio unit with a cream casing and a grey, boxy power supply …
 [asset.sm_prop_radio_01]

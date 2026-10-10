@@ -47,8 +47,9 @@ use std::ops::{Add, AddAssign, Mul, MulAssign, Sub};
 
 pub use barter::{Barter, VALUE};
 pub use cargo::{
-    FINE, Foot, KIND_COUNT, Kind, Loc, Mount, Piece, Spot, Tag, Turn, Violation, first_fit, lamp,
-    lamp_lit, lit_adjacent, mount_accepts, placement_check, placement_legal, player_owned,
+    FINE, Foot, KIND_COUNT, Kind, Loc, Look, Mount, Origin, Piece, Spot, Tag, Turn, Violation,
+    first_fit, lamp, lamp_lit, lit_adjacent, mount_accepts, placement_check, placement_legal,
+    player_owned,
 };
 use encounter::Encounters;
 pub use encounter::{Encounter, EncounterKind};
@@ -103,6 +104,10 @@ const SALT_FLUFF: u64 = 0xF1_0FF5;
 /// Salt for the casino's choice of prize, where the stake has no casino
 /// look of its own.
 const SALT_PRIZE: u64 = 0xCA_5170;
+
+/// Salt for mail addresses: the shelves' mail channel and the derelicts'
+/// dead letters (docs/ECONOMY.md, 4.3).
+const SALT_POST: u64 = 0x90_57A1;
 
 /// Deliveries that fill the hangar counter (the last lamp on the plate)
 /// and set the Grand Parade loose.
@@ -583,12 +588,12 @@ fn yard(rng: &mut fastrand::Rng, rooms: &Rooms) -> Vec<Piece> {
     let mut pieces: Vec<Piece> = Vec::new();
     let set = |pieces: &mut Vec<Piece>, rng: &mut fastrand::Rng, kind: Kind, loc: Loc| {
         let id = u32::try_from(pieces.len()).expect("a yard of pieces");
-        pieces.push(Piece {
+        pieces.push(Piece::new(
             id,
             kind,
-            variant: rng.u8(..cargo::VARIANTS),
+            Look::new(Origin::Yard, rng.u16(..)),
             loc,
-        });
+        ));
     };
     for kind in STARTER_GOODS {
         let id = u32::try_from(pieces.len()).expect("a yard of pieces");
@@ -1527,12 +1532,13 @@ impl Sim {
         let Some(values) = self.values_for(room) else {
             return Vec::new();
         };
+        let station = self.pricing_station(room);
         let value = |id: u32| {
             self.pieces
                 .iter()
                 .find(|piece| piece.id == id)
                 .map_or(0, |piece| {
-                    barter::piece_value(&self.rooms, piece, &self.pieces, &values)
+                    barter::piece_value(&self.rooms, piece, &self.pieces, &values, station)
                 })
         };
         let budget: u32 = self.proposal(room).into_iter().map(value).sum();
@@ -1562,18 +1568,29 @@ impl Sim {
         }
     }
 
+    /// **Which station `room` prices for**, where it is one: the calling
+    /// market's, whose address a letter may bear. The pump's counter is no
+    /// station, so mail there is priced by its row.
+    fn pricing_station(&self, room: RoomId) -> Option<PoiId> {
+        match self.rooms.role(room) {
+            Some(Role::Trade) => self.barter.as_ref().map(|barter| barter.station),
+            _ => None,
+        }
+    }
+
     /// The handshake at a trading room: the standing offer commits and
     /// ownership crosses. What you proposed becomes the room's stock (it
     /// resells what you sold it, and the overflow goes into the back
     /// room); what the room composed lands on its own deck, yours to carry
     /// aboard. The pump bay's vending shelf deals the same way, at its own
     /// prices, and learns nothing: it is not a station.
+    #[allow(clippy::too_many_lines)] // one ceremony, read top to bottom
     fn strike_deal(&mut self, room: RoomId) {
         let Some(values) = self.values_for(room) else {
             self.cues.push(Cue::Reject { hard: false });
             return;
         };
-        let station = self.barter.as_ref().map(|barter| barter.station);
+        let station = self.pricing_station(room);
         let given = self.proposal(room);
         if given.is_empty() {
             // Nothing proposed: there is no deal to strike.
@@ -1586,7 +1603,7 @@ impl Sim {
                 .iter()
                 .find(|piece| piece.id == id)
                 .map_or(0, |piece| {
-                    barter::piece_value(&sim.rooms, piece, &sim.pieces, &values)
+                    barter::piece_value(&sim.rooms, piece, &sim.pieces, &values, station)
                 })
         };
         let given_value: u32 = given.iter().map(|&id| worth(self, id)).sum();
@@ -1643,11 +1660,28 @@ impl Sim {
                 continue;
             };
             let kind = self.pieces[index].kind;
+            // Mail at its own address is delivered: the addressee keeps
+            // it, in the back room, and it is never on the shelf again.
+            if station.is_some() && self.pieces[index].addressee == station {
+                doomed.push(id);
+                continue;
+            }
             let tiles: Vec<((u8, u8), Loc)> = stock_tiles
                 .iter()
                 .copied()
                 .filter(|cell| !used.contains(cell))
-                .filter_map(|(x, y)| Some(((x, y), self.cell_spot(room, kind, x, y)?.hold())))
+                .flat_map(|(x, y)| {
+                    [
+                        self.cell_spot(room, kind, x, y),
+                        self.cell_spot_across(room, kind, x, y),
+                    ]
+                    .into_iter()
+                    .flatten()
+                    .map(move |spot| ((x, y), spot.hold()))
+                })
+                .filter(|&(_, berth)| {
+                    cargo::berth_tile(&self.rooms, kind, berth) == Some(Tile::Stock)
+                })
                 .collect();
             let shelved = cargo::tidy(
                 &self.rooms,
@@ -1734,7 +1768,7 @@ impl Sim {
                 } else {
                     Kind::GildedIdol
                 };
-                self.spawn_in_as(room, prize, cargo::CASINO_VARIANT);
+                self.spawn_in_as(room, prize, Origin::Casino);
             }
             self.cues.push(Cue::CasinoWin);
         } else {
@@ -1742,8 +1776,9 @@ impl Sim {
                 let Some(index) = self.pieces.iter().position(|piece| piece.id == id) else {
                     continue;
                 };
-                self.pieces[index].kind = Kind::CasinoChip;
-                self.pieces[index].variant = self.rng.u8(..cargo::VARIANTS);
+                let look = self.roll(Origin::Casino);
+                let chip = &mut self.pieces[index];
+                *chip = Piece::new(chip.id, Kind::CasinoChip, look, chip.loc);
             }
             self.cues.push(Cue::CasinoLoss);
         }
@@ -1837,11 +1872,25 @@ impl Sim {
         class: Tile,
     ) -> Option<Loc> {
         let id = ignore.unwrap_or(u32::MAX);
-        let tiles = barter::tiles_of(&self.rooms, room, class)
-            .into_iter()
-            .filter_map(|(x, y)| self.cell_spot(room, kind, x, y))
-            .map(Spot::hold);
-        cargo::tidy(&self.rooms, &self.pieces, id, kind, tiles)
+        // A body bigger than a cell is set down by its top-left corner,
+        // and ruled by the tile under its middle (`cargo::berth_tile`):
+        // a shelf's goods must END UP on the shelf, or a couch set out on
+        // a stock tile's corner would be the player's to walk off with.
+        // Every tile the way the game stands a body there, and only then
+        // every tile a quarter turn on, so a couch lies along a narrow
+        // shelf only when it will not stand across one.
+        let tiles = barter::tiles_of(&self.rooms, room, class);
+        let upright = tiles
+            .iter()
+            .filter_map(|&(x, y)| self.cell_spot(room, kind, x, y));
+        let across = tiles
+            .iter()
+            .filter_map(|&(x, y)| self.cell_spot_across(room, kind, x, y));
+        let berths = upright
+            .chain(across)
+            .map(Spot::hold)
+            .filter(|&berth| cargo::berth_tile(&self.rooms, kind, berth) == Some(class));
+        cargo::tidy(&self.rooms, &self.pieces, id, kind, berths)
     }
 
     /// The spot `kind` takes in `room` with its footprint's top-left on
@@ -1849,6 +1898,16 @@ impl Sim {
     fn cell_spot(&self, room: RoomId, kind: Kind, x: u8, y: u8) -> Option<Spot> {
         let host = self.rooms.net(room)?;
         let (x, y, turn) = cargo::anchored(host, kind, cargo::fine(x), cargo::fine(y))?;
+        Some(Spot { room, x, y, turn })
+    }
+
+    /// [`Sim::cell_spot`], a quarter turn on: a long body laid along the
+    /// chart's other axis (`cargo::turned_across`).
+    fn cell_spot_across(&self, room: RoomId, kind: Kind, x: u8, y: u8) -> Option<Spot> {
+        let host = self.rooms.net(room)?;
+        let corner = (cargo::fine(x), cargo::fine(y));
+        let (_, _, turn) = cargo::anchored(host, kind, corner.0, corner.1)?;
+        let (x, y, turn) = cargo::turned_across(host, kind, corner, turn)?;
         Some(Spot { room, x, y, turn })
     }
 
@@ -2370,8 +2429,13 @@ impl Sim {
             match self.encounters.current.as_ref().map(|enc| enc.kind) {
                 Some(EncounterKind::Derelict) => {
                     if let Some(room) = self.call_room(Host::Wreck) {
-                        for &kind in salvage {
-                            self.stock_in(room, kind);
+                        let post = splitmix(self.seed ^ SALT_POST, self.legs);
+                        for (i, &kind) in salvage.iter().enumerate() {
+                            // Dead letters: addressed to somebody who
+                            // never got them, and still waiting.
+                            let addressee =
+                                kind.mail().then(|| barter::address(post, None, i as u64));
+                            self.stock_in(room, kind, Origin::Wreck, addressee);
                         }
                         return;
                     }
@@ -2390,7 +2454,7 @@ impl Sim {
                             } else {
                                 Kind::RationBricks
                             };
-                            self.stock_in(room, kind);
+                            self.stock_in(room, kind, Origin::Pump, None);
                         }
                     }
                 }
@@ -2402,7 +2466,7 @@ impl Sim {
         for &kind in salvage {
             // Whatever a closing window leaves behind — the meteor's
             // souvenir, embedded in the hull — is simply aboard.
-            self.spawn_in_hold(kind);
+            self.spawn_in_hold(kind, Origin::Yard);
         }
     }
 
@@ -2422,6 +2486,7 @@ impl Sim {
         // of the player's inside walks aboard first.
         self.dismiss_callers();
         self.barter = None;
+        self.go_off();
         if poi == GUILD {
             self.steal_crate();
         }
@@ -2436,6 +2501,34 @@ impl Sim {
             _ => self.open_trade(poi, visit),
         }
         self.cues.push(Cue::Arrive);
+    }
+
+    /// **A leg's worth of going off** (docs/ECONOMY.md, 5, question 5):
+    /// at each arrival every piece of food standing aboard gathers the rot
+    /// its berth allows ([`cargo::chill`]) — none beside something cold,
+    /// a little against the hull, more in the open hold — up to what its
+    /// kind keeps, past which it is spoiled ([`Piece::spoiled`]). Pure
+    /// arithmetic on where things stand, so a crew in lockstep agrees.
+    fn go_off(&mut self) {
+        let rates: Vec<(usize, u8)> = self
+            .pieces
+            .iter()
+            .enumerate()
+            .filter(|(_, piece)| {
+                piece.kind.keeps().is_some()
+                    && matches!(piece.loc, Loc::Hold { room, .. } if self.rooms.riding(room))
+            })
+            .filter_map(|(index, piece)| {
+                let (room, foot) = Foot::at(&self.rooms, piece)?;
+                let host = self.rooms.net(room)?;
+                Some((index, cargo::chill(host, &self.pieces, room, foot)))
+            })
+            .collect();
+        for (index, rate) in rates {
+            let piece = &mut self.pieces[index];
+            let keeps = piece.kind.keeps().unwrap_or(0);
+            piece.rot = piece.rot.saturating_add(rate).min(keeps);
+        }
     }
 
     /// Bring a trading POI's own room alongside and put its goods out.
@@ -2455,28 +2548,42 @@ impl Sim {
             self.parade_at.is_some(),
             cap,
         );
-        for kind in kinds {
-            self.stock_in(room, kind);
+        let post = splitmix(
+            self.seed ^ SALT_POST,
+            splitmix(u64::from(poi), u64::from(visit)),
+        );
+        for (i, kind) in kinds.into_iter().enumerate() {
+            // The mail channel: a letter or a parcel for somewhere else.
+            let addressee = kind
+                .mail()
+                .then(|| barter::address(post, Some(poi), i as u64));
+            self.stock_in(room, kind, Origin::Station(poi), addressee);
         }
     }
 
-    /// Put one piece of a room's own goods on its first free stock tile.
-    fn stock_in(&mut self, room: RoomId, kind: Kind) {
+    /// **A fresh look from `origin`'s pool**: the one place the persistent
+    /// run RNG is spent.
+    fn roll(&mut self, origin: Origin) -> Look {
+        Look::new(origin, self.rng.u16(..))
+    }
+
+    /// Put one piece of a room's own goods, made at `origin` (and, for
+    /// mail, addressed), on its first free stock tile.
+    fn stock_in(&mut self, room: RoomId, kind: Kind, origin: Origin, addressee: Option<PoiId>) {
         let Some(loc) = self.free_berth_in(room, None, kind, Tile::Stock) else {
             return;
         };
+        let look = self.roll(origin);
         self.pieces.push(Piece {
-            id: self.next_piece,
-            kind,
-            variant: self.rng.u8(..cargo::VARIANTS),
-            loc,
+            addressee,
+            ..Piece::new(self.next_piece, kind, look, loc)
         });
         self.next_piece += 1;
     }
 
-    /// Drop a fresh piece of `kind`, in look `variant`, onto a room's
+    /// Drop a fresh piece of `kind`, made at `origin`, onto a room's
     /// ordinary deck, if there is room.
-    fn spawn_in_as(&mut self, room: RoomId, kind: Kind, variant: u8) {
+    fn spawn_in_as(&mut self, room: RoomId, kind: Kind, origin: Origin) {
         if self.rooms.net(room).is_none() {
             return;
         }
@@ -2484,12 +2591,9 @@ impl Sim {
         let Some(loc) = self.free_berth_in(room, None, kind, ordinary) else {
             return;
         };
-        self.pieces.push(Piece {
-            id: self.next_piece,
-            kind,
-            variant,
-            loc,
-        });
+        let look = self.roll(origin);
+        self.pieces
+            .push(Piece::new(self.next_piece, kind, look, loc));
         self.next_piece += 1;
     }
 
@@ -2509,6 +2613,8 @@ impl Sim {
     /// apparition: a comet is not a vending machine, and a second dock in
     /// the same perihelion pass finds only chisel marks.
     fn harvest_comet(&mut self, visit: u32) {
+        /// What the comet gives up is the comet's own.
+        const ICE: Origin = Origin::Station(COMET);
         let apparition = map::comet_apparition(self.tick);
         if self.comet_visit == Some(apparition) {
             self.cues.push(Cue::Reject { hard: false });
@@ -2519,16 +2625,16 @@ impl Sim {
         let shards = 1 + h % 3;
         let mut placed = 0_u32;
         for _ in 0..shards {
-            if !self.spawn_in_hold(Kind::CometIce) {
+            if !self.spawn_in_hold(Kind::CometIce, ICE) {
                 break;
             }
             placed += 1;
         }
-        if (h >> 32) % 3 == 0 && self.spawn_in_hold(Kind::MysteriousCrate) {
+        if (h >> 32) % 3 == 0 && self.spawn_in_hold(Kind::MysteriousCrate, ICE) {
             placed += 1;
         }
         // Sometimes there is something else in the ice.
-        if (h >> 40) % 8 == 0 && self.spawn_in_hold(Kind::Specimen) {
+        if (h >> 40) % 8 == 0 && self.spawn_in_hold(Kind::Specimen, ICE) {
             placed += 1;
         }
         if placed > 0 {
@@ -2580,12 +2686,13 @@ impl Sim {
             }
         }
         self.pieces.retain(|piece| !offered.contains(&piece.id));
-        self.pieces.push(Piece {
-            id: self.next_piece,
-            kind: Kind::VeryMysteriousCrate,
-            variant: self.rng.u8(..cargo::VARIANTS),
-            loc: spot.hold(),
-        });
+        let look = self.roll(Origin::Station(WANDERER));
+        self.pieces.push(Piece::new(
+            self.next_piece,
+            Kind::VeryMysteriousCrate,
+            look,
+            spot.hold(),
+        ));
         self.next_piece += 1;
         self.cues.push(Cue::Exchange);
     }
@@ -2660,7 +2767,7 @@ impl Sim {
         if fluffs.is_empty() || fluffs.len() >= FLUFF_CAP {
             return;
         }
-        let &(_, room, x, y) = fluffs.iter().min_by_key(|&&(id, _, _, _)| id).unwrap();
+        let &(eldest, room, x, y) = fluffs.iter().min_by_key(|&&(id, _, _, _)| id).unwrap();
         let neighbours = [
             (x.wrapping_sub(cargo::FINE), y),
             (x + cargo::FINE, y),
@@ -2691,12 +2798,15 @@ impl Sim {
         ) else {
             return;
         };
-        self.pieces.push(Piece {
-            id: self.next_piece,
-            kind: Kind::Fluff,
-            variant: self.rng.u8(..cargo::VARIANTS),
-            loc,
-        });
+        // A bud takes after its parent: a casino fluff buds casino fluff.
+        let origin = self
+            .pieces
+            .iter()
+            .find(|piece| piece.id == eldest)
+            .map_or(Origin::Yard, |piece| piece.look.origin);
+        let look = self.roll(origin);
+        self.pieces
+            .push(Piece::new(self.next_piece, Kind::Fluff, look, loc));
         self.next_piece += 1;
         self.cues.push(Cue::FluffBirth);
     }
@@ -2704,16 +2814,13 @@ impl Sim {
     /// Set a fresh `kind` down aboard where the game would choose
     /// ([`first_fit`]), if anywhere. Free cargo only: a room's own goods
     /// arrive through [`Sim::stock_in`].
-    fn spawn_in_hold(&mut self, kind: Kind) -> bool {
+    fn spawn_in_hold(&mut self, kind: Kind, origin: Origin) -> bool {
         let Some(spot) = first_fit(&self.rooms, &self.pieces, self.next_piece, kind) else {
             return false;
         };
-        self.pieces.push(Piece {
-            id: self.next_piece,
-            kind,
-            variant: self.rng.u8(..cargo::VARIANTS),
-            loc: spot.hold(),
-        });
+        let look = self.roll(origin);
+        self.pieces
+            .push(Piece::new(self.next_piece, kind, look, spot.hold()));
         self.next_piece += 1;
         true
     }
@@ -3019,7 +3126,9 @@ mod tests {
         sim.pieces.push(Piece {
             id,
             kind,
-            variant: 0,
+            look: Look::PLAIN,
+            addressee: None,
+            rot: 0,
             loc,
         });
         id
@@ -3783,7 +3892,16 @@ mod tests {
 
     #[test]
     fn a_mark_steers_the_offer_and_toggles_off_again() {
-        let mut sim = Sim::new(32);
+        // A shelf without post on it: a parcel asks more than a cable pile
+        // pays, and this test is about the mark, not the price.
+        let mut sim = (32..96)
+            .map(Sim::new)
+            .find(|sim| {
+                stock_ids(sim, TRADE)
+                    .iter()
+                    .all(|id| sim.pieces().iter().all(|p| p.id != *id || !p.kind.mail()))
+            })
+            .expect("some shelf has no mail");
         let to = offer(&sim, TRADE, 0);
         let from = starter(&sim, Kind::CablePile);
         drag(&mut sim, from, to);
@@ -4494,6 +4612,20 @@ mod tests {
         );
         let salvage = stock_ids(&sim, wreck);
         assert!(!salvage.is_empty(), "a derelict with nothing in it");
+        // Its post is dead letters: addressed, and found in a wreck.
+        let post: Vec<&Piece> = sim
+            .pieces()
+            .iter()
+            .filter(|p| salvage.contains(&p.id) && p.kind.mail())
+            .collect();
+        assert!(
+            !post.is_empty(),
+            "a derelict carries one or two dead letters"
+        );
+        for letter in post {
+            assert!(letter.dead_letter(), "{letter:?}");
+            assert!(letter.addressee.is_some_and(|to| to <= HERMITAGE));
+        }
         // The salvage is the wreck's until claimed.
         for id in &salvage {
             let piece = sim.pieces().iter().find(|p| p.id == *id).unwrap();
@@ -4624,7 +4756,7 @@ mod tests {
                 matches!(prize.kind, Kind::SlotMachine | Kind::GildedIdol),
                 "{prize:?}"
             );
-            assert_eq!(prize.variant, cargo::CASINO_VARIANT);
+            assert_eq!(prize.look.origin, Origin::Casino);
         } else {
             assert_eq!(sim.pieces().len(), before, "conservation, not destruction");
             assert_eq!(
@@ -4982,7 +5114,7 @@ mod tests {
     #[test]
     fn a_drop_keeps_the_turn_it_was_carried_at() {
         let mut sim = cleared(124);
-        let couch = inject_hold(&mut sim, Kind::Couch, deck(1, 2));
+        let couch = inject_hold(&mut sim, Kind::ProduceCrate, deck(1, 2));
         let (fx, fy, _, fh) = well_rect();
         let to = fine_point(CABIN, fine(fx + 4), fine(fy + 3) + 128);
         let (preview, landed) = carry(&mut sim, couch, to, SEVENTH);
@@ -5142,7 +5274,7 @@ mod tests {
         let (fx, fy, _, _) = well_rect();
         let id = inject_at(
             &mut sim,
-            Kind::Couch,
+            Kind::ProduceCrate,
             hold(fine(fx + 4), fine(fy + 3), eighth),
         );
         let couch = *sim.pieces().iter().find(|p| p.id == id).unwrap();
@@ -5189,7 +5321,7 @@ mod tests {
     #[test]
     fn a_drop_aimed_past_the_edge_slides_flush_into_its_chart() {
         let mut sim = cleared(121);
-        let couch = inject_hold(&mut sim, Kind::Couch, deck(1, 2));
+        let couch = inject_hold(&mut sim, Kind::ProduceCrate, deck(1, 2));
         // Aimed at the middle of the deck's last column, the couch would
         // hang half a cell over the fold. It is clamped back instead of
         // refused for bounds, and stands flush with the wall.
@@ -5205,7 +5337,7 @@ mod tests {
         // further forward).
         let to = fine_point(CABIN, fine(fx + fw) - FINE / 2, fine(fy + 2));
         let (preview, landed) = carry(&mut sim, couch, to, Turn(1 << 13));
-        let reach = Foot::planned(Kind::Couch, well(), (0, 0), Turn(1 << 13))
+        let reach = Foot::planned(Kind::ProduceCrate, well(), (0, 0), Turn(1 << 13))
             .aabb()
             .x1;
         let x = u16::try_from(i32::from(fine(fx + fw)) - reach).expect("on the deck");
@@ -5221,7 +5353,7 @@ mod tests {
     #[test]
     fn a_drop_snaps_flush_to_a_wall_and_never_to_a_neighbour() {
         let mut sim = cleared(122);
-        let couch = inject_hold(&mut sim, Kind::Couch, deck(3, 5));
+        let couch = inject_hold(&mut sim, Kind::ProduceCrate, deck(3, 5));
         let (fx, fy, _, _) = well_rect();
         let wall = fine(fx);
         let reach = FINE / 8;
@@ -5363,5 +5495,107 @@ mod tests {
         assert_eq!(loc(&sim, second), home, "the later canister went home");
         assert_eq!(sim.last_violation(), Some(Violation::Volatile));
         assert!(sim.cues().contains(&Cue::Reject { hard: true }));
+    }
+
+    /// **Food goes off, slowly, and not at all beside the cold**
+    /// (docs/ECONOMY.md, 5, question 5): [`cargo::ROT_WARM`] a leg in the
+    /// open hold, [`cargo::ROT_HULL`] against the hull, nothing within a
+    /// cell of a reactor cell, never for wine; and a crate gone off trades
+    /// as a bag of rubbish does.
+    #[test]
+    fn food_goes_off_slowly_and_keeps_beside_the_cold() {
+        let mut sim = cleared(5);
+        let open = inject_hold(&mut sim, Kind::ProduceCrate, deck(3, 5));
+        let hull = inject_hold(&mut sim, Kind::ProduceCrate, deck(0, 9));
+        let cell = inject_hold(&mut sim, Kind::ReactorCell, deck(6, 0));
+        let iced = inject_hold(&mut sim, Kind::CheeseWheel, deck(5, 1));
+        let wine = inject_hold(&mut sim, Kind::FineWine, deck(3, 9));
+        let rot = |sim: &Sim, id: u32| sim.pieces().iter().find(|p| p.id == id).unwrap().rot;
+        sim.go_off();
+        assert_eq!(rot(&sim, open), cargo::ROT_WARM);
+        assert_eq!(rot(&sim, hull), cargo::ROT_HULL);
+        assert_eq!(rot(&sim, iced), 0, "a reactor cell keeps cheese");
+        assert_eq!(rot(&sim, wine), 0, "wine keeps forever");
+        let keeps = Kind::ProduceCrate.keeps().expect("produce goes off");
+        let legs = keeps / cargo::ROT_WARM;
+        assert!(legs >= 8, "food lasts many legs, not {legs}");
+        for _ in 1..legs {
+            sim.go_off();
+        }
+        let piece = |sim: &Sim, id: u32| *sim.pieces().iter().find(|p| p.id == id).unwrap();
+        assert!(piece(&sim, open).spoiled(), "{:?}", piece(&sim, open));
+        assert!(
+            !piece(&sim, hull).spoiled(),
+            "half the rate against the hull"
+        );
+        assert!(!piece(&sim, iced).spoiled());
+        sim.go_off();
+        assert_eq!(rot(&sim, open), keeps, "rot stops at what the kind keeps");
+        // Gone off, it is rubbish in all but shape; moved off the cold,
+        // the cheese starts to turn.
+        let values = barter::visit_values(sim.seed, GUILD, 1);
+        let at = |id| barter::piece_value(&sim.rooms, &piece(&sim, id), &sim.pieces, &values, None);
+        assert_eq!(at(open), u32::from(values[Kind::TrashBag.index()]));
+        assert_eq!(at(hull), u32::from(values[Kind::ProduceCrate.index()]));
+        sim.pieces.retain(|p| p.id != cell);
+        sim.go_off();
+        assert_eq!(rot(&sim, iced), cargo::ROT_WARM);
+    }
+
+    /// **Arriving is what turns food**: a leg flown with a crate in the
+    /// open hold lands it a leg older, and the save carries it.
+    #[test]
+    fn a_leg_flown_ages_the_food_aboard() {
+        let mut sim = cleared(5);
+        let open = inject_hold(&mut sim, Kind::ProduceCrate, deck(3, 5));
+        travel_to(&mut sim, URANUS);
+        let crate_ = *sim.pieces().iter().find(|p| p.id == open).unwrap();
+        assert_eq!(crate_.rot, cargo::ROT_WARM);
+        let again = Sim::from_save(&sim.save_string()).expect("it loads");
+        assert_eq!(again.pieces, sim.pieces);
+    }
+
+    /// **Mail is worth most at its own address** (docs/ECONOMY.md, 4.1):
+    /// [`cargo::MAIL_AT_ADDRESS`] there, twice that for a dead letter, its
+    /// row anywhere else; and handed over at its address it is delivered —
+    /// the addressee keeps it, and it never comes back on the shelf.
+    #[test]
+    fn mail_pays_at_its_address_and_is_delivered_there() {
+        let mut sim = Sim::new(32);
+        let values = sim.values;
+        let to = tiles(&sim, TRADE, Tile::Offer)[0];
+        let spot = cell_spot(&sim, TRADE, Kind::Letters, to);
+        let letter = inject_at(&mut sim, Kind::Letters, spot.hold());
+        let at = |sim: &Sim, station| {
+            let piece = sim.pieces().iter().find(|p| p.id == letter).unwrap();
+            barter::piece_value(&sim.rooms, piece, &sim.pieces, &values, station)
+        };
+        let row = u32::from(values[Kind::Letters.index()]);
+        assert_eq!(at(&sim, Some(GUILD)), row, "no address, no premium");
+        let index = sim.pieces.iter().position(|p| p.id == letter).unwrap();
+        sim.pieces[index].addressee = Some(SATURN);
+        assert_eq!(at(&sim, Some(GUILD)), row, "addressed elsewhere");
+        sim.pieces[index].addressee = Some(GUILD);
+        let premium = u32::from(cargo::MAIL_AT_ADDRESS);
+        assert_eq!(at(&sim, Some(GUILD)), premium);
+        sim.pieces[index].look.origin = Origin::Wreck;
+        assert_eq!(
+            at(&sim, Some(GUILD)),
+            premium * 2,
+            "a dead letter counts twice"
+        );
+        // Delivered: the deal strikes and the letter is gone into the back
+        // room, while the room's answer stands on its deck.
+        let shake = handshake(&sim, TRADE);
+        sim.advance(0.0, &press_at(shake.x, shake.y));
+        assert!(
+            matches!(sim.cues().first(), Some(Cue::Accept { .. })),
+            "{:?}",
+            sim.cues()
+        );
+        assert!(
+            sim.pieces().iter().all(|p| p.id != letter),
+            "the addressee keeps its post"
+        );
     }
 }

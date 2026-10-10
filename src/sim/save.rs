@@ -37,7 +37,7 @@ use super::{KIND_COUNT, MAX_CREW, Sim, barter};
 /// or tape starts a new run"). Bump it whenever what a line MEANS
 /// changes, not only its grammar: a save read under the wrong rules
 /// loads a board the player never built.
-const MAGIC: &str = "STV27";
+const MAGIC: &str = "STV28";
 
 /// Why a save string was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -165,10 +165,13 @@ pub(crate) fn serialize(sim: &Sim) -> String {
     for piece in &sim.pieces {
         let _ = write!(
             out,
-            "piece {} {} {}",
+            "piece {} {} {} {} {} {}",
             piece.id,
             piece.kind.index(),
-            piece.variant
+            piece.look.origin.token(),
+            piece.look.roll,
+            opt_token(piece.addressee),
+            piece.rot
         );
         match piece.loc {
             Loc::Hold {
@@ -501,12 +504,25 @@ fn parse_pieces(reader: &mut Reader<'_>, rooms: &Rooms) -> Result<(Vec<Piece>, u
                 let id = reader.token(tokens.next())?;
                 let kind_index: usize = reader.token(tokens.next())?;
                 let kind = *Kind::ALL.get(kind_index).ok_or_else(|| reader.err())?;
-                let variant = reader.token(tokens.next())?;
+                let origin: u8 = reader.token(tokens.next())?;
+                let origin = cargo::Origin::from_token(origin).ok_or_else(|| reader.err())?;
+                let roll = reader.token(tokens.next())?;
+                let addressee = parse_addressee(reader, tokens.next())?;
+                let rot: u8 = reader.token(tokens.next())?;
+                // Only mail has an address and only food goes off: a
+                // line that says otherwise is a save that lies.
+                if (addressee.is_some() && !kind.mail())
+                    || kind.keeps().map_or(rot != 0, |keeps| rot > keeps)
+                {
+                    return Err(reader.err());
+                }
                 let loc = parse_loc(reader, &mut tokens, rooms, kind)?;
                 pieces.push(Piece {
                     id,
                     kind,
-                    variant,
+                    look: cargo::Look::new(origin, roll),
+                    addressee,
+                    rot,
                     loc,
                 });
             }
@@ -516,6 +532,14 @@ fn parse_pieces(reader: &mut Reader<'_>, rooms: &Rooms) -> Result<(Vec<Piece>, u
             }
             _ => return Err(reader.err()),
         }
+    }
+}
+
+/// A piece's address: `-` for none, or a point of interest that takes post.
+fn parse_addressee(reader: &Reader<'_>, token: Option<&str>) -> Result<Option<PoiId>, SaveError> {
+    match token {
+        Some("-") => Ok(None),
+        other => reader.poi(other).map(Some),
     }
 }
 
@@ -881,20 +905,34 @@ mod tests {
         );
         let past = cargo::lift_cap(net(), Kind::FineWine, crate::sim::testkit::well()) + 1;
         for bad in [
-            format!("piece 0 99 0 hold 0 {on_deck} 0 0"),
-            format!("piece 0 0 0 hold 0 {off_net} 0 0"),
-            format!("piece 0 0 0 hold 9 {on_deck} 0 0"),
-            format!("piece 0 0 0 hold 0 {doorway} 0 0"),
-            "piece 0 0 0 nowhere 0".to_owned(),
-            format!("piece 0 0 0 hold 0 {on_deck} 65536 0"),
-            format!("piece 0 0 0 hold 0 {on_deck} -1 0"),
-            format!("piece 0 0 0 hold 0 {on_deck}"),
-            format!("piece 0 0 0 hold 0 {overhang} 0 0"),
-            format!("piece 0 0 0 hold 0 {on_deck} 0"),
-            format!("piece 0 0 0 hold 0 {on_deck} 0 -1"),
-            format!("piece 0 0 0 hold 0 {on_deck} 0 1.5"),
-            format!("piece 0 0 0 hold 0 {on_deck} 0 65536"),
-            format!("piece 0 0 0 hold 0 {on_deck} 0 {past}"),
+            format!("piece 0 99 100 0 - 0 hold 0 {on_deck} 0 0"),
+            format!("piece 0 0 100 0 - 0 hold 0 {off_net} 0 0"),
+            format!("piece 0 0 100 0 - 0 hold 9 {on_deck} 0 0"),
+            format!("piece 0 0 100 0 - 0 hold 0 {doorway} 0 0"),
+            "piece 0 0 100 0 - 0 nowhere 0".to_owned(),
+            format!("piece 0 0 100 0 - 0 hold 0 {on_deck} 65536 0"),
+            format!("piece 0 0 100 0 - 0 hold 0 {on_deck} -1 0"),
+            format!("piece 0 0 100 0 - 0 hold 0 {on_deck}"),
+            format!("piece 0 0 100 0 - 0 hold 0 {overhang} 0 0"),
+            format!("piece 0 0 100 0 - 0 hold 0 {on_deck} 0"),
+            format!("piece 0 0 100 0 - 0 hold 0 {on_deck} 0 -1"),
+            format!("piece 0 0 100 0 - 0 hold 0 {on_deck} 0 1.5"),
+            format!("piece 0 0 100 0 - 0 hold 0 {on_deck} 0 65536"),
+            format!("piece 0 0 100 0 - 0 hold 0 {on_deck} 0 {past}"),
+            // A look from nowhere, a crate of carrots with an address,
+            // a letter for a place that is not on the chart, and carrots
+            // rottener than carrots get.
+            format!("piece 0 0 99 0 - 0 hold 0 {on_deck} 0 0"),
+            format!("piece 0 0 100 0 3 0 hold 0 {on_deck} 0 0"),
+            format!(
+                "piece 0 {} 100 0 11 0 hold 0 {on_deck} 0 0",
+                Kind::Letters.index()
+            ),
+            format!("piece 0 0 100 0 - 17 hold 0 {on_deck} 0 0"),
+            format!(
+                "piece 0 {} 100 0 - 1 hold 0 {on_deck} 0 0",
+                Kind::Letters.index()
+            ),
         ] {
             let mangled = docked.replacen(&piece_line, &bad, 1);
             assert!(Sim::from_save(&mangled).is_err(), "{bad:?} parsed anyway");
@@ -937,7 +975,9 @@ mod tests {
             sim.pieces.push(Piece {
                 id: cabinet + offset,
                 kind,
-                variant: 0,
+                look: crate::sim::cargo::Look::PLAIN,
+                addressee: None,
+                rot: 0,
                 loc,
             });
         }
@@ -957,9 +997,43 @@ mod tests {
             save.starts_with(&format!("{MAGIC}\n")),
             "the writer stamps the current version"
         );
-        assert!(save.contains(&format!("piece {} 4 0 hold {at}\n", cabinet + 1)));
+        assert!(save.contains(&format!("piece {} 4 100 0 - 0 hold {at}\n", cabinet + 1)));
         let restored = Sim::from_save(&save).expect("furnished save parses");
         assert_eq!(restored.pieces, sim.pieces);
+    }
+
+    /// **Provenance, post and rot survive the trip**: a piece's origin and
+    /// roll, a dead letter's address and a crate's rot are the board's, so
+    /// the save carries them exactly.
+    #[test]
+    fn looks_addresses_and_rot_round_trip() {
+        let (mut sim, ..) = furnished();
+        let n = sim.pieces.len();
+        sim.pieces[n - 1].look = cargo::Look::new(cargo::Origin::Station(7), 54_321);
+        let spot = cargo::first_fit(sim.rooms(), sim.pieces(), u32::MAX, Kind::Letters)
+            .expect("room for a letter");
+        let id = sim.next_piece;
+        sim.pieces.push(Piece {
+            addressee: Some(2),
+            ..Piece::new(
+                id,
+                Kind::Letters,
+                cargo::Look::new(cargo::Origin::Wreck, 9),
+                spot.hold(),
+            )
+        });
+        let spot = cargo::first_fit(sim.rooms(), sim.pieces(), u32::MAX, Kind::CheeseWheel)
+            .expect("room for cheese");
+        sim.pieces.push(Piece {
+            rot: 7,
+            ..Piece::new(id + 1, Kind::CheeseWheel, cargo::Look::PLAIN, spot.hold())
+        });
+        sim.next_piece += 2;
+        let save = sim.save_string();
+        assert!(save.contains(&format!("piece {id} {} 101 9 2 0 ", Kind::Letters.index())));
+        let restored = Sim::from_save(&save).expect("it parses");
+        assert_eq!(restored.pieces, sim.pieces);
+        assert!(restored.pieces.iter().any(Piece::dead_letter));
     }
 
     /// **A save from any other version is refused, whole.** Nothing here
@@ -972,7 +1046,7 @@ mod tests {
     #[test]
     fn a_save_from_any_other_version_is_refused() {
         let save = Sim::new(9).save_string();
-        for header in ["STV4", "STV24", "STV25", "STV26", "STV28"] {
+        for header in ["STV4", "STV25", "STV26", "STV27", "STV29"] {
             assert_eq!(
                 Sim::from_save(&save.replacen(MAGIC, header, 1)).err(),
                 Some(SaveError::UnsupportedVersion),
@@ -1052,7 +1126,9 @@ mod tests {
             sim.pieces.push(Piece {
                 id,
                 kind,
-                variant: 0,
+                look: crate::sim::cargo::Look::PLAIN,
+                addressee: None,
+                rot: 0,
                 loc: spot.lifted(cap),
             });
             sim.next_piece += 1;
@@ -1091,20 +1167,20 @@ mod tests {
         let doorway = gutter();
         let (cols, rows) = net().grid();
         // The wine is kind 4.
-        let vial_line = format!("piece {} 4 0 hold {at}", cabinet + 1);
+        let vial_line = format!("piece {} 4 100 0 - 0 hold {at}", cabinet + 1);
         assert!(save.contains(&vial_line), "vial line changed shape");
         for (needle, bad) in [
             // A cubby, which no cabinet has any more: the line is not a
             // berth at all.
             (
                 vial_line.clone(),
-                format!("piece {} 4 0 stow {cabinet} 0", cabinet + 1),
+                format!("piece {} 4 100 0 - 0 stow {cabinet} 0", cabinet + 1),
             ),
             // A standing berth on a doorway.
             (
                 vial_line,
                 format!(
-                    "piece {} 4 0 hold {SHIP} {} {} 0 0",
+                    "piece {} 4 100 0 - 0 hold {SHIP} {} {} 0 0",
                     cabinet + 1,
                     fine(doorway.0) + FINE / 2,
                     fine(doorway.1) + FINE / 2
@@ -1112,14 +1188,14 @@ mod tests {
             ),
             // A laid non-covering (the couch, index 27, for the rug, 39).
             (
-                format!("piece {} 39 0 laid {rug}", cabinet + 3),
-                format!("piece {} 27 0 laid {rug}", cabinet + 3),
+                format!("piece {} 39 100 0 - 0 laid {rug}", cabinet + 3),
+                format!("piece {} 27 100 0 - 0 laid {rug}", cabinet + 3),
             ),
             // A rug up the wall.
             (
-                format!("piece {} 39 0 laid {rug}", cabinet + 3),
+                format!("piece {} 39 100 0 - 0 laid {rug}", cabinet + 3),
                 format!(
-                    "piece {} 39 0 laid {}",
+                    "piece {} 39 100 0 - 0 laid {}",
                     cabinet + 3,
                     tokens(Kind::Rug, wall(2, 1)).1
                 ),
@@ -1127,9 +1203,9 @@ mod tests {
             // A coat off the grid entirely: no chart under its centre,
             // in the net's far corner, which the cross never reaches.
             (
-                format!("piece {} 17 0 laid {coat}", cabinet + 4),
+                format!("piece {} 17 100 0 - 0 laid {coat}", cabinet + 4),
                 format!(
-                    "piece {} 17 0 laid 0 {} {} 0",
+                    "piece {} 17 100 0 - 0 laid 0 {} {} 0",
                     cabinet + 4,
                     fine(cols - 1) + FINE / 2,
                     fine(rows - 1) + FINE / 2

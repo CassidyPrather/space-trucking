@@ -1,7 +1,8 @@
 # The default economy
 
-> **Status: implemented**, with the departures listed in §6. Still open
-> to owner and Cor review: §5. It replaces the arbitrary prototype kinds
+> **Status: implemented**, with the departures listed in §6. The
+> owner's answers to §5 are in; questions 2, 7, 8, 11 and 14 are still
+> open. It replaces the arbitrary prototype kinds
 > with an explicit list built from [cargo.md](cargo.md), the lore in
 > [DESIGN.md](../DESIGN.md), and the committed mesh catalogue
 > (`art/dex/*.toml`). Every place this draft departs from cargo.md is
@@ -25,11 +26,14 @@
   mesh*. The 33 military rugs are 33 variants of one `Rug`. A bland
   Earth couch, a Saturn mess bench and a casino sofa are all `Couch`.
   Variants are where the breadth lives, so the kind count stays small.
-  Every variant of a kind is drawn into the kind's extent (the art
-  binding's `fill` already scales meshes this way).
+  **A variant has a provenance**: a piece remembers where it was made
+  (`cargo::Origin`) and is drawn from that place's own looks for its
+  kind (`wares::pool`), so a Saturn bench sold on at Earth is still a
+  Saturn bench. Every variant is drawn at its own size inside the kind's
+  extent, and scaled down only where it is bigger (`pieces::fit`).
 - **Keep the kind count sensible.** This draft has **63 kinds** with
-  **335 catalogued variants**. That is above today's ceiling of 32,
-  because the discovery mask is a `u32`. 63 fits a `u64` (see §5).
+  **335 catalogued variants**. The discovery mask is a `u64`, so 64 is
+  the ceiling.
 - **Cargo is conserved and there is no currency.** A trade moves pieces
   and never creates or deletes them. Values are internal 0–6 weights,
   never shown. The only sinks are the furnace and the Guild hangar. The
@@ -43,13 +47,17 @@
   and cabinets stay cargo. The **instruments and windows stop being
   cargo**: `Window`, `Porthole`, `BayWindow`, `ChartTank`, `EtaGauge`,
   `DestPreview` and `LaunchLever` become fixed ship fixtures.
-- **Cell = 0.55 m.** "Extent" is across × deep × tall in cells, and
-  everything is one cell deep (`Kind::extent`). The appendix gives each
-  mesh's true size as `ceil(m / 0.55)` along each of the file's own axes
-  (most packs are Y-up, so the middle number is usually height). Where
-  the true size is bigger than the extent, the mesh is drawn scaled
-  down. Today's `Couch` already does this: it is 2.3 m of sofa drawn
-  into 1.1 m.
+- **Cell = 0.625 m** (`rig::BAY_CELL`). "Extent" is across × deep ×
+  tall in cells (`Kind::extent`), **re-derived from the looks' measured
+  bounds** (`art/bounds.toml`): roughly each kind's median look, rounded
+  up past a fifth of a cell. Things are their own size — a couch is four
+  cells by two, a bed four by three, a slot machine four courses tall —
+  and small things stay small: a keycard or a pill bottle is drawn at its
+  own size in a cell it does not fill (§5, questions 10 and 12). A look
+  bigger than its kind's extent is drawn scaled down to fit. The
+  appendix's cell counts (`ceil(m / 0.55)` along each of the file's own
+  axes; most packs are Y-up, so the middle number is usually height) are
+  the catalogue's, from the old 0.55 m cell.
 
 ## 2. The kinds
 
@@ -61,20 +69,20 @@ in Appendix A.
 |--:|---|---|---|---|--:|---|---|
 | 1 | ProduceCrate | food | floor | 2×1×1 | 2 | | new |
 | 2 | GrainSack | food (cheap) | floor | 1×1×1 | 2 | | new |
-| 3 | RationBricks | food (cheap) | floor | 2×1×1 | 2 | | keep |
+| 3 | RationBricks | food (cheap) | floor | 1×1×1 | 2 | | keep |
 | 4 | CheeseWheel | food (fancy) | floor | 1×1×1 | 1 | | new |
 | 5 | FineWine | drink / luxury | floor | 1×1×1 | 2 | | new (takes PerfumeVial's role) |
 | 6 | WaterDrum | water | floor | 1×1×2 | 0 | Heavy | new |
-| 7 | CometIce | water / mystery | floor | 1×1×1 | 0 | Cryo | keep |
+| 7 | CometIce | water / mystery | floor | 1×1×2 | 0 | Cryo | keep |
 | 8 | MetalIngots | metal | floor | 1×1×1 | 0 | Heavy | new |
-| 9 | StoneSlabs | building material | floor | 2×1×1 | 0 | Heavy | new |
-| 10 | ScrapAlloy | metal / salvage | floor | 2×1×1 | 0 | Heavy | keep |
-| 11 | Gemstones | gems | floor | 1×1×1 | 0 | | rename BrinePearls (was 1×1×2) |
+| 9 | StoneSlabs | building material | floor | 3×2×2 | 0 | Heavy | new |
+| 10 | ScrapAlloy | metal / salvage | floor | 3×2×2 | 0 | Heavy | keep |
+| 11 | Gemstones | gems | floor | 1×1×2 | 0 | | rename BrinePearls (was 1×1×2) |
 | 12 | Salt | chemical | floor | 1×1×1 | 0 | | new |
 | 13 | ChemicalDrum | chemical | floor | 1×1×2 | 2 | Volatile | new |
 | 14 | OilDrum | fuel | floor | 1×1×2 | 3 | | new |
-| 15 | OxygenTank | fuel / gas | floor | 2×1×1 | 3 | Volatile | rename GasCanister |
-| 16 | ReactorCell | fuel (nuclear) | floor | 1×1×1 | 0 | Cryo | rename CryoCore |
+| 15 | OxygenTank | fuel / gas | floor | 1×1×2 | 3 | Volatile | rename GasCanister |
+| 16 | ReactorCell | fuel (nuclear) | floor | 1×1×2 | 0 | Cryo | rename CryoCore |
 | 17 | PaintTin | chemical | covering (any) | 1×1×1 | 1 | Covering(None) | keep |
 | 18 | LuminousPaint | chemical | covering (any) | 1×1×1 | 2 | Covering(None) | keep, rehomed ⚑ |
 | 19 | CircuitBoards | electronics | floor | 1×1×1 | 1 | | new |
@@ -82,46 +90,46 @@ in Appendix A.
 | 21 | Monitor | electronics | floor | 1×1×1 | 1 | | new |
 | 22 | ShipPart | ship components | floor | 1×1×1 | 0 | | new |
 | 23 | LabGlassware | science | floor | 1×1×1 | 1 | | new (gets PerfumeVial's beaker) |
-| 24 | LabCabinet | science | floor | 1×1×2 | 1 | | new |
+| 24 | LabCabinet | science | floor | 2×1×3 | 1 | | new |
 | 25 | Toolbox | tools | floor | 1×1×1 | 0 | | new |
-| 26 | PowerTool | tools | floor | 1×1×2 | 0 | | new |
+| 26 | PowerTool | tools | floor | 1×1×1 | 0 | | new |
 | 27 | ToolCabinet | tools | floor | 2×1×2 | 0 | Heavy | new |
-| 28 | Couch | furniture | floor | 2×1×1 | 3 | | keep |
+| 28 | Couch | furniture | floor | 4×2×2 | 3 | | keep |
 | 29 | Chair | furniture | floor | 1×1×2 | 2 | | new |
-| 30 | Table | furniture | floor | 2×1×1 | 2 | | new |
-| 31 | Cabinet | furniture | floor | 1×1×2 | 2 | | keep |
-| 32 | WallShelf | furniture | wall | 2×1×1 | 2 | Affix(Wall) | new |
-| 33 | Bed | furniture | floor | 2×1×1 | 3 | | new |
+| 30 | Table | furniture | floor | 3×2×1 | 2 | | new |
+| 31 | Cabinet | furniture | floor | 2×1×3 | 2 | | keep |
+| 32 | WallShelf | furniture | wall | 3×1×1 | 2 | Affix(Wall) | new |
+| 33 | Bed | furniture | floor | 4×3×2 | 3 | | new |
 | 34 | CeilingLamp | light | ceiling | 1×1×1 | 1 | Affix(Ceiling) | keep |
 | 35 | WallLamp | light | wall | 1×1×1 | 1 | Affix(Wall) | keep |
 | 36 | FloorLamp | light | floor | 1×1×2 | 1 | Affix(Floor) | keep |
-| 37 | Chandelier | light (luxury) | ceiling | 2×1×2 | 1 | Affix(Ceiling) | new, lit like a lamp |
-| 38 | Painting | decor | wall | 2×1×1 | 2 | Affix(Wall) | keep (well-lit-art bonus kept) |
+| 37 | Chandelier | light (luxury) | ceiling | 3×2×2 | 1 | Affix(Ceiling) | new, lit like a lamp |
+| 38 | Painting | decor | wall | 2×1×2 | 2 | Affix(Wall) | keep (well-lit-art bonus kept) |
 | 39 | Poster | decor | covering (wall) | 1×1×2 | 3 | Covering(Some(Wall)) | new ⚑ |
-| 40 | Rug | decor | covering (floor) | 2×1×1 | 3 | Covering(Some(Floor)) | keep |
+| 40 | Rug | decor | covering (floor) | 3×2×1 | 3 | Covering(Some(Floor)) | keep |
 | 41 | GildedIdol | decor (tack) | floor | 1×1×2 | 0 | Heavy | keep |
-| 42 | PottedPlant | plant | floor | 1×1×1 | 2 | | rename Seedlings (bloom + whale kept) |
+| 42 | PottedPlant | plant | floor | 1×1×2 | 2 | | rename Seedlings (bloom + whale kept) |
 | 43 | Medicine | medicine | floor | 1×1×1 | 1 | | new |
 | 44 | Firearm | weapon | wall | 2×1×1 | 0 | Affix(Wall) | new ⚑ |
 | 45 | AmmoCrate | weapon | floor | 1×1×1 | 3 | Volatile | new |
 | 46 | Letters | mail | floor | 1×1×1 | 3 | addressed | new |
 | 47 | Parcel | mail | floor | 1×1×1 | 2 | addressed | new |
 | 48 | AuthChip | guild | floor | 1×1×1 | 1 | | rename TransitChit (behaviour kept) |
-| 49 | SuspiciousCrate | mystery | floor | 2×1×2 | 0 | Suspicious | keep |
+| 49 | SuspiciousCrate | mystery | floor | 2×1×1 | 0 | Suspicious | keep |
 | 50 | MysteriousCrate | mystery | floor | 1×1×1 | 1 | | keep |
-| 51 | VeryMysteriousCrate | mystery | floor | 2×1×2 | 0 | Suspicious | keep |
+| 51 | VeryMysteriousCrate | mystery | floor | 2×2×2 | 0 | Suspicious | keep |
 | 52 | Specimen | mystery / science | floor | 1×1×1 | 1 | | new ⚑ |
 | 53 | Fluff | critter | floor | 1×1×1 | 3 | | keep (multiplies) |
 | 54 | CasinoChip | casino | floor | 1×1×1 | 1 | | keep |
-| 55 | SlotMachine | casino | floor | 1×1×3 | 1 | | new |
-| 56 | TrashBag | junk | floor | 1×1×1 | 3 | | new |
-| 57 | RuinedArmchair | junk | floor | 1×1×2 | 3 | | new |
-| 58 | OldMattress | junk | floor | 2×1×1 | 3 | | new |
+| 55 | SlotMachine | casino | floor | 2×1×4 | 1 | | new, lit like a weak lamp |
+| 56 | TrashBag | junk | floor | 2×1×1 | 3 | | new |
+| 57 | RuinedArmchair | junk | floor | 2×2×2 | 3 | | new |
+| 58 | OldMattress | junk | floor | 3×2×1 | 3 | | new |
 | 59 | EmptyBoxes | junk | floor | 1×1×1 | 3 | | new |
-| 60 | CablePile | junk | floor | 1×1×1 | 1 | | new |
-| 61 | BrokenPanel | junk | floor | 1×1×1 | 0 | | new |
+| 60 | CablePile | junk | floor | 2×2×1 | 1 | | new |
+| 61 | BrokenPanel | junk | floor | 2×1×1 | 0 | | new |
 | 62 | EWaste | junk | floor | 1×1×1 | 1 | | new |
-| 63 | ScrapWood | junk | floor | 2×1×1 | 3 | | new |
+| 63 | ScrapWood | junk | floor | 2×2×1 | 3 | | new |
 
 ### 2.1 How the look-alikes stay apart
 
@@ -284,7 +292,10 @@ Transpose it and it is `VALUE`.
 anywhere else. At the addressee the value is **5**. Mail found on a
 derelict (a "dead letter") counts as **two deliveries** there, in the
 same way the Guild counts a VeryMysteriousCrate four times. That is how
-"worth an extra bunch" fits under the 0–6 cap.
+"worth an extra bunch" fits under the 0–6 cap. Mail handed over at its
+own address is **delivered**: the addressee keeps it (it goes into the
+back room and never comes back on the shelf). Undelivered mail never
+goes stale. (`cargo::MAIL_AT_ADDRESS`, `barter::piece_value`.)
 ‡ The Guild seizes these at the dock. They are pinned to 0 in
 `visit_values` as today, and they are not produce.
 
@@ -325,8 +336,13 @@ specific destinations. Every trading station's stock roll gets a third
 channel next to produce and crates: **one visit in four, one Letters or
 Parcel addressed to another POI.** Since nothing can be written, the
 address is the **stamp or seal colour, matched to the destination's
-colour on the chart.** This needs a per-piece `addressee: PoiId` that
-saves and syncs (see §5).
+colour on the chart.** Implemented: every piece carries an
+`addressee: Option<PoiId>` that saves and syncs (`Piece::addressee`),
+the shelf channel is `barter::stock_kinds`'s (never at the Hermitage,
+which puts nothing out for strangers), addresses are any trading POI
+but the sender (`barter::address`), and the cabin draws a faintly lit
+seal over the top and a band down the face in the addressee's chart
+colour (`pieces::stamp`).
 
 ### 4.4 Where this departs from cargo.md (⚑)
 
@@ -391,74 +407,115 @@ saves and syncs (see §5).
 
 ## 5. Open questions (owner and Cor)
 
-1. **Variant provenance.** The lore is mostly in variants: Earth's bland
-   couch versus Saturn's bench versus the casino sofa. Should a
-   station's stock roll draw variants from its *own* pool? That means
-   per-kind, per-origin variant lists instead of today's flat
-   `VARIANTS = 4` run-RNG roll, a variant index wide enough for 34 rugs,
-   and a save-format change.
+Answered questions keep their wording and say what was done.
+
+1. **Variant provenance.** *Answered: yes, more attention to variants.*
+   A piece carries a `Look` — where it was made (`cargo::Origin`: a
+   station, the yard, a derelict, the casino, the pump) and a 16-bit
+   roll — instead of the old flat `VARIANTS = 12` roll, and keeps it for
+   good (save `STV28`). Each kind lists its ordinary looks and, where a
+   place makes it its own way, that place's pool (`wares::ware`,
+   `wares::pool`); a place with no pool of its own draws the ordinary
+   looks. The casino's reserved variant became `Origin::Casino`. The
+   catalogue was widened where kinds were thin (§6, *Looks*).
 2. **Kind count.** 63 needs the `familiar` mask widened from u32 to u64.
    Is 63 right, or should junk fold down? A pair to merge would be
-   EmptyBoxes into TrashBag.
+   EmptyBoxes into TrashBag. *Still open; the mask is a `u64`, so 64 is
+   the ceiling.*
 3. **Mail.** Is a per-piece `addressee` acceptable (save and lockstep
    state)? Is stamp colour enough to read an address? Should
-   undelivered mail go stale?
+   undelivered mail go stale? *Answered: per-piece addressee, yes;
+   undelivered mail never goes stale.* `Piece::addressee` saves and
+   syncs; the stamp is the addressee's chart colour, lit faintly so it
+   reads in a dark hold; mail is worth `MAIL_AT_ADDRESS` (5) at its
+   address, ten for a dead letter (origin `Wreck`), and its row
+   anywhere else; and delivered mail is kept by its addressee (§4.1 †).
+   Venus, Jupiter and Saturn's chart colours are three warm tans, so
+   their stamps are the hardest pair to tell apart.
 4. **Fixtures retirement.** With the instruments out of cargo, can a
    ship still lose its chart tank or lever (theft, events), or is that
-   whole game over?
+   whole game over? *Answered: the basic instruments are never stolen or
+   destroyed.* They are fixtures of the ship, and no event may take
+   them.
 5. **Food.** Should food spoil, or be gnawed by the rats event? That
-   would make Mars's produce a time pressure.
+   would make Mars's produce a time pressure. *Answered: rats are cut;
+   spoilage is in, very generous.* At each arrival every piece of food
+   standing aboard gathers rot (`Sim::go_off`, `cargo::chill`): 2 a leg
+   in the open hold, 1 against the hull (the cold plating cryo cargo
+   needs), and none within a cell of anything cold — a reactor cell,
+   comet ice, liquid oxygen (`Kind::cold`). Produce keeps 16 (eight
+   legs in the open, sixteen against the hull), cheese 24, grain 40;
+   rations and wine keep forever. Food gone off stays its kind but
+   trades as a bag of rubbish does at that station (`Piece::spoiled`,
+   `barter::piece_value`), and the cabin draws it browned toward olive
+   and furred with mould (`pieces::mould`, `pieces::rot_wares`). Legs
+   are tens of minutes, so a crate of carrots left in the open lasts an
+   evening.
 6. **Does the Chandelier and SlotMachine light the room**, as the three
-   lamps do? The SlotMachine as a weak lamp would be very casino.
+   lamps do? *Answered: yes.* Both are `cargo::lamp`s: they light their
+   neighbours for every rule that reads light (the bloom, the well-lit
+   art), and the cabin gives each a real light — the chandelier a
+   pendant's, the slot machine a weak one (`SLOT_LUMENS`) in the
+   casino's colour.
 7. **Specimen.** Keep it, or let the comet keep only ice and crates?
-   Cor's mysteries may want this slot for something specific.
+   Cor's mysteries may want this slot for something specific. *Still
+   open.*
 8. **The Guild's three exports.** Is "guns and keycards" the Guild, or
-   should it also fence something shadier?
+   should it also fence something shadier? *Still open.*
 9. **ScrapAlloy has no producer.** Is that fine (meteor, derelicts and
-   start only), or should Neptune or Saturn stock it?
+   start only), or should Neptune or Saturn stock it? *Answered: fine;
+   left as it is.*
 10. **Scale-down.** Couches, beds and slot machines draw at well under
     their real size, because everything is one cell deep and at most 2
     across. Is that whimsy, or should the deep limit become 2?
+    *Answered: the constraint is rescinded; things can be big.* Every
+    extent was re-derived from its looks' bounds (§1, §2); the cabin's
+    depth band is the kind's own (`pieces::rig_far`). Shelves set a long
+    body a quarter turn on when it will not stand across a narrow shelf
+    (`cargo::turned_across`), and a shelf's goods must land their middle
+    on the shelf (`Sim::free_berth_in`), so four hosts' Stock paint was
+    widened a cell (§6).
 11. **Pack declarations.** Most of the packs named here (farm, office,
     military, gang warfare, street racer and so on) need `[pack.*]`
     entries in `art/manifest.toml` before anything can be bound. Is the
-    download budget (85 MB) fine with about 20 more atlases?
-
+    download budget (85 MB) fine with about 20 more atlases? *Still
+    open.*
+    This pass declared no new packs: every new look is from a pack
+    already in `art/manifest.toml`.
 12. **Small things drawn large.** A look is fitted *uniformly* into its
     kind's berth box, as large as fits, so a keycard, a pill bottle or a
     chip pile is drawn the size of its cell, the way the scale-down
     draws a bed small. Is that the whimsy, or should a small look keep
-    its own size (scale capped at 1)?
-13. **Mail stock channel.** The "one visit in four, a Letters or
-    Parcel" shelf channel is not implemented, because without an
-    addressee mail is only worth 1–2 and would be shelf clutter. It
-    lands with question 3.
+    its own size (scale capped at 1)? *Answered: small things are
+    small.* `pieces::fit` never scales a look past its own size
+    (`pieces::TRUE_SIZE`), and the small kinds' extents shrank to one
+    cell.
+13. **Mail stock channel.** *Answered with question 3:* one visit in
+    four a market puts out a Letters or a Parcel addressed elsewhere
+    (§4.3).
 14. **The hull's windows.** The windows left cargo, and nothing cuts
     the hull's own glass yet, so the ship has no window at all and the
-    `pane` screenshot presets stand at nothing.
+    `pane` screenshot presets stand at nothing. *Still open.*
 
 ## 6. What was implemented differently, and why
 
-- **Mail is flat.** `Letters` and `Parcel` are plain kinds priced by
-  their rows (1 and 2). No per-piece addressee, no address premium, no
-  dead-letter double delivery (question 3).
 - **Venus's suspicious crates come through the crate offer**, one
   visit in two instead of one in five, never through the ordinary
   shelf rolls: a shelf that could roll two would break the one-aboard
   rule.
 - **What an ordinary shelf may roll** is every kind except junk, mail,
   the mysteries (crates and specimens), the casino's goods, comet ice
-  and scrap alloy, each of which has its own door (§3, §4.3).
-- **The casino's looks** are drawn by a reserved variant
-  (`cargo::CASINO_VARIANT`). Couch, Painting, CeilingLamp and
-  GildedIdol have a casino look (the sofa, `Wall_Decor_02`,
-  `Lights_03`, `CasinoSculpture_04`); any other stake wins a slot
-  machine or a casino idol, half and half.
+  and scrap alloy, each of which has its own door (§3, §4.3). Mail's
+  door is the shelf's mail channel.
+- **The casino's looks** are its own pool (`Origin::Casino`). Couch,
+  Painting, CeilingLamp, GildedIdol and SlotMachine have casino looks;
+  any other stake wins a slot machine or a casino idol, half and half.
+  A lost stake's chip is a casino chip from the casino.
 - **The gas station's shelf** needed somewhere to stand: the provisional
   pump bay gained a stock row and a two-cell counter. It stocks two or
   three of RationBricks and OilDrum, pays 1 for a TrashBag or a stack of
-  EmptyBoxes (and the oil drum), and the handshake sells what is on the
-  counter and still tops the tanks up once.
+  EmptyBoxes (and the oil drum, and spoiled food), and the handshake
+  sells what is on the counter and still tops the tanks up once.
 - **The derelict's lamps** needed a deckhead to hang on: the provisional
   wreck gained a stock row on its ceiling. A derelict holds one or two
   dead letters, two or three pieces of salvage, one piece of rubbish, a
@@ -468,14 +525,34 @@ saves and syncs (see §5).
   first, then the yard's density pass draws more from the same list
   (one piece per twelve deck cells), a pendant per deckhead and the odd
   sconce on the walls. The painting the yard used to leave is gone.
-- **Looks.** 170 of the 335 catalogued meshes are adopted, one to four
-  per kind (`art/manifest.d/cargo.toml`, plus the old cargo tables in
-  `art/manifest.toml`, kept as props). `VARIANTS` is 12. The metal
-  ingots are the military gold stacks untinted. `SM_Prop_Light_04`
-  reads as a wall panel when hung and is not used.
+  With real sizes the pass fits fewer, bigger pieces.
+- **Extents are the looks' sizes, with three trims.** The Rug is 3×2
+  rather than its looks' 4×3, the Chandelier 3×2×2 rather than 3×3×4,
+  and the Fluff stays one cell: a rug stands rolled, a size it does
+  not have, on a shelf; the Guild's cage roof, where chandeliers hang,
+  is two cells wide; and a fluff buds a cell over. The stone slabs and
+  scrap piles are 3×2×2, under their biggest looks.
+- **Stock paint widened** (paint lines only): Venus's grotto shelves,
+  Jupiter's front and aisle, Saturn's front and back halls and the
+  Hermitage's two floors each gained a row or a column, so a bed (4×3)
+  can be stocked with its middle on the shelf.
+- **Looks.** 311 meshes are bound, 128 newly adopted
+  (`art/manifest.d/cargo.toml`) and a few borrowed from the hosts'
+  fragments (`parlor_video_poker`, `jup_jerrycan`, `earth_desk` …);
+  most kinds have three to ten looks, and the places that make a kind
+  their own way have pools of their own (Saturn's benches, desks, tanks
+  and strip lights; the wreck's cots, gurneys and dead screens; the
+  pump's chip bags and soda; the yard's caged bulbs and broken tubes; the
+  casino's sofa, prints, sculptures and chairs; Neptune's salt; the
+  comet's egg pods; the Hermitage's bonsai and lilies). Retired for
+  legible text: both old slot machines ("JACKPOT", an arcade marquee),
+  `cargo_poster_1`, the "SYNTO'S" cereal box, the two "NERVNET"
+  monitors, the "SYNCOMM" radio and specimen chamber, the stickered
+  medkit and tool cabinet; and the rat on a tray (rats are cut). The
+  slot machines are now a video poker cabinet, a one-armed bandit and a
+  lotto drum. The metal ingots are the military gold stacks untinted.
 - **Everything else in the night went with the market:** the input
-  frame's night bit and the cabin's clock read (wire `SNP9`, save
-  `STV27`).
+  frame's night bit and the cabin's clock read (wire `SNP9`).
 
 ## Appendix A: variant catalogue
 

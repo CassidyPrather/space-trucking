@@ -34,7 +34,8 @@ use bevy::prelude::*;
 use space_trucking::sim::layout::{self, Rect};
 use space_trucking::sim::room::{Plane, RoomId, Rooms};
 use space_trucking::sim::{
-    Cue, Kind, Loc, Mount, Piece, Surf, Tag, Turn, Vec2 as SimVec2, Violation, cargo, lamp_lit,
+    Cue, Kind, Loc, Look, Mount, Piece, Surf, Tag, Turn, Vec2 as SimVec2, Violation, cargo,
+    lamp_lit,
 };
 
 use crate::coat::Coat;
@@ -72,27 +73,28 @@ const XRAY_MARGIN: f32 = 0.10;
 /// wide over its two 0.55 cells.
 pub const BAY_FIT: f32 = 0.96;
 
-/// **How deep every rig is drawn**, in rig-local sim units: the near
-/// face just behind the berth plane, the far face one CELL out from it.
-/// Written down here because two things read it — the carry tell's
-/// wireframe box, which wraps the body's volume, and the sim's own
-/// `Kind::extent`, whose middle number is this said in cells.
+/// **Where every rig's depth begins**, in rig-local sim units: the near
+/// face just behind the berth plane. The far face is the kind's own depth
+/// out from it ([`rig_far`]).
 ///
-/// **The band is one cell deep, and it is derived rather than chosen.**
-/// It used to be a round 32 units, which came out at 0.497 m — nine
-/// tenths of a cell, on a world built entirely of them (`BAY_CELL`,
-/// rooms four cells tall, a cell of padding between rooms). A rig is
-/// [`BAY_FIT`] of its cells across and [`BAY_FIT`] of them tall; it is
-/// [`BAY_FIT`] of one cell deep now too, which is the same sentence
-/// said on the third axis. The sim states the depth as one cell
-/// (`cargo::Kind::extent`) and the drawing spends exactly that, so a
-/// piece's plan on the deck and its body on the deck are one claim.
+/// **The band is the kind's depth, and it is derived rather than
+/// chosen.** A rig is [`BAY_FIT`] of its cells across, [`BAY_FIT`] of them
+/// tall, and [`BAY_FIT`] of them deep, which is the same sentence said on
+/// the third axis. The sim states the depth in cells (the middle number
+/// of `cargo::Kind::extent`) and the drawing spends exactly that, so a
+/// piece's plan on the deck and its body on the deck are one claim. Most
+/// things are one cell deep; a couch is two and a bed three (docs/ECONOMY.md, 5,
+/// question 10).
 pub const RIG_NEAR: f32 = -2.0;
-pub const RIG_FAR: f32 = RIG_NEAR + layout::CELL;
 
-/// **The middle of the depth every rig is composed within**, in
-/// rig-local sim units — where a rig's body sits along its own `+Z`,
-/// whatever the kind.
+/// **Where `kind`'s depth ends**: its depth in cells out from [`RIG_NEAR`].
+#[must_use]
+pub fn rig_far(kind: Kind) -> f32 {
+    f32::from(kind.extent().1).mul_add(layout::CELL, RIG_NEAR)
+}
+
+/// **The middle of the depth `kind` is composed within**, in rig-local
+/// sim units — where a rig's body sits along its own `+Z`.
 ///
 /// Zero in a rig's own frame is the **berth plane**, and the band runs
 /// from just behind it to one cell out into the room. On a wall that
@@ -108,8 +110,9 @@ pub const RIG_FAR: f32 = RIG_NEAR + layout::CELL;
 /// this, which lands the band on the cells; without it every standing
 /// body was composed this far out into the aisle, which is most of half
 /// a cell and reads as cargo half a berth off the grid.
-pub const fn rig_mid() -> f32 {
-    f32::midpoint(RIG_NEAR, RIG_FAR)
+#[must_use]
+pub fn rig_mid(kind: Kind) -> f32 {
+    f32::midpoint(RIG_NEAR, rig_far(kind))
 }
 
 /// **How much of the world one rig-local sim unit spends**, in metres.
@@ -141,6 +144,10 @@ const LAMP_RANGE: f32 = 1.9;
 /// pendant height instead of pooling.
 const CEILING_LUMENS: f32 = 120_000.0;
 const CEILING_RANGE: f32 = 4.6;
+
+/// A slot machine's lights never go out (docs/ECONOMY.md, 5, question 6):
+/// a weak lamp, two thirds of a sconce, in the casino's own gaudy colour.
+const SLOT_LUMENS: f32 = 24_000.0;
 
 /// Lamp wake/sleep fade, seconds. Placement feedback, so it finishes
 /// well inside the half-second law.
@@ -207,6 +214,7 @@ impl Plugin for PiecesPlugin {
                     latch_cues,
                     sync_pieces,
                     wake_fittings,
+                    rot_wares,
                     sync_fixtures,
                     sync_dressings,
                     xray_focus,
@@ -289,6 +297,19 @@ struct PieceRig {
     body_root: Entity,
     /// The refusal bar struck across a carried piece ([`carry_slash`]).
     slash: Entity,
+    /// What the rig was built to show ([`drawn`]): a piece that changes
+    /// any of it — a stake turned into a chip, a crate of carrots gone off
+    /// — is built again.
+    drawn: Drawn,
+}
+
+/// **Everything about a piece its body is built from**: its kind, its
+/// look, the stamp on a letter, whether its food has gone off.
+type Drawn = (Kind, Look, Option<u8>, bool);
+
+/// [`Drawn`], read off `piece`.
+const fn drawn(piece: &Piece) -> Drawn {
+    (piece.kind, piece.look, piece.addressee, piece.spoiled())
 }
 
 /// Marker: this rig is ghosted by the focus x-ray — body hidden, and
@@ -557,7 +578,7 @@ fn site_on(
     // Back onto the plan: the depth band's middle, laid off along the
     // way the rig is turned to look, so the band covers the ground the
     // footprint spent on it instead of reaching out of it.
-    let onto_plan = rot * (Vec3::Z * (rig_mid() * scale.z));
+    let onto_plan = rot * (Vec3::Z * (rig_mid(kind) * scale.z));
     let base =
         surface.to_world(rect_center(rect)) + station.inward(surface) * lift_off(surface, lift);
     match station {
@@ -761,8 +782,8 @@ fn riding_face(
 /// declared beside it. A covering answers for its packed body, which is
 /// the one that stands.
 #[must_use]
-pub fn drawn_box(kind: Kind, variant: u8) -> (Vec3, Vec3) {
-    let fit = fitted(kind, variant, Lie::of(kind, false));
+pub fn drawn_box(kind: Kind, look: Look) -> (Vec3, Vec3) {
+    let fit = fitted(kind, look, Lie::of(kind, false));
     // Held to the kind's own cells across and up, as a face that reached
     // past them would read a neighbour's berth: the sole's step into the
     // deck is drawing, not ground.
@@ -803,8 +824,8 @@ pub fn drawn_box(kind: Kind, variant: u8) -> (Vec3, Vec3) {
 /// elevation the rig was drawn in — and the body is what the aim has to
 /// meet ([`SimSurface::strike`]).
 #[must_use]
-fn standing_face(kind: Kind, variant: u8, ground: Ground, site: (Vec3, Quat, Vec3)) -> SimSurface {
-    let (box_mid, box_half) = drawn_box(kind, variant);
+fn standing_face(kind: Kind, look: Look, ground: Ground, site: (Vec3, Quat, Vec3)) -> SimSurface {
+    let (box_mid, box_half) = drawn_box(kind, look);
     let (at, half) = (box_mid.truncate(), box_half.truncate());
     // **The body's box as fractions of the ground it owns.** A rig is
     // composed in its own upright frame ([`Kind::upright`]) and its
@@ -1013,7 +1034,7 @@ pub const fn berth_at(piece: &Piece) -> (Turn, u16) {
 #[must_use]
 pub fn standing_surface(
     charts: &[(Station, SimSurface)],
-    (kind, variant): (Kind, u8),
+    (kind, look): (Kind, Look),
     rect: Rect,
     (turn, lift): (Turn, u16),
 ) -> Option<SimSurface> {
@@ -1029,7 +1050,7 @@ pub fn standing_surface(
     let room = chart_room(&surface)?;
     let foot = cargo::Foot::planned(kind, surf, layout::fine_at(room, rect_center(rect)), turn);
     let site = site_on(station, &surface, kind, rect, (turn, lift));
-    Some(standing_face(kind, variant, Ground::of(room, foot), site))
+    Some(standing_face(kind, look, Ground::of(room, foot), site))
 }
 
 /// Hang, move, and retire the surfaces that ride the cargo: an
@@ -1065,7 +1086,7 @@ fn ride_pieces(
         // for exactly the reason floor cargo always was.
         if matches!(piece.loc, Loc::Hold { .. })
             && let Some(face) =
-                standing_surface(&charts, (piece.kind, piece.variant), rect, berth_at(piece))
+                standing_surface(&charts, (piece.kind, piece.look), rect, berth_at(piece))
         {
             live.push((piece.id, Station::Standing, face));
         }
@@ -1246,6 +1267,16 @@ fn sync_pieces(
     }
 
     for piece in sim.pieces() {
+        // A piece that has become something else to look at is built
+        // again from scratch: a rig is never patched.
+        if let Some(&entity) = index.0.get(&piece.id)
+            && rigs
+                .get(entity)
+                .is_ok_and(|(rig, _, _)| rig.drawn != drawn(piece))
+        {
+            commands.entity(entity).despawn();
+            index.0.remove(&piece.id);
+        }
         let Some((goal, rot, scale)) = berth_site(sim.rooms(), piece, &surfaces) else {
             // A berth with no chart under it this frame: hide, never
             // crash — the sim's rules say this cannot happen, and the
@@ -1344,12 +1375,10 @@ fn sync_fixtures(
         } else {
             (lamp.level - step).max(0.0)
         };
-        let lumens = if piece
-            .is_some_and(|piece| matches!(piece.kind, Kind::CeilingLamp | Kind::Chandelier))
-        {
-            CEILING_LUMENS
-        } else {
-            LAMP_LUMENS
+        let lumens = match piece.map(|piece| piece.kind) {
+            Some(Kind::CeilingLamp | Kind::Chandelier) => CEILING_LUMENS,
+            Some(Kind::SlotMachine) => SLOT_LUMENS,
+            _ => LAMP_LUMENS,
         };
         dimmable.intensity = lumens * lamp.level;
         if let Some(glass) = &lamp.mat
@@ -2043,7 +2072,7 @@ fn carry_slash(
     root: Entity,
     shared: &SharedBits,
 ) -> Entity {
-    let (mid, half) = drawn_box(piece.kind, piece.variant);
+    let (mid, half) = drawn_box(piece.kind, piece.look);
     let (hx, hy) = (half.x + SLASH_OUT, half.y + SLASH_OUT);
     rig.commands
         .spawn((
@@ -2099,6 +2128,7 @@ fn spawn_rig(
         settle: 0.0,
         body_root,
         slash,
+        drawn: drawn(piece),
     });
     root
 }
@@ -2141,10 +2171,9 @@ impl Lie {
 }
 
 /// **The box a kind's berth gives its body**, as `(middle, half)` in the
-/// rig's local sim units: its cells across and up, and the one cell of
-/// depth every standing rig is composed within ([`RIG_NEAR`],
-/// [`RIG_FAR`]); for a laid covering, the footprint it covers and a
-/// sliver of height off the chart.
+/// rig's local sim units: its cells across and up, and its cells of
+/// depth from [`RIG_NEAR`] to [`rig_far`]; for a laid covering, the
+/// footprint it covers and a sliver of height off the chart.
 #[must_use]
 pub fn berth_box(kind: Kind, lie: Lie) -> (Vec3, Vec3) {
     let cells = |n: u8| f32::from(n) * layout::CELL * 0.5;
@@ -2163,8 +2192,8 @@ pub fn berth_box(kind: Kind, lie: Lie) -> (Vec3, Vec3) {
     }
     let (across, tall) = kind.upright();
     (
-        Vec3::new(0.0, 0.0, rig_mid()),
-        Vec3::new(cells(across), cells(tall), (RIG_FAR - RIG_NEAR) * 0.5),
+        Vec3::new(0.0, 0.0, rig_mid(kind)),
+        Vec3::new(cells(across), cells(tall), (rig_far(kind) - RIG_NEAR) * 0.5),
     )
 }
 
@@ -2179,9 +2208,15 @@ pub struct Fit {
 
 /// **Fit a mesh measured as `(mid, half)` (metres, its own frame) into
 /// berth box `(bmid, bhalf)` lying `lie`**: scaled uniformly as large as
-/// fits, turned a quarter about its up where that fits it larger, and
-/// set against the berth's face — stood on its sole, hung by its top,
-/// backed onto its wall, or laid on its chart.
+/// fits but never past its own size ([`TRUE_SIZE`]), turned a quarter
+/// about its up where that fits it larger, and set against the berth's
+/// face — stood on its sole, hung by its top, backed onto its wall, or
+/// laid on its chart.
+///
+/// **A small thing is drawn small** (docs/ECONOMY.md, 5, question 12): a
+/// keycard or a pill bottle stands at its own size in the middle of its
+/// cell rather than blown up to fill it, and only a look bigger than its
+/// kind's berth is drawn down.
 ///
 /// The whole of the drawing's claim about size, derived from the
 /// committed bounds of the bought mesh (`prop::bounds`), so the art build
@@ -2200,9 +2235,16 @@ pub fn fit(measured: (Vec3, Vec3), (bmid, bhalf): (Vec3, Vec3), lie: Lie) -> Fit
         let m = Mat3::from_quat(turn);
         m.x_axis.abs() * half.x + m.y_axis.abs() * half.y + m.z_axis.abs() * half.z
     };
+    let true_size = match lie {
+        Lie::Laid { .. } => TRUE_SIZE * BAY_FIT,
+        _ => TRUE_SIZE,
+    };
     let scale_of = |turn: Quat| {
         let r = reach(turn);
-        (bhalf.x / r.x).min(bhalf.y / r.y).min(bhalf.z / r.z)
+        (bhalf.x / r.x)
+            .min(bhalf.y / r.y)
+            .min(bhalf.z / r.z)
+            .min(true_size)
     };
     let square = base;
     let quarter = Quat::from_axis_angle(spin_axis, FRAC_PI_2) * base;
@@ -2233,6 +2275,12 @@ pub fn fit(measured: (Vec3, Vec3), (bmid, bhalf): (Vec3, Vec3), lie: Lie) -> Fit
     }
 }
 
+/// **A bought mesh's own size**, as a [`fit`] scale: metres into rig-local
+/// sim units for a body that stands, hangs or is hung ([`RIG_UNIT`]). A
+/// laid covering's rig wears no [`BAY_FIT`], so its own size is that much
+/// smaller a scale.
+pub const TRUE_SIZE: f32 = 1.0 / RIG_UNIT;
+
 /// **What one piece's body is measured as**: its look's committed bounds,
 /// or, for a look nobody has measured, a half-metre cube — which the prop
 /// layer draws as its magenta marker, and which fits the berth anyway.
@@ -2240,11 +2288,11 @@ fn measured(asset: &str) -> (Vec3, Vec3) {
     crate::prop::bounds(asset).unwrap_or((Vec3::new(0.0, 0.25, 0.0), Vec3::splat(0.25)))
 }
 
-/// **The fit of `kind`'s look `variant` lying `lie`.**
+/// **The fit of `kind` drawn in `look`, lying `lie`.**
 #[must_use]
-pub fn fitted(kind: Kind, variant: u8, lie: Lie) -> Fit {
+pub fn fitted(kind: Kind, look: Look, lie: Lie) -> Fit {
     fit(
-        measured(crate::wares::look(kind, variant)),
+        measured(crate::wares::look(kind, look)),
         berth_box(kind, lie),
         lie,
     )
@@ -2259,8 +2307,8 @@ pub struct WareBody;
 
 /// **Hang `kind`'s look under `parent`, fitted lying `lie`.**
 fn ware(rig: &mut RigParts<'_, '_, '_>, piece: &Piece, parent: Entity, lie: Lie) -> Fit {
-    let fit = fitted(piece.kind, piece.variant, lie);
-    let asset = crate::wares::look(piece.kind, piece.variant);
+    let fit = fitted(piece.kind, piece.look, lie);
+    let asset = crate::wares::look(piece.kind, piece.look);
     let prop = crate::prop::Prop::new(asset, fit.pose.translation)
         .scale(fit.pose.scale.x)
         .tilt(fit.pose.rotation);
@@ -2332,7 +2380,123 @@ fn build_kind(rig: &mut RigParts, piece: &Piece) {
     if kind == Kind::PottedPlant {
         blossoms(rig, piece, &fit);
     }
+    if let Some(to) = piece.addressee {
+        stamp(rig, to, &fit);
+    }
+    if piece.spoiled() {
+        mould(rig, &fit);
+    }
 }
+
+/// **A letter's stamp**: the address, which is a colour, because nothing
+/// in the game is written (docs/ECONOMY.md, 4.3). A seal over the top of
+/// the bundle and a band down its face, both in the destination's own
+/// colour on the chart (`palette::poi_color`) and lit faintly, so the
+/// address reads across a dim hold.
+fn stamp(rig: &mut RigParts<'_, '_, '_>, to: u8, fit: &Fit) {
+    let (mid, half) = (fit.mid, fit.half);
+    let ink = Coat::phosphor(palette::poi_color(to), STAMP_GLOW).material(rig.materials);
+    let thin: f32 = 0.6;
+    // The seal across the top, most of it, and the band down the front.
+    let seal = Transform::from_xyz(mid.x, thin.mul_add(0.5, mid.y + half.y), mid.z)
+        .with_scale(Vec3::new(half.x * 1.5, thin, half.z * 1.5));
+    let band = Transform::from_xyz(mid.x, mid.y, thin.mul_add(0.5, mid.z + half.z))
+        .with_scale(Vec3::new(half.x * 0.6, half.y * 2.02, thin));
+    for place in [seal, band] {
+        let body = rig
+            .commands
+            .spawn((
+                Mesh3d(rig.skin.cube.clone()),
+                MeshMaterial3d(ink.clone()),
+                place,
+                ChildOf(rig.root),
+            ))
+            .id();
+        rig.mask(body);
+    }
+}
+
+/// How brightly a stamp's colour burns: enough to read in a dark hold,
+/// not enough to be mistaken for a lamp.
+const STAMP_GLOW: f32 = 1.2;
+
+/// **Food gone off** (docs/ECONOMY.md, 5, question 5): its own body
+/// browned and greened ([`rot_wares`]), and furred over the top with
+/// mould, so a spoiled crate reads at a glance as the rubbish it now
+/// trades as.
+fn mould(rig: &mut RigParts<'_, '_, '_>, fit: &Fit) {
+    let (mid, half) = (fit.mid, fit.half);
+    let top = mid.y + half.y;
+    let fur = Coat::enamel(palette::ROT).material(rig.materials);
+    let r = half.x.min(half.z).clamp(1.5, 6.0) * 0.45;
+    let mesh = rig.meshes.add(ico(r));
+    for (bx, bz) in [
+        (-0.55, 0.3),
+        (0.4, -0.35),
+        (0.1, 0.5),
+        (0.6, 0.45),
+        (-0.3, -0.5),
+    ] {
+        let body = rig
+            .commands
+            .spawn((
+                Mesh3d(mesh.clone()),
+                MeshMaterial3d(fur.clone()),
+                Transform::from_xyz(half.x.mul_add(bx, mid.x), top, half.z.mul_add(bz, mid.z))
+                    .with_scale(Vec3::new(1.0, 0.55, 1.0)),
+                ChildOf(rig.root),
+            ))
+            .id();
+        rig.mask(body);
+    }
+    rig.commands.entity(rig.root).insert(Rotten);
+}
+
+/// Marks a spoiled piece's body root, whose bought prop [`rot_wares`]
+/// browns as it lands.
+#[derive(Component)]
+struct Rotten;
+
+/// A body [`rot_wares`] has already browned.
+#[derive(Component)]
+struct Browned;
+
+/// **Brown a spoiled piece's bought body as its scene lands**: every
+/// material under a [`Rotten`] root gets its own copy, its base colour
+/// pulled toward [`palette::ROT`] — the same walk `wake_fittings` makes
+/// for a lamp's glass, and for the same reason: a glTF material is shared
+/// by every copy of its scene, so browning it in place would rot every
+/// crate of carrots aboard.
+fn rot_wares(
+    mut commands: Commands,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    roots: Query<Entity, With<Rotten>>,
+    kin: Query<&Children>,
+    bodies: Query<
+        &MeshMaterial3d<StandardMaterial>,
+        (Without<Browned>, Without<crate::outline::MaskProxy>),
+    >,
+) {
+    for root in &roots {
+        for part in kin.iter_descendants(root) {
+            let Ok(handle) = bodies.get(part) else {
+                continue;
+            };
+            let Some(base) = materials.get(&handle.0).cloned() else {
+                continue;
+            };
+            let mut rotted = base;
+            rotted.base_color = palette::mix(rotted.base_color, palette::ROT, ROT_TINT);
+            let copy = materials.add(rotted);
+            commands
+                .entity(part)
+                .insert((MeshMaterial3d(copy), Browned));
+        }
+    }
+}
+
+/// How far a spoiled body's colours are pulled toward [`palette::ROT`].
+const ROT_TINT: f32 = 0.6;
 
 /// **A lamp's live bulb**: dark glass that wakes warm, with the real
 /// point light under it, seated where the lamp's light comes from — under
@@ -2464,7 +2628,7 @@ fn coat(rig: &mut RigParts<'_, '_, '_>, piece: &Piece, laid: Entity) {
             ChildOf(laid),
         ));
     } else {
-        let enamel = Coat::enamel(palette::enamel_color(piece.variant)).material(rig.materials);
+        let enamel = Coat::enamel(palette::enamel_color(piece.look.roll)).material(rig.materials);
         let body = rig
             .commands
             .spawn((
@@ -2676,7 +2840,9 @@ mod tests {
         let board = [Piece {
             id: 0,
             kind: Kind::Cabinet,
-            variant: 0,
+            look: Look::PLAIN,
+            addressee: None,
+            rot: 0,
             loc: Loc::Hold {
                 room: CABIN,
                 x: cx,
@@ -2707,18 +2873,13 @@ mod tests {
                     .filter(|piece| matches!(piece.loc, Loc::Hold { .. }))
                     .filter_map(|piece| {
                         let rect = layout::piece_rect(rooms, piece);
-                        standing_surface(
-                            &charts,
-                            (piece.kind, piece.variant),
-                            rect,
-                            berth_at(piece),
-                        )
-                        .map(|surface| Aimable {
-                            station: Station::Standing,
-                            surface,
-                            riding: Some(piece.id),
-                            in_room: None,
-                        })
+                        standing_surface(&charts, (piece.kind, piece.look), rect, berth_at(piece))
+                            .map(|surface| Aimable {
+                                station: Station::Standing,
+                                surface,
+                                riding: Some(piece.id),
+                                in_room: None,
+                            })
                     }),
             )
             .collect();
@@ -2770,14 +2931,14 @@ mod tests {
         let floor = chart(floor_station());
         // One column wide against the port seam: the game turns it its
         // quarter, and the cabinet faces starboard.
-        let (rect, turn) = berth_of(deck(0, 1), Kind::Cabinet);
-        let (pos, rot, scale) = site_on(floor_station(), &floor, Kind::Cabinet, rect, (turn, 0));
+        let (rect, turn) = berth_of(deck(0, 1), Kind::Chair);
+        let (pos, rot, scale) = site_on(floor_station(), &floor, Kind::Chair, rect, (turn, 0));
         assert!(
             (rot * Vec3::Z).x > 0.9,
             "the backing rule must turn this cabinet to starboard: {:?}",
             rot * Vec3::Z
         );
-        let face = standing_surface(&charts, (Kind::Cabinet, 0), rect, (turn, 0))
+        let face = standing_surface(&charts, (Kind::Chair, Look::PLAIN), rect, (turn, 0))
             .expect("a standing rig carries a face");
         assert!(
             within(face.rect, rect),
@@ -2791,7 +2952,7 @@ mod tests {
         );
         // Where on its own face the sim reads a point: the cabinet's own
         // frame, `(0, 0)` its top left as a person facing it sees it.
-        let (rooms, cabinet) = standing(rect, turn, Kind::Cabinet);
+        let (rooms, cabinet) = standing(rect, turn, Kind::Chair);
         let own = |sim: SimVec2| layout::piece_frame(&rooms, &cabinet, sim);
         // Every quarter of the body the rig DRAWS is that quarter of the
         // face the sim reads, in the rig's own frame: +X its right, +Y up.
@@ -2838,7 +2999,9 @@ mod tests {
         let piece = Piece {
             id: 1,
             kind,
-            variant: 0,
+            look: Look::PLAIN,
+            addressee: None,
+            rot: 0,
             loc: Loc::Hold {
                 room: CABIN,
                 x: u16::try_from(x).expect("on the net"),
@@ -2862,7 +3025,7 @@ mod tests {
         // carries a face of its own.
         let (rect, _) = berth_of(starboard_cell(2, 1), Kind::WallShelf);
         let turn = Turn::QUARTER;
-        let face = standing_surface(&charts, (Kind::WallShelf, 0), rect, (turn, 0))
+        let face = standing_surface(&charts, (Kind::WallShelf, Look::PLAIN), rect, (turn, 0))
             .expect("the turned shelf carries a face");
         let inward = starboard_station().inward(&starboard);
         let off = (face.center - starboard.to_world(rect_center(rect))).dot(inward);
@@ -2903,13 +3066,8 @@ mod tests {
             let rect = layout::piece_rect(&rooms, piece);
             Aimable {
                 station: Station::Standing,
-                surface: standing_surface(
-                    &charts,
-                    (piece.kind, piece.variant),
-                    rect,
-                    berth_at(piece),
-                )
-                .expect("a standing rig carries a face"),
+                surface: standing_surface(&charts, (piece.kind, piece.look), rect, berth_at(piece))
+                    .expect("a standing rig carries a face"),
                 riding: Some(piece.id),
                 in_room: None,
             }
@@ -3074,6 +3232,7 @@ mod tests {
                         settle: 0.0,
                         body_root,
                         slash: rig_slash,
+                        drawn: (Kind::Toolbox, Look::PLAIN, None, false),
                     },
                     Transform::default(),
                 ))
@@ -3232,7 +3391,9 @@ mod tests {
         let neighbour_piece = Piece {
             id: 0,
             kind,
-            variant: 0,
+            look: Look::PLAIN,
+            addressee: None,
+            rot: 0,
             loc: neighbour,
         };
         let spot = cargo::first_fit(&rooms, &[neighbour_piece], 1, kind)
@@ -3483,7 +3644,9 @@ mod tests {
         let crate_piece = Piece {
             id: 0,
             kind: Kind::ScrapAlloy,
-            variant: 0,
+            look: Look::PLAIN,
+            addressee: None,
+            rot: 0,
             loc: neighbour,
         };
         let kind = Kind::Couch;
@@ -3610,7 +3773,7 @@ mod tests {
         assert!(placement_check(&Rooms::new(), &[], 0, Kind::Cabinet, spot).is_ok());
         let floor = chart(floor_station());
         let site = site_on(floor_station(), &floor, Kind::Cabinet, rect, (SEVENTH, 0));
-        let face = standing_surface(&charts, (Kind::Cabinet, 0), rect, (SEVENTH, 0))
+        let face = standing_surface(&charts, (Kind::Cabinet, Look::PLAIN), rect, (SEVENTH, 0))
             .expect("a standing rig carries a face");
         let (rooms, cabinet) = standing(rect, SEVENTH, Kind::Cabinet);
         // Which quarter of its own face the sim reads a point in: right
@@ -3667,7 +3830,7 @@ mod tests {
                     };
                     let _ = writeln!(
                         save,
-                        "piece {id} {} 0 {layer} {room} {x} {y} {}{lift}",
+                        "piece {id} {} 100 0 - 0 {layer} {room} {x} {y} {}{lift}",
                         kind.index(),
                         turn.0
                     );
@@ -3726,9 +3889,18 @@ mod tests {
             assert!(stood.half[axis] <= bhalf[axis] + 1e-4, "{stood:?}");
         }
         assert!(
-            (0..3).any(|axis| (stood.half[axis] - bhalf[axis]).abs() < 1e-3),
-            "as large as fits: {stood:?}"
+            (0..3).any(|axis| (stood.half[axis] - bhalf[axis]).abs() < 1e-3)
+                || (s.x - TRUE_SIZE).abs() < 1e-4,
+            "as large as fits, or its own size: {stood:?}"
         );
+        // A keycard is drawn a keycard, not blown up to fill its cell.
+        let card = (Vec3::new(0.0, 0.05, 0.0), Vec3::new(0.04, 0.05, 0.005));
+        let small = fit(card, berth_box(Kind::AuthChip, Lie::Stand), Lie::Stand);
+        assert!((small.pose.scale.x - TRUE_SIZE).abs() < 1e-4, "{small:?}");
+        // And a sofa bigger than its berth is drawn down into it.
+        let long = (Vec3::new(0.0, 0.5, 0.0), Vec3::new(3.0, 0.5, 0.4));
+        let drawn = fit(long, berth, Lie::Stand);
+        assert!(drawn.pose.scale.x < TRUE_SIZE, "{drawn:?}");
         // Its sole is on the floor of the box, a step into it, and the
         // mesh's own base is what stands there.
         let sole = stood.mid.y - stood.half.y;

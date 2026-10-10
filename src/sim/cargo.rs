@@ -24,6 +24,7 @@
 //! vocabulary"): the room's own goods sit on `Stock` tiles, and
 //! everything else aboard or alongside is the player's.
 
+use super::map::{POI_COUNT, PoiId};
 use super::room::{Net, Plane, RoomId, Rooms, SHIP, Surf, Tile};
 
 /// Everything haulable (docs/ECONOMY.md, section 2).
@@ -182,18 +183,83 @@ pub enum Kind {
 /// before it widens this number.
 pub const KIND_COUNT: usize = 63;
 
-/// Cosmetic variant rolls per kind, for the renderer to choose a look
-/// with (`variant % looks`). Twelve divides evenly among one, two, three,
-/// four and six looks. The persistent run RNG is spent on these and
-/// nothing else.
-pub(crate) const VARIANTS: u8 = 12;
-
-/// **The variant that means "won at the casino"** (docs/ECONOMY.md, 4.3).
+/// **Where a piece was made**: the pool its look is drawn from
+/// (docs/ECONOMY.md, 1 and 5, question 1).
 ///
-/// Never rolled, set only by a casino payout. A frontend draws a kind's
-/// casino look for it where the kind has one, and its ordinary look
-/// otherwise.
-pub const CASINO_VARIANT: u8 = u8::MAX;
+/// A kind is a rule and a look is how it is drawn, and the lore is mostly
+/// in the looks: Earth's bland couch, Saturn's mess bench and the casino's
+/// sofa are one `Couch`. So a piece remembers who made it, for good — a
+/// Saturn bench sold on at Earth is still a Saturn bench — and a frontend
+/// draws it from that place's own looks for its kind, or from the kind's
+/// ordinary looks where the place has none. No rule reads it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Origin {
+    /// The yard that handed the ship over, and anything else of no
+    /// particular provenance: the meteor's souvenir, a fluff's bud.
+    #[default]
+    Yard,
+    /// A point of interest's own shelf (or, for the comet, its ice).
+    Station(PoiId),
+    /// A derelict's hold.
+    Wreck,
+    /// The space casino: its winnings and its commemorative chips.
+    Casino,
+    /// The gas station's vending shelf.
+    Pump,
+}
+
+impl Origin {
+    /// The save's token: a station by its id, the rest past every id.
+    #[must_use]
+    pub const fn token(self) -> u8 {
+        match self {
+            Self::Station(poi) => poi,
+            Self::Yard => 100,
+            Self::Wreck => 101,
+            Self::Casino => 102,
+            Self::Pump => 103,
+        }
+    }
+
+    /// [`Origin::token`]'s inverse; `None` for a token no origin writes.
+    #[must_use]
+    pub const fn from_token(token: u8) -> Option<Self> {
+        match token {
+            100 => Some(Self::Yard),
+            101 => Some(Self::Wreck),
+            102 => Some(Self::Casino),
+            103 => Some(Self::Pump),
+            poi if (poi as usize) < POI_COUNT => Some(Self::Station(poi)),
+            _ => None,
+        }
+    }
+}
+
+/// **How a piece looks**: where it was made ([`Origin`]) and its roll.
+///
+/// The roll is read among that place's looks for its kind, modulo
+/// however many looks the pool has. Sixteen bits, so a pool of thirty-odd
+/// rugs is as evenly drawn as a pool of two. The persistent run RNG is
+/// spent on these rolls and nothing else.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Look {
+    pub origin: Origin,
+    pub roll: u16,
+}
+
+impl Look {
+    /// The yard's first look: what a test or a fixture means by "any".
+    pub const PLAIN: Self = Self {
+        origin: Origin::Yard,
+        roll: 0,
+    };
+
+    /// A look from `origin`, rolled.
+    #[must_use]
+    pub const fn new(origin: Origin, roll: u16) -> Self {
+        Self { origin, roll }
+    }
+}
 
 /// **What sort of thing a kind is** (docs/ECONOMY.md, section 2).
 ///
@@ -240,6 +306,11 @@ pub struct Spec {
     pub flam: u8,
     /// What sort of thing it is.
     pub category: Category,
+    /// How long it keeps, in [`ROT_WARM`]s a leg ([`Kind::keeps`]); zero
+    /// keeps forever.
+    pub keeps: u8,
+    /// Whether it keeps food beside it from going off ([`Kind::cold`]).
+    pub cold: bool,
 }
 
 /// A [`Spec`] row, spelled short.
@@ -249,30 +320,52 @@ const fn spec(category: Category, extent: (u8, u8, u8), flam: u8, tag: Option<Ta
         tag,
         flam,
         category,
+        keeps: 0,
+        cold: false,
     }
 }
+
+impl Spec {
+    /// This row, going off after `rot` rot ([`Kind::keeps`]).
+    const fn keeps(self, rot: u8) -> Self {
+        Self { keeps: rot, ..self }
+    }
+
+    /// This row, cold enough to keep food ([`Kind::cold`]).
+    const fn cold(self) -> Self {
+        Self { cold: true, ..self }
+    }
+}
+
+/// **Rot a piece of food gathers per leg in the open hold** (docs/ECONOMY.md,
+/// 5, question 5): counted at each arrival, for every piece aboard.
+pub const ROT_WARM: u8 = 2;
+
+/// Rot per leg for food standing against the hull, where the cold of the
+/// plating is (the same edge cryo cargo must touch): half the open hold's.
+pub const ROT_HULL: u8 = 1;
 
 /// **Every kind's properties, in [`Kind::index`] order** (docs/ECONOMY.md,
 /// section 2): category, extent `(across, deep, tall)`, flammability, tag.
 // Kept tabular by hand: one row per kind is how this table is read.
 #[rustfmt::skip]
 pub const SPECS: [Spec; KIND_COUNT] = [
-    spec(Category::Food,          (2, 1, 1), 2, None), // ProduceCrate
-    spec(Category::Food,          (1, 1, 1), 2, None), // GrainSack
-    spec(Category::Food,          (2, 1, 1), 2, None), // RationBricks
-    spec(Category::Food,          (1, 1, 1), 1, None), // CheeseWheel
+    spec(Category::Food,          (2, 1, 1), 2, None).keeps(16), // ProduceCrate
+    spec(Category::Food,          (1, 1, 1), 2, None).keeps(40), // GrainSack
+    spec(Category::Food,          (1, 1, 1), 2, None), // RationBricks
+    spec(Category::Food,          (1, 1, 1), 1, None).keeps(24), // CheeseWheel
     spec(Category::Drink,         (1, 1, 1), 2, None), // FineWine
     spec(Category::Water,         (1, 1, 2), 0, Some(Tag::Heavy)), // WaterDrum
-    spec(Category::Water,         (1, 1, 1), 0, Some(Tag::Cryo)), // CometIce
+    spec(Category::Water,         (1, 1, 2), 0, Some(Tag::Cryo)).cold(), // CometIce
     spec(Category::Metal,         (1, 1, 1), 0, Some(Tag::Heavy)), // MetalIngots
-    spec(Category::Material,      (2, 1, 1), 0, Some(Tag::Heavy)), // StoneSlabs
-    spec(Category::Metal,         (2, 1, 1), 0, Some(Tag::Heavy)), // ScrapAlloy
-    spec(Category::Gems,          (1, 1, 1), 0, None), // Gemstones
+    spec(Category::Material,      (3, 2, 2), 0, Some(Tag::Heavy)), // StoneSlabs
+    spec(Category::Metal,         (3, 2, 2), 0, Some(Tag::Heavy)), // ScrapAlloy
+    spec(Category::Gems,          (1, 1, 2), 0, None), // Gemstones
     spec(Category::Chemical,      (1, 1, 1), 0, None), // Salt
     spec(Category::Chemical,      (1, 1, 2), 2, Some(Tag::Volatile)), // ChemicalDrum
     spec(Category::Fuel,          (1, 1, 2), 3, None), // OilDrum
-    spec(Category::Fuel,          (2, 1, 1), 3, Some(Tag::Volatile)), // OxygenTank
-    spec(Category::Fuel,          (1, 1, 1), 0, Some(Tag::Cryo)), // ReactorCell
+    spec(Category::Fuel,          (1, 1, 2), 3, Some(Tag::Volatile)).cold(), // OxygenTank
+    spec(Category::Fuel,          (1, 1, 2), 0, Some(Tag::Cryo)).cold(), // ReactorCell
     spec(Category::Chemical,      (1, 1, 1), 1, Some(Tag::Covering(None))), // PaintTin
     spec(Category::Chemical,      (1, 1, 1), 2, Some(Tag::Covering(None))), // LuminousPaint
     spec(Category::Electronics,   (1, 1, 1), 1, None), // CircuitBoards
@@ -280,46 +373,46 @@ pub const SPECS: [Spec; KIND_COUNT] = [
     spec(Category::Electronics,   (1, 1, 1), 1, None), // Monitor
     spec(Category::ShipComponent, (1, 1, 1), 0, None), // ShipPart
     spec(Category::Science,       (1, 1, 1), 1, None), // LabGlassware
-    spec(Category::Science,       (1, 1, 2), 1, None), // LabCabinet
+    spec(Category::Science,       (2, 1, 3), 1, None), // LabCabinet
     spec(Category::Tools,         (1, 1, 1), 0, None), // Toolbox
-    spec(Category::Tools,         (1, 1, 2), 0, None), // PowerTool
+    spec(Category::Tools,         (1, 1, 1), 0, None), // PowerTool
     spec(Category::Tools,         (2, 1, 2), 0, Some(Tag::Heavy)), // ToolCabinet
-    spec(Category::Furniture,     (2, 1, 1), 3, None), // Couch
+    spec(Category::Furniture,     (4, 2, 2), 3, None), // Couch
     spec(Category::Furniture,     (1, 1, 2), 2, None), // Chair
-    spec(Category::Furniture,     (2, 1, 1), 2, None), // Table
-    spec(Category::Furniture,     (1, 1, 2), 2, None), // Cabinet
-    spec(Category::Furniture,     (2, 1, 1), 2, Some(Tag::Affix(Mount::Wall))), // WallShelf
-    spec(Category::Furniture,     (2, 1, 1), 3, None), // Bed
+    spec(Category::Furniture,     (3, 2, 1), 2, None), // Table
+    spec(Category::Furniture,     (2, 1, 3), 2, None), // Cabinet
+    spec(Category::Furniture,     (3, 1, 1), 2, Some(Tag::Affix(Mount::Wall))), // WallShelf
+    spec(Category::Furniture,     (4, 3, 2), 3, None), // Bed
     spec(Category::Light,         (1, 1, 1), 1, Some(Tag::Affix(Mount::Ceiling))), // CeilingLamp
     spec(Category::Light,         (1, 1, 1), 1, Some(Tag::Affix(Mount::Wall))), // WallLamp
     spec(Category::Light,         (1, 1, 2), 1, Some(Tag::Affix(Mount::Floor))), // FloorLamp
-    spec(Category::Light,         (2, 1, 2), 1, Some(Tag::Affix(Mount::Ceiling))), // Chandelier
-    spec(Category::Decor,         (2, 1, 1), 2, Some(Tag::Affix(Mount::Wall))), // Painting
+    spec(Category::Light,         (3, 2, 2), 1, Some(Tag::Affix(Mount::Ceiling))), // Chandelier
+    spec(Category::Decor,         (2, 1, 2), 2, Some(Tag::Affix(Mount::Wall))), // Painting
     spec(Category::Decor,         (1, 1, 2), 3, Some(Tag::Covering(Some(Mount::Wall)))), // Poster
-    spec(Category::Decor,         (2, 1, 1), 3, Some(Tag::Covering(Some(Mount::Floor)))), // Rug
+    spec(Category::Decor,         (3, 2, 1), 3, Some(Tag::Covering(Some(Mount::Floor)))), // Rug
     spec(Category::Decor,         (1, 1, 2), 0, Some(Tag::Heavy)), // GildedIdol
-    spec(Category::Plant,         (1, 1, 1), 2, None), // PottedPlant
+    spec(Category::Plant,         (1, 1, 2), 2, None), // PottedPlant
     spec(Category::Medicine,      (1, 1, 1), 1, None), // Medicine
     spec(Category::Weapon,        (2, 1, 1), 0, Some(Tag::Affix(Mount::Wall))), // Firearm
     spec(Category::Weapon,        (1, 1, 1), 3, Some(Tag::Volatile)), // AmmoCrate
     spec(Category::Mail,          (1, 1, 1), 3, None), // Letters
     spec(Category::Mail,          (1, 1, 1), 2, None), // Parcel
     spec(Category::Guild,         (1, 1, 1), 1, None), // AuthChip
-    spec(Category::Mystery,       (2, 1, 2), 0, Some(Tag::Suspicious)), // SuspiciousCrate
+    spec(Category::Mystery,       (2, 1, 1), 0, Some(Tag::Suspicious)), // SuspiciousCrate
     spec(Category::Mystery,       (1, 1, 1), 1, None), // MysteriousCrate
-    spec(Category::Mystery,       (2, 1, 2), 0, Some(Tag::Suspicious)), // VeryMysteriousCrate
+    spec(Category::Mystery,       (2, 2, 2), 0, Some(Tag::Suspicious)), // VeryMysteriousCrate
     spec(Category::Mystery,       (1, 1, 1), 1, None), // Specimen
     spec(Category::Critter,       (1, 1, 1), 3, None), // Fluff
     spec(Category::Casino,        (1, 1, 1), 1, None), // CasinoChip
-    spec(Category::Casino,        (1, 1, 3), 1, None), // SlotMachine
-    spec(Category::Junk,          (1, 1, 1), 3, None), // TrashBag
-    spec(Category::Junk,          (1, 1, 2), 3, None), // RuinedArmchair
-    spec(Category::Junk,          (2, 1, 1), 3, None), // OldMattress
+    spec(Category::Casino,        (2, 1, 4), 1, None), // SlotMachine
+    spec(Category::Junk,          (2, 1, 1), 3, None), // TrashBag
+    spec(Category::Junk,          (2, 2, 2), 3, None), // RuinedArmchair
+    spec(Category::Junk,          (3, 2, 1), 3, None), // OldMattress
     spec(Category::Junk,          (1, 1, 1), 3, None), // EmptyBoxes
-    spec(Category::Junk,          (1, 1, 1), 1, None), // CablePile
-    spec(Category::Junk,          (1, 1, 1), 0, None), // BrokenPanel
+    spec(Category::Junk,          (2, 2, 1), 1, None), // CablePile
+    spec(Category::Junk,          (2, 1, 1), 0, None), // BrokenPanel
     spec(Category::Junk,          (1, 1, 1), 1, None), // EWaste
-    spec(Category::Junk,          (2, 1, 1), 3, None), // ScrapWood
+    spec(Category::Junk,          (2, 2, 1), 3, None), // ScrapWood
 ];
 
 /// Special handling a kind demands in a room.
@@ -479,9 +572,13 @@ impl Kind {
     /// answered for the piece, which is the hitbox the playtest could
     /// not line up with anything it could see.
     ///
-    /// Everything is one cell deep, and that is the same sentence
-    /// `pieces::RIG_NEAR..RIG_FAR` says in the frontend's own units. The
-    /// day something wants two, the number is here to say so.
+    /// **Things are their own size** (docs/ECONOMY.md, 5, questions 10
+    /// and 12). The extents were re-derived from the looks' measured
+    /// bounds (`art/bounds.toml`): a couch is four cells by two, a bed four
+    /// by three, a slot machine four courses tall, and a keycard one cell
+    /// it does not fill. The depth is the frontend's depth band too
+    /// (`pieces::rig_far`), so a plan on the deck and a body on the deck
+    /// are one claim.
     #[must_use]
     pub const fn extent(self) -> (u8, u8, u8) {
         self.spec().extent
@@ -614,6 +711,33 @@ impl Kind {
     #[must_use]
     pub const fn junk(self) -> bool {
         matches!(self.category(), Category::Junk)
+    }
+
+    /// **How much rot this kind takes before it has gone off**, if it ever
+    /// does (docs/ECONOMY.md, 5, question 5). Food aboard gathers
+    /// [`ROT_WARM`] a leg in the open hold, [`ROT_HULL`] against the hull,
+    /// and none at all beside something [`Kind::cold`] ([`chill`]). Very
+    /// generous on purpose: produce keeps eight legs in the open, cheese
+    /// twelve, grain twenty, and rations and wine forever.
+    #[must_use]
+    pub const fn keeps(self) -> Option<u8> {
+        match self.spec().keeps {
+            0 => None,
+            rot => Some(rot),
+        }
+    }
+
+    /// Whether this kind is cold enough to keep food beside it fresh: the
+    /// cryo kinds — a reactor cell, comet ice — and liquid oxygen.
+    #[must_use]
+    pub const fn cold(self) -> bool {
+        self.spec().cold
+    }
+
+    /// Whether this kind is mail, priced by its address ([`Piece::addressee`]).
+    #[must_use]
+    pub const fn mail(self) -> bool {
+        matches!(self.category(), Category::Mail)
     }
 }
 
@@ -1498,9 +1622,54 @@ pub struct Piece {
     /// Stable identity, never reused within a run.
     pub id: u32,
     pub kind: Kind,
-    /// Visual flavour roll, for the renderer to vary sprites with.
-    pub variant: u8,
+    /// How it is drawn: where it was made and its roll there ([`Look`]).
+    pub look: Look,
+    /// **Mail only: the point of interest it is addressed to.** Drawn as
+    /// the stamp's colour, the destination's own on the chart; worth
+    /// [`MAIL_AT_ADDRESS`] there and its row anywhere else. Mail never
+    /// goes stale (docs/ECONOMY.md, 5, question 3).
+    pub addressee: Option<PoiId>,
+    /// **Food only: how far it has gone off**, in rot ([`Kind::keeps`]),
+    /// gathered at each arrival ([`chill`]) and never above what the
+    /// kind keeps.
+    pub rot: u8,
     pub loc: Loc,
+}
+
+/// **What a letter or a parcel is worth at its own address**
+/// (docs/ECONOMY.md, 4.1): a dead letter off a derelict counts twice.
+pub const MAIL_AT_ADDRESS: u8 = 5;
+
+impl Piece {
+    /// A fresh piece: unaddressed, unrotted.
+    #[must_use]
+    pub const fn new(id: u32, kind: Kind, look: Look, loc: Loc) -> Self {
+        Self {
+            id,
+            kind,
+            look,
+            addressee: None,
+            rot: 0,
+            loc,
+        }
+    }
+
+    /// Whether this piece is food that has gone off: priced as rubbish
+    /// wherever it is offered, and drawn rotten.
+    #[must_use]
+    pub const fn spoiled(&self) -> bool {
+        match self.kind.keeps() {
+            Some(keeps) => self.rot >= keeps,
+            None => false,
+        }
+    }
+
+    /// Whether this piece is a dead letter: mail found in a derelict's
+    /// hold, which its addressee counts as two deliveries.
+    #[must_use]
+    pub const fn dead_letter(&self) -> bool {
+        self.kind.mail() && matches!(self.look.origin, Origin::Wreck)
+    }
 }
 
 /// Which placement rule refused a placement. One variant per rule, so the
@@ -1894,33 +2063,39 @@ fn fitting_spots(rooms: &Rooms, pieces: &[Piece], id: u32, kind: Kind, pass: u8)
                 });
                 continue;
             }
-            let Some(surf) = host.surface_of(coarse(x), coarse(y)) else {
-                continue;
-            };
-            let (across, span) = kind.face_on(surf);
-            if across == span {
-                continue;
+            if let Some((x, y, turn)) = turned_across(host, kind, (x, y), turn) {
+                spots.push(Spot { room, x, y, turn });
             }
-            let turn = turn + Turn::QUARTER;
-            let (hw, hh) = square_reach(kind, surf, turn);
-            let (Ok(cx), Ok(cy)) = (
-                u16::try_from(i32::from(x) + hw),
-                u16::try_from(i32::from(y) + hh),
-            ) else {
-                continue;
-            };
-            if !centred_on(host, surf, (cx, cy)) {
-                continue;
-            }
-            spots.push(Spot {
-                room,
-                x: cx,
-                y: cy,
-                turn,
-            });
         }
     }
     spots
+}
+
+/// **[`anchored`], a quarter turn on from `turn`.**
+///
+/// The berth `kind` takes with its footprint's top-left at fine `(x, y)`
+/// of `host`'s net: the game's second way of setting a long body down, along the other axis of its
+/// chart. `None` for a body square on its chart (a quarter turn lays the
+/// same ground), or where the centre leaves the corner's chart.
+#[must_use]
+pub fn turned_across(
+    host: &Net,
+    kind: Kind,
+    (x, y): (u16, u16),
+    turn: Turn,
+) -> Option<(u16, u16, Turn)> {
+    let surf = host.surface_of(coarse(x), coarse(y))?;
+    let (across, span) = kind.face_on(surf);
+    if across == span {
+        return None;
+    }
+    let turn = turn + Turn::QUARTER;
+    let (hw, hh) = square_reach(kind, surf, turn);
+    let (cx, cy) = (
+        u16::try_from(i32::from(x) + hw).ok()?,
+        u16::try_from(i32::from(y) + hh).ok()?,
+    );
+    centred_on(host, surf, (cx, cy)).then_some((cx, cy, turn))
 }
 
 /// Every spot a fitting scan offers `kind`, in the order it offers them:
@@ -2073,8 +2248,8 @@ pub fn tidy(
 /// **Whether `kind` has a casino look** (docs/ECONOMY.md, 4.3).
 ///
 /// These are the kinds the casino pays a stake of the same kind back in,
-/// drawn in the [`CASINO_VARIANT`]. A stake of any other kind wins a slot
-/// machine or a casino idol instead.
+/// drawn from the casino's own looks ([`Origin::Casino`]). A stake of any
+/// other kind wins a slot machine or a casino idol instead.
 #[must_use]
 pub const fn casino_look(kind: Kind) -> bool {
     matches!(
@@ -2095,14 +2270,14 @@ pub fn staying(rooms: &Rooms, piece: &Piece) -> bool {
         && berth_tile(rooms, piece.kind, piece.loc) != Some(Tile::Consume)
 }
 
-/// Whether `kind` is a lamp — one of the affixed fixtures that cast
-/// light while berthed: the three lamps, and the chandelier, which is lit
-/// like one (docs/ECONOMY.md, section 2).
+/// Whether `kind` is a lamp — one of the pieces that cast light while
+/// berthed: the three lamps, the chandelier, and the slot machine, whose
+/// lights never go out (docs/ECONOMY.md, 5, question 6).
 #[must_use]
 pub const fn lamp(kind: Kind) -> bool {
     matches!(
         kind,
-        Kind::CeilingLamp | Kind::WallLamp | Kind::FloorLamp | Kind::Chandelier
+        Kind::CeilingLamp | Kind::WallLamp | Kind::FloorLamp | Kind::Chandelier | Kind::SlotMachine
     )
 }
 
@@ -2172,6 +2347,36 @@ pub fn lit_within_reach(host: &Net, pieces: &[Piece], room: RoomId, target: Foot
             light.clearance_below(target, i32::from(FINE)) && !light.holds(target)
         })
     })
+}
+
+/// **How fast food at `target` in `room` goes off**, in rot per leg.
+///
+/// (docs/ECONOMY.md, 5, question 5): none within a cell of anything
+/// [`Kind::cold`] standing in the same room (measured straight across, in
+/// plan, as light is: [`Foot::clearance_below`]), [`ROT_HULL`] for a
+/// footprint on a floor that touches the hull ([`near_hull`], the edge cryo
+/// cargo needs), and [`ROT_WARM`] anywhere else.
+#[must_use]
+pub fn chill(host: &Net, pieces: &[Piece], room: RoomId, target: Foot) -> u8 {
+    let cold = pieces.iter().any(|piece| {
+        let spot = piece.loc.spot();
+        piece.kind.cold()
+            && matches!(piece.loc, Loc::Hold { .. })
+            && spot.room == room
+            && Foot::of(host, piece.kind, spot.x, spot.y, spot.turn)
+                .is_some_and(|ice| ice.clearance_below(target, i32::from(FINE)))
+    });
+    if cold {
+        0
+    } else if target
+        .chart(host)
+        .is_some_and(|surf| surf.plane == Plane::Floor)
+        && near_hull(host, target)
+    {
+        ROT_HULL
+    } else {
+        ROT_WARM
+    }
 }
 
 #[cfg(test)]
@@ -2264,7 +2469,9 @@ mod tests {
             .map(|(i, &(kind, at))| Piece {
                 id: i as u32,
                 kind,
-                variant: 0,
+                look: Look::PLAIN,
+                addressee: None,
+                rot: 0,
                 loc: cell(kind, at).expect("a cell of the net").hold(),
             })
             .collect()
@@ -2295,14 +2502,14 @@ mod tests {
         // RationBricks is two cells across: it fits on the deck, it
         // hangs off the deck's last column into the gutter, and it is
         // nowhere at all in the gutter itself.
-        assert_eq!(check(&[], Kind::RationBricks, deck(1, 0)), Ok(()));
+        assert_eq!(check(&[], Kind::ProduceCrate, deck(1, 0)), Ok(()));
         assert_eq!(
-            check(&[], Kind::RationBricks, deck(7, 1)),
+            check(&[], Kind::ProduceCrate, deck(7, 1)),
             Err(Violation::Bounds)
         );
         let (x, y) = deck_at();
         assert_eq!(
-            check(&[], Kind::RationBricks, (x - 1, y)),
+            check(&[], Kind::ProduceCrate, (x - 1, y)),
             Err(Violation::Bounds)
         );
     }
@@ -2313,10 +2520,10 @@ mod tests {
     #[test]
     fn cargo_shares_ground_with_cargo() {
         let stowed = [(Kind::FineWine, deck(2, 2))];
-        assert_eq!(check(&stowed, Kind::PottedPlant, deck(3, 2)), Ok(()));
-        assert_eq!(check(&stowed, Kind::PottedPlant, deck(2, 2)), Ok(()));
-        assert_eq!(check(&stowed, Kind::ScrapAlloy, deck(1, 2)), Ok(()));
-        let wardrobe = [(Kind::Cabinet, deck(3, 0))];
+        assert_eq!(check(&stowed, Kind::GrainSack, deck(3, 2)), Ok(()));
+        assert_eq!(check(&stowed, Kind::GrainSack, deck(2, 2)), Ok(()));
+        assert_eq!(check(&stowed, Kind::ProduceCrate, deck(1, 2)), Ok(()));
+        let wardrobe = [(Kind::Chair, deck(3, 0))];
         assert_eq!(check(&wardrobe, Kind::FineWine, deck(3, 0)), Ok(()));
         assert_eq!(check(&wardrobe, Kind::Painting, aft(2, 1)), Ok(()));
         let rooms = ship();
@@ -2325,7 +2532,7 @@ mod tests {
         assert_eq!(
             berth_check(
                 &rooms,
-                &board(&[(Kind::Couch, deck(1, 4))]),
+                &board(&[(Kind::ProduceCrate, deck(1, 4))]),
                 9,
                 Kind::Rug,
                 rug.laid()
@@ -2357,20 +2564,18 @@ mod tests {
             Err(Violation::Volatile)
         );
         assert_eq!(
-            check(&stowed, Kind::OxygenTank, deck(2, 3)),
+            check(&stowed, Kind::OxygenTank, deck(1, 5)),
             Err(Violation::Volatile)
         );
+        assert_eq!(check(&stowed, Kind::OxygenTank, deck(2, 4)), Ok(()));
         assert_eq!(check(&stowed, Kind::OxygenTank, deck(3, 2)), Ok(()));
     }
 
     #[test]
     fn cryo_rule_accepts_edge_and_names_interior() {
-        assert_eq!(check(&[], Kind::ReactorCell, deck(0, 1)), Ok(()));
-        assert_eq!(check(&[], Kind::ReactorCell, deck(1, 11)), Ok(()));
-        assert_eq!(
-            check(&[], Kind::ReactorCell, deck(2, 2)),
-            Err(Violation::Cryo)
-        );
+        assert_eq!(check(&[], Kind::CometIce, deck(0, 1)), Ok(()));
+        assert_eq!(check(&[], Kind::CometIce, deck(1, 11)), Ok(()));
+        assert_eq!(check(&[], Kind::CometIce, deck(2, 2)), Err(Violation::Cryo));
     }
 
     #[test]
@@ -2405,9 +2610,9 @@ mod tests {
             check(&[], Kind::WallLamp, deck(2, 2)),
             Err(Violation::Affix(Mount::Wall))
         );
-        assert_eq!(check(&[], Kind::Couch, deck(1, 1)), Ok(()));
+        assert_eq!(check(&[], Kind::ProduceCrate, deck(1, 1)), Ok(()));
         assert_eq!(
-            check(&[], Kind::Couch, aft(1, 2)),
+            check(&[], Kind::ProduceCrate, aft(1, 2)),
             Err(Violation::Affix(Mount::Floor))
         );
     }
@@ -2443,14 +2648,14 @@ mod tests {
 
     #[test]
     fn affix_is_checked_before_the_per_piece_scan() {
-        let stowed = [(Kind::RationBricks, deck(1, 1))];
+        let stowed = [(Kind::ProduceCrate, deck(1, 1))];
         assert_eq!(
             check(&stowed, Kind::WallLamp, deck(1, 1)),
             Err(Violation::Affix(Mount::Wall))
         );
         let stowed = [(Kind::OxygenTank, deck(3, 0))];
         assert_eq!(
-            check(&stowed, Kind::OxygenTank, aft(3, 0)),
+            check(&stowed, Kind::OxygenTank, aft(3, 1)),
             Err(Violation::Affix(Mount::Floor))
         );
     }
@@ -2458,7 +2663,7 @@ mod tests {
     #[test]
     fn lamps_are_lit_only_in_a_room_and_light_their_neighbours() {
         assert!(lamp(Kind::CeilingLamp) && lamp(Kind::WallLamp) && lamp(Kind::FloorLamp));
-        assert!(!lamp(Kind::Couch) && !lamp(Kind::Painting) && !lamp(Kind::FineWine));
+        assert!(!lamp(Kind::ProduceCrate) && !lamp(Kind::Painting) && !lamp(Kind::FineWine));
 
         let pieces = board(&[(Kind::CeilingLamp, deckhead(5, 1))]);
         assert!(lamp_lit(&pieces[0]));
@@ -2503,14 +2708,16 @@ mod tests {
         assert_eq!(laid(Kind::PaintTin, aft(2, 2)), Ok(()));
         assert_eq!(laid(Kind::LuminousPaint, deck(1, 1)), Ok(()));
         assert_eq!(first_fit(&rooms, &[], 9, Kind::Rug), None);
-        assert_eq!(dress_fit(&rooms, &[], 9, Kind::Couch), None);
+        assert_eq!(dress_fit(&rooms, &[], 9, Kind::ProduceCrate), None);
         let first = dress_fit(&rooms, &[], 9, Kind::Rug).expect("bare deck");
         assert_eq!(dressing_check(&rooms, Kind::Rug, first), Ok(()));
         // A couch standing exactly there sends the next rug elsewhere.
         let couch = Piece {
             id: 3,
-            kind: Kind::Couch,
-            variant: 0,
+            kind: Kind::ProduceCrate,
+            look: Look::PLAIN,
+            addressee: None,
+            rot: 0,
             loc: first.hold(),
         };
         let beside = dress_fit(&rooms, &[couch], 9, Kind::Rug).expect("bare deck");
@@ -2523,7 +2730,9 @@ mod tests {
         let coat = Piece {
             id: 0,
             kind: Kind::LuminousPaint,
-            variant: 0,
+            look: Look::PLAIN,
+            addressee: None,
+            rot: 0,
             loc: cell(Kind::LuminousPaint, aft(2, 1))
                 .expect("on the wall")
                 .laid(),
@@ -2536,7 +2745,9 @@ mod tests {
         let tin = Piece {
             id: 1,
             kind: Kind::PaintTin,
-            variant: 0,
+            look: Look::PLAIN,
+            addressee: None,
+            rot: 0,
             loc: cell(Kind::PaintTin, aft(4, 1)).expect("on the wall").laid(),
         };
         assert!(!lit_cell(&[tin], SHIP, aft(3, 1)));
@@ -2586,7 +2797,7 @@ mod tests {
         let cells = |n: u8| u16::from(n) * FINE;
         let floor = chart(Plane::Floor, 8, 12);
         assert_eq!(
-            lift_cap(net(), Kind::Cabinet, floor),
+            lift_cap(net(), Kind::Chair, floor),
             cells(net().section(floor) - 2)
         );
         assert_eq!(lift_cap(net(), Kind::Rug, floor), 0);
@@ -2626,7 +2837,9 @@ mod tests {
         Piece {
             id,
             kind,
-            variant: 0,
+            look: Look::PLAIN,
+            addressee: None,
+            rot: 0,
             loc: Loc::Hold {
                 room: SHIP,
                 x,
@@ -2812,17 +3025,27 @@ mod tests {
         let (x0, y0) = deck_at();
         // A couch is two cells of deck; three units off the grid it
         // stands on three.
-        let couch =
-            Foot::of(host, Kind::Couch, dx(1) + 3, dy(0) + 128, Turn::ZERO).expect("on the deck");
+        let couch = Foot::of(host, Kind::ProduceCrate, dx(1) + 3, dy(0) + 128, Turn::ZERO)
+            .expect("on the deck");
         assert_eq!(
             couch.cells().collect::<Vec<_>>(),
             [(x0, y0), (x0 + 1, y0), (x0 + 2, y0)]
         );
         assert_eq!(couch.centre_cell(), (x0 + 1, y0));
+        // Set down by its corner, a body reads the cell under its middle:
+        // the corner itself for anything up to two cells, and the cell in
+        // from it for a body three across or deep.
         for kind in Kind::ALL {
             let (x, y, turn) = anchored(host, kind, dx(0), dy(0)).expect("on the deck");
             let foot = Foot::of(host, kind, x, y, turn).expect("on the deck");
-            assert_eq!(foot.centre_cell(), (x0, y0), "{kind:?} reads its corner");
+            let span = foot.aabb();
+            let cells = |lo: i32, hi: i32| u8::try_from((hi - lo) / i32::from(FINE)).unwrap();
+            let (w, h) = (cells(span.x0, span.x1), cells(span.y0, span.y1));
+            assert_eq!(
+                foot.centre_cell(),
+                (x0 + (w - 1) / 2, y0 + (h - 1) / 2),
+                "{kind:?} reads its middle"
+            );
         }
         let a = Foot::cell(4, 4);
         assert!(a.clearance_below(Foot::cell(5, 4), 1), "flush");
@@ -2835,7 +3058,7 @@ mod tests {
         assert!(a.holds(a));
         // Turned an eighth, a couch stands on the cells its body crosses
         // and not on the ones the box round it merely spans.
-        let turned = Foot::of(host, Kind::Couch, dx(2), dy(2), EIGHTH).expect("on the deck");
+        let turned = Foot::of(host, Kind::ProduceCrate, dx(2), dy(2), EIGHTH).expect("on the deck");
         let cells: Vec<(u8, u8)> = turned.cells().collect();
         let boxed: Vec<(u8, u8)> = turned.aabb().cells().collect();
         assert!(cells.len() < boxed.len(), "{cells:?} against {boxed:?}");
@@ -2850,8 +3073,8 @@ mod tests {
         let vial = [at(0, Kind::FineWine, dx(1) + 128, dy(1) + 128, Turn::ZERO)];
         let one = |x, y| spot(x, y, Turn::ZERO);
         let tidy_at = |board: &[Piece], spot| {
-            assert_eq!(check_at(board, Kind::PottedPlant, spot), Ok(()));
-            clear(&ship(), board, 9, Kind::PottedPlant, spot.hold())
+            assert_eq!(check_at(board, Kind::GrainSack, spot), Ok(()));
+            clear(&ship(), board, 9, Kind::GrainSack, spot.hold())
         };
         assert!(tidy_at(&vial, one(dx(2) + 128, dy(1) + 128)));
         assert!(tidy_at(&vial, one(dx(0) + 128, dy(1) + 128)));
@@ -2898,7 +3121,7 @@ mod tests {
             Err(Violation::Volatile)
         );
         assert_eq!(check_at(&can, Kind::OxygenTank, below(half)), Ok(()));
-        let diagonal = |d: u16| spot(dx(3) + d, dy(2) + 128 + d, Turn::ZERO);
+        let diagonal = |d: u16| spot(dx(2) + d, dy(2) + 128 + d, Turn::ZERO);
         assert_eq!(
             check_at(&can, Kind::OxygenTank, diagonal(90)),
             Err(Violation::Volatile)
@@ -2931,7 +3154,7 @@ mod tests {
         let (left, top, right) = (fine(fx), fine(fy), fine(fx + fw));
         let (mid_x, mid_y, second) = (fine(fx + 3), fine(fy + 3), fine(fy + 1));
         let reach = u16::try_from(HULL_TOUCH).expect("a sixteenth");
-        let core = |x, y, turn| check_at(&[], Kind::ReactorCell, spot(x, y, turn));
+        let core = |x, y, turn| check_at(&[], Kind::CometIce, spot(x, y, turn));
         assert_eq!(core(left + 128, mid_y, Turn::ZERO), Ok(()));
         assert_eq!(core(left + 128 + reach, mid_y, Turn::ZERO), Ok(()));
         assert_eq!(
@@ -2945,7 +3168,7 @@ mod tests {
             Err(Violation::Cryo)
         );
         let floor = chart(Plane::Floor, 8, 12);
-        let corner = Foot::planned(Kind::ReactorCell, floor, (0, 0), EIGHTH)
+        let corner = Foot::planned(Kind::CometIce, floor, (0, 0), EIGHTH)
             .aabb()
             .x1;
         let out = u16::try_from(corner).expect("a hand's breadth");
@@ -3037,14 +3260,16 @@ mod tests {
                         pieces.push(Piece {
                             id,
                             kind: Kind::FineWine,
-                            variant: 0,
+                            look: Look::PLAIN,
+                            addressee: None,
+                            rot: 0,
                             loc: vial.hold(),
                         });
                     }
                 }
             }
         }
-        let found = first_fit(&rooms, &pieces, 999, Kind::Couch).expect("the gap");
+        let found = first_fit(&rooms, &pieces, 999, Kind::ProduceCrate).expect("the gap");
         assert_eq!(
             (found.room, found.x, found.y),
             (SHIP, dx(2) + 128, dy(2)),
@@ -3074,15 +3299,15 @@ mod tests {
         let (right, bottom) = (fine(fx + fw), fine(fy + fh));
         let deck = |kind, x, y| default_turn(host, kind, floor, (x, y));
         let mid = (dx(3), dy(5) + 128);
-        assert_eq!(deck(Kind::Cabinet, mid.0, mid.1), Turn::ZERO);
-        assert_eq!(deck(Kind::Cabinet, mid.0, top + 128 + 128), Turn::ZERO);
-        assert_eq!(deck(Kind::Cabinet, mid.0, bottom - 128), Turn::HALF);
-        assert_eq!(deck(Kind::Cabinet, mid.0, bottom - 128 - 128), Turn::HALF);
-        assert_eq!(deck(Kind::Cabinet, mid.0, bottom - 128 - 129), Turn::ZERO);
-        assert_eq!(deck(Kind::Cabinet, left + 128, mid.1), Turn::quarters(3));
-        assert_eq!(deck(Kind::Cabinet, right - 128, mid.1), Turn::QUARTER);
-        assert_eq!(deck(Kind::Couch, left + 256, mid.1), Turn::ZERO);
-        assert_eq!(deck(Kind::Cabinet, left + 128, top + 128), Turn::ZERO);
+        assert_eq!(deck(Kind::Chair, mid.0, mid.1), Turn::ZERO);
+        assert_eq!(deck(Kind::Chair, mid.0, top + 128 + 128), Turn::ZERO);
+        assert_eq!(deck(Kind::Chair, mid.0, bottom - 128), Turn::HALF);
+        assert_eq!(deck(Kind::Chair, mid.0, bottom - 128 - 128), Turn::HALF);
+        assert_eq!(deck(Kind::Chair, mid.0, bottom - 128 - 129), Turn::ZERO);
+        assert_eq!(deck(Kind::Chair, left + 128, mid.1), Turn::quarters(3));
+        assert_eq!(deck(Kind::Chair, right - 128, mid.1), Turn::QUARTER);
+        assert_eq!(deck(Kind::ProduceCrate, left + 256, mid.1), Turn::ZERO);
+        assert_eq!(deck(Kind::Chair, left + 128, top + 128), Turn::ZERO);
         let ceiling = chart(Plane::Ceiling, 8, 4);
         let (cx, cy, cw, _) = host.chart_rect(ceiling);
         let lamp = |x, y| default_turn(host, Kind::CeilingLamp, ceiling, (x, y));

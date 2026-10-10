@@ -14,7 +14,7 @@
 //! save can rebuild the whole thing without storing it. The persistent
 //! run RNG is spent only on cosmetic variant rolls.
 
-use super::cargo::{Category, KIND_COUNT, Kind, Loc, Piece, Tag, lamp_lit};
+use super::cargo::{Category, KIND_COUNT, Kind, Loc, MAIL_AT_ADDRESS, Piece, Tag, lamp_lit};
 use super::map::{GUILD, HERMITAGE, POI_COUNT, PoiId};
 use super::room::{RoomId, Rooms, Tile};
 use super::splitmix;
@@ -52,9 +52,9 @@ pub struct Barter {
 /// [`visit_values`]). The comet and `???` never open a trade room, so
 /// their rows are placeholders kept valid for the invariants above.
 ///
-/// Mail (`Letters`, `Parcel`) is priced flat here. ECONOMY.md prices it by
-/// addressee, which needs a per-piece address the sim does not carry yet
-/// (its open question 3).
+/// Mail (`Letters`, `Parcel`) is priced here everywhere but its own
+/// address, where it is worth [`MAIL_AT_ADDRESS`] — twice that for a dead
+/// letter ([`piece_value`]).
 // Kept tabular by hand: one block per station, one line per stretch of
 // kinds (in `Kind` order), is how this table is read and tuned.
 #[rustfmt::skip]
@@ -189,6 +189,20 @@ const SALT_CRATE: u64 = 1;
 const SALT_COUNT: u64 = 2;
 const SALT_KIND: u64 = 0x100;
 const SALT_MYSTERY: u64 = 0x200;
+const SALT_MAIL: u64 = 0x300;
+
+/// Chance denominator for the shelf's mail channel (docs/ECONOMY.md, 4.3):
+/// one visit in four, a letter or a parcel for somewhere else.
+const MAIL_CHANCE: u64 = 4;
+
+/// **Where a piece of mail is going**: one of the trading points of interest
+/// (the planets, the Guild, Saturn and the Hermitage), never `from`, drawn
+/// from `hash` salted with `i`. The comet and ??? get no post.
+#[must_use]
+pub(crate) fn address(hash: u64, from: Option<PoiId>, i: u64) -> PoiId {
+    let post: Vec<PoiId> = (0..=HERMITAGE).filter(|&poi| Some(poi) != from).collect();
+    post[(splitmix(hash, i) % post.len() as u64) as usize]
+}
 
 /// This visit's value table: the station row jittered by ±1 per kind,
 /// clamped to `0..=6`. Pure, so saves rebuild it instead of storing it.
@@ -271,6 +285,16 @@ pub(crate) fn stock_kinds(
     if paraded && station != GUILD && splitmix(h, SALT_MYSTERY) % 4 == 0 && goods.len() < room {
         goods.push(Kind::MysteriousCrate);
     }
+    // The mail channel: one visit in four, a letter or a parcel addressed
+    // to somewhere else (the caller addresses it, [`address`]). Not at the
+    // Hermitage, which puts nothing out for strangers.
+    if station != HERMITAGE && splitmix(h, SALT_MAIL) % MAIL_CHANCE == 0 && goods.len() < room {
+        goods.push(if splitmix(h, SALT_MAIL + 1) % 2 == 0 {
+            Kind::Letters
+        } else {
+            Kind::Parcel
+        });
+    }
     let span = (STOCK_MAX - STOCK_MIN) as u64 + 1;
     let count = if station == HERMITAGE {
         // The gift economy: the hermits put nothing out for strangers,
@@ -321,17 +345,32 @@ fn well_lit(rooms: &Rooms, piece: &Piece, pieces: &[Piece]) -> bool {
         .is_some_and(|host| super::cargo::lit_within_reach(host, pieces, room, foot))
 }
 
-/// One piece's worth under this visit's table: its kind's jittered value,
+/// One piece's worth under this visit's table at `station` (`None` for a
+/// counter that is no station, the pump's): its kind's jittered value,
 /// plus [`LIT_BONUS`] for a painting under lamplight. The single per-piece
 /// pricing rule; both sides of a deal read it, so well-lit art is dearer
 /// to buy exactly as it is richer to sell.
+///
+/// Two pieces are priced off their own row (docs/ECONOMY.md, 4.1 and 5):
+/// **mail at its own address** is worth [`MAIL_AT_ADDRESS`], and a dead
+/// letter counts as two deliveries, as the Guild counts a very mysterious
+/// crate four times; and **spoiled food** is rubbish in all but shape,
+/// priced as a bag of it is there.
 #[must_use]
 pub(crate) fn piece_value(
     rooms: &Rooms,
     piece: &Piece,
     pieces: &[Piece],
     values: &[u8; KIND_COUNT],
+    station: Option<PoiId>,
 ) -> u32 {
+    if piece.addressee.is_some() && piece.addressee == station {
+        let deliveries = if piece.dead_letter() { 2 } else { 1 };
+        return u32::from(MAIL_AT_ADDRESS) * deliveries;
+    }
+    if piece.spoiled() {
+        return u32::from(values[Kind::TrashBag.index()]);
+    }
     let value = u32::from(values[piece.kind.index()]);
     if well_lit(rooms, piece, pieces) {
         value + u32::from(LIT_BONUS)
@@ -477,7 +516,9 @@ mod tests {
         Piece {
             id: 0,
             kind,
-            variant: 0,
+            look: crate::sim::cargo::Look::PLAIN,
+            addressee: None,
+            rot: 0,
             loc,
         }
     }
@@ -523,32 +564,76 @@ mod tests {
     /// sold — the worst shape of bug, because the table reads fine.
     #[test]
     fn everything_a_station_can_stock_fits_a_shelf() {
+        let mut misses = Vec::new();
         for station in 0..POI_COUNT as PoiId {
             let Some(host) = Host::at(station).filter(|host| host.role() == Role::Trade) else {
                 continue;
             };
-            let mut rooms = Rooms::new();
-            let Some(trade) = rooms.dock(host) else {
-                continue;
-            };
-            let shelf = tiles_of(&rooms, trade, Tile::Stock);
-            let mut rollable: Vec<Kind> = Vec::new();
+            let mut rollable: Vec<Kind> = vec![Kind::Letters, Kind::Parcel];
             for roll in 0..4096_u64 {
                 let kind = stock_kind(station, roll);
                 if !rollable.contains(&kind) {
                     rollable.push(kind);
                 }
             }
-            for kind in rollable {
-                assert!(
-                    shelf.iter().any(|&(x, y)| {
-                        let spot = whole(&rooms, trade, kind, x, y).spot();
-                        placement_check(&rooms, &[], 0, kind, spot).is_ok()
-                    }),
-                    "{host:?} can roll {kind:?} onto a shelf of its own it can never stand on"
-                );
-            }
+            misses.extend(unshelvable(host, &rollable));
         }
+        // The event places stock their own shelves too: a derelict's
+        // salvage, and the pump's snacks and oil.
+        let salvage: Vec<Kind> = Kind::ALL
+            .into_iter()
+            .filter(|&kind| super::super::encounter::salvage_can_hold(kind))
+            .collect();
+        misses.extend(unshelvable(Host::Wreck, &salvage));
+        misses.extend(unshelvable(
+            Host::Pump,
+            &[Kind::RationBricks, Kind::OilDrum],
+        ));
+        assert!(
+            misses.is_empty(),
+            "kinds rolled onto a shelf they can never stand on: {misses:?}"
+        );
+    }
+
+    /// The kinds of `kinds` that `host`'s shelf can never hold: no stock
+    /// tile on which the body is both legal and ruled the room's, by the
+    /// tile under its middle — a couch set out by its corner has to land
+    /// its middle on the stock too.
+    fn unshelvable(host: Host, kinds: &[Kind]) -> Vec<(Host, Kind)> {
+        let mut rooms = Rooms::new();
+        let Some(room) = rooms.dock(host) else {
+            return Vec::new();
+        };
+        let net = rooms.net(room).expect("attached");
+        let shelf = tiles_of(&rooms, room, Tile::Stock);
+        kinds
+            .iter()
+            .filter(|&&kind| {
+                !shelf.iter().any(|&(x, y)| {
+                    let corner = (fine(x), fine(y));
+                    let Some(upright) = anchored(net, kind, corner.0, corner.1) else {
+                        return false;
+                    };
+                    let across = crate::sim::cargo::turned_across(net, kind, corner, upright.2);
+                    [Some(upright), across]
+                        .into_iter()
+                        .flatten()
+                        .any(|(x, y, turn)| {
+                            let loc = Loc::Hold {
+                                room,
+                                x,
+                                y,
+                                turn,
+                                lift: 0,
+                            };
+                            placement_check(&rooms, &[], 0, kind, loc.spot()).is_ok()
+                                && crate::sim::cargo::berth_tile(&rooms, kind, loc)
+                                    == Some(Tile::Stock)
+                        })
+                })
+            })
+            .map(|&kind| (host, kind))
+            .collect()
     }
 
     #[test]
@@ -602,7 +687,7 @@ mod tests {
             Kind::Painting,
             whole(&rooms, trade, Kind::Painting, offer.0, offer.1),
         );
-        assert_eq!(piece_value(&rooms, &art, &[art], &values), 3);
+        assert_eq!(piece_value(&rooms, &art, &[art], &values, None), 3);
         // A lamp lit aboard appraises the proposal one dearer.
         let net = rooms.net(SHIP).expect("the ship");
         let first = |plane: Plane| {
@@ -616,12 +701,12 @@ mod tests {
             Kind::CeilingLamp,
             whole(&rooms, SHIP, Kind::CeilingLamp, lx, ly),
         );
-        assert_eq!(piece_value(&rooms, &art, &[art, lamp], &values), 4);
+        assert_eq!(piece_value(&rooms, &art, &[art, lamp], &values, None), 4);
         // Berthed aboard, the rule is literal adjacency instead: hung on
         // a wall, a lamp on a deckhead lights nothing.
         let (wx, wy) = first(Plane::Wall);
         let hung = piece(Kind::Painting, whole(&rooms, SHIP, Kind::Painting, wx, wy));
-        assert_eq!(piece_value(&rooms, &hung, &[hung, lamp], &values), 3);
+        assert_eq!(piece_value(&rooms, &hung, &[hung, lamp], &values, None), 3);
     }
 
     #[test]
@@ -713,6 +798,39 @@ mod tests {
                 "visit {n} offered a second crate"
             );
         }
+    }
+
+    /// **The shelf's mail channel** (docs/ECONOMY.md, 4.3): one visit in
+    /// four a market puts out a letter or a parcel, never two, and never at
+    /// the Hermitage; and every address is somewhere that takes post and
+    /// is not the sender.
+    #[test]
+    fn a_shelf_puts_out_post_one_visit_in_four() {
+        for station in 0..=HERMITAGE {
+            let mut posted = 0_usize;
+            for n in 1..=800 {
+                let stock = stock_kinds(0xFEED, station, n, &[], 0, false, 5);
+                let mail = stock.iter().filter(|kind| kind.mail()).count();
+                assert!(mail <= 1, "visit {n} at {station} stocked {mail} post");
+                posted += mail;
+            }
+            if station == HERMITAGE {
+                assert_eq!(posted, 0, "the hermits post nothing to strangers");
+            } else {
+                assert!(
+                    (140..=260).contains(&posted),
+                    "{posted}/800 at {station} is far from one in four"
+                );
+            }
+            for i in 0..64 {
+                let to = address(0xFEED ^ u64::from(station), Some(station), i);
+                assert_ne!(to, station, "{station} addressed post to itself");
+                assert!(to <= HERMITAGE, "post for {to}, which takes none");
+            }
+        }
+        let dead: std::collections::BTreeSet<PoiId> =
+            (0..256).map(|i| address(7, None, i)).collect();
+        assert_eq!(dead.len(), usize::from(HERMITAGE) + 1, "{dead:?}");
     }
 
     #[test]

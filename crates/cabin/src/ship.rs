@@ -165,8 +165,8 @@ fn tile_wall(out: &mut Vec<Prop>, chart: &Chart, frame: &Transform) {
 /// - The aft loft: a wide pane over each bunk.
 /// - The furnace room: its aft wall glazed both sides, so the boiler
 ///   stands black against the wake, and a porthole each side of it.
-/// - Portholes along the lower aisles: one beside the port airlock, one
-///   at the foot of the stair, and one at each aisle's fore end.
+/// - Portholes along the lower aisles: one beside the port airlock, and
+///   one at each end of each aisle, either side of the bulkheads.
 fn glazing(mid: Vec3, inward: Vec3) -> &'static str {
     const WIDE: &str = "sm_bld_wall_window_01";
     const PORTHOLE: &str = "sm_bld_base_wall_window_01";
@@ -194,8 +194,7 @@ fn glazing(mid: Vec3, inward: Vec3) -> &'static str {
     } else if (fore && mid.z < -6.0) || (aft && mid.z > 8.5) {
         WIDE
     } else if (port && hull_x && near(mid.z, -2.5))
-        || (stbd && hull_x && near(mid.z, 2.5))
-        || (fore && near(mid.z, -3.86) && mid.x.abs() > 2.4)
+        || ((fore || aft) && near(mid.z.abs(), 3.86) && mid.x.abs() > 2.4)
         || ((port || stbd) && near(mid.x.abs(), 2.61) && near(mid.z, 7.5))
     {
         PORTHOLE

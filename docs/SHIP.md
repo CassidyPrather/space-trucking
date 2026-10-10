@@ -169,7 +169,7 @@ on. The glass, by where a crew would want it:
 | Starboard mezzanine, either side of the stair head | two wide panes | to starboard, at the event alongside |
 | Aft loft, over each bunk | two wide panes | astern, over the furnace roof |
 | Furnace room's aft wall | two wide panes, the boiler black against them | astern |
-| Port airlock's vestibule; the stair's foot; each aisle's fore end; each side of the furnace | portholes (`sm_bld_base_wall_window_01`) | out of their own side |
+| Port airlock's vestibule; both ends of each aisle; each side of the furnace | portholes (`sm_bld_base_wall_window_01`) | out of their own side |
 
 Each opening is a sky pane (`look::Window`, rendered by
 `crate::viewport`), and the outside of the hull shows each one lit, where

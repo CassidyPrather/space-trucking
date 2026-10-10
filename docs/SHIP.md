@@ -156,6 +156,25 @@ one volume (a mezzanine over the hold, a catwalk, a ladder well) rather
 than stacked boxes. The helm forward, the furnace aft, an airlock on
 each flank, and every room born full of rubbish.
 
+**The windows are wall modules.** The fabric tiler picks, per 2.5 m
+module, plate or glass (`glazing` in `crates/cabin/src/ship.rs`), so the
+whitebox and the hull keep one outline and a window is never a part bolted
+on. The glass, by where a crew would want it:
+
+| Where | Piece | Looks |
+| --- | --- | --- |
+| Bridge, nose and wing fronts | octagon (`sm_bld_wall_window_02`) | ahead |
+| Hold's fore bulkhead, under the bridge | two wide panes (`sm_bld_wall_window_01`) | ahead, down the well |
+| Port mezzanine, its whole length | three wide panes | out over the port airlock, at the station docked there |
+| Starboard mezzanine, either side of the stair head | two wide panes | to starboard, at the event alongside |
+| Aft loft, over each bunk | two wide panes | astern, over the furnace roof |
+| Furnace room's aft wall | two wide panes, the boiler black against them | astern |
+| Port airlock's vestibule; both ends of each aisle; each side of the furnace | portholes (`sm_bld_base_wall_window_01`) | out of their own side |
+
+Each opening is a sky pane (`look::Window`, rendered by
+`crate::viewport`), and the outside of the hull shows each one lit, where
+it really is.
+
 ## Save and tape
 
 The save loses its `rooms` block and gains `dock <slot> <host>` lines;

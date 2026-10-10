@@ -163,8 +163,17 @@ hardware over the fixture's rect and make its state visible through a
 
 **Windows are real.** A `Window` is a pane the exterior is rendered
 through, with true parallax — stars, the planet you are docked at, the
-ship's own hull. Set one into an opening in your fabric, facing into
-your space. A place with a view out is a place; use them.
+ship's own hull. A place with a view out is a place; use them.
+
+**A kit window wall glazes itself.** Hang one of the window walls
+`look::opening` knows (`sm_bld_wall_window_01`/`_02`,
+`sm_bld_base_wall_window_01`, `sm_bld_base_wall_window_half_01`) and a
+pane is stood in its hole, sized to it, looking out of the kit's −Z face
+(`Look::panes`). The pack's own glass node is never drawn (`prop::unglaze`):
+it was an opaque slab of tint in front of the sky. To look out of the other
+face, declare a `Window` in the same opening facing your way; its facing is
+taken and the hole's own measure is kept. A pane in any other hole (a
+porthole you cut yourself) is a `Window` as before.
 
 **Light it.** A place you visit lights itself (the ship's own lamps are
 cargo; yours are not). Keep it to roughly 4–10 lamps, mind the colour,

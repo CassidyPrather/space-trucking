@@ -551,7 +551,7 @@ fn a_resolved_asset_is_cached_under_the_digest_of_its_source() {
         .expect("the index records a converted file")
         .to_owned();
     assert!(
-        glb.starts_with(&format!("glb/{digest}-")),
+        glb.starts_with(&format!("drawn-1024/glb/{digest}-")),
         "the cache is not addressed by the digest the index records:\n{index}"
     );
     assert!(cache.join(&glb).is_file(), "{index}");
@@ -1775,7 +1775,10 @@ fn a_converted_file_named_after_the_source_alone_is_not_one_this_pipeline_made()
 
     // Put the older pipeline's file where it used to go, take away the
     // one this run made, and ask again.
-    std::fs::remove_file(cache.join(&glb)).expect("the file this run converted");
+    // Both of them: the converted file, and the copy the game draws.
+    let made = glb.trim_start_matches("drawn-1024/");
+    std::fs::remove_file(cache.join(made)).expect("the file this run converted");
+    std::fs::remove_file(cache.join(&glb)).expect("the copy the game draws");
     let stale = cache.join(format!("glb/{digest}.glb"));
     write(&stale, "the colourless crate the old pipeline left");
     let (again, said) = xtask(&["art", "resolve"], &environment);

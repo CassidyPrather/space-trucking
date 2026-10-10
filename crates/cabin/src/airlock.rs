@@ -158,6 +158,8 @@ pub fn fittings(
         },
         Transform::from_translation(hearth + inward * 0.30),
         crate::rig::Dimmable { intensity: 0.0 },
+        // Fire is fire: the blackout does not reach it.
+        crate::rig::Unpowered,
         Hearth,
         tag,
     ));

@@ -301,6 +301,7 @@ sha256 = "a908fb330b9016a90f0ee10c6589bd3a9a8ec53165c328144d195bba7bd04068"
 pack = "scifi_space"
 source = "SourceFiles/FBX/SM_Prop_Screen_Small_01.fbx"
 texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+emissive = "SourceFiles/Textures/PolygonSciFiSpace_Emissive_01.png"
 sha256 = "34d2cbf10bea5c0aa52f16f10304638c231d75f70379bf5a7f8c9e5a7eeddd34"
 
 # A compact, vertically oriented red canister with a grey, curved pipe rising from the top …
@@ -1329,6 +1330,7 @@ sha256 = "b40e901cfacfefda1ab48191d55e8156d01071126d80ff93732a3bdb81801712"
 pack = "scifi_space"
 source = "SourceFiles/FBX/SM_Prop_Screen_06.fbx"
 texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+emissive = "SourceFiles/Textures/PolygonSciFiSpace_Emissive_01.png"
 sha256 = "51002d20cf90d3bd7ca0022a17949b738d4fde9b5b5cf069db64200b0a4f0f6d"
 
 # A low, wide rectangular slab with a beveled, metallic grey frame and a recessed cyan screen
@@ -1336,6 +1338,7 @@ sha256 = "51002d20cf90d3bd7ca0022a17949b738d4fde9b5b5cf069db64200b0a4f0f6d"
 pack = "scifi_space"
 source = "SourceFiles/FBX/SM_Prop_Screen_09.fbx"
 texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+emissive = "SourceFiles/Textures/PolygonSciFiSpace_Emissive_01.png"
 sha256 = "00bfea95b0068336d76be411f18e1b2ceed8b8ea5c751d098b749ac35b0a5891"
 
 # A compact, twin-lens optical unit with a chunky, faceted body in matte dark grey, featuring …
@@ -1960,3 +1963,31 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Mattress_01.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "5a6d2e8b53538c141bb5e2c56d5783cf613d90e7e036d863340a90a582c94c8a"
+
+# A slim, flat case with a rounded body and a long, straight neck, shaped like a guitar
+[asset.cargo_contraband_1]
+pack = "gang_warfare"
+source = "SourceFiles/FBX/Props/SM_Prop_GuitarCase_01.fbx"
+texture = "SourceFiles/Textures/PolygonGangWarfare_Texture_01_A.png"
+sha256 = "7024ff2559f4fbc34992e03e82e25707210fe110111bdd7dea8f4ba977e52c48"
+
+# A slim, flat, dark grey case with a classic figure-eight silhouette, featuring a rounded …
+[asset.cargo_contraband_2]
+pack = "gang_warfare"
+source = "SourceFiles/FBX/Props/SM_Prop_GuitarCase_02.fbx"
+texture = "SourceFiles/Textures/PolygonGangWarfare_Texture_01_A.png"
+sha256 = "03131b0a575f4ee3f814bea119604ab9436988e66562b161aa86e60967ce8802"
+
+# A compact, rectangular hard-shell case with rounded corners, featuring a dark grey top …
+[asset.cargo_contraband_3]
+pack = "police_station"
+source = "SourceFiles/FBX/SM_Prop_Briefcase_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
+sha256 = "5576e98339f4456c789d62f9ac16ef7080ea5ff64f28fd2909de0311c91879f7"
+
+# A compact, rectangular hard-shell briefcase with rounded edges and a single arched handle …
+[asset.cargo_contraband_4]
+pack = "office"
+source = "SourceFiles/FBX/SM_Prop_Briefcase_02.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "da1ffa89dd0550005040416dce8278774867a1185bf774f2dc6d2ce1cc8204ef"

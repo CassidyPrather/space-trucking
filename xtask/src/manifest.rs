@@ -73,6 +73,11 @@ pub enum Value {
     /// always was, now naming a number instead of naming nothing — see
     /// the guard at the bottom of this file.
     Number(f64),
+    /// Rows of numbers, `[[0.1, 0.2, 0.3, 0.4], [...]]` on one line: an
+    /// asset's `unletter` rectangles, and nothing else asks for it.
+    Rows(Vec<Vec<f32>>),
+    /// Quoted strings in brackets, `["a", "b"]`: an asset's `drop` nodes.
+    Words(Vec<String>),
 }
 
 impl Value {
@@ -81,8 +86,24 @@ impl Value {
             Self::Str(_) => "a string",
             Self::Triple(_) => "three numbers",
             Self::Number(_) => "one number",
+            Self::Rows(_) => "rows of numbers",
+            Self::Words(_) => "a list of strings",
         }
     }
+}
+
+/// **One rectangle of an atlas whose lettering a mesh is not to show**
+/// (`unletter` in an asset's table). Every face whose texture coordinates
+/// all lie inside `rect` — `[u0, v0, u1, v1]`, fractions of the picture
+/// with `v` counted down from its top edge, as the PNG is read — has
+/// every one of those coordinates moved to `to`, a point of plain colour,
+/// so the face keeps its shape and wears one swatch. With no `to` the
+/// faces are deleted instead, for lettering that is a decal plane of its
+/// own.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Unletter {
+    pub rect: [f32; 4],
+    pub to: Option<[f32; 2]>,
 }
 
 /// A pack as downloaded: the directory the owner unzipped it into, and
@@ -171,6 +192,14 @@ pub struct Asset {
     /// reads. Whether the node is IN the mesh is, like a leaf, the
     /// cabin's own question.
     pub glass: Option<String>,
+    /// **Lettering the conversion takes off the mesh**: the house rule is
+    /// that nothing legible is drawn, and a Synty prop's decals are faces
+    /// UV-mapped onto words in the shared atlas. See [`Unletter`].
+    pub unletter: Vec<Unletter>,
+    /// **Nodes the conversion leaves out**, by the name the converted file
+    /// gives them: a pane of glass the converted material draws as an
+    /// opaque slice of the atlas, words and all.
+    pub drop: Vec<String>,
     /// Multiplied onto the size the game's own description asks for.
     pub scale: [f32; 3],
     /// Shifted, in the description's frame, after scaling.
@@ -204,6 +233,46 @@ impl Asset {
     /// to fill it in instead of refusing. A manifest line is written
     /// before its pack is on the machine as often as after.
     pub const NO_DIGEST_YET: &'static str = "";
+
+    /// **The fixups this asset asks the conversion for, as the JSON the
+    /// converter is handed** (`$ART_FIXUPS`), or `None` for the common
+    /// asset that asks for none. The same text is folded into the name of
+    /// the converted file, so an edit to a rectangle converts again.
+    pub fn fixups(&self) -> Option<String> {
+        if self.unletter.is_empty() && self.drop.is_empty() {
+            return None;
+        }
+        // Through the shortest spelling of the f32, so 0.3 is written 0.3.
+        let number =
+            |value: f32| crate::json::Json::Number(value.to_string().parse().unwrap_or(0.0));
+        let rows = self
+            .unletter
+            .iter()
+            .map(|row| {
+                crate::json::Json::List(
+                    row.rect
+                        .iter()
+                        .chain(row.to.iter().flatten())
+                        .copied()
+                        .map(number)
+                        .collect(),
+                )
+            })
+            .collect();
+        let drop = self
+            .drop
+            .iter()
+            .cloned()
+            .map(crate::json::Json::Text)
+            .collect();
+        Some(
+            crate::json::Json::Map(vec![
+                ("unletter".to_owned(), crate::json::Json::List(rows)),
+                ("drop".to_owned(), crate::json::Json::List(drop)),
+            ])
+            .write(),
+        )
+    }
 }
 
 /// **A colourway: one pack atlas painted over another, on meshes that
@@ -388,6 +457,8 @@ impl Manifest {
             let offset = draft.take_triple("offset", "asset", &id, path, [0.0; 3])?;
             let rotation = draft.take_triple("rotation", "asset", &id, path, [0.0; 3])?;
             let fill = draft.take_triple("fill", "asset", &id, path, [1.0; 3])?;
+            let unletter = draft.take_unletter(&id, path)?;
+            let drop = draft.take_words("drop", "asset", &id, path)?;
             draft.refuse_leftovers("asset", &id, path)?;
             let line = draft.line;
             if !self.packs.contains_key(&pack) {
@@ -460,6 +531,8 @@ impl Manifest {
                     room,
                     leaf,
                     glass,
+                    unletter,
+                    drop,
                     scale,
                     offset,
                     rotation,
@@ -647,6 +720,74 @@ impl Draft {
                     other.kind()
                 ),
             )),
+        }
+    }
+
+    /// **`unletter`**: rows of four numbers (a rectangle whose faces are
+    /// deleted) or six (a rectangle, and the point its faces are moved
+    /// to), every number a fraction of the picture. See [`Unletter`].
+    pub fn take_unletter(&mut self, id: &str, path: &Path) -> Result<Vec<Unletter>, Complaint> {
+        let Some((value, line)) = self.fields.remove("unletter") else {
+            return Ok(Vec::new());
+        };
+        let complain = |message: String| Complaint {
+            file: path.to_path_buf(),
+            line,
+            message,
+        };
+        let Value::Rows(rows) = value else {
+            return Err(complain(format!(
+                "`unletter` in `[asset.{id}]` is {}, and it has to be rows of numbers like \
+                 `[[u0, v0, u1, v1, u, v]]`",
+                value.kind()
+            )));
+        };
+        let mut out = Vec::new();
+        for row in rows {
+            let fraction = |value: &f32| value.is_finite() && (0.0..=1.0).contains(value);
+            if !matches!(row.len(), 4 | 6) || !row.iter().all(fraction) {
+                return Err(complain(format!(
+                    "`unletter` in `[asset.{id}]` has the row {row:?}; each row is a rectangle \
+                     `u0, v0, u1, v1` and, to move its faces rather than delete them, the point \
+                     `u, v` to move them to — four or six numbers, each a fraction of the \
+                     picture from 0 to 1"
+                )));
+            }
+            if row[0] >= row[2] || row[1] >= row[3] {
+                return Err(complain(format!(
+                    "`unletter` in `[asset.{id}]` has the row {row:?}, whose rectangle is \
+                     empty: `u0` has to be under `u1` and `v0` under `v1`"
+                )));
+            }
+            out.push(Unletter {
+                rect: [row[0], row[1], row[2], row[3]],
+                to: (row.len() == 6).then(|| [row[4], row[5]]),
+            });
+        }
+        Ok(out)
+    }
+
+    /// A list of quoted strings, or none.
+    pub fn take_words(
+        &mut self,
+        key: &str,
+        table: &str,
+        id: &str,
+        path: &Path,
+    ) -> Result<Vec<String>, Complaint> {
+        match self.fields.remove(key) {
+            None => Ok(Vec::new()),
+            Some((Value::Words(words), _)) => Ok(words),
+            Some((Value::Str(word), _)) => Ok(vec![word]),
+            Some((other, line)) => Err(Complaint {
+                file: path.to_path_buf(),
+                line,
+                message: format!(
+                    "`{key}` in `[{table}.{id}]` is {}, and it has to be quoted strings \
+                     like `[\"a\", \"b\"]`",
+                    other.kind()
+                ),
+            }),
         }
     }
 
@@ -1078,6 +1219,52 @@ fn read_value(text: &str) -> Result<Value, String> {
         }
         refuse_trailing(&rest[end + 1..])?;
         return Ok(Value::Str(value.to_owned()));
+    }
+    if let Some(rest) = text.strip_prefix("[[") {
+        let end = rest
+            .find("]]")
+            .ok_or_else(|| format!("`{text}` opens rows and never closes them"))?;
+        refuse_trailing(&rest[end + 2..])?;
+        let mut rows = Vec::new();
+        for row in rest[..end].split(']') {
+            let row = row.trim().trim_start_matches(',').trim();
+            let Some(row) = row
+                .strip_prefix('[')
+                .or(Some(row))
+                .filter(|row| !row.is_empty())
+            else {
+                continue;
+            };
+            let mut numbers = Vec::new();
+            for part in row.split(',') {
+                let part = part.trim();
+                numbers.push(
+                    part.parse::<f32>()
+                        .map_err(|_| format!("`{part}` is not a number"))?,
+                );
+            }
+            rows.push(numbers);
+        }
+        return Ok(Value::Rows(rows));
+    }
+    if let Some(rest) = text.strip_prefix('[')
+        && rest.trim_start().starts_with('"')
+    {
+        let end = rest
+            .rfind(']')
+            .ok_or_else(|| format!("`{text}` opens a list and never closes it"))?;
+        refuse_trailing(&rest[end + 1..])?;
+        let mut words = Vec::new();
+        for part in rest[..end].split(',') {
+            let part = part.trim();
+            let word = part
+                .strip_prefix('"')
+                .and_then(|part| part.strip_suffix('"'))
+                .filter(|word| !word.contains('"') && !word.contains('\\'))
+                .ok_or_else(|| format!("`{part}` is not a quoted string with no escapes"))?;
+            words.push(word.to_owned());
+        }
+        return Ok(Value::Words(words));
     }
     if let Some(rest) = text.strip_prefix('[') {
         let end = rest
@@ -1560,6 +1747,56 @@ mod tests {
     }
 
     const PACK: &str = "[pack.demo]\ntitle = \"A Pack\"\ndir = \"a-pack\"\n";
+
+    /// **Lettering is taken off by rectangle, and a pane by name.** Rows
+    /// of six move a rectangle's faces to a swatch, rows of four delete
+    /// them; a rectangle outside the picture or turned inside out is
+    /// refused; and an asset asking for nothing hands the converter
+    /// nothing, so its converted name does not move.
+    #[test]
+    fn unletter_and_drop_reach_the_converter_as_json() {
+        let asset = "[asset.desk]\npack = \"demo\"\nsource = \"FBX/Desk.fbx\"\n";
+        let read = parse(&format!(
+            "{PACK}{asset}unletter = [[0.25, 0.44, 0.31, 0.475, 0.28, 0.4], [0.0, 0.1, 0.2, 0.3]] \
+             # NERVNET\ndrop = [\"Glass_01\", \"Glass_02\"]\n"
+        ))
+        .expect("fixups that read");
+        let desk = &read.assets["desk"];
+        assert_eq!(
+            desk.unletter,
+            vec![
+                Unletter {
+                    rect: [0.25, 0.44, 0.31, 0.475],
+                    to: Some([0.28, 0.4]),
+                },
+                Unletter {
+                    rect: [0.0, 0.1, 0.2, 0.3],
+                    to: None,
+                },
+            ]
+        );
+        assert_eq!(desk.drop, ["Glass_01", "Glass_02"]);
+        assert_eq!(
+            desk.fixups().as_deref(),
+            Some(
+                "{\"unletter\":[[0.25,0.44,0.31,0.475,0.28,0.4],[0,0.1,0.2,0.3]],\
+                 \"drop\":[\"Glass_01\",\"Glass_02\"]}"
+            )
+        );
+        let plain = parse(&format!("{PACK}{asset}")).expect("no fixups");
+        assert_eq!(plain.assets["desk"].fixups(), None);
+        for bad in [
+            "unletter = [[0.5, 0.5, 0.4, 0.6]]",
+            "unletter = [[0.1, 0.1, 1.5, 0.6]]",
+            "unletter = [[0.1, 0.1, 0.5]]",
+            "unletter = \"everywhere\"",
+        ] {
+            assert!(
+                parse(&format!("{PACK}{asset}{bad}\n")).is_err(),
+                "{bad} was accepted"
+            );
+        }
+    }
 
     /// **A skin is two pictures out of one pack, and reaches the index
     /// as two shared textures.** Declared in the main file or a

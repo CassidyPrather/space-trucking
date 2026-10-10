@@ -685,6 +685,14 @@ pub const fn ware(kind: Kind) -> Ware {
             "cargo_scrap_wood_2",
             "cargo_scrap_wood_3",
         ]),
+        // The Guild's fenced goods: a guitar case with no guitar in it, a
+        // briefcase nobody opens.
+        Kind::Contraband => plain(&[
+            "cargo_contraband_1",
+            "cargo_contraband_2",
+            "cargo_contraband_3",
+            "cargo_contraband_4",
+        ]),
     }
 }
 

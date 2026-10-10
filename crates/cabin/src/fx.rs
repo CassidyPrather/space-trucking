@@ -1,17 +1,19 @@
-//! The omen, made physical. In 2D the whole palette multiplies toward
-//! dark violet; in a real 3D room the honest translation is the lights
-//! themselves: every [`Dimmable`] cabin light follows `sim.light()`, an
-//! eerie violet source swells with `sim.omen()`, and the jump lands as a
-//! bright violet flash that decays inside half a second. Screens keep
-//! their own glow in the dark — phosphor does not care about the room,
-//! which is exactly why a dimmed cabin feels wrong in the right way.
+//! The omen, made physical: **the blackout**. Every electric
+//! [`Dimmable`] cabin light follows `sim.light()` down to nothing, while
+//! what never ran on the ship's power ([`Unpowered`]: the firebox, a
+//! chandelier's candles, a luminous coat) burns on; an eerie violet source
+//! swells with `sim.omen()`, and the jump lands as a bright violet flash
+//! that decays inside half a second, with the lights coming back under
+//! it. The instruments keep their own glow in the dark — phosphor does
+//! not care about the room, which is exactly why a dark cabin feels wrong
+//! in the right way.
 
 use bevy::prelude::*;
 
 use space_trucking::sim::Cue;
 
 use crate::palette;
-use crate::rig::Dimmable;
+use crate::rig::{Dimmable, Unpowered};
 use crate::{Phase, Shell};
 
 /// Peak intensity of the omen's violet source at full swell.
@@ -137,12 +139,12 @@ fn drift_motes(
     }
 }
 
-/// Cabin lights obey the sim's light level — the omen dims the room, and
-/// nothing opts out.
-fn dim_cabin(shell: Res<Shell>, mut lights: Query<(&mut PointLight, &Dimmable)>) {
+/// Electric cabin lights obey the sim's light level — the blackout takes
+/// them to nothing — and the unpowered ones burn as they burn.
+fn dim_cabin(shell: Res<Shell>, mut lights: Query<(&mut PointLight, &Dimmable, Has<Unpowered>)>) {
     let light = shell.bridge.sim.light();
-    for (mut lamp, dimmable) in &mut lights {
-        lamp.intensity = dimmable.intensity * light;
+    for (mut lamp, dimmable, unpowered) in &mut lights {
+        lamp.intensity = dimmable.intensity * if unpowered { 1.0 } else { light };
     }
 }
 

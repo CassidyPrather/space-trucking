@@ -216,6 +216,10 @@ Regardless, Moons of this planet have huge chunks knocked out of them.
   - Assets/PolygonCyberCity/Prefabs/Weapons/SM_Wep_Laser_Gun_01.prefab
   - Assets/PolygonWar/Prefabs/Weapons/SM_Wep_American_MachineGun_01.prefab
   - Assets/PolygonMilitary/Prefabs/Props/Military/SM_Prop_AmmoBox_01.prefab
+- Contraband, fenced (owner: "Go ahead!"; docs/ECONOMY.md 5, question 8)
+  - Assets/PolygonGangWarfare/Prefabs/Props/SM_Prop_GuitarCase_01.prefab thru 02
+  - Assets/PolygonPoliceStation/Prefabs/Props/SM_Prop_Briefcase_01.prefab
+  - Assets/PolygonOffice/Prefabs/Props/SM_Prop_Briefcase_02.prefab
 
 ## Derelicts
 

@@ -55,6 +55,40 @@ start (prototype canon, revise freely):
   once. It trades three for one bigger one. The Guild counts the bigger
   one four times. Nobody explains the arithmetic, least of all Cor.
 
+## The suspicious cargo
+
+Cor finally told me what the suspicious cargo is. In her words, more or
+less:
+
+The suspicious crates hold what seem to be **fragments of ruins**. Nobody
+knows whose. In an area around them they make a hum, at a certain
+frequency, and the hum switches off any electrical device nearby. They
+seem to be supernatural objects, somehow.
+
+The **Spacing Guild** is collecting them. It wants to work out how to
+use them to make **wormhole technology**. The project is being built in
+a ginormous hangar near the Guild, shuttered so that nobody can see in.
+The Guild buys fragments quietly from black-market sources, trying to
+keep the whole thing under wraps, and from people from Venus.
+
+Very occasionally, while you are hauling one, the **whole ship goes
+dark**. Every electric light dies (a fire or a candle doesn't care), and
+you hear the hum, louder. Then everything comes back on, and the ship
+has warped closer to where it was going.
+
+Where the fragments come from, officially: **Venus**; the shady places
+of the outer ring, now and then (Saturn's ring-barons and Neptune's
+broken moons; you have better luck if you bring them something the
+Guild fences); **derelicts**, whose crews were hauling one when the
+lights went out; and the **comet**, frozen into the ice since before
+anyone was counting.
+
+> **Secret lore (do not show the player; let them work it out):**
+> **Venus is where the Spacing Guild came from.** That is why Venus has
+> fragments to sell and why the Guild buys from Venusians when it buys
+> from anybody in the open. The "unknown location" of the Guild's
+> headquarters in the outer ring is where it went, not where it started.
+
 # Aesthetic
 
 3D first person (no avatar in the prototype).
@@ -169,7 +203,7 @@ Example events:
 - ~~There are rats on the ship which will damage the cargo (i.e. requiring repair) unless dealt with~~ (cut; food spoils on its own instead, slowly, and cold things keep it — docs/ECONOMY.md)
 - Player has a secret objective to color-code the cargo
 - A cargo mimic appears in an under-scrutinized area
-- When Suspicious Cargo is present, sometimes the lights in the ship go dim and the "hum" of suspicious cargo becomes global; when the lights come back on, the ship should have teleported closer to its destination
+- When Suspicious Cargo is present, sometimes the lights in the ship go dim and the "hum" of suspicious cargo becomes global; when the lights come back on, the ship should have teleported closer to its destination (implemented as *very* occasional, and the electric lights go all the way dark: see "The suspicious cargo" under Lore)
 - Ad bots (flying annoying spaced billboards) need to be shot down (or batted away with the robot arm, or whatever)
 
 # Guidance

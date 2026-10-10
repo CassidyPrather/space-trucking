@@ -18,6 +18,9 @@ pub type PoiId = u8;
 /// Number of points of interest on the map.
 pub const POI_COUNT: usize = 11;
 
+/// Neptune: dark, cold, and its broken moons are nobody's to watch.
+pub const NEPTUNE: PoiId = 5;
+
 /// The Guild Station, where every run begins.
 pub const GUILD: PoiId = 6;
 

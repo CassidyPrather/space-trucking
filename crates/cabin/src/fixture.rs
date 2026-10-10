@@ -77,33 +77,8 @@ type ShowcaseItem = (
 /// theirs. A screenshot board, sandboxed like every other.
 #[must_use]
 pub fn showcase(save: &str) -> String {
-    use space_trucking::sim::cargo::{self, Look, Origin};
-    use space_trucking::sim::{Kind, Piece, SHIP};
-    use std::fmt::Write as _;
-
-    let swept: Vec<&str> = save
-        .lines()
-        .filter(|line| {
-            let words: Vec<&str> = line.split_whitespace().collect();
-            let rubbish = words.first() == Some(&"piece")
-                && words.get(8) == Some(&"0")
-                && words
-                    .get(2)
-                    .and_then(|k| k.parse::<usize>().ok())
-                    .and_then(|k| Kind::ALL.get(k))
-                    .is_some_and(|&kind| !cargo::lamp(kind));
-            !rubbish && !line.starts_with("next_piece")
-        })
-        .collect();
-    let swept = swept.join("\n") + "\n";
-    let mut next: u32 = save
-        .lines()
-        .find_map(|line| line.strip_prefix("next_piece "))
-        .and_then(|n| n.parse().ok())
-        .unwrap_or(0);
-    let sim = Sim::from_save(&(swept.clone() + &format!("next_piece {next}\n")))
-        .expect("a swept board parses");
-    let mut pieces: Vec<Piece> = sim.pieces().to_vec();
+    use space_trucking::sim::Kind;
+    use space_trucking::sim::cargo::Origin;
     let mars = Origin::Station(2);
     let guild = Origin::Station(6);
     // Laid out in rows on the well deck (eight across, twelve deep), by
@@ -134,6 +109,71 @@ pub fn showcase(save: &str) -> String {
         ((7, 3), Kind::FloorLamp, Origin::Station(1), None, 0),
         ((3, 6), Kind::FloorLamp, Origin::Station(1), None, 0),
     ];
+    lay_out(save, &set)
+}
+
+/// **A ruin fragment's hum, side by side with nothing** (`--hum`): `save`
+/// swept as the showcase sweeps it, and on the well deck a suspicious
+/// crate with a floor lamp and a screen within its reach — dark, dead —
+/// and the same pair three cells off, lit; a specimen kept on comet ice
+/// and one left warm, gone off; and a row of the Guild's contraband. A
+/// screenshot board, sandboxed like every other.
+#[must_use]
+pub fn humming(save: &str) -> String {
+    use space_trucking::sim::Kind;
+    use space_trucking::sim::cargo::Origin;
+    let venus = Origin::Station(0);
+    let earth = Origin::Station(1);
+    let saturn = Origin::Station(7);
+    let guild = Origin::Station(6);
+    let comet = Origin::Station(9);
+    let set: [ShowcaseItem; 12] = [
+        ((2, 4), Kind::SuspiciousCrate, venus, None, 0),
+        ((0, 4), Kind::FloorLamp, earth, None, 0),
+        ((4, 4), Kind::Monitor, saturn, None, 0),
+        ((7, 4), Kind::FloorLamp, earth, None, 0),
+        ((7, 6), Kind::Monitor, saturn, None, 0),
+        ((0, 8), Kind::CometIce, comet, None, 0),
+        ((1, 8), Kind::Specimen, comet, None, 0),
+        ((4, 8), Kind::Specimen, Origin::Wreck, None, 12),
+        ((0, 11), Kind::Contraband, guild, None, 0),
+        ((2, 11), Kind::Contraband, guild, None, 0),
+        ((4, 11), Kind::Contraband, guild, None, 0),
+        ((6, 11), Kind::Contraband, guild, None, 0),
+    ];
+    lay_out(save, &set)
+}
+
+/// `save` swept of its rubbish (its lamps stay lit), with `set` laid out
+/// on the well deck wherever the game's own arbiter allows each piece.
+fn lay_out(save: &str, set: &[ShowcaseItem]) -> String {
+    use space_trucking::sim::cargo::{self, Look};
+    use space_trucking::sim::{Kind, Piece, SHIP};
+    use std::fmt::Write as _;
+
+    let swept: Vec<&str> = save
+        .lines()
+        .filter(|line| {
+            let words: Vec<&str> = line.split_whitespace().collect();
+            let rubbish = words.first() == Some(&"piece")
+                && words.get(8) == Some(&"0")
+                && words
+                    .get(2)
+                    .and_then(|k| k.parse::<usize>().ok())
+                    .and_then(|k| Kind::ALL.get(k))
+                    .is_some_and(|&kind| !cargo::lamp(kind));
+            !rubbish && !line.starts_with("next_piece")
+        })
+        .collect();
+    let swept = swept.join("\n") + "\n";
+    let mut next: u32 = save
+        .lines()
+        .find_map(|line| line.strip_prefix("next_piece "))
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(0);
+    let sim = Sim::from_save(&(swept.clone() + &format!("next_piece {next}\n")))
+        .expect("a swept board parses");
+    let mut pieces: Vec<Piece> = sim.pieces().to_vec();
     let ship = sim.rooms().net(SHIP).expect("the ship");
     let well = ship
         .surfs()
@@ -141,7 +181,7 @@ pub fn showcase(save: &str) -> String {
         .find(|&(_, _, w, h)| (w, h) == (8, 12))
         .expect("the ship has a well");
     let mut out = swept;
-    for (i, ((dx, dy), kind, origin, addressee, rot)) in set.into_iter().enumerate() {
+    for (i, &((dx, dy), kind, origin, addressee, rot)) in set.iter().enumerate() {
         let corner = (cargo::fine(well.0 + dx), cargo::fine(well.1 + dy));
         let Some((x, y, turn)) = cargo::anchored(ship, kind, corner.0, corner.1) else {
             continue;
@@ -175,6 +215,59 @@ pub fn showcase(save: &str) -> String {
         next += 1;
     }
     out + &format!("next_piece {next}\n")
+}
+
+/// **The blackout, held** (`--blackout`): the hum board ([`humming`])
+/// cast off on a leg that goes dark, run to the middle of the dark —
+/// every electric light out, the hum at full swell — and paused there,
+/// so a shot that takes its time loading still lands in it. Seeds are
+/// searched for a first leg that rolls the omen; the launch is the sim's
+/// own input, as [`alongside`]'s is.
+#[must_use]
+pub fn blackout() -> Option<String> {
+    let press = |at| InputFrame {
+        pointer: at,
+        press: true,
+        held: true,
+        ..InputFrame::default()
+    };
+    for seed in 0..SEED_SWEEP {
+        let Ok(mut sim) = Sim::from_save(&humming(&Sim::new(seed).save_string())) else {
+            continue;
+        };
+        let ShipState::Docked(from) = sim.ship().state else {
+            continue;
+        };
+        let Some(there) = (0..space_trucking::sim::map::POI_COUNT as u8)
+            .find(|&id| id != from && sim.poi_chartable(id))
+        else {
+            continue;
+        };
+        sim.advance(0.0, &press(sim.poi_pos(there)));
+        sim.advance(
+            0.0,
+            &press(crate::canvas::rect_center(layout::LAUNCH_LEVER)),
+        );
+        sim.advance(TICK_DT, &InputFrame::default());
+        let (Some(at), ShipState::Traveling { progress, .. }) = (sim.omen_at(), sim.ship().state)
+        else {
+            continue;
+        };
+        // Two and a half seconds into the five-second dark.
+        sim.fast_forward(at.saturating_sub(progress) + 150);
+        if sim.light() > 0.0 {
+            continue;
+        }
+        sim.advance(
+            0.0,
+            &InputFrame {
+                toggle_pause: true,
+                ..InputFrame::default()
+            },
+        );
+        return Some(sim.save_string());
+    }
+    None
 }
 
 /// How many seeds [`alongside`] tries before it admits defeat.
@@ -250,6 +343,7 @@ mod tests {
             super::SAVE.clone(),
             super::docked_at(7),
             super::showcase(&super::docked_at(7)),
+            super::humming(&super::SAVE),
         ] {
             let sim = Sim::from_save(&save).expect("the board parses");
             let (rooms, pieces) = (sim.rooms(), sim.pieces());
@@ -263,6 +357,36 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// The hum board shows what it says: its fragment stands aboard, one
+    /// lamp and one screen beside it are hushed, and the other pair burns.
+    #[test]
+    fn the_hum_board_hushes_one_pair_and_not_the_other() {
+        use space_trucking::sim::Kind;
+        use space_trucking::sim::cargo::hushed_in;
+        let sim = Sim::from_save(&super::humming(&super::SAVE)).expect("parses");
+        let (rooms, pieces) = (sim.rooms(), sim.pieces());
+        assert!(pieces.iter().any(|p| p.kind == Kind::SuspiciousCrate));
+        for kind in [Kind::FloorLamp, Kind::Monitor] {
+            let hushed: Vec<bool> = pieces
+                .iter()
+                .filter(|p| {
+                    p.kind == kind && p.look.origin != space_trucking::sim::cargo::Origin::Yard
+                })
+                .map(|p| hushed_in(rooms, pieces, p))
+                .collect();
+            assert!(
+                hushed.contains(&true) && hushed.contains(&false),
+                "{kind:?}: {hushed:?}"
+            );
+        }
+        // Four set out aboard (the Guild's own shelf alongside may hold more).
+        let aboard = pieces
+            .iter()
+            .filter(|p| p.kind == Kind::Contraband && p.loc.room() == space_trucking::sim::SHIP)
+            .count();
+        assert_eq!(aboard, 4);
     }
 
     /// `--throw` ORs its bits into the one slot's word and leaves the

@@ -152,7 +152,9 @@ and they are the only ones that write outside the cache: `art/dex/` is in
 git, because what it holds is names, numbers and English rather than
 anything derived from a mesh. Two more, `bounds` and `adopt`, came later
 with [props](#props-placed-by-id-boxed-by-bounds) and write to git for
-the same reason.
+the same reason. And `bundle` ([what a shipped build
+carries](#what-a-shipped-build-carries-cargo-xtask-art-bundle)) writes
+the release asset directory.
 
 Everything else they write goes under `art/cache/`, which is gitignored
 and disposable:
@@ -169,6 +171,11 @@ art/cache/
                                the declared atlas and the converter script. See
                                "What the cache is addressed by" below
   glb/<digest>-<recipe>.aabb   the tight box the converter measured round it
+  tex/<sha256>.png             every image those files name, as the pack painted it
+  drawn-1024/glb, drawn-1024/tex
+                               what the game loads: the same files, the textures
+                               shrunk to 1024 (see "What the game draws")
+  bundle/                      what a shipped build carries, written by `bundle`
   index.toml                   what resolved, the overrides for each, and what
                                each one dresses
   dex/<digest>/preview.png     the four views of one mesh a describer was shown
@@ -178,6 +185,8 @@ art/cache/
                                filed under the first of them
   blender/fbx_to_gltf.py       the converter script, written out from the binary
   blender/fbx_to_preview.py    the preview script, which imports the converter's
+  blender/fixup_gltf.py        the converter with an asset's `unletter`/`drop` applied
+  blender/shrink_png.py        the box filter that writes drawn-1024/tex
   fixtures/                    the same layout again, written by the fixture run
                                in "Proving the pipeline" below
 ```
@@ -401,6 +410,9 @@ of texture against 14 and 229 MiB in the bought colours — exactly ten
 4 MiB images — and peak process VRAM within run-to-run noise (600 and
 660 MiB). Twelve colourways of one pack would cost 48 MiB, under one of
 the pack's own atlases. `--shot` prints that texture line on every shot.
+(The bought colours now arrive at 1024² too, shrunk by `resolve` rather
+than in the cabin — "What the game draws", below — so the two are the
+same size, and a skin read out of `drawn-1024/` is already small.)
 
 **A tint** is `Prop::tint(color)`: a colour multiplied onto every base
 colour of the prop, no texture at all. It is coarser: it moves the
@@ -1363,6 +1375,63 @@ with no alternation between variants; and the pack's emissive strips
 are painted, not lit, because the converter carries the base atlas and
 nothing else — which is also what the lamps-are-cargo law would want.
 
+#### `unletter` and `drop`: no words on anything
+
+The house rule is that nothing legible is drawn, and a Synty prop's
+decals are faces UV-mapped onto words in the shared atlas — Sci-Fi
+Horror's decal sheet carries `NERVNET`, `SYNCOMM` and `NO STEP` in each
+of its three colours, the room-name column, crew names, packaging. Two
+per-asset lines take them off in the conversion, so the mesh keeps its
+shape and the atlas stays the pack's:
+
+```toml
+[asset.sm_prop_cockpit_l_01]
+...
+unletter = [[0.25, 0.44, 0.31, 0.475, 0.2817, 0.4397], [0.428, 0.366, 0.46, 0.428, 0.436, 0.3892]]
+
+[asset.sm_prop_cage_01]
+...
+drop = ["SM_Prop_Cage_01_Glass_01", "SM_Prop_Cage_01_Glass_02"]
+```
+
+**`unletter`** is rows of `u0, v0, u1, v1, u, v`: every face whose
+texture coordinates *all* lie in the rectangle has each of them moved to
+the point `(u, v)`, so the face wears one swatch of plain colour. Numbers
+are fractions of the picture with `v` counted **down from the top**, the
+way the PNG reads in an image viewer — find the words there, then pick a
+point of the panel's own background colour nearby (one at least a dozen
+texels clear of anything at 1024², so the shrunk atlas still reads it
+plain). A row of four numbers deletes the faces instead, for lettering
+that is a decal plane of its own. "All inside" rather than "centred
+inside" because some faces are mapped across half the atlas, and a
+generous rectangle should never catch them. The rectangle applies to
+every material's coordinates, which is right as long as it sits on the
+picture the words are on; the run says how many faces each row moved,
+and a row that moved none is a rectangle in the wrong place.
+
+**`drop`** removes mesh objects by name before export: the cage's two
+panes of glass, which Unity draws with a glass material and the
+conversion draws as an opaque slice of the atlas, room names and all.
+
+Both run in `xtask/blender/fixup_gltf.py`, which imports
+`fbx_to_gltf.py`, wraps its export, and runs its `main`, so a fixed
+asset converts exactly as before and is edited just before the file is
+written. A separate script on purpose: `fbx_to_gltf.py`'s digest is in
+every converted file's name, and editing it would convert all nine
+hundred again. The fixups' JSON (`$ART_FIXUPS`) and that script's digest
+are folded into the recipe of only the assets that ask
+(`Converted::fixed`), so an edit to a rectangle converts that one mesh.
+A manifest asking for fixups needs Blender; `$ART_CONVERTER` is refused
+for it rather than silently leaving the words on.
+
+Fixed so far: the ship's flight desk (`sm_prop_cockpit_l_01`, `NERVNET`
+on the side tower and `SYNCOMM` on two panels), `sm_prop_workbench_03`
+and `sm_prop_supercomputer_01` (`NERVNET`, on the eye too, and
+`SYNCOMM`), `sm_prop_cage_01` (the panes) and `parlor_video_poker` (the
+`VIDEO POKER $$$` marquee, painted its own red). The screens' own
+pictures (`SYSTEM CONTROL`, `SYNCOMM.NET`) are separate textures and are
+not touched: at 480×270 they are a few pixels of grey.
+
 ### The promise, and where it meets the fact
 
 `scale` and `fill` are **redundant on purpose**, and the redundancy is
@@ -1624,15 +1693,99 @@ A `.glb` whose `tex/` files are missing is converted again rather than
 called done, and a file that is not a binary glTF — a stand-in
 converter's copy — is left exactly as it is.
 
-What is still on the table, in the order it would pay: the 42 distinct
-4096² images are each 64 MiB with no mipmaps (Bevy generates none for a
-PNG), so a scene that touches many packs still costs gigabytes. Scaling
-the swatch atlases to 2048² is a quarter of that and is close to
-lossless on the flat swatches, though it softens the atlases' text and
-decals; KTX2 with BC7 and a mip chain is another quarter again, with
-mipmaps that also stop distant props shimmering, at the price of an
-encoder on the art machine (`toktx` or `basisu`) and the `ktx2` and
-`zstd` features in the cabin.
+### What the game draws: `drawn-1024/`
+
+`tex/` still held 73 distinct 4096² pictures at 64 MiB each with no
+mipmaps (Bevy generates none for a PNG), so a scene touching a few
+packs cost a gigabyte and a half of texture. The game renders into
+480×270; a prop filling a quarter of that screen samples perhaps a
+hundred and twenty texels across a 4096-wide atlas. So after converting,
+`resolve` writes the set the game loads (`xtask/src/shrink.rs`):
+
+```text
+drawn-1024/glb/<the same name>.glb   a copy of the converted file
+drawn-1024/tex/<the same name>.png   its texture, box filtered to 1024
+```
+
+A converted file names its pictures `../tex/<digest>.png`, so a copy
+one directory down names the shrunk ones with no rewriting, and every
+picture keeps the file name a colourway's `from` is matched on. The
+index's `glb` and skin lines point into `drawn-1024/`; `glb/` and `tex/`
+stay exactly what the converter wrote. The filter is the cabin's own
+(`guise::shrink`: two-by-two blocks of the stored bytes, averaged,
+halved until the longer side is 1024), done by Blender
+(`xtask/blender/shrink_png.py`, four launches at once, about four
+minutes for the 108 large pictures) because this package has no
+dependencies and Blender is the one program here that reads and writes
+PNG. Anything already at or under the edge is copied, so the fixture
+packs need no Blender for it. `$ART_TEXTURE_EDGE` picks another power of
+two, into `drawn-<edge>/` beside this one.
+
+Measured with `--shot` (its texture line) and the process's dedicated
+GPU memory sampled while it ran:
+
+| scene | texture, 4096 | texture, 1024 | peak VRAM, 4096 | peak VRAM, 1024 |
+| --- | --- | --- | --- | --- |
+| `--docked 6 --view trade` | 1569 MiB | 171 MiB | 2144 MiB | 607 MiB |
+| `--docked 7` | 1317 MiB | 159 MiB | 1892 MiB | 665 MiB |
+| `--alongside parlor` | 1681 MiB | 199 MiB | 2404 MiB | 664 MiB |
+| `--view hold` | 1538 MiB | 176 MiB | 2408 MiB | 665 MiB |
+
+Shot against shot at 480×270, 1024 is indistinguishable from 4096: a
+mean difference of 0.05 to 0.13 levels in 255, all of it single texels
+on edges. **512 is not**: 47 MiB of texture, but swatches only a few
+texels wide bleed into their neighbours, and the Guild's ticket console
+came out white instead of grey. So 1024 for every pack, which is also
+`guise::SKIN_EDGE`; nothing needed a per-pack size.
+
+Still on the table, and why it waited: **KTX2 with BC7 and a mip chain**
+is a quarter of 1024² RGBA8 again (1 MiB instead of 4) and the mips stop
+distant props shimmering, but it wants an encoder on the art machine
+(`toktx` or `basisu`; neither is installed here) and the `ktx2` and
+`zstd` Bevy features, and BC formats are not on WebGL2. At 171 MiB of
+texture against a 600 MiB process the textures are no longer what the
+memory is; the remaining 400-odd MiB is meshes, render targets and the
+engine.
+
+### What a shipped build carries: `cargo xtask art bundle`
+
+The cache is everything a manifest ever named, converted and kept —
+gigabytes of stale `glb/` recipes, `tex/` at the packs' own size, the
+unpacked archives. `cargo xtask art bundle [--out <dir>]` (default
+`art/cache/bundle`) writes the sliver a built game needs, as a
+directory `$ART_CACHE` can point at:
+
+```text
+<out>/index.toml              the index, cut to what the game places
+<out>/drawn-1024/glb/*.glb    those meshes
+<out>/drawn-1024/tex/*.png    the textures they name, and the placed colourways'
+```
+
+**What the game places is read off its source** (`xtask/src/bundle.rs`):
+every asset the cabin draws is named by a string literal —
+`Prop::new("crate_small", ..)`, a look in `wares.rs`, a station's
+`p("sm_prop_cage_01", ..)` — so a manifest id spelled as a literal
+anywhere in `crates/cabin/src` is carried, and one spelled nowhere is
+not. It errs towards carrying: a comment or a demo set counts. Every
+`fabric/` and `fitting/` binding is carried regardless, because the cabin
+loads those at boot by binding. A skin is carried when its id is a
+literal.
+
+Today: **848 of 937 assets and all 6 colourways, 967 files, 70.5 MiB**
+(39.4 MiB of meshes, 30.7 MiB of textures; 41.6 MiB zipped), against
+319 MiB for the same meshes with their textures as converted, and a
+cache of 284 MiB of `tex/` and 3.1 GB of `glb/`. The game run from the
+bundle draws the Guild's trade room pixel for pixel as it does from the
+cache. The 89 left out are adopted props no code places yet (72 of them
+in `mars.toml`).
+
+What finishing it would take: copying the directory beside the release
+executable and pointing `cache_root` at it when there is no
+`art/cache` (today it needs `$ART_CACHE`); deciding whether the meshes
+are worth Draco or meshopt compression, now that they are over half the
+bundle; and, if the guard should be exact rather than generous, a cabin
+test that lists the ids its pools and stations name instead of a scan of
+its text.
 
 ### What the cache is addressed by
 

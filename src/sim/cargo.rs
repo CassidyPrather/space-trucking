@@ -149,6 +149,9 @@ pub enum Kind {
     /// four deliveries; nobody explains the arithmetic.
     VeryMysteriousCrate,
     /// Something from a research hulk, or from inside the ice, in a jar.
+    /// It keeps only as cold as it came: beside anything [`Kind::cold`] it
+    /// lasts forever, and out in the warm hold it goes off like produce
+    /// (docs/ECONOMY.md, 5, question 7).
     Specimen,
     /// A legally distinct ball of fur. It was two balls of fur a moment ago.
     /// (It multiplies in transit; see the fluff event.)
@@ -174,6 +177,12 @@ pub enum Kind {
     EWaste,
     /// Pallets and planks. Burns well; Mars wants fence posts.
     ScrapWood,
+    /// **Contraband**: the Guild's fenced goods — a guitar case with no
+    /// guitar in it, a briefcase nobody opens. The Guild sells it on; the
+    /// black markets of the outer ring want it, and with it aboard they
+    /// bring a ruin fragment out from under the counter
+    /// (docs/ECONOMY.md, 5, question 8).
+    Contraband,
 }
 
 /// Number of cargo kinds.
@@ -181,7 +190,7 @@ pub enum Kind {
 /// The discovery ledger is a `u64` bitmask per station (`Sim::familiar`),
 /// so **64 is the ceiling**. The next kind past it widens that mask
 /// before it widens this number.
-pub const KIND_COUNT: usize = 63;
+pub const KIND_COUNT: usize = 64;
 
 /// **Where a piece was made**: the pool its look is drawn from
 /// (docs/ECONOMY.md, 1 and 5, question 1).
@@ -401,7 +410,7 @@ pub const SPECS: [Spec; KIND_COUNT] = [
     spec(Category::Mystery,       (2, 1, 1), 0, Some(Tag::Suspicious)), // SuspiciousCrate
     spec(Category::Mystery,       (1, 1, 1), 1, None), // MysteriousCrate
     spec(Category::Mystery,       (2, 2, 2), 0, Some(Tag::Suspicious)), // VeryMysteriousCrate
-    spec(Category::Mystery,       (1, 1, 1), 1, None), // Specimen
+    spec(Category::Mystery,       (1, 1, 1), 1, None).keeps(12), // Specimen
     spec(Category::Critter,       (1, 1, 1), 3, None), // Fluff
     spec(Category::Casino,        (1, 1, 1), 1, None), // CasinoChip
     spec(Category::Casino,        (2, 1, 4), 1, None), // SlotMachine
@@ -413,6 +422,7 @@ pub const SPECS: [Spec; KIND_COUNT] = [
     spec(Category::Junk,          (2, 1, 1), 0, None), // BrokenPanel
     spec(Category::Junk,          (1, 1, 1), 1, None), // EWaste
     spec(Category::Junk,          (2, 2, 1), 3, None), // ScrapWood
+    spec(Category::Guild,         (2, 1, 1), 2, None), // Contraband
 ];
 
 /// Special handling a kind demands in a room.
@@ -551,6 +561,7 @@ impl Kind {
         Self::BrokenPanel,
         Self::EWaste,
         Self::ScrapWood,
+        Self::Contraband,
     ];
 
     /// **What a kind takes up, in cells of its own frame**: `(across,
@@ -2301,6 +2312,79 @@ pub const fn lamp_room(piece: &Piece) -> Option<RoomId> {
     }
 }
 
+/// Whether `kind` runs on the ship's power.
+///
+/// The lamps but the chandelier (its candles are wax, and Venus would not
+/// have it any other way), the slot machine, and the screens and towers
+/// of the electronics. The hum
+/// of a ruin fragment stops all of them dead nearby ([`hushed`]), and
+/// the blackout omen stops all of them everywhere aboard; fire, candles
+/// and luminous paint never notice either.
+#[must_use]
+pub const fn electric(kind: Kind) -> bool {
+    matches!(
+        kind,
+        Kind::CeilingLamp
+            | Kind::WallLamp
+            | Kind::FloorLamp
+            | Kind::SlotMachine
+            | Kind::Monitor
+            | Kind::Computer
+    )
+}
+
+/// **How far a ruin fragment's hum reaches**, in fine units: two cells.
+///
+/// Measured straight across in plan as light is
+/// ([`Foot::clearance_below`]). Close enough to read as the crate's own doing, far enough that
+/// a lamp set beside one is worth noticing.
+pub const HUM_REACH: i32 = 2 * FINE as i32;
+
+/// **Whether `piece` is hushed** by a ruin fragment's hum.
+///
+/// That is an [`electric`] thing standing in `room` (of net `host`) less
+/// than [`HUM_REACH`] from a suspicious piece standing in the same room.
+/// A hushed lamp is dark — for the rules that
+/// read light ([`lit_within_reach`], the well-lit art) and for the eye —
+/// and a hushed screen is dead glass. The hum does not cross a seam, as
+/// light does not. Pure arithmetic on where things stand, so a crew in
+/// lockstep agrees on every dark bulb.
+#[must_use]
+pub fn hushed(host: &Net, pieces: &[Piece], room: RoomId, piece: &Piece) -> bool {
+    if !electric(piece.kind) || !matches!(piece.loc, Loc::Hold { .. }) {
+        return false;
+    }
+    let spot = piece.loc.spot();
+    let Some(device) = Foot::of(host, piece.kind, spot.x, spot.y, spot.turn) else {
+        return false;
+    };
+    pieces.iter().any(|other| {
+        let at = other.loc.spot();
+        matches!(other.kind.tag(), Some(Tag::Suspicious))
+            && matches!(other.loc, Loc::Hold { .. })
+            && at.room == room
+            && Foot::of(host, other.kind, at.x, at.y, at.turn)
+                .is_some_and(|ruin| ruin.clearance_below(device, HUM_REACH))
+    })
+}
+
+/// [`hushed`], for a caller holding the room graph rather than a net.
+#[must_use]
+pub fn hushed_in(rooms: &Rooms, pieces: &[Piece], piece: &Piece) -> bool {
+    let room = piece.loc.room();
+    rooms
+        .net(room)
+        .is_some_and(|host| hushed(host, pieces, room, piece))
+}
+
+/// **Whether `piece` is a lamp that is actually giving light**: lit
+/// ([`lamp_lit`]) and not hushed by a fragment's hum ([`hushed`]). What
+/// every rule that reads light, and every frontend bulb, asks.
+#[must_use]
+pub fn lamp_burning(rooms: &Rooms, pieces: &[Piece], piece: &Piece) -> bool {
+    lamp_lit(piece) && !hushed_in(rooms, pieces, piece)
+}
+
 /// Whether cell `(room, x, y)` sits in light: [`lit_within_reach`],
 /// asked of one cell.
 #[must_use]
@@ -2336,7 +2420,7 @@ pub fn lit_adjacent(host: &Net, pieces: &[Piece], room: RoomId, x: u8, y: u8) ->
 pub fn lit_within_reach(host: &Net, pieces: &[Piece], room: RoomId, target: Foot) -> bool {
     pieces.iter().any(|piece| {
         let source = match piece.loc {
-            Loc::Hold { .. } => lamp_lit(piece),
+            Loc::Hold { .. } => lamp_lit(piece) && !hushed(host, pieces, room, piece),
             Loc::Laid { .. } => piece.kind == Kind::LuminousPaint,
         };
         let spot = piece.loc.spot();
@@ -2686,6 +2770,50 @@ mod tests {
 
         let art = board(&[(Kind::Painting, aft(2, 1))]);
         assert!(!lit_cell(&art, SHIP, aft(4, 1)));
+    }
+
+    /// **A ruin fragment's hum stops electric things near it**: a floor
+    /// lamp within two cells of a suspicious crate goes dark for every
+    /// rule that reads light, one further off burns on, and the candles
+    /// of a chandelier never notice.
+    #[test]
+    fn the_hum_hushes_electric_things_nearby() {
+        let rooms = ship();
+        let net = net();
+        assert!(electric(Kind::FloorLamp) && electric(Kind::Monitor));
+        assert!(!electric(Kind::Chandelier) && !electric(Kind::SuspiciousCrate));
+
+        // A lamp a cell clear of the crate: hushed, and the cell beside it
+        // is in the dark.
+        let near = board(&[
+            (Kind::FloorLamp, deck(0, 1)),
+            (Kind::SuspiciousCrate, deck(2, 1)),
+        ]);
+        assert!(lamp_lit(&near[0]));
+        assert!(hushed(net, &near, SHIP, &near[0]));
+        assert!(!lamp_burning(&rooms, &near, &near[0]));
+        assert!(
+            !lit_cell(&near, SHIP, deck(0, 0)),
+            "a hushed lamp still lit"
+        );
+        // The crate itself is not electric, and is never hushed.
+        assert!(!hushed(net, &near, SHIP, &near[1]));
+
+        // Three cells clear: out of reach, burning.
+        let far = board(&[
+            (Kind::FloorLamp, deck(0, 1)),
+            (Kind::SuspiciousCrate, deck(4, 1)),
+        ]);
+        assert!(!hushed(net, &far, SHIP, &far[0]));
+        assert!(lamp_burning(&rooms, &far, &far[0]));
+        assert!(lit_cell(&far, SHIP, deck(0, 0)));
+
+        // A screen beside the crate is dead glass too.
+        let screen = board(&[
+            (Kind::Monitor, deck(0, 1)),
+            (Kind::SuspiciousCrate, deck(1, 1)),
+        ]);
+        assert!(hushed(net, &screen, SHIP, &screen[0]));
     }
 
     /// The dressing layer's rules are the room's: the chart a covering

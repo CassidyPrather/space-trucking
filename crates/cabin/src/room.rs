@@ -496,8 +496,8 @@ pub fn preset(rooms: &Rooms, name: &str) -> Option<(Vec3, f32, f32)> {
     match name {
         "hold" | "bay" => Some(look(c(0.0, 0.0, 5.0) + eye, c(0.0, 1.5, -10.0))),
         "bridge" => Some(look(
-            c(-5.5, 0.0, -9.0) + eye + Vec3::Y * up,
-            c(2.0, -2.0, -12.0) + Vec3::Y * up,
+            c(-3.5, 0.0, -7.0) + eye + Vec3::Y * up,
+            c(1.5, -0.5, -14.0) + Vec3::Y * up,
         )),
         "helm" => Some(look(
             c(0.0, 0.0, -4.5) + eye + Vec3::Y * up,

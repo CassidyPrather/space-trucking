@@ -20,8 +20,8 @@
 //!   frames different space. Look at it from the side and you see what is
 //!   out there in *that* direction. That is not a parallax effect, it is
 //!   the projection actually being right.
-//! - **Windows are cargo, so there are as many as the crew bought — and
-//!   one wall is one sky.** Panes bolted to the same plane share ONE
+//! - **A hull has as many windows as its walls have holes, and one wall is
+//!   one sky.** Panes on the same plane share ONE
 //!   render: the sky is drawn once through the rectangle that bounds
 //!   them all, and each pane reads its own rectangle back out of it
 //!   ([`Sky`], [`sub_uv`]). That is not an approximation. Two co-planar
@@ -36,7 +36,7 @@
 //!   is bolted to your hull exactly where you left it. The treatment is
 //!   deliberately plain and the same for every space — a dark plate
 //!   wrapped round its charts and the dressing that hugs them, ribs and
-//!   storey belts, a scatter of lit ports, running lights at the corners
+//!   storey belts, its real windows lit, running lights at the corners
 //!   ([`shell_of`]) — because the per-POI design agents dress it later
 //!   ([`outfit`], [`dress`]).
 //!
@@ -47,8 +47,7 @@
 //! only clocks kept here are the ones the sim refuses to own
 //! ([`SkyClock`]), and they freeze wholesale while the world is paused.
 //!
-//! Sell the window and the hull is simply solid: no pane, no aperture, no
-//! camera, no view. Rehang it and the void follows (docs/BAY.md).
+//! No pane, no aperture, no camera, no view: a hull with no glass is solid.
 
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
@@ -64,8 +63,8 @@ use bevy::render::render_resource::TextureFormat;
 use bevy::transform::TransformSystems;
 
 use space_trucking::sim::{
-    COMET, Cue, EncounterKind, GUILD, PoiId, SATURN, ShipState, Sim, Vec2 as SimVec2, WANDERER,
-    WARP_FACTOR, splitmix,
+    COMET, Cue, EncounterKind, GUILD, PoiId, SATURN, ShipState, Sim, WANDERER, WARP_FACTOR,
+    splitmix,
 };
 
 use crate::palette;
@@ -813,7 +812,7 @@ struct SkyPlan {
     panes: Vec<(Handle<StandardMaterial>, Affine2)>,
 }
 
-/// Gather the standing panes into skies: one per wall, in wall order,
+/// Gather the standing panes into skies: one per wall, nearest wall first,
 /// each drawn through the rectangle that bounds its own glass.
 ///
 /// Everything that cannot be served comes back in the second half of the
@@ -830,15 +829,32 @@ fn plan_skies(panes: Vec<(u64, Pane)>, eye: Vec3, how: Grouping) -> (Vec<SkyPlan
         })
         .collect();
     keyed.sort_by_key(|(key, _)| *key);
-
-    let mut plans: Vec<SkyPlan> = Vec::new();
-    let mut dark: Vec<Pane> = Vec::new();
+    let mut walls: Vec<&[(Wall, Pane)]> = Vec::new();
     let mut rest = keyed.as_slice();
     while let Some((key, _)) = rest.first() {
         let key = *key;
         let end = rest.partition_point(|(k, _)| *k <= key);
         let (wall, tail) = rest.split_at(end);
+        walls.push(wall);
         rest = tail;
+    }
+    // **Nearest wall first.** A hull with glass on every side has more
+    // walls in front of the eye than there are skies, and the frustum
+    // test cannot see through a deck; the wall a pace away is the one
+    // being looked at, and the glass two decks down behind the plating
+    // is the one to go dark.
+    walls.sort_by(|a, b| {
+        let near = |wall: &[(Wall, Pane)]| {
+            wall.iter()
+                .map(|(_, pane)| pane.centre.distance_squared(eye))
+                .fold(f32::INFINITY, f32::min)
+        };
+        near(a).total_cmp(&near(b))
+    });
+
+    let mut plans: Vec<SkyPlan> = Vec::new();
+    let mut dark: Vec<Pane> = Vec::new();
+    for wall in walls {
         if plans.len() >= MAX_SKIES {
             dark.extend(wall.iter().map(|(_, pane)| pane.clone()));
             continue;
@@ -1407,14 +1423,16 @@ fn hull_box(placed: &crate::room::Placed) -> (Vec3, Vec3) {
 }
 
 /// **One placed space's outside**: a plate round its charts, ribbed a
-/// module apart and belted at every storey, a few lit ports along each
-/// storey, and running lights at its eight corners.
+/// module apart and belted at every storey, its windows lit from within
+/// (or, for a space with no glass, a scatter of lit ports along each
+/// storey), and running lights at its eight corners.
 fn shell_of(commands: &mut Commands, kit: &HullKit, placed: &crate::room::Placed) {
     let (lo, hi) = hull_box(placed);
     let mid = (lo + hi) * 0.5;
     let span = hi - lo;
     let half = span * 0.5;
     let ship = placed.host.is_none();
+    let glass = crate::look::of(placed.host).panes();
     let root = commands
         .spawn((
             Transform::from_translation(mid),
@@ -1487,7 +1505,10 @@ fn shell_of(commands: &mut Commands, kit: &HullKit, placed: &crate::room::Placed
                 along * RIB + across * RIB + Vec3::Y * span.y,
             );
         }
-        for b in 0..bays {
+        // The ship shows its real glass, and only it (below); a host's
+        // shell is a box round a place much bigger than its few windows,
+        // so it keeps the scatter as well.
+        for b in (0..bays).filter(|_| !ship || glass.is_empty()) {
             let s = (b as f32 + 0.5).mul_add(pitch, -length * 0.5);
             for k in 0..storeys {
                 let y = (k as f32 + 0.55).mul_add(STOREY_M, -half.y);
@@ -1501,6 +1522,24 @@ fn shell_of(commands: &mut Commands, kit: &HullKit, placed: &crate::room::Placed
                 }
             }
         }
+    }
+    // **The real windows, lit from within.** Each pane the look hangs
+    // shows on the face of the shell it looks out through, at its own
+    // height and its own place along that face, its own size: the shell
+    // is a box round the charts, so glass set back in a recess (the hold's
+    // fore bulkhead, under the bridge) is carried out to the face it would
+    // be seen on.
+    for pane in &glass {
+        let at = placed.frame.transform_point(pane.at) - mid;
+        let out = -(placed.frame.rotation * pane.facing).normalize_or_zero();
+        let axis = out.abs().max_position();
+        let sign = out[axis].signum();
+        let mut on_face = at;
+        on_face[axis] = sign * (half[axis] + 0.03);
+        let across = Vec3::Y.cross(out).normalize_or_zero();
+        let mut size = across.abs() * pane.w * 0.8 + Vec3::Y * pane.h * 0.7;
+        size[axis] = 0.04;
+        put(ports, on_face, size);
     }
     running_lights(commands, kit, root, half, ship);
 }
@@ -2190,67 +2229,70 @@ fn pane_texels(raw: f32) -> u32 {
 
 // ----------------------------------------------------------------- presets --
 
-/// Every standing pane's chart and where on it the glass sits.
-///
-/// **There is none today.** The windows were cargo, and they left cargo
-/// for the hull (docs/SHIP.md, "No portable windows"; docs/ECONOMY.md,
-/// 2.2); until the hull's own glass is cut, nothing aboard is a pane and
-/// these presets have nothing to stand at. The skies keep aiming through
-/// whatever wears [`SkyPane`], which is nothing, for nothing.
-type GlassChart = (
-    space_trucking::sim::room::RoomId,
-    crate::surface::Station,
-    crate::surface::SimSurface,
-    SimVec2,
-);
-
-const fn glass_charts(_sim: &Sim) -> Vec<GlassChart> {
-    Vec::new()
+/// The ship's own glass, in the world: every pane its look hangs. The
+/// ship's frame is the world's, so a pane's `at` is where it stands.
+fn hull_glass() -> Vec<crate::look::Window> {
+    crate::ship::look().panes()
 }
 
-/// A `--view` preset standing at whatever wall the window is actually
-/// hung on: `pane` square on to the glass, `pane-port` and `pane-stbd`
-/// a stride to either side of it, and `panes` back far enough to hold
-/// every window aboard in one frame.
+/// The pane the `pane` presets stand at: the porthole beside the port
+/// airlock, the one every docked station is seen through. Derived, not
+/// remembered: it is whichever pane of the hull stands nearest that
+/// airlock on the lower deck, so moving the glass moves the shot.
+fn porthole() -> Option<crate::look::Window> {
+    let airlock = Vec3::new(-5.0, 1.3, 0.0);
+    hull_glass()
+        .into_iter()
+        .filter(|pane| pane.at.y < 2.5)
+        .min_by(|a, b| {
+            a.at.distance_squared(airlock)
+                .total_cmp(&b.at.distance_squared(airlock))
+        })
+}
+
+/// A `--view` preset standing at the hull's glass: `pane` square on to
+/// the porthole beside the port airlock, `pane-port` and `pane-stbd` a
+/// stride to either side of it, and `panes` across the well from the
+/// glass above it, every pane of that wall's upper deck in one frame.
 ///
-/// Dev tooling, derived like every other preset in the game (`room::preset`):
-/// it asks the board where the glass is rather than remembering where it
-/// was last time, so a rehung window takes its own screenshots with it.
-/// The two off-centre poses exist to be *compared* — the same pane, two
-/// eyes, two cones of space, which is the pass's whole claim.
+/// Dev tooling, derived like every other preset in the game
+/// (`room::preset`): it asks the ship's look where the glass is rather
+/// than remembering where it was last time. The two off-centre poses
+/// exist to be *compared*: the same pane, two eyes, two cones of space,
+/// which is the exterior pass's whole claim.
 #[must_use]
-pub fn preset(sim: &Sim, name: &str) -> Option<(Vec3, f32, f32)> {
-    // `panes` is the multi-window view, and it is derived the same way
-    // the rest are: it stands back from the MEAN of one room's standing
-    // glass along the mean of the walls those panes are set in, so a
-    // ship with two windows on two walls gets the corner shot that shows
-    // both at once, and a ship with eight on one wall gets that wall
-    // square on. Which is the pass's whole claim, in one frame. One
-    // room, because the shot is a shot from somewhere and a crew cannot
-    // stand in two rooms at once.
+pub fn preset(_sim: &Sim, name: &str) -> Option<(Vec3, f32, f32)> {
+    let pane = porthole()?;
+    let facing = pane.facing.normalize_or_zero();
+    let look = |eye: Vec3, at: Vec3| {
+        let d = at - eye;
+        (eye, (-d.x).atan2(-d.z), d.y.atan2(d.xz().length()))
+    };
+    // `panes`: the upper-deck glass on the porthole's own wall plane, seen
+    // from across the well, which is the one-sky-per-wall law in one
+    // frame. The eye stands on the far mezzanine, a storey up.
     if name == "panes" {
-        let charts = glass_charts(sim);
-        let room = charts.first().map(|(room, ..)| *room)?;
-        let mut mid = Vec3::ZERO;
-        let mut out = Vec3::ZERO;
-        let mut count = 0.0_f32;
-        for (home, station, surface, at) in charts {
-            if home != room {
-                continue;
-            }
-            mid += surface.to_world(at);
-            out += station.inward(&surface);
-            count += 1.0;
-        }
-        if count == 0.0 {
+        let offset = pane.at.dot(facing);
+        let wall: Vec<Vec3> = hull_glass()
+            .iter()
+            .filter(|other| {
+                other.facing.normalize_or_zero().dot(facing) > 0.99
+                    && (other.at.dot(facing) - offset).abs() < 0.05
+                    && other.at.y > pane.at.y + 1.0
+            })
+            .map(|other| other.at)
+            .collect();
+        if wall.is_empty() {
             return None;
         }
-        let mid = mid / count;
-        let out = out.normalize_or_zero();
-        let stand = mid + out * 2.15;
-        let eye = Vec3::new(stand.x, crate::rig::EYE_HEIGHT, stand.z);
-        let d = mid - eye;
-        return Some((eye, (-d.x).atan2(-d.z), d.y.atan2(d.xz().length())));
+        #[allow(clippy::cast_precision_loss)] // a handful of panes
+        let mid = wall.iter().copied().sum::<Vec3>() / wall.len() as f32;
+        let deck = mid.y - pane.at.y;
+        let stand = mid + facing * 8.6;
+        return Some(look(
+            Vec3::new(stand.x, deck + crate::rig::EYE_HEIGHT, stand.z),
+            mid,
+        ));
     }
     let aside = match name {
         "pane" => 0.0,
@@ -2258,18 +2300,10 @@ pub fn preset(sim: &Sim, name: &str) -> Option<(Vec3, f32, f32)> {
         "pane-stbd" => 0.95,
         _ => return None,
     };
-    let (_, station, surface, at) = glass_charts(sim).into_iter().next()?;
-    let centre = surface.to_world(at);
-    let along = surface.half_u.normalize_or_zero();
-    let stand = centre + station.inward(&surface) * 1.75 + along * aside;
+    let along = Vec3::Y.cross(facing).normalize_or_zero();
+    let stand = pane.at + facing * 1.75 + along * aside;
     let eye = Vec3::new(stand.x, crate::rig::EYE_HEIGHT, stand.z);
-    // Look ALONGSIDE the glass rather than at it. Where the eye stands is
-    // what decides the view out (that is the whole pass); where the head
-    // is turned only decides the framing — and a crosshair resting on
-    // cargo would outline it, standing in front of the thing these shots
-    // are of.
-    let d = along.mul_add(Vec3::splat(0.62), centre) - eye;
-    Some((eye, (-d.x).atan2(-d.z), d.y.atan2(d.xz().length())))
+    Some(look(eye, pane.at))
 }
 
 // ------------------------------------------------------------------ tests --

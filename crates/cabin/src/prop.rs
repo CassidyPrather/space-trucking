@@ -270,6 +270,30 @@ fn dress(
     }
 }
 
+/// **A window wall's own glass is not drawn.** The kit's glass is a flat
+/// slab (an opaque cyan tint, or a patch of the atlas) standing exactly
+/// where the sky pane hangs (`crate::look::Window::in_wall`), so it either
+/// hides the view or fights it for the same depth. The pane is the glass
+/// (`crate::viewport::pane_glass`: a dark, glossy sheet the real exterior
+/// is rendered into), so the node the pack calls its glass is hidden as
+/// the scene lands. Nothing is converted differently and nothing costs a
+/// blend pass.
+#[cfg(not(feature = "whitebox"))]
+fn unglaze(mut commands: Commands, fresh: Query<(Entity, &Name), Added<Name>>) {
+    for (entity, name) in &fresh {
+        if is_window_glass(name.as_str()) {
+            commands.entity(entity).insert(Visibility::Hidden);
+        }
+    }
+}
+
+/// Whether a glTF node is a kit window's glass:
+/// `SM_Bld_Wall_Window_02_Glass_01`, `SM_Bld_Base_Wall_Window_01_Glass`.
+#[cfg(not(feature = "whitebox"))]
+fn is_window_glass(node: &str) -> bool {
+    node.contains("Window") && node.contains("_Glass")
+}
+
 /// **Props, in any app**: the box kit, the art shelf where the build has
 /// one, and [`dress`] — run before transforms propagate, so a prop
 /// spawned in `Update` is drawn in the same frame.
@@ -283,6 +307,8 @@ impl Plugin for PropPlugin {
             PostUpdate,
             dress.before(bevy::transform::TransformSystems::Propagate),
         );
+        #[cfg(not(feature = "whitebox"))]
+        app.add_systems(Update, unglaze);
     }
 }
 

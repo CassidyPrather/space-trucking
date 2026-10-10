@@ -46,34 +46,11 @@ pub fn look() -> &'static Look {
         props: Box::leak(props().into_boxed_slice()),
         switches: &[],
         flashes: &[],
-        windows: Box::leak(windows().into_boxed_slice()),
+        // Every window wall the fabric hangs glazes itself
+        // (`Look::panes`), looking into the ship: see [`glazing`].
+        windows: &[],
     })
 }
-
-/// **The glass**: one pane in every window panel the fabric hung, set
-/// into its opening and looking into the ship.
-fn windows() -> Vec<crate::look::Window> {
-    props()
-        .into_iter()
-        .filter(|prop| prop.asset == "sm_bld_wall_window_02")
-        .map(|prop| {
-            let along = Quat::from_rotation_y(prop.yaw) * Vec3::X;
-            let facing = Vec3::Y.cross(along).normalize();
-            crate::look::Window {
-                at: prop.at + along * (MODULE * 0.5) + Vec3::Y * WINDOW_MID,
-                w: WINDOW_W,
-                h: WINDOW_H,
-                facing,
-            }
-        })
-        .collect()
-}
-
-/// The kit window panel's opening: its middle's height off the deck, and
-/// its size.
-const WINDOW_MID: f32 = 1.55;
-const WINDOW_W: f32 = 1.7;
-const WINDOW_H: f32 = 1.1;
 
 /// A ship point in cells, as metres.
 fn cells(x: f32, y: f32, z: f32) -> Vec3 {
@@ -166,7 +143,7 @@ fn tile_wall(out: &mut Vec<Prop>, chart: &Chart, frame: &Transform) {
     for (s, whole) in spans(u.length()) {
         let at = bottom + along * s + behind;
         if whole {
-            out.push(Prop::new(window_or_wall(chart, at), at).yaw(yaw));
+            out.push(Prop::new(glazing(at + along * (MODULE * 0.5), inward), at).yaw(yaw));
         } else {
             for rise in [0.0, 1.5] {
                 out.push(Prop::new("sm_bld_base_wall_quarter_01", at + Vec3::Y * rise).yaw(yaw));
@@ -175,14 +152,55 @@ fn tile_wall(out: &mut Vec<Prop>, chart: &Chart, frame: &Transform) {
     }
 }
 
-/// The bridge's forward faces are glass; everything else is plate.
-fn window_or_wall(chart: &Chart, at: Vec3) -> &'static str {
-    let bridge = at.y > 1.0 && at.z < -6.2 && chart.plane == Plane::Wall;
-    let faces_aft = chart.u.vec()[0] != 0 && at.z < -6.2;
-    if bridge && faces_aft {
-        "sm_bld_wall_window_02"
+/// **Where the hull is glass**, by the middle of a wall module (on the
+/// wall's centre line) and the way its inner face looks. Everything else
+/// is plate.
+///
+/// - The bridge's forward faces: the octagons, as ever.
+/// - The fore bulkhead under the bridge, at the end of the hold: two wide
+///   panes, so the whole hold looks down the well at what is ahead.
+/// - The mezzanines' hull: the port side glazed its whole length, over
+///   the airlock where every station docks; starboard either side of the
+///   stair head.
+/// - The aft loft: a wide pane over each bunk.
+/// - The furnace room: its aft wall glazed both sides, so the boiler
+///   stands black against the wake, and a porthole each side of it.
+/// - Portholes along the lower aisles: one beside the port airlock, one
+///   at the foot of the stair, and one at each aisle's fore end.
+fn glazing(mid: Vec3, inward: Vec3) -> &'static str {
+    const WIDE: &str = "sm_bld_wall_window_01";
+    const PORTHOLE: &str = "sm_bld_base_wall_window_01";
+    const BRIDGE: &str = "sm_bld_wall_window_02";
+    const PLATE: &str = "sm_bld_base_wall_01";
+    let near = |a: f32, b: f32| (a - b).abs() < 0.3;
+    let upper = mid.y > 1.0;
+    // Which way the wall looks out: the opposite of its inner face.
+    let fore = inward.z > 0.5;
+    let aft = inward.z < -0.5;
+    let port = inward.x > 0.5;
+    let stbd = inward.x < -0.5;
+    let hull_x = mid.x.abs() > 4.9;
+    if upper {
+        if fore && mid.z < -6.0 {
+            BRIDGE
+        } else if (port && hull_x && mid.z.abs() < 4.0)
+            || (stbd && hull_x && near(mid.z.abs(), 2.5))
+            || (aft && near(mid.z, 6.36) && mid.x.abs() > 2.4)
+        {
+            WIDE
+        } else {
+            PLATE
+        }
+    } else if (fore && mid.z < -6.0) || (aft && mid.z > 8.5) {
+        WIDE
+    } else if (port && hull_x && near(mid.z, -2.5))
+        || (stbd && hull_x && near(mid.z, 2.5))
+        || (fore && near(mid.z, -3.86) && mid.x.abs() > 2.4)
+        || ((port || stbd) && near(mid.x.abs(), 2.61) && near(mid.z, 7.5))
+    {
+        PORTHOLE
     } else {
-        "sm_bld_base_wall_01"
+        PLATE
     }
 }
 

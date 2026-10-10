@@ -74,6 +74,72 @@ pub struct Window {
     pub facing: Vec3,
 }
 
+/// **The holes in the kit's window walls**: per asset, the middle of its
+/// opening in the mesh's own frame (metres along the wall from its left
+/// foot, and up off the deck) and the size of the pane that fills it.
+///
+/// Read off the converted files' glass nodes, then grown a few
+/// centimetres all round: the pane hangs on the wall's centre plane,
+/// inside the plating's own thickness, so whatever overhangs the hole is
+/// hidden by the wall itself and the opening's chamfers and reveals are
+/// filled to the edge. The pack's own glass is not drawn
+/// ([`crate::prop`] hides it) — a flat opaque slab of tint in front of the
+/// sky would be a picture of glass. The pane is the glass.
+const OPENINGS: [(&str, Vec2, Vec2); 4] = [
+    // The horror pack's octagon: the bridge's.
+    (
+        "sm_bld_wall_window_02",
+        Vec2::new(1.25, 1.326),
+        Vec2::new(2.32, 1.36),
+    ),
+    // The horror pack's wide rectangle.
+    (
+        "sm_bld_wall_window_01",
+        Vec2::new(1.25, 1.326),
+        Vec2::new(2.26, 1.34),
+    ),
+    // The Generic kit's narrow rectangle: a porthole, near enough.
+    (
+        "sm_bld_base_wall_window_01",
+        Vec2::new(1.25, 1.326),
+        Vec2::new(1.22, 1.34),
+    ),
+    // The Generic kit's half-height strip.
+    (
+        "sm_bld_base_wall_window_half_01",
+        Vec2::new(1.25, 0.793),
+        Vec2::new(2.32, 1.36),
+    ),
+];
+
+/// The opening of a kit window wall, `(middle, size)` in its own frame;
+/// `None` for anything that is not one.
+#[must_use]
+pub fn opening(asset: &str) -> Option<(Vec2, Vec2)> {
+    OPENINGS
+        .iter()
+        .find(|(id, ..)| *id == asset)
+        .map(|&(_, mid, size)| (mid, size))
+}
+
+impl Window {
+    /// **The pane that fills a placed window wall's opening**, looking
+    /// out of the wall's inner face (the kit's −Z, which is the side
+    /// [`crate::ship`]'s fabric turns toward the crew). `None` for a prop
+    /// that is not a window wall.
+    #[must_use]
+    pub fn in_wall(prop: &Prop) -> Option<Self> {
+        let (mid, size) = opening(prop.asset)?;
+        let pose = prop.transform();
+        Some(Self {
+            at: pose.transform_point(mid.extend(0.0)),
+            w: size.x * prop.scale,
+            h: size.y * prop.scale,
+            facing: pose.rotation * Vec3::NEG_Z,
+        })
+    }
+}
+
 /// A space's whole look.
 #[derive(Clone, Copy, Debug)]
 pub struct Look {
@@ -93,6 +159,42 @@ pub struct Look {
 }
 
 impl Look {
+    /// **Every pane this look stands**: one in the opening of each kit
+    /// window wall among its props ([`Window::in_wall`]), and each of its
+    /// declared [`Look::windows`] that is not already one of those.
+    ///
+    /// A window wall glazes itself, so a look that hangs one need not
+    /// measure the hole. A declared pane bolted into the same opening is
+    /// taken as saying which way the crew stands (its `facing`), and the
+    /// opening's own measure wins for where the glass is and how big.
+    #[must_use]
+    pub fn panes(&self) -> Vec<Window> {
+        let mut out: Vec<Window> = Vec::new();
+        let mut claimed = vec![false; self.windows.len()];
+        for prop in self.props {
+            let Some(mut pane) = Window::in_wall(prop) else {
+                continue;
+            };
+            let near = self.windows.iter().position(|declared| {
+                (declared.at - pane.at).length() < 0.6
+                    && declared.facing.normalize().dot(pane.facing).abs() > 0.99
+            });
+            if let Some(i) = near {
+                claimed[i] = true;
+                pane.facing *= self.windows[i].facing.dot(pane.facing).signum();
+            }
+            out.push(pane);
+        }
+        out.extend(
+            self.windows
+                .iter()
+                .zip(claimed)
+                .filter(|(_, claimed)| !claimed)
+                .map(|(pane, _)| *pane),
+        );
+        out
+    }
+
     /// The look of a place nobody has dressed yet: the derived shell, the
     /// default fixtures, and one work light under the deckhead.
     pub const NEUTRAL: Self = Self {
@@ -179,7 +281,7 @@ pub fn spawn(
     tag: InRoom,
 ) {
     let room = placed.id;
-    for window in look.windows {
+    for window in &look.panes() {
         let facing = placed.frame.rotation * window.facing.normalize();
         let across = Vec3::Y.cross(facing).normalize_or_zero();
         let rot = Quat::from_mat3(&Mat3::from_cols(across, Vec3::Y, facing));
@@ -317,6 +419,73 @@ fn react(
             dim.intensity = flash.lumens * level;
         } else {
             transform.translation = flash.rest + flash.travel * level;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use space_trucking::sim::hosts::HOSTS;
+
+    use super::*;
+
+    /// Every look aboard and docked, by name.
+    fn looks() -> Vec<(String, &'static Look)> {
+        std::iter::once(("ship".to_owned(), of(None)))
+            .chain(
+                HOSTS
+                    .iter()
+                    .map(|&host| (format!("{host:?}"), of(Some(host)))),
+            )
+            .collect()
+    }
+
+    /// **Every window wall has exactly one pane, filling its hole.** The
+    /// kit's own glass is hidden (`crate::prop`), so a window wall with no
+    /// pane in it would be a hole onto nothing, and two panes in one hole
+    /// would fight for the same depth.
+    #[test]
+    fn every_window_wall_is_glazed_once() {
+        let mut wrong = Vec::new();
+        for (name, look) in looks() {
+            let panes = look.panes();
+            for (i, a) in panes.iter().enumerate() {
+                for b in &panes[i + 1..] {
+                    if (a.at - b.at).length() < 0.3 {
+                        wrong.push(format!("{name}: two panes at {:?}", a.at));
+                    }
+                }
+            }
+            for prop in look.props {
+                let Some(want) = Window::in_wall(prop) else {
+                    continue;
+                };
+                let filled = panes.iter().any(|pane| {
+                    pane.at.distance(want.at) < 1e-3 && pane.w >= want.w && pane.h >= want.h
+                });
+                if !filled {
+                    wrong.push(format!("{name}: {} at {:?}", prop.asset, prop.at));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "glazing:\n{}", wrong.join("\n"));
+    }
+
+    /// **The ship has a view from every part of it**: glass on both decks,
+    /// looking out of all four sides of the hull.
+    #[test]
+    fn the_ship_looks_out_every_way() {
+        let panes = of(None).panes();
+        for deck in [false, true] {
+            for way in [Vec3::X, Vec3::NEG_X, Vec3::Z, Vec3::NEG_Z] {
+                assert!(
+                    panes
+                        .iter()
+                        .any(|pane| (pane.at.y > 3.0) == deck && pane.facing.dot(way) > 0.99),
+                    "no pane on the {} deck looking {way:?}",
+                    if deck { "upper" } else { "lower" }
+                );
+            }
         }
     }
 }

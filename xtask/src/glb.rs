@@ -159,6 +159,21 @@ pub fn missing_textures(glb: &Path) -> Vec<String> {
         .collect()
 }
 
+/// **The file names of the shared textures a `.glb` points at** — what a
+/// skin's `from` is matched against. Empty for a file that does not read.
+pub fn shared_textures(glb: &Path) -> Vec<String> {
+    let Ok(bytes) = std::fs::read(glb) else {
+        return Vec::new();
+    };
+    let Ok(Some(parsed)) = read(&bytes) else {
+        return Vec::new();
+    };
+    uris(&parsed.json)
+        .into_iter()
+        .filter_map(|uri| uri.rsplit('/').next().map(str::to_owned))
+        .collect()
+}
+
 fn uris(json: &Json) -> Vec<String> {
     let mut found = Vec::new();
     let mut at = 0;

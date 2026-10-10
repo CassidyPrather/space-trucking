@@ -2281,18 +2281,21 @@ pub fn fit(measured: (Vec3, Vec3), (bmid, bhalf): (Vec3, Vec3), lie: Lie) -> Fit
 /// smaller a scale.
 pub const TRUE_SIZE: f32 = 1.0 / RIG_UNIT;
 
-/// **What one piece's body is measured as**: its look's committed bounds,
-/// or, for a look nobody has measured, a half-metre cube — which the prop
-/// layer draws as its magenta marker, and which fits the berth anyway.
-fn measured(asset: &str) -> (Vec3, Vec3) {
-    crate::prop::bounds(asset).unwrap_or((Vec3::new(0.0, 0.25, 0.0), Vec3::splat(0.25)))
+/// **What one piece's body is measured as**: its look's committed bounds
+/// at its guise's size (`guise::Guise::bounds`), or, for a look nobody
+/// has measured, a half-metre cube — which the prop layer draws as its
+/// magenta marker, and which fits the berth anyway.
+fn measured(guise: &crate::guise::Guise) -> (Vec3, Vec3) {
+    guise
+        .bounds()
+        .unwrap_or((Vec3::new(0.0, 0.25, 0.0), Vec3::splat(0.25)))
 }
 
 /// **The fit of `kind` drawn in `look`, lying `lie`.**
 #[must_use]
 pub fn fitted(kind: Kind, look: Look, lie: Lie) -> Fit {
     fit(
-        measured(crate::wares::look(kind, look)),
+        measured(&crate::wares::guise(kind, look)),
         berth_box(kind, lie),
         lie,
     )
@@ -2308,10 +2311,9 @@ pub struct WareBody;
 /// **Hang `kind`'s look under `parent`, fitted lying `lie`.**
 fn ware(rig: &mut RigParts<'_, '_, '_>, piece: &Piece, parent: Entity, lie: Lie) -> Fit {
     let fit = fitted(piece.kind, piece.look, lie);
-    let asset = crate::wares::look(piece.kind, piece.look);
-    let prop = crate::prop::Prop::new(asset, fit.pose.translation)
-        .scale(fit.pose.scale.x)
-        .tilt(fit.pose.rotation);
+    // The guise's colourway, tint and size ride on the prop; its size is
+    // already in the fit, through `measured`.
+    let prop = crate::wares::guise(piece.kind, piece.look).posed(&fit.pose);
     for root in crate::prop::spawn_props(rig.commands, parent, &[prop]) {
         rig.commands.entity(root).insert(WareBody);
         rig.mask(root);

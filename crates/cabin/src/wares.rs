@@ -19,7 +19,10 @@
 //! array, so a kind the sim adds is a compile error here rather than a
 //! piece drawn as somebody else's crate.
 
+use bevy::math::Vec3;
 use space_trucking::sim::cargo::{Look, Origin};
+
+use crate::guise::Guise;
 use space_trucking::sim::{COMET, HERMITAGE, Kind, PoiId, SATURN};
 
 const NEPTUNE: PoiId = 5;
@@ -148,6 +151,8 @@ pub const fn ware(kind: Kind) -> Ware {
             "cargo_chemical_drum_4",
             "cargo_chemical_drum_5",
             "cargo_chemical_drum_6",
+            "cargo_chemical_drum_1+horror_green",
+            "cargo_chemical_drum_1+horror_blue",
         ]),
         Kind::OilDrum => made(
             &[
@@ -231,6 +236,8 @@ pub const fn ware(kind: Kind) -> Ware {
             "cargo_toolbox_3",
             "cargo_toolbox_4",
             "cargo_toolbox_5",
+            "cargo_toolbox_1+construction_orange",
+            "cargo_toolbox_1+construction_green",
         ]),
         Kind::PowerTool => plain(&[
             "cargo_power_tool_1",
@@ -461,7 +468,7 @@ pub const fn ware(kind: Kind) -> Ware {
             "cargo_auth_chip_4",
         ]),
         Kind::SuspiciousCrate => plain(&["crate_ribbed", "cargo_suspicious_crate_2"]),
-        Kind::MysteriousCrate => plain(&["crate_small"]),
+        Kind::MysteriousCrate => plain(&["crate_small", "crate_small+small", "crate_small+tall"]),
         Kind::VeryMysteriousCrate => plain(&["specimen_chamber"]),
         Kind::Specimen => made(
             &["cargo_specimen_1", "cargo_specimen_4", "cargo_specimen_3"],
@@ -551,6 +558,53 @@ pub fn pool(kind: Kind, origin: Origin) -> &'static [&'static str] {
         .map_or(ware.looks, |&(_, looks)| looks)
 }
 
+/// **The looks that are a bought mesh in a guise** (`crate::guise`): a
+/// colourway (`art/manifest.d/skins.toml`), a tint, a size. A pool names
+/// one by its id like any asset id, spelled `<asset>+<what changed>`, and
+/// any id not in this table is its asset as bought.
+pub const GUISES: &[(&str, Guise)] = &[
+    (
+        "cargo_chemical_drum_1+horror_green",
+        Guise::of("cargo_chemical_drum_1").skin("horror_green"),
+    ),
+    (
+        "cargo_chemical_drum_1+horror_blue",
+        Guise::of("cargo_chemical_drum_1").skin("horror_blue"),
+    ),
+    (
+        "cargo_toolbox_1+construction_orange",
+        Guise::of("cargo_toolbox_1").skin("construction_orange"),
+    ),
+    (
+        "cargo_toolbox_1+construction_green",
+        Guise::of("cargo_toolbox_1").skin("construction_green"),
+    ),
+    // The one size the crate is not: real sizes are drawn (`pieces::fit`),
+    // so a smaller crate is a smaller crate in its cell.
+    ("crate_small+small", Guise::of("crate_small").size(0.7)),
+    (
+        "crate_small+tall",
+        Guise::of("crate_small").stretch(Vec3::new(0.8, 1.3, 0.8)),
+    ),
+];
+
+/// **The guise look id `id` names**: its [`GUISES`] row, or the asset as
+/// bought.
+#[must_use]
+pub fn guise_of(id: &'static str) -> Guise {
+    GUISES
+        .iter()
+        .find(|(name, _)| *name == id)
+        .map_or_else(|| Guise::of(id), |&(_, guise)| guise)
+}
+
+/// **The guise a piece of `kind` drawn in `look` wears** — what
+/// `pieces` fits and places.
+#[must_use]
+pub fn guise(kind: Kind, look: Look) -> Guise {
+    guise_of(self::look(kind, look))
+}
+
 /// **The look a piece of `kind` drawn in `look` wears**: its roll among
 /// its origin's pool ([`pool`]), modulo how many looks the pool has.
 #[must_use]
@@ -600,7 +654,8 @@ mod tests {
                 .iter()
                 .chain(ware.from.iter().flat_map(|(_, looks)| looks.iter()))
             {
-                assert!(!LETTERED.contains(id), "{kind:?} draws {id}");
+                let asset = guise_of(id).asset;
+                assert!(!LETTERED.contains(&asset), "{kind:?} draws {id}");
             }
         }
     }
@@ -630,10 +685,41 @@ mod tests {
                 .chain(ware.from.iter().flat_map(|(_, looks)| looks.iter()))
             {
                 assert!(
-                    crate::prop::bounds(id).is_some(),
+                    guise_of(id).bounds().is_some(),
                     "{kind:?} draws {id}, which has no bounds"
                 );
             }
+        }
+    }
+
+    /// **Every guise is a measured mesh in a declared colourway**, under a
+    /// name no asset has — so a guise id never shadows a bought mesh —
+    /// and every one is drawn by some pool, so none is a dead row.
+    #[test]
+    fn every_guise_is_declared_and_drawn() {
+        const SKINS: &str = include_str!("../../../art/manifest.d/skins.toml");
+        for (id, guise) in GUISES {
+            assert!(crate::prop::bounds(id).is_none(), "{id} is also an asset");
+            assert!(
+                crate::prop::bounds(guise.asset).is_some(),
+                "{id}: no bounds"
+            );
+            if let Some(skin) = guise.skin {
+                assert!(
+                    SKINS.contains(&format!("[skin.{skin}]")),
+                    "{id} wears `{skin}`, which skins.toml does not declare"
+                );
+            }
+            assert!(
+                Kind::ALL.iter().any(|&kind| {
+                    let ware = ware(kind);
+                    ware.looks
+                        .iter()
+                        .chain(ware.from.iter().flat_map(|(_, looks)| looks.iter()))
+                        .any(|look| look == id)
+                }),
+                "{id} is in no pool"
+            );
         }
     }
 }

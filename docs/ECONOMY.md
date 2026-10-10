@@ -565,6 +565,14 @@ more meshes from one pack are collapsed into one line with their size
 range. Look at every mesh before binding it, because the descriptions
 are a vision model's guesses.
 
+**A look need not be a new mesh.** A pool may name a guise
+(`crates/cabin/src/wares.rs`, `GUISES`): a bought mesh in another of its
+pack's colourways, tinted, or at another size, spelled
+`<asset>+<what changed>` — `cargo_chemical_drum_1+horror_green`,
+`crate_small+small`. Nearly every pack ships a dozen colourways
+(docs/ART_PIPELINE.md, "Colourways and sizes"), so a kind with one good
+mesh can still have several looks.
+
 #### ProduceCrate (6)
 
 - `sm_prop_box_apple_01` … `sm_prop_box_peach_01` (6 meshes) · polygon_farm_pack · `SourceFiles/FBX/SM_Prop_Box_Apple_01.fbx` … `SM_Prop_Box_Peach_01.fbx` · 0.76–1.14 × 0.39–0.58 × 0.45–0.53 m

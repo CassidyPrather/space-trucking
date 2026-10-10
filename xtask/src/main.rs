@@ -244,22 +244,38 @@ fn report(converting: bool) -> Result<(), String> {
             unrecorded.join(", ")
         );
     }
-    if !troubles.is_empty() {
-        for trouble in &troubles {
+    let mut skins = Vec::new();
+    let mut skin_troubles: Vec<String> = Vec::new();
+    for skin in manifest.skins.values() {
+        match skin_source(&store, &cache, &manifest, skin) {
+            Ok(found) => skins.push(found),
+            Err(trouble) => skin_troubles.push(trouble),
+        }
+    }
+    if !troubles.is_empty() || !skin_troubles.is_empty() {
+        for trouble in troubles.iter().chain(&skin_troubles) {
             println!("\n{trouble}");
         }
-        return Err(format!(
-            "{} of {} assets {} not on this machine",
-            troubles.len(),
-            manifest.assets.len(),
-            if troubles.len() == 1 { "is" } else { "are" }
-        ));
+        let assets = format!("{} of {} assets", troubles.len(), manifest.assets.len());
+        return Err(if manifest.skins.is_empty() {
+            format!(
+                "{assets} {} not on this machine",
+                if troubles.len() == 1 { "is" } else { "are" }
+            )
+        } else {
+            format!(
+                "{assets} and {} of {} skins are not on this machine",
+                skin_troubles.len(),
+                manifest.skins.len(),
+            )
+        });
     }
     if !converting {
         println!("art: every asset found. `cargo xtask art resolve` converts them.");
         return Ok(());
     }
-    convert_all(&cache, &sourced)?;
+    share_skins(&cache, &skins)?;
+    convert_all(&cache, &sourced, &skins)?;
     write_bounds_file(&manifest, &cache)
 }
 
@@ -449,20 +465,104 @@ fn image_named(
     let Some(declared) = declared else {
         return Ok(None);
     };
-    let pack = manifest.pack_of(asset);
+    picture(
+        store,
+        cache,
+        manifest.pack_of(asset),
+        &asset.id,
+        declared,
+        what,
+    )
+    .map(Some)
+}
+
+/// **One image out of a pack, found and hashed**, for whoever declared it.
+fn picture(
+    store: &Store,
+    cache: &Cache,
+    pack: &Pack,
+    owner: &str,
+    declared: &str,
+    what: &str,
+) -> Result<Atlas, String> {
     let from = store::find_relative(store, cache, pack, declared).ok_or_else(|| {
         format!(
-            "{} names {what} `{declared}`, and it is not in {}",
-            asset.id,
+            "{owner} names {what} `{declared}`, and it is not in {}",
             store.pack_dir(pack).display()
         )
     })?;
     let digest =
         sha256::of_file(&from).map_err(|err| format!("cannot hash {}: {err}", from.display()))?;
-    Ok(Some(Atlas { from, digest }))
+    Ok(Atlas { from, digest })
 }
 
-fn convert_all(cache: &Cache, sourced: &[(&Asset, Sourced)]) -> Result<(), String> {
+/// **A colourway, found on this machine**: its pictures, hashed. The
+/// `from` side is only hashed — the converted files already carry it —
+/// and the `to` side is what [`share_skins`] puts into `tex/`.
+struct SkinFound<'a> {
+    skin: &'a manifest::Skin,
+    from: Atlas,
+    to: Atlas,
+    emissive: Option<(Atlas, Atlas)>,
+}
+
+/// Find a skin's pictures in its pack.
+fn skin_source<'a>(
+    store: &Store,
+    cache: &Cache,
+    manifest: &Manifest,
+    skin: &'a manifest::Skin,
+) -> Result<SkinFound<'a>, String> {
+    let pack = manifest
+        .packs
+        .get(&skin.pack)
+        .ok_or_else(|| format!("skin {} names no pack this manifest has", skin.id))?;
+    let owner = format!("skin {}", skin.id);
+    let find = |declared: &str, what: &str| picture(store, cache, pack, &owner, declared, what);
+    let emissive = match (&skin.emissive_from, &skin.emissive_to) {
+        (Some(from), Some(to)) => Some((find(from, "emissive_from")?, find(to, "emissive_to")?)),
+        _ => None,
+    };
+    Ok(SkinFound {
+        skin,
+        from: find(&skin.from, "from")?,
+        to: find(&skin.to, "to")?,
+        emissive,
+    })
+}
+
+/// Where a picture sits among the shared textures, as the index spells it.
+fn shared_name(atlas: &Atlas) -> String {
+    format!("{}.png", atlas.digest)
+}
+
+/// **Every skin's `to` pictures into `tex/`**, under their digests — the
+/// same naming [`glb::share_textures`] gives a converted file's own, so
+/// a colourway that happens to be some other mesh's atlas is one file.
+fn share_skins(cache: &Cache, skins: &[SkinFound]) -> Result<(), String> {
+    for found in skins {
+        let pictures = std::iter::once(&found.to).chain(found.emissive.as_ref().map(|(_, to)| to));
+        for picture in pictures {
+            let at = cache.textures().join(shared_name(picture));
+            if !at.is_file() {
+                // Beside and renamed, as `glb::share_textures` writes:
+                // a run that dies half way leaves no truncated picture
+                // under a digest that says it is whole.
+                let partial = at.with_extension("png.partial");
+                fsx::copy(&picture.from, &partial)?;
+                std::fs::rename(&partial, &at)
+                    .map_err(|err| format!("cannot write {}: {err}", at.display()))?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn convert_all(
+    cache: &Cache,
+    sourced: &[(&Asset, Sourced)],
+    skins: &[SkinFound],
+) -> Result<(), String> {
     let wanted: Vec<&(&Asset, Sourced)> = sourced
         .iter()
         .filter(|(_, one)| {
@@ -556,7 +656,7 @@ fn convert_all(cache: &Cache, sourced: &[(&Asset, Sourced)]) -> Result<(), Strin
             )
         );
     }
-    index_all(cache, sourced, converter.as_ref())
+    index_all(cache, sourced, converter.as_ref(), skins)
 }
 
 /// **Copy every image a dressing reads into the stage, and write the plan
@@ -600,6 +700,7 @@ fn index_all(
     cache: &Cache,
     sourced: &[(&Asset, Sourced)],
     converter: Option<&Converter>,
+    skins: &[SkinFound],
 ) -> Result<(), String> {
     // **Every promise is checked, and the ones that fail are reported
     // together.** The same rule the missing-asset report follows: being
@@ -657,16 +758,67 @@ fn index_all(
             if broken.len() == 1 { "it" } else { "they" },
         ));
     }
-    let text = manifest::render_index(&resolved);
+    let text = manifest::render_index(&resolved)
+        + &manifest::render_skins(&index_skins(cache, sourced, skins));
     fsx::write(&cache.index(), &text)?;
     // Read back what was just written. The index is the one file here
     // that something else will parse later, and a build that finds it
     // malformed will be a long way from the code that wrote it.
-    manifest::read_index(&cache.index(), &text).map_err(|complaint| {
-        format!("the index this run wrote cannot be read back: {complaint}")
-    })?;
+    manifest::read_index(&cache.index(), &text)
+        .and_then(|_| manifest::read_index_skins(&cache.index(), &text))
+        .map_err(|complaint| {
+            format!("the index this run wrote cannot be read back: {complaint}")
+        })?;
     println!("art: wrote {}", cache.index().display());
     Ok(())
+}
+
+/// **The skins as the index carries them**, each said once with how many
+/// of this manifest's converted files wear its `from` — a skin that
+/// recolours nothing is a picture the run hashed for no one, and it is
+/// worth a line, if not a refusal: the mesh that wears it may simply not
+/// be declared yet.
+fn index_skins(
+    cache: &Cache,
+    sourced: &[(&Asset, Sourced)],
+    skins: &[SkinFound],
+) -> Vec<manifest::ResolvedSkin> {
+    let wearing: Vec<(&str, Vec<String>)> = sourced
+        .iter()
+        .map(|(asset, one)| {
+            (
+                asset.id.as_str(),
+                glb::shared_textures(&cache.glb(&one.converted)),
+            )
+        })
+        .collect();
+    let mut out = Vec::new();
+    for found in skins {
+        let from = shared_name(&found.from);
+        let fits = wearing
+            .iter()
+            .filter(|(_, names)| names.contains(&from))
+            .count();
+        println!(
+            "  skin {:<24} recolours {} of {} assets  ({} -> {})",
+            found.skin.id,
+            fits,
+            wearing.len(),
+            found.skin.from.rsplit('/').next().unwrap_or_default(),
+            found.skin.to.rsplit('/').next().unwrap_or_default(),
+        );
+        let tex = |atlas: &Atlas| format!("tex/{}", shared_name(atlas));
+        out.push(manifest::ResolvedSkin {
+            id: found.skin.id.clone(),
+            from: tex(&found.from),
+            to: tex(&found.to),
+            emissive: found
+                .emissive
+                .as_ref()
+                .map(|(from, to)| (tex(from), tex(to))),
+        });
+    }
+    out
 }
 
 /// Keep what the converter measured, beside what it wrote. Six numbers

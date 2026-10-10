@@ -42,6 +42,18 @@ pub struct Prop {
     /// Any further turn, applied in the mesh's own frame before the yaw:
     /// a crate on its side, a panel leant on a wall.
     pub tilt: Quat,
+    /// **A stretch along the mesh's own axes**, on top of [`Prop::scale`]:
+    /// `[1, 1, 1]` is the mesh as modelled, `[1, 1.6, 1]` the same crate
+    /// stood taller. One mesh, several sizes, nothing converted twice.
+    pub stretch: Vec3,
+    /// **The colourway it wears**, by `[skin.*]` id
+    /// (`art/manifest.d/skins.toml`): the pack's atlas swapped for another
+    /// of the same pack's on this prop's materials alone. `None` wears the
+    /// mesh's own. See `crate::guise`.
+    pub skin: Option<&'static str>,
+    /// **A colour multiplied onto its base colour** — the lighter-weight
+    /// recolour, needing no second texture at all. White is no change.
+    pub tint: Option<Color>,
 }
 
 impl Prop {
@@ -54,7 +66,31 @@ impl Prop {
             yaw: 0.0,
             scale: 1.0,
             tilt: Quat::IDENTITY,
+            stretch: Vec3::ONE,
+            skin: None,
+            tint: None,
         }
+    }
+
+    /// Stretched along its own axes, on top of its scale.
+    #[must_use]
+    pub const fn stretch(mut self, stretch: Vec3) -> Self {
+        self.stretch = stretch;
+        self
+    }
+
+    /// Wearing colourway `skin`.
+    #[must_use]
+    pub const fn skin(mut self, skin: &'static str) -> Self {
+        self.skin = Some(skin);
+        self
+    }
+
+    /// Tinted: `color` multiplied onto every base colour it has.
+    #[must_use]
+    pub const fn tint(mut self, color: Color) -> Self {
+        self.tint = Some(color);
+        self
     }
 
     /// Turned `radians` about +Y.
@@ -84,7 +120,7 @@ impl Prop {
         Transform {
             translation: self.at,
             rotation: Quat::from_rotation_y(self.yaw) * self.tilt,
-            scale: Vec3::splat(self.scale),
+            scale: self.stretch * self.scale,
         }
     }
 
@@ -180,10 +216,14 @@ pub fn spawn_props(commands: &mut Commands, parent: Entity, props: &[Prop]) -> V
         .collect()
 }
 
-/// Meshes and materials for the boxes, one of each per asset id.
+/// Meshes and materials for the boxes, one of each per asset id and tint.
 #[derive(Resource, Default)]
 struct Kit {
-    boxes: std::collections::HashMap<&'static str, (Handle<Mesh>, Handle<StandardMaterial>)>,
+    #[allow(clippy::type_complexity)] // a cache, keyed as it is drawn
+    boxes: std::collections::HashMap<
+        (&'static str, Option<[u32; 4]>),
+        (Handle<Mesh>, Handle<StandardMaterial>),
+    >,
     marker: Option<(Handle<Mesh>, Handle<StandardMaterial>)>,
     /// Ids already named on stderr, so a missing one is said once.
     said: std::collections::HashSet<&'static str>,
@@ -213,17 +253,25 @@ fn dress(
                 Transform::IDENTITY,
                 ChildOf(root),
             ));
+            if let Some(recolour) =
+                crate::guise::Recolour::of(prop, &mut shelf, &cache, &assets, &mut kit.said)
+            {
+                commands.entity(root).insert(recolour);
+            }
             continue;
         }
         if let Some((mid, half)) = bounds(prop.asset) {
             let (mesh, material) = kit
                 .boxes
-                .entry(prop.asset)
+                .entry((prop.asset, prop.tint.map(crate::guise::tint_key)))
                 .or_insert_with(|| {
+                    let base = palette::whitebox_prop(prop.asset);
                     (
                         meshes.add(Cuboid::from_size(half * 2.0)),
                         materials.add(StandardMaterial {
-                            base_color: palette::whitebox_prop(prop.asset),
+                            base_color: prop
+                                .tint
+                                .map_or(base, |tint| crate::guise::multiply(base, tint)),
                             perceptual_roughness: 0.9,
                             ..default()
                         }),
@@ -260,11 +308,12 @@ fn dress(
             .clone();
         // The marker is not scaled with the prop: it is a fixed-size flag
         // standing on the spot, whatever size the prop was meant to be.
+        let unscale = (prop.stretch * prop.scale).max(Vec3::splat(1e-3));
         commands.spawn((
             Mesh3d(mesh),
             MeshMaterial3d(material),
-            Transform::from_translation(Vec3::Y * MARKER * 0.5 / prop.scale.max(1e-3))
-                .with_scale(Vec3::splat(1.0 / prop.scale.max(1e-3))),
+            Transform::from_translation(Vec3::Y * MARKER * 0.5 / unscale.y)
+                .with_scale(1.0 / unscale),
             ChildOf(root),
         ));
     }
@@ -303,6 +352,7 @@ impl Plugin for PropPlugin {
     fn build(&self, app: &mut App) {
         #[cfg(not(feature = "whitebox"))]
         crate::art::shelf_plugin(app);
+        crate::guise::plugin(app);
         app.init_resource::<Kit>().add_systems(
             PostUpdate,
             dress.before(bevy::transform::TransformSystems::Propagate),
@@ -361,12 +411,110 @@ const WALLS: [Prop; 6] = [
         .yaw(-0.5),
 ];
 
+/// One mesh four times down a column, back to front: two colourways, as
+/// bought, and tinted. `y` lifts a mesh pivoted above its foot.
+const fn column(
+    asset: &'static str,
+    x: f32,
+    y: f32,
+    skins: [&'static str; 2],
+    tint: Color,
+) -> [Prop; 4] {
+    [
+        Prop::new(asset, Vec3::new(x, y, -2.1)).skin(skins[1]),
+        Prop::new(asset, Vec3::new(x, y, -1.0)).skin(skins[0]),
+        Prop::new(asset, Vec3::new(x, y, 0.1)),
+        Prop::new(asset, Vec3::new(x, y, 1.2)).tint(tint),
+    ]
+}
+
+/// A warm and a cool tint, for the tinted row: palette roles, because a
+/// tint is a colour the cabin authors (`docs/ART_DIRECTION_3D.md`, "Two
+/// voices") — here, two ports' own colours.
+const RUST: Color = palette::POI_MARS;
+const SEA: Color = palette::POI_URANUS;
+
+/// **`--props guises`**: what a colourway, a tint and a size make of
+/// meshes already bought (`crate::guise`). Columns, left to right: the
+/// horror locker, the horror console (lifted: it hangs below its origin,
+/// for a desk), the horror barrel (a chemical drum's look), the
+/// construction toolbox and oil drum. Rows, back to front: two
+/// colourways, as bought, and tinted. On the right, one crate in three
+/// sizes and stretched tall.
+const GUISES: [Prop; 24] = {
+    let locker = column(
+        "sm_prop_locker_01",
+        -2.7,
+        0.0,
+        ["horror_green", "horror_red"],
+        RUST,
+    );
+    let console = column(
+        "sm_prop_console_01",
+        -1.6,
+        0.74,
+        ["horror_blue", "horror_yellow"],
+        SEA,
+    );
+    let barrel = column(
+        "cargo_chemical_drum_1",
+        -0.6,
+        0.0,
+        ["horror_green", "horror_blue"],
+        SEA,
+    );
+    let toolbox = column(
+        "cargo_toolbox_1",
+        0.3,
+        0.0,
+        ["construction_orange", "construction_green"],
+        SEA,
+    );
+    let drum = column(
+        "cargo_oil_drum_1",
+        1.2,
+        0.0,
+        ["construction_orange", "construction_green"],
+        SEA,
+    );
+    [
+        locker[0],
+        locker[1],
+        locker[2],
+        locker[3],
+        console[0],
+        console[1],
+        console[2],
+        console[3],
+        barrel[0],
+        barrel[1],
+        barrel[2],
+        barrel[3],
+        toolbox[0],
+        toolbox[1],
+        toolbox[2],
+        toolbox[3],
+        drum[0],
+        drum[1],
+        drum[2],
+        drum[3],
+        // One crate, four sizes: small, as bought, large, and stood tall.
+        Prop::new("crate_small", Vec3::new(2.2, 0.0, 1.2)).scale(0.6),
+        Prop::new("crate_small", Vec3::new(2.3, 0.0, 0.1)),
+        Prop::new("crate_small", Vec3::new(2.5, 0.0, -1.5)).scale(1.5),
+        crate::guise::Guise::of("crate_small")
+            .stretch(Vec3::new(1.0, 1.8, 1.0))
+            .prop(Vec3::new(3.3, 0.0, 0.4)),
+    ]
+};
+
 /// The prop sets `--props` knows by name.
 #[must_use]
 pub fn demo(name: &str) -> Option<&'static [Prop]> {
     match name {
         "demo" => Some(&DEMO),
         "walls" => Some(&WALLS),
+        "guises" => Some(&GUISES),
         _ => None,
     }
 }

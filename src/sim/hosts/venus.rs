@@ -149,8 +149,8 @@ fn build() -> Net {
     // from −Z).
     b.paint(boutique, Rect::new(0, 0, 8, 3), Tile::Stock);
     b.paint(boutique, Rect::new(16, 0, 8, 3), Tile::Stock);
-    b.paint(grotto, Rect::new(0, 6, 7, 2), Tile::Stock);
-    b.paint(grotto, Rect::new(17, 6, 7, 2), Tile::Stock);
+    b.paint(grotto, Rect::new(0, 5, 7, 3), Tile::Stock);
+    b.paint(grotto, Rect::new(17, 5, 7, 3), Tile::Stock);
     b.paint(gallery, Rect::new(1, 1, 6, 2), Tile::Stock);
     b.paint(gallery, Rect::new(17, 1, 6, 2), Tile::Stock);
 

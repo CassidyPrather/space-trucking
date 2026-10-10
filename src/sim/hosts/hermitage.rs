@@ -182,8 +182,8 @@ fn build() -> Net {
     // The growing shelves: two rows up the rock (its first cell at the
     // mouth end), the floor along its foot, and the trellis over it.
     b.paint(shelves, Rect::new(2, 2, 16, 2), Tile::Stock);
-    b.paint(back, Rect::new(16, 1, 2, 10), Tile::Stock);
-    b.paint(front, Rect::new(18, 1, 2, 6), Tile::Stock);
+    b.paint(back, Rect::new(15, 1, 3, 10), Tile::Stock);
+    b.paint(front, Rect::new(17, 1, 3, 6), Tile::Stock);
     b.paint(trellis, Rect::new(0, 2, 3, 12), Tile::Stock);
     // The gift rug, in front of the bell.
     b.paint(back, Rect::new(1, 3, 6, 6), Tile::Offer);

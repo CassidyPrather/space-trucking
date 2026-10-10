@@ -820,13 +820,6 @@ source = "SourceFiles/FBX/Items/SM_Item_Casino_Chip_Pile_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
 sha256 = "4eff7a596d3d8e550709cec269c59208996d5eedb75fb00eea48932e0d48cae3"
 
-# A tall, upright cabinet with a slanted front, featuring a bright green trim and a small top …
-[asset.cargo_slot_machine_1]
-pack = "casino"
-source = "SourceFiles/FBX/Props/SM_Prop_Slot_Machine_01.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
-sha256 = "c0405783de08a0b9fcc5f2e1f810b792915517f2923c34144418d9ed50062d1e"
-
 # A chunky, low-poly arcade cabinet with a sloped control deck, a raised marquee, and a dark …
 [asset.cargo_slot_machine_2]
 pack = "casino"
@@ -1008,3 +1001,962 @@ pack = "farm"
 source = "SourceFiles/FBX/SM_Prop_Rubbish_Pile_04.fbx"
 texture = "SourceFiles/Textures/PolygonFarm_Texture_01_A.png"
 sha256 = "d25213e20283e48ca671ea97673d685684d9ecb05f576c2f214a735ab0a4b1c1"
+
+# A stout, cylindrical red base with a gold rim and a dark front panel supports a blue …
+[asset.cargo_slot_machine_3]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Lotto_Machine_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "d9f8e0c4e297964a6b81a894184222d7cd6f4a959d1cbc661d9787df4bfda1b7"
+
+# A stout, woven basket with a flared rim, filled to the brim with broad, leafy green …
+[asset.cargo_produce_crate_4]
+pack = "adventure"
+source = "SourceFiles/FBX/SM_Prop_Basket_03.fbx"
+texture = "SourceFiles/PolyAdventureTexture_01.png"
+sha256 = "727e5f586343b24eb5dbfe1cbf7aa6f4034530b8b9f8b4b48025546612069840"
+
+# A squat, faceted sack with a tied-off neck, rendered in a plain tan cloth with a darker …
+[asset.cargo_grain_sack_3]
+pack = "adventure"
+source = "SourceFiles/FBX/SM_Prop_Sack_02.fbx"
+texture = "SourceFiles/PolyAdventureTexture_01.png"
+sha256 = "f3fd694d0e64dafedd6845ad979229deaa9328d1c753e7b3ec3b9b0a432f561f"
+
+# A low, squarish pouch with a rounded top and a small tied spout at one end, rendered in a …
+[asset.cargo_grain_sack_4]
+pack = "adventure"
+source = "SourceFiles/FBX/SM_Prop_Sack_03.fbx"
+texture = "SourceFiles/PolyAdventureTexture_01.png"
+sha256 = "31935acaaad65ba830fdabe7eda3e9e603a37dad0fa790c43cd7edb82f89dd3c"
+
+# A low, slatted wooden crate with a warm tan finish, overflowing with stylized baked goods …
+[asset.cargo_ration_bricks_5]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Bread_Crate_01.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "496325e9da9d369b8cf14c217f2bd46e99d1ff3faef1a7470bc92afe080994b0"
+
+# A rounded, low-poly loaf of bread with a flat, pale cut face and a darker, golden-brown …
+[asset.cargo_ration_bricks_6]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Item_Bread_02.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "3908450a76b8395110a74167bd98ddfa54a9a2a92a7bc519825612ee8329abb7"
+
+# A low-poly chocolate bar with a faceted, slightly irregular shape, featuring a brown …
+[asset.cargo_ration_bricks_7]
+pack = "office"
+source = "SourceFiles/FBX/SM_Prop_Snack_01.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "f3250799cf20fb22b64cfdcdce9d8269c8d2ac5f685bf3af190a1d02e80099b5"
+
+# A low-poly blue snack bag with a white horizontal band and a red square label, featuring …
+[asset.cargo_ration_bricks_8]
+pack = "office"
+source = "SourceFiles/FBX/SM_Prop_Snack_02.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "ee14e312ab05f28da849f6be1cd205f089fc8dac75d887743119af85d7d6396b"
+
+# A low, flat, faceted pillow-shaped snack with a crimped edge, wrapped in a yellow wrapper …
+[asset.cargo_ration_bricks_9]
+pack = "office"
+source = "SourceFiles/FBX/SM_Prop_Snack_14.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "81b2148f20fec42ce91166d88cb8802508211f0b35690d41b42c1d5f011e8232"
+
+# A low-poly cylindrical can with a faceted body, featuring a blue base and a bold yellow …
+[asset.cargo_ration_bricks_10]
+pack = "office"
+source = "SourceFiles/FBX/SM_Prop_Can_Soda_01.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "27bee9fdf63477cf92b9f19c977e6805482b7acb02e9ef8a5f6c33970634ce50"
+
+# A compact, blocky cluster of low-poly snack bags and beverage cans, arranged in a tiered, …
+[asset.cargo_ration_bricks_11]
+pack = "police_station"
+source = "SourceFiles/FBX/SM_Prop_Vending_Machine_01_Insert_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
+sha256 = "6579566d1e5a036d31feed1e75b7d767e1a1df5159abc4dc71eaa2bd9a891f1a"
+
+# A squat, faceted wheel of pale yellow cheese with a single wedge cut out, revealing a …
+[asset.cargo_cheese_wheel_3]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Item_Cheese_Wheel_02.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "8bc81a9b4c64dda31400012c572baa0550aace3093654ac77bb587e9c225fa75"
+
+# A chunky wedge of golden-yellow cheese with a pale rind, featuring irregular holes and a …
+[asset.cargo_cheese_wheel_4]
+pack = "adventure"
+source = "SourceFiles/FBX/SM_Prop_Cheese_02.fbx"
+texture = "SourceFiles/PolyAdventureTexture_01.png"
+sha256 = "1e5a8117060fccdf23068f39010a6102cd5e5d55e8317ae1ba2d0fbb36d9e226"
+
+# A wide, fluted white bowl on a pedestal base, filled with angular ice chunks and three …
+[asset.cargo_fine_wine_3]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Champagne_Bucket_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "d0f36bcc708bc176f6e9a45592e427cbcc443ab884a60bbe42e711b8c3e941fd"
+
+# A tall, faceted golden goblet with a wide, hollow bowl and a slender stem flaring into a …
+[asset.cargo_fine_wine_4]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Item_Goblet_01.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "dbb7cd2340a6219072896cb557b2a244fcdacca23c2aee8154ca4535196ec91e"
+
+# A compact, upright grey slab on a dark base, housing a cylindrical tank with a silver cap …
+[asset.cargo_water_drum_3]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Detail_Tank_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "4adcabdf18120f2fc07e93a9313a9577fa16e08f1e2e54bfa7b2718cb4bff022"
+
+# A stout, cylindrical drum with two rolled reinforcing ribs, a flat lid with a small central …
+[asset.cargo_water_drum_4]
+pack = "construction"
+source = "SourceFiles/FBX/SM_Prop_Barrel_01.fbx"
+texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
+sha256 = "4ae6bc33c7e5d93066f75b919b823251e38b36b1794a7647db92c328f2b9211a"
+
+# A low, elongated trapezoidal block with a flat top and sloped sides, rendered in a uniform …
+[asset.cargo_metal_ingots_3]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Item_Ingot_Iron_01.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "b8897f246225c5c7f43300a5c65aae0769b7407e80af32849f31e3ff1f2e5297"
+
+# A chunky, roughly rectangular block of dark grey metal with a slightly uneven, hammered top …
+[asset.cargo_metal_ingots_4]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Prop_Forge_Ingot_01.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "0320ef957289617e8ac71c67f1052245bf02aed05c5d8aa2882085276a537bfc"
+
+# A low, irregular chunk of faceted rock with a warm, sandy-gold hue and a matte finish, …
+[asset.cargo_metal_ingots_5]
+pack = "dwarven_dungeon"
+source = "SourceFiles/DwarvenDungeon/FBX/SM_Env_Gold_Ore_Small_03.fbx"
+texture = "SourceFiles/Generic/Textures/Generic_01_A.png"
+sha256 = "96be01ee17ca288c09ce8ddabea529d37d11b687bbf2252d36c22c6ccbbad4ed"
+
+# A low, wide stack of flat grey concrete slabs resting on two rough wooden pallets, with a …
+[asset.cargo_stone_slabs_3]
+pack = "construction"
+source = "SourceFiles/FBX/SM_Prop_Junk_Stack_08.fbx"
+texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
+sha256 = "18562b4bcb6890d8c63d20a63f76c5694f0f7e44117f0430dac98873c4355fb7"
+
+# A low, irregular stack of reddish-brown bricks, some broken and chipped, resting on a …
+[asset.cargo_stone_slabs_4]
+pack = "construction"
+source = "SourceFiles/FBX/SM_Prop_Brick_Stack_03.fbx"
+texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
+sha256 = "9b888a32d0a86689dea8191b45c643c0b8cd14989384a501623cdfd23f50b9a6"
+
+# A cluster of light grey concrete blocks, some with rough, chipped edges, is stacked …
+[asset.cargo_stone_slabs_5]
+pack = "construction"
+source = "SourceFiles/FBX/SM_Prop_Concrete_Slab_Pile_02.fbx"
+texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
+sha256 = "963502851da8bc3a55dd71c1863684c4f98f7d36381106bc90f3958aa3ce3424"
+
+# A jagged, torn sheet of rusted metal with a mottled brown and orange patina, bent and …
+[asset.cargo_scrap_alloy_4]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_MetalSheet_02.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "baa15c7f6e3eeea5127b5e203513872ae5a8bc026526023f9cd05cac753307a9"
+
+# A weathered, slightly warped rectangular sheet of grey metal with a single oval hole …
+[asset.cargo_scrap_alloy_5]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_MetalSheet_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "736bb3385999560a8f9c235e0bb5ddbdaea2624796e4a9b6482522d21119ba08"
+
+# A cluster of jagged, faceted purple crystals erupts from a low, irregular grey stone base, …
+[asset.cargo_gemstones_3]
+pack = "dungeon_realms"
+source = "SourceFiles/FBX/SM_Prop_Crystal_Rock_B_01.fbx"
+texture = "SourceFiles/Textures/Dungeons_2_Texture_01_A.png"
+sha256 = "19247f79aa7c2bb3fdf4e901959730f448d8fdac98261211d55302e25edd6a0c"
+
+# A cluster of tall, faceted violet crystals juts upward from a low, grey stone base, with …
+[asset.cargo_gemstones_4]
+pack = "dungeon_realms"
+source = "SourceFiles/FBX/SM_Prop_Crystal_Rock_F_01.fbx"
+texture = "SourceFiles/Textures/Dungeons_2_Texture_01_A.png"
+sha256 = "cca8a98f6edf09cc3c5e6e49cb8a26d67a213b1e8f18bf6ca414cab0b48bf685"
+
+# A tall, faceted purple crystal shard with a sharp, pointed tip and a slightly irregular, …
+[asset.cargo_gemstones_5]
+pack = "dungeon_realms"
+source = "SourceFiles/FBX/SM_Prop_Crystal_03.fbx"
+texture = "SourceFiles/Textures/Dungeons_2_Texture_01_A.png"
+sha256 = "0dce41435cc4f9880ba852e39235eaf60d624e6abbe27fb2d26ed160c08fa441"
+
+# A tall, bulging sack with a pinched, tied-off top, rendered in faceted low-poly style
+[asset.cargo_salt_3]
+pack = "dwarven_dungeon"
+source = "SourceFiles/Generic/Models/SM_Gen_Prop_Sack_01.fbx"
+texture = "SourceFiles/Generic/Textures/Generic_01_A.png"
+sha256 = "2632181463a69c25a278f2da6ee8795532fd8d84869743b7bbfd7d08add56375"
+
+# A low, roughly cubic stack of chunky, irregularly shaped pale tan blocks, resembling …
+[asset.cargo_salt_4]
+pack = "dwarven_dungeon"
+source = "SourceFiles/Generic/Models/SM_Gen_Prop_Sack_Stack_01.fbx"
+texture = "SourceFiles/Generic/Textures/Generic_01_A.png"
+sha256 = "11a8923ee45afd38d192a25efdee7a990e9325e46bccd16c10a62121c7069599"
+
+# A low, irregular mound of roughly hewn, pale tan stone slabs, stacked loosely with visible …
+[asset.cargo_salt_5]
+pack = "dwarven_dungeon"
+source = "SourceFiles/Generic/Models/SM_Gen_Prop_Sack_Stack_02.fbx"
+texture = "SourceFiles/Generic/Textures/Generic_01_A.png"
+sha256 = "faf796784b5da3d621e45751e2d67ae3d67e602ad27af44b83104d28a9ae4ad4"
+
+# A stout, octagonal utility canister in hazard-orange with dark grey corner brackets and a …
+[asset.cargo_chemical_drum_4]
+pack = "cyber_city"
+source = "SourceFiles/FBX/Props/SM_Prop_Crate_08.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCyberCity_Texture_01_A.png"
+sha256 = "95aa8fcdb2040b7352b548cf773f60186f9c6c981ded322e4f7ebb6b9ec5826c"
+
+# A tall, octagonal sci-fi canister with a dark grey frame and glowing cyan vertical energy …
+[asset.cargo_chemical_drum_5]
+pack = "cyber_city"
+source = "SourceFiles/FBX/Props/SM_Prop_Crate_10.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCyberCity_Texture_01_A.png"
+sha256 = "084facc37c0091cd1115cfe70630dc9e241add4e4e9d314ad0323d7c016270ba"
+
+# A tight cluster of four cylindrical drums, three in weathered rust-red and one in bare grey …
+[asset.cargo_chemical_drum_6]
+pack = "construction"
+source = "SourceFiles/FBX/SM_Prop_BarrelStack_01.fbx"
+texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
+sha256 = "418d9b9c42b9a88446db1d5f195355f27adf4458632599a1c4b07ddca8e9367f"
+
+# A stout, dark grey cylindrical drum with a flat lid and two raised metal hoops, showing a …
+[asset.cargo_oil_drum_3]
+pack = "construction"
+source = "SourceFiles/FBX/SM_Prop_Barrel_03.fbx"
+texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
+sha256 = "9edc1923f9eff99a0e97e9649facae049ef0b815df4beebfc1f86b0f3710e059"
+
+# A cluster of four cylindrical drums, three grey and one rust-red, stacked on a weathered …
+[asset.cargo_oil_drum_4]
+pack = "construction"
+source = "SourceFiles/FBX/SM_Prop_BarrelStack_02.fbx"
+texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
+sha256 = "ae8321cbbab3539abe70bf63a227fb88c8d7def41404d1e5802dae35ef62d235"
+
+# A boxy, flat-sided red jerry can with a molded top handle, a black screw cap on the upper …
+[asset.cargo_oil_drum_5]
+pack = "gang_warfare"
+source = "SourceFiles/FBX/Props/SM_Prop_GasCan_01.fbx"
+texture = "SourceFiles/Textures/PolygonGangWarfare_Texture_01_A.png"
+sha256 = "10ac056084d3eaaf453ea6af65348be1899db71544ebc12eedd463a1fe59f5ef"
+
+# A tall, slender cylinder in muted blue with a dark grey valve assembly at the top, …
+[asset.cargo_oxygen_tank_4]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Oxygen_Tank_Large.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "f02d23af9926289ed988a39a02ed0c35b150804516d0d243489a6668ed64b611"
+
+# A squat, twin-lobed cylindrical canister with a recessed waist, finished in glossy dark …
+[asset.cargo_reactor_cell_3]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_PowerCell_01.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_A.png"
+sha256 = "fb70184b8a245c84661e2ca710074b1479acaea0286ce8f5e5aabce7a80df81c"
+
+# A stout, cylindrical canister with a glossy black finish, a purple band near the top, and a …
+[asset.cargo_reactor_cell_4]
+pack = "scifi_worlds"
+source = "Sourcefiles/FBX/SM_Prop_Fuel_Cell_01.fbx"
+texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_A.png"
+sha256 = "458e0e3f526abd2a99965a015532dbfabcca20cf6e21132761ab3008c201e9ec"
+
+# A stout, octagonal floor-standing utility unit with a dark grey casing and a bright orange, …
+[asset.cargo_reactor_cell_5]
+pack = "cyber_city"
+source = "SourceFiles/FBX/Props/SM_Prop_Power_Terminal_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCyberCity_Texture_01_A.png"
+sha256 = "bae9bed6e88887faf8d501b8ed598257bdf540a9b3fd7bf56cb68c794c955cc0"
+
+# A tall, cylindrical aerosol can with a grey domed cap and nozzle, painted yellow with a red …
+[asset.cargo_luminous_paint_3]
+pack = "gang_warfare"
+source = "SourceFiles/FBX/Props/SM_Prop_SprayCan_02.fbx"
+texture = "SourceFiles/Textures/PolygonGangWarfare_Texture_01_A.png"
+sha256 = "28dda39fe8c589395a0091d788efc7454934e89a68c9aa53ed3d5b01471f398f"
+
+# A flat, low-profile dark grey slab with a subtly textured top surface, featuring a single …
+[asset.cargo_circuit_boards_3]
+pack = "office"
+source = "SourceFiles/FBX/SM_Prop_Server_Node_02.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "6a530311bfa695e006bd7d89a8ff78e56dde91c25452022e3604740362c7c683"
+
+# A compact, boxy server cabinet with a light grey frame and a dark grey interior, featuring …
+[asset.cargo_circuit_boards_4]
+pack = "office"
+source = "SourceFiles/FBX/SM_Prop_Server_Cabinet_03_Full.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "32b59135c0844617c15c2710ba88dd6ba0602abade2551a63462b05ec0f86dba"
+
+# A low, flat rectangular desktop computer tower in matte dark grey, with a subtle curved top …
+[asset.cargo_computer_3]
+pack = "office"
+source = "SourceFiles/FBX/SM_Prop_Computer_Tower_Flat_01.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "6ca9b4ba72c9dc3197deb27defdbe07c250d2e6fa1342b4bb7bf32d033d3cc6d"
+
+# A boxy desktop tower in dark charcoal grey with a lighter grey front panel, featuring a …
+[asset.cargo_computer_4]
+pack = "police_station"
+source = "SourceFiles/FBX/SM_Prop_Computer_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
+sha256 = "b40e901cfacfefda1ab48191d55e8156d01071126d80ff93732a3bdb81801712"
+
+# A low, wide, rectangular screen with a thick, bevelled grey frame and a recessed cyan …
+[asset.cargo_monitor_4]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Screen_06.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "51002d20cf90d3bd7ca0022a17949b738d4fde9b5b5cf069db64200b0a4f0f6d"
+
+# A low, wide rectangular slab with a beveled, metallic grey frame and a recessed cyan screen
+[asset.cargo_monitor_5]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Screen_09.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "00bfea95b0068336d76be411f18e1b2ceed8b8ea5c751d098b749ac35b0a5891"
+
+# A compact, twin-lens optical unit with a chunky, faceted body in matte dark grey, featuring …
+[asset.cargo_ship_part_5]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Veh_Part_Misc_04.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "eeb423b10b454ac9a055ffdb84ca9262239da2065a92a936a9d5e746daa484ba"
+
+# A compact, faceted hexagonal block with a flat, chamfered face, featuring three circular …
+[asset.cargo_ship_part_6]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Veh_Part_Misc_022.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "9710d8e33e85718d5197652f3a5f4ba7a1504640641814c71bcf9ec29e9d5681"
+
+# A stout, faceted cylinder with a dark grey, flanged base and matching cap, holding a …
+[asset.cargo_lab_glassware_4]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Test_Tube_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "28cf364370763d6e71b1ef5112e21c0ce053f9e154104f7a5c037d9256ea0d47"
+
+# A stout, faceted cylinder with a dark grey, flanged base and matching cap, enclosing a …
+[asset.cargo_lab_glassware_5]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Test_Tube_02.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "61a0a037263d6bf53a3daf4f7bfe26a63e02b1772cc5f6161b7fc26f82bc12b4"
+
+# A compact, upright medical cart on four dark caster wheels, featuring a tiered white body …
+[asset.cargo_lab_cabinet_2]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Medical_Cart_02.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "bbdc84bba83935e6653ba979135df3fe9ce0304c097118c67fa5f74e35fed7a4"
+
+# A compact, rectangular isolator unit with a sloped, dark grey top and pale blue-grey …
+[asset.cargo_lab_cabinet_3]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Medical_Isolator_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "862a15d3f0030e6013408a6edcc57e1bd400c1923d8e226f4955e66256c8b95f"
+
+# A boxy white cabinet with a large dark glass door, a blue control panel with a red button, …
+[asset.cargo_lab_cabinet_4]
+pack = "police_station"
+source = "SourceFiles/FBX/SM_Prop_Lab_Cabinet_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
+sha256 = "2053db66e6d630f186b36b1bd87017dff6a7a18ff034d56676df427b5925b278"
+
+# A chunky, low-poly toolbox with a wide yellow base and a dark grey lid, featuring a curved …
+[asset.cargo_toolbox_4]
+pack = "town"
+source = "Source_Files/FBX/SM_Item_ToolBox_01.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "ce0e15edc7fc72cb5d0f21016386f55f2204dd00d6ccfb83550f55cc330c9b6e"
+
+# A shallow, open-topped rectangular crate with a blue painted finish and heavy brown rust …
+[asset.cargo_toolbox_5]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_ToolBox_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "1e5fcc9886fe9d75305d29ecfbb550bf5e4f91948d51fe7bb6923a0a064188d3"
+
+# A compact, upright angle grinder with a dark grey body, a yellow motor housing, and a …
+[asset.cargo_power_tool_3]
+pack = "construction"
+source = "SourceFiles/FBX/SM_Tool_Angle_Grinder_01.fbx"
+texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
+sha256 = "fdaf767318500bcf5cf42507c2e12f73c737326d8602100383e3a7b98a92cca1"
+
+# A chunky, low-poly circular saw with a tan motor housing, dark grey blade guard, and a …
+[asset.cargo_power_tool_4]
+pack = "construction"
+source = "SourceFiles/FBX/SM_Tool_Circular_Saw_01.fbx"
+texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
+sha256 = "751e00fd562353202af8aa3024738f4e01c21c6863b3d02d5c7e8c408c49c752"
+
+# A compact, dark grey metal cabinet on four small caster wheels, featuring three horizontal …
+[asset.cargo_tool_cabinet_3]
+pack = "town"
+source = "Source_Files/FBX/SM_Prop_ToolCabinet_01.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "cf29caf2cd6cae9d8028c6660584522489abf14016ed4a0f536ff5789d41221a"
+
+# A tall, boxy beige cabinet on four small black casters, with a large open front revealing a …
+[asset.cargo_tool_cabinet_4]
+pack = "street_racer"
+source = "SourceFiles/FBX/SM_Prop_ToolCabinet_02.fbx"
+texture = "SourceFiles/Textures/PolygonStreetRacer_Texture_01_A.png"
+sha256 = "a7300a07fe5ac080674e412c50ddbd18d5c92b59ae1acb700c4e2ce88277999f"
+
+# A low, rectangular red metal tool chest with a flat lid, a recessed side handle, and a …
+[asset.cargo_tool_cabinet_5]
+pack = "street_racer"
+source = "SourceFiles/FBX/SM_Prop_ToolCabinet_Top_01_Preset.fbx"
+texture = "SourceFiles/Textures/PolygonStreetRacer_Texture_01_A.png"
+sha256 = "01d8620d6946249e1c07a2c733f0c474ffa6388b8f91de17cd4b7cc5c3b45524"
+
+# A boxy, low-poly three-seater sofa with a high back, thick armrests, and three distinct …
+[asset.cargo_couch_5]
+pack = "office"
+source = "SourceFiles/FBX/SM_Prop_Couch_02.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "2c5d97e4976bb49e1ed83c631143781e7d79ecc4b674ee9d18afff6c8068a82d"
+
+# A two-seat sofa with a boxy, low-slung silhouette, featuring a dark brown wooden frame with …
+[asset.cargo_couch_6]
+pack = "office"
+source = "SourceFiles/FBX/SM_Prop_Couch_04.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "2e3c0a956c45ee0d08beece7bd3adbf1a1cde231ab203dd3d94d9d61d5f678dd"
+
+# A utilitarian waiting-room bench with a flat, slatted seat and a low backrest, both in a …
+[asset.cargo_couch_7]
+pack = "police_station"
+source = "SourceFiles/FBX/SM_Prop_Bench_03.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
+sha256 = "317193fb43a4d0333617e73c58543eea1507a227b6fa57013a3ab250f6bf5aae"
+
+# A low, wide bench with four orange seat cushions and a matching orange backrest, framed in …
+[asset.cargo_couch_8]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Bench_03.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "6b2f0533fdb30106d27627ef7b5f9d260a8e4e45f544e38ad6f97d718f8540da"
+
+# A low-backed office swivel chair with a dark grey upholstered seat and backrest, supported …
+[asset.cargo_chair_5]
+pack = "office"
+source = "SourceFiles/FBX/SM_Prop_Chair_05.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "d9861ebb810ebcb694dcd7c91ce904d44a4fe6dc226b3573766f05ef667770b2"
+
+# A boxy, utilitarian side chair with a padded red seat and backrest, framed in weathered …
+[asset.cargo_chair_6]
+pack = "office"
+source = "SourceFiles/FBX/SM_Prop_Chair_09.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "affb62cc1e14f42005a76ffd650780997715e383e2ad7a3e1884370bc3908582"
+
+# A simple, utilitarian chair with a flat, slightly rounded seat and a tall, gently curved …
+[asset.cargo_chair_7]
+pack = "police_station"
+source = "SourceFiles/FBX/SM_Prop_Chair_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
+sha256 = "7653bdc4d242c2c5fecfa7c356ee96bb2150af0ab206d1dda39f64bdb90def47"
+
+# A rectangular folding table with a plain white top and dark grey metal legs, shown with a …
+[asset.cargo_table_5]
+pack = "police_station"
+source = "SourceFiles/FBX/SM_Prop_Table_04.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
+sha256 = "5578fd6f74fe07a85d5abaf8edbc6b5e7bf8ce4407f0df882a6392205f56ce97"
+
+# A sleek, angular wedge-shaped table with a pale grey top and a single dark cylindrical …
+[asset.cargo_table_6]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_CornerTable_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "3e8975f0cfb8412228f0366778c30df744836931c136890607d2b9e18c64f333"
+
+# A compact, boxy office cabinet with three flush drawers on the front face, each with a …
+[asset.cargo_cabinet_4]
+pack = "office"
+source = "SourceFiles/FBX/SM_Prop_Cabinets_02.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "db752a2c6f2670071392d6d7550002e637f4d6f0bee13af07deacffcc300499b"
+
+# A three-tier open shelving unit with a dark grey metal frame and light tan wooden shelves, …
+[asset.cargo_cabinet_5]
+pack = "office"
+source = "SourceFiles/FBX/SM_Prop_Shelf_04.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "f014259399906e6260fc979fdc6b5e481fca16ffbbf8f243453f2fbcb4dfbfdc"
+
+# A tall, narrow, flat-fronted cabinet with a muted beige finish, featuring a sliding frosted …
+[asset.cargo_cabinet_6]
+pack = "town"
+source = "Source_Files/FBX/SM_Prop_Shelf_01.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "d4a35c5f6ab8fa6101ec059a1f7aef69df98b638f7edcfc54a88a8151bacc835"
+
+# A long, narrow white shelf with a flat top and a thin front lip, supported by two dark grey …
+[asset.cargo_wall_shelf_3]
+pack = "office"
+source = "SourceFiles/FBX/SM_Prop_Shelf_Wall_03.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "81acf7f545823ec9552aabfa4f1f4850cf19508523c835bad8aa14e04b8cabd5"
+
+# A low, wide rectangular wall shelf with two open tiers, holding a neat row of small, blocky …
+[asset.cargo_wall_shelf_4]
+pack = "town"
+source = "Source_Files/FBX/SM_Prop_ShopShelf_Wall_01.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "5ed15650c886e3796bf6fd7f8c419fdd2e472fff46e8a228be016aa57efd4171"
+
+# A low, rectangular futuristic sleeping platform with a thick, padded white mattress set …
+[asset.cargo_bed_4]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Bed_02.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "7c5997947e139452998b117f7f1aad0c2344c6d214c225f9f07aedbb382f68b1"
+
+# A low, narrow medical cot with a flat white mattress and a dark grey frame, elevated on a …
+[asset.cargo_bed_5]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Bed_Medical_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "adc57fdc27b86a087d171edcef35b58c32191d563449d59b668e74c5a5aeae8b"
+
+# A dark grey, low-poly pendant lamp with a square ceiling mount, a thin cylindrical stem, …
+[asset.cargo_ceiling_lamp_5]
+pack = "office"
+source = "SourceFiles/FBX/SM_Prop_Light_04.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "fddd60116effd0d0bce1c1171363fb1d3aad4329e5fa5588c7e6434177d72a82"
+
+# A dark grey industrial pendant lamp with a wide, shallow shade and a caged wire guard over …
+[asset.cargo_ceiling_lamp_6]
+pack = "police_station"
+source = "SourceFiles/FBX/SM_Prop_Light_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
+sha256 = "92884dbcce484ded8d3634f68a4ee93f0924e7f5b34eabb3a7306f2a42d5fd93"
+
+# A dark grey, low-poly ceiling fixture with a central hexagonal stem and three curved arms, …
+[asset.cargo_ceiling_lamp_7]
+pack = "town"
+source = "Source_Files/FBX/SM_Prop_CeilingLight_06.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "88cba612fdeccb2d0309e3ddead894c8148303c5afc8aaa9e3338f7045075633"
+
+# A stout, faceted white pillar with a grey octagonal cap and a short dark stem, resembling a …
+[asset.cargo_ceiling_lamp_8]
+pack = "police_station"
+source = "SourceFiles/FBX/SM_Prop_Light_03.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
+sha256 = "692d3a164f49518301e9c89c0da0f070806b4a9a4140c929d39c1fb584113c7d"
+
+# A slim, elongated rectangular fixture with chamfered ends, featuring a recessed white …
+[asset.cargo_ceiling_lamp_9]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Light_Panel_03.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "951e661b40b01a76960b8206162c4aacc55c8573bce4a68b308c21ad3b033748"
+
+# A long, slender rectangular bar with small mounting brackets at each end, finished in a …
+[asset.cargo_ceiling_lamp_10]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Light_Flurecent_Broken_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "56db749755501b923f1471b753da3730ffd7006d29f58d5767de8d4bb82e832c"
+
+# A compact, angular wall-mounted fixture with a flared, faceted shade and a small, rounded …
+[asset.cargo_wall_lamp_4]
+pack = "town"
+source = "Source_Files/FBX/SM_Prop_WallLight_01.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "cbc6b8c7186a5e96ba41b41f987ca6c61e6e962b1520dbb7be17d7f5dded2f08"
+
+# A dark grey rectangular wall-mounted fixture with a rounded, white industrial light bulb …
+[asset.cargo_wall_lamp_5]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_Light_Industrial_Wall_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "205948179fd70dc57b1af92fe413d324f365cfc96bbec35df6595554448dfe37"
+
+# A tall, slender floor lamp with a cubic head and a flared, faceted base, finished in a …
+[asset.cargo_floor_lamp_3]
+pack = "office"
+source = "SourceFiles/FBX/SM_Prop_Light_02.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "9b45c7df3cfb4b185436d81cf12452043c92b1834e47b6623c92ccd61d330b83"
+
+# A slender, dark grey metal post rises from a small, tiered octagonal base to a flared, …
+[asset.cargo_floor_lamp_4]
+pack = "town"
+source = "Source_Files/FBX/SM_Prop_LampStanding_02.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "e04526d15ed1d815136dde179a410e21bb21fae08e0e5b34c47b361d5433a58a"
+
+# A flat, oval portrait in a dark, heavy frame, depicting a pale woman with dark hair in a …
+[asset.cargo_painting_6]
+pack = "horror_mansion"
+source = "SourceFiles/FBX/SM_Prop_Painting_05.fbx"
+texture = "SourceFiles/Textures/Paintings/Painting_Portrait_02.png"
+sha256 = "520c92650738780cb1386facc5a749e47f3703ce091d6170adcd898090d8246e"
+
+# A flat, rectangular panel with a bold, abstract geometric print in cyan, magenta, and …
+[asset.cargo_painting_7]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Picture_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "4acc68644fcef1deb0007cd84f47ca028e277d5d933733fa8f41bfe63d0d4ae1"
+
+# A flat, rectangular framed picture with a plain tan wooden border and a solid, unadorned …
+[asset.cargo_painting_8]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Picture_04.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "7d4a58774095f23da974e2a0cae6a089244c7e3c32dc0de18fda42faf946824b"
+
+# A rectangular mirror with a pale silver-grey surface, framed by ornate, twisting white …
+[asset.cargo_painting_9]
+pack = "elven_realm"
+source = "SourceFiles/FBX/Props/SM_Prop_Frame_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonElven_Texture_01_A.png"
+sha256 = "73ba91efe4493afe2d2810eb345064a06a83be743b640fef44e2cbcd199e53ed"
+
+# A tall, thin rectangular poster mounted on a dark grey backing board, featuring a gritty, …
+[asset.cargo_poster_4]
+pack = "construction"
+source = "SourceFiles/FBX/SM_Prop_Poster_02.fbx"
+texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
+sha256 = "06ea24dfb9df34bb0dbaa573a1fb7ac802428defe904d218decc5f1e5cb7762d"
+
+# A thin, upright rectangular board with a slight forward lean, bearing a stylized poster of …
+[asset.cargo_poster_5]
+pack = "construction"
+source = "SourceFiles/FBX/SM_Prop_Poster_03.fbx"
+texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
+sha256 = "1cc05044305f18057c528c07dd5b0c71856d57c7548ac4c742d3c1824060edff"
+
+# A flat, rectangular poster with a beige background and a white grid pattern, featuring a …
+[asset.cargo_poster_6]
+pack = "cyber_city"
+source = "SourceFiles/FBX/Props/SM_Prop_Poster_12.fbx"
+texture = "SourceFiles/Textures/Misc/Posters_01.png"
+sha256 = "da3bfcd1c3275d9cf7a72f825a51f02536186e5fe0f9b171ba889fd22bc5b100"
+
+# A flat, rectangular panel with a bold vertical blue stripe flanked by magenta bands, framed …
+[asset.cargo_poster_7]
+pack = "cyber_city"
+source = "SourceFiles/FBX/Props/SM_Prop_Poster_20.fbx"
+texture = "SourceFiles/Textures/Misc/Posters_01.png"
+sha256 = "d7f78efb64e1c0dfd6f020ae3a9befed76db4c9f238b72a978b1c91e4d18e9ea"
+
+# A flat, square rug with a layered border of deep red and cream, framing a central …
+[asset.cargo_rug_5]
+pack = "military"
+source = "SourceFiles/Fbx/SM_Prop_Rug_06.fbx"
+texture = "SourceFiles/Textures/PolygonMilitary_Texture_01_A.png"
+sha256 = "751c78d1fcbb22dde7f1c55fd1375eadf38875a1ed45f923ebabb0af82c68efe"
+
+# A flat, square rug with a woven texture, featuring a central navy blue star medallion …
+[asset.cargo_rug_6]
+pack = "military"
+source = "SourceFiles/Fbx/SM_Prop_Rug_13.fbx"
+texture = "SourceFiles/Textures/PolygonMilitary_Texture_01_A.png"
+sha256 = "1ca4889c83b7a48044b70b4321218bfc0c631c5bd192b36842961cfe069b4c1e"
+
+# A rectangular woven rug with a stepped, notched end, featuring a geometric tribal pattern …
+[asset.cargo_rug_7]
+pack = "military"
+source = "SourceFiles/Fbx/SM_Prop_Rug_18.fbx"
+texture = "SourceFiles/Textures/PolygonMilitary_Texture_01_A.png"
+sha256 = "328e1ec855f4f9784a152f5d5b8ac9ff9088570bf0a620c90b9d9e86e09a2822"
+
+# A flat, square rug with a dark red central medallion and a gold, ornate border pattern, …
+[asset.cargo_rug_8]
+pack = "military"
+source = "SourceFiles/Fbx/SM_Prop_Rug_23.fbx"
+texture = "SourceFiles/Textures/PolygonMilitary_Texture_01_A.png"
+sha256 = "b899029fbd43928e11463bba05aed7374020a221a364e160b644360465c8d490"
+
+# A flat, rectangular rug with a low-poly, slightly irregular edge, featuring a faded tan and …
+[asset.cargo_rug_9]
+pack = "military"
+source = "SourceFiles/Fbx/SM_Prop_Rug_29.fbx"
+texture = "SourceFiles/Textures/PolygonMilitary_Texture_01_A.png"
+sha256 = "90af7a22232cbe4e4d08b9b97511bb9a8bd495d05df3e06c4f33b16fcbbf9d5d"
+
+# A flat, rectangular woven rug with a horizontal stripe pattern in muted tan and olive …
+[asset.cargo_rug_10]
+pack = "military"
+source = "SourceFiles/Fbx/SM_Prop_Rug_32.fbx"
+texture = "SourceFiles/Textures/PolygonMilitary_Texture_01_A.png"
+sha256 = "b5e37f4799a41fdea984fed0dca028df5da9130518649a0bad75954339110b54"
+
+# A weathered, sandy-beige stone bust of a jackal-headed deity, carved with a blocky, faceted …
+[asset.cargo_gilded_idol_5]
+pack = "ancient_egypt"
+source = "SourceFiles/FBX/Props/SM_Prop_Statue_Small_03.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonAncientEgypt_Texture_01_A_Gold.png"
+sha256 = "0ec2fc2872557fd46c83981f3d4b3904baba5fdd10efcaa8e821bfc91ea2bb58"
+
+# A low-poly sphinx in a recumbent pose, with a dark grey stone body and a contrasting tan …
+[asset.cargo_gilded_idol_6]
+pack = "ancient_egypt"
+source = "SourceFiles/FBX/Props/SM_Prop_Statue_Small_04.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonAncientEgypt_Texture_01_A_Gold.png"
+sha256 = "eafbdbb81b6b8be6111f17d1cb7c1b48b75b8d804f11c073bb5a813ccb632c17"
+
+# A classic low-poly winner's cup with a flared, faceted silver bowl and stem, mounted on a …
+[asset.cargo_gilded_idol_7]
+pack = "nightclubs"
+source = "SourceFiles/FBX/Props/SM_Prop_Trophy_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonClub_Texture_01_A.png"
+sha256 = "c260fa7efbd0304defa87e3e44fc84bd4b59eeef5aef41636a0e3d9b8e606739"
+
+# A slender, twisting column of gold rings and dark, faceted stones rises from a small square …
+[asset.cargo_gilded_idol_8]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_CasinoSculpture_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "e3629af60c6c2d76d54d4f64d21159eb3400dfe87d57e5da0261d8f9cd0e1b66"
+
+# A tall, slender stack of oversized casino gaming pieces on a small grey base, featuring two …
+[asset.cargo_gilded_idol_9]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_CasinoSculpture_03.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "9c080df9c37720e4c25e98615e3ea799d21c60511d975a119b173cfd7f3c9bf1"
+
+# A small potted plant with a squat, terracotta-coloured cylindrical pot and a cluster of …
+[asset.cargo_potted_plant_5]
+pack = "town"
+source = "Source_Files/FBX/SM_Prop_Plant_01.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "7cb55d10d4d03beb46dfeee6c0b541a17a250d602561dac6ac2e41f7e26f68fa"
+
+# A chunky, low-poly terracotta planter with a thick square rim and tapered body, holding a …
+[asset.cargo_potted_plant_6]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_FlowerPot_01.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "955a4cf7189ff45f5cd9bd8ce98f703955e86fc8affcfd67ef9820218dc2547b"
+
+# A stylized bonsai tree with a gnarled, twisting trunk and layered, flat green foliage pads, …
+[asset.cargo_potted_plant_7]
+pack = "elven_realm"
+source = "SourceFiles/FBX/Props/SM_Prop_Pot_Plant_03.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonElven_Texture_01_A.png"
+sha256 = "d7961328d159b2743e04c89f01c81e75b36f4a851baa8d26fede0c04a5fcbf91"
+
+# A squat terracotta pot holds a cluster of thick, pale green stalks that fan outward, each …
+[asset.cargo_potted_plant_8]
+pack = "town"
+source = "Source_Files/FBX/SM_Prop_PotPlant_03.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "4b777cd37e118730c7d715eddee511a963462f6430e768c8c60bdd07f83894ac"
+
+# A small, faceted blue ceramic vase holds a cluster of white flowers with yellow centres and …
+[asset.cargo_potted_plant_9]
+pack = "town"
+source = "Source_Files/FBX/SM_Prop_Flowers_02.fbx"
+texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+sha256 = "8cc79659b7210d721fef59123840c7de7a4aacac223eec8cf2e8198c63b7444d"
+
+# A round teal potion flask with a pale yellow cross band and cork stopper rests on a …
+[asset.cargo_medicine_4]
+pack = "elven_realm"
+source = "SourceFiles/FBX/Props/SM_Prop_Potion_Stand_02.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonElven_Texture_01_A.png"
+sha256 = "4c98500865c9663430b455ba1ca433b581dd3e46baa487d9be0a8ebfe5f6bd03"
+
+# A squat, faceted blue glass flask with a wide, diamond-shaped body tapering to a narrow …
+[asset.cargo_medicine_5]
+pack = "fantasy_kingdom"
+source = "Source_Files/FBX/SM_Item_Bottle_10.fbx"
+texture = "Source_Files/Textures/PolygonFantasyKingdom_Texture_01_A.png"
+sha256 = "28296d40b93c67a9a2076da2c0710effd0b214916f0d21815b7bc86b274f0468"
+
+# A squat, spherical glass flask with a short neck, sealed by a chunky brown cork and resting …
+[asset.cargo_medicine_6]
+pack = "horror_mansion"
+source = "SourceFiles/FBX/SM_Prop_Exorcist_Bottle_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonHorror_Texture_01_A.png"
+sha256 = "244f6768037705a285ff9ff13fb8be1272dca85475019d70bde426aee49f94bd"
+
+# A boxy, angular assault rifle with a long, straight magazine and a skeletal stock, finished …
+[asset.cargo_firearm_4]
+pack = "battle_royale"
+source = "Source Files/FBX/SM_Wep_Rifle_Assault_01.fbx"
+texture = "Source Files/Textures/PolygonBattleRoyale_Texture_01_A.png"
+sha256 = "ea79444be9fcfb5a2b9c88ee6a04bc59ab41cd291bb6b02c77eef94aaad69ff1"
+
+# A long, slender bolt-action sniper rifle with a prominent yellow-orange receiver and …
+[asset.cargo_firearm_5]
+pack = "battle_royale"
+source = "Source Files/FBX/SM_Wep_Sniper_Mil_01.fbx"
+texture = "Source Files/Textures/PolygonBattleRoyale_Texture_01_A.png"
+sha256 = "1d8f3f082b4e77f3dcb0673dd35ba301719e6d8198f07166b56a615aaf610cca"
+
+# A pump-action shotgun with a dark grey receiver and barrel, a brown wooden pump and stock, …
+[asset.cargo_firearm_6]
+pack = "gang_warfare"
+source = "SourceFiles/FBX/Weapons/SM_Wep_Shotgun_01.fbx"
+texture = "SourceFiles/Textures/PolygonGangWarfare_Texture_01_A.png"
+sha256 = "79bb54a705e1da4f3086fc64316f5bbb98e329b411e8047988e35eef697370f4"
+
+# A compact, boxy submachine gun with a long, straight wooden stock and a prominent, dark …
+[asset.cargo_firearm_7]
+pack = "gang_warfare"
+source = "SourceFiles/FBX/Weapons/SM_Wep_SubMachineGun_01.fbx"
+texture = "SourceFiles/Textures/PolygonGangWarfare_Texture_01_A.png"
+sha256 = "1ce280be88be9b4422df50e520c85dc106e57fcc4bb8c9887ffcb558f568abe6"
+
+# A rectangular olive-drab crate with a recessed central handle on its lid, a raised rim, and …
+[asset.cargo_ammo_crate_3]
+pack = "military"
+source = "SourceFiles/Fbx/SM_Prop_AmmoBox_02.fbx"
+texture = "SourceFiles/Textures/PolygonMilitary_Texture_01_A.png"
+sha256 = "cf1201b1b2663a59481043fb78ec4326b0587ffa4376027b56fe4950171e65fe"
+
+# A rectangular olive-drab metal crate with an open top, revealing a row of brass-cased …
+[asset.cargo_ammo_crate_4]
+pack = "military"
+source = "SourceFiles/Fbx/SM_Prop_AmmoBox_04.fbx"
+texture = "SourceFiles/Textures/PolygonMilitary_Texture_01_A.png"
+sha256 = "fb75597f0d8d64021b7e5bbef925223ed46160889f82a91f2483cc6c7ba4350c"
+
+# A rectangular olive-drab military crate with a reinforced lid, a sturdy top handle, and a …
+[asset.cargo_ammo_crate_5]
+pack = "battle_royale"
+source = "Source Files/FBX/SM_Prop_AmmoBox_01.fbx"
+texture = "Source Files/Textures/PolygonBattleRoyale_Texture_01_A.png"
+sha256 = "d3c957778e5541857f69a1515438cb741701e27bc0ef9313b3f8c427ccdb443d"
+
+# A low, rectangular hard case with a recessed central carry handle, finished in olive green …
+[asset.cargo_ammo_crate_6]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Crate_Ammo_02.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "767d4dc3c4103fc753f8ac76b792ba745be05437ae1a05cd88c0cd9ee7df14ee"
+
+# A chunky, low-poly keycard with a notched top-left corner, featuring a grey central panel, …
+[asset.cargo_auth_chip_3]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Keycard_03.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "9e9033d5a634eed304542551515d75d440b5811c35de63afeb2d05755f9ed4bb"
+
+# A chunky, stylized golden key with a faceted, low-poly finish
+[asset.cargo_auth_chip_4]
+pack = "battle_royale"
+source = "Source Files/FBX/SM_Prop_Key_01.fbx"
+texture = "Source Files/Textures/PolygonBattleRoyale_Texture_01_A.png"
+sha256 = "d8dbe6f1ab69ff280ce7bd9a38238d351ba928d453dd184c27bb1bee64007eeb"
+
+# A bulbous, bone-white egg sac with a glossy sheen, resting on a jagged, tan base of dried …
+[asset.cargo_specimen_3]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Alien_Specimen_04.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "8387e45bde34469ca51ea0c075f3cd1ec3e329a56f94d6dfd5e8d3ee454e36aa"
+
+# A bloated, segmented grub-like creature with a pale, bone-white carapace and dark, spiky …
+[asset.cargo_specimen_4]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Alien_Specimen_05.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "704e4f46d5b1202dd5b3b52b69025505c5c597f22e4afb92aefaf175508e1401"
+
+# A bulbous, faceted pod with a glossy, pale bone-white top and a dark, mottled brown base, …
+[asset.cargo_specimen_5]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Environment/SM_Env_EggSack_02.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "d14e6b4586fe477490b79b96702dbc452338b8d67badde650107c59be481e2ad"
+
+# A low, irregular scatter of casino chips, not a neat stack, with a mix of white, red, blue, …
+[asset.cargo_casino_chip_3]
+pack = "casino"
+source = "SourceFiles/FBX/Items/SM_Item_Casino_Chip_Pile_04.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "8218c9dfba53c05213c5636a82d272616588d807b3eeae70d169d6f8b3c77691"
+
+# A tight cluster of six tall, cylindrical poker chip stacks, each rendered in a distinct …
+[asset.cargo_casino_chip_4]
+pack = "casino"
+source = "SourceFiles/FBX/Props/SM_Prop_Chip_Holder_01_Insert_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+sha256 = "78b783b0526976620292a934eec01b57df435167b316f88585bb6def716b1439"
+
+# A battered, open-topped cardboard box with its flaps splayed outward at irregular angles, …
+[asset.cargo_empty_boxes_4]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_CardboardBox_02.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "dd6be26d1643f1b1d211e206f7a4dd1ca276c70e3dae3ae8b6f5640bc54d4dd3"
+
+# A low, open-topped cardboard tray with a wide rectangular footprint and thick walls, …
+[asset.cargo_empty_boxes_5]
+pack = "apocalypse"
+source = "Source_Files/FBX/SM_Prop_CardboardBox_04.fbx"
+texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+sha256 = "63c689a2273610231362436f3e7160e3c21373c901ff16049802e14be1ff642f"
+
+# A flat, square slab with a chunky, beveled rim, its face broken by a large, jagged diagonal …
+[asset.cargo_broken_panel_4]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Wall_Panel_Small_02.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "6de00988bc18f432d2772341f271f54d708fef60ff87dd35eda19ab782909b5b"
+
+# A short, kinked grey pipe segment with a dark hexagonal coupling at one end and a jagged, …
+[asset.cargo_broken_panel_5]
+pack = "scifi_space"
+source = "SourceFiles/FBX/SM_Prop_Detail_Pipe_Broken_01.fbx"
+texture = "SourceFiles/Textures/PolygonSciFiSpace_Texture_01_A.png"
+sha256 = "16acdb554221af6a15116ab113a6d0385a23ca668d3940bc3f37504da90ec2e4"
+
+# A chunky, angular desk phone with a raised handset and a small screen on the base, finished …
+[asset.cargo_e_waste_5]
+pack = "office"
+source = "SourceFiles/FBX/SM_Prop_Phone_Desk_01.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "8a790fdd03c1f87c4715ad54ff0a997a86ddff3b2a0cb6e0fd31fd7e78629e4d"
+
+# A flat-screen monitor on a circular base, with a dark grey casing and a screen displaying a …
+[asset.cargo_e_waste_6]
+pack = "office"
+source = "SourceFiles/FBX/SM_Prop_Computer_Monitor_01.fbx"
+texture = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+sha256 = "ba5f2ab3a61e94a2ae0835c8e618f0ebe687585c01a82c0926c43908c88504e3"
+
+# A flat, rectangular slab with rounded corners and a slight bevel, rendered in a solid, …
+[asset.cargo_old_mattress_4]
+pack = "scifi_horror"
+source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Mattress_01.fbx"
+texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+sha256 = "5a6d2e8b53538c141bb5e2c56d5783cf613d90e7e036d863340a90a582c94c8a"

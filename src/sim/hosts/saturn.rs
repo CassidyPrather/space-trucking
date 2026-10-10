@@ -112,8 +112,8 @@ fn build() -> Net {
     // cell is at the mouth), the deck along its foot, and the gallery's
     // deckhead over both (its first row is at the back).
     b.paint(jewels, Rect::new(3, 0, 22, 2), Tile::Stock);
-    b.paint(front, Rect::new(18, 3, 2, 9), Tile::Stock);
-    b.paint(back, Rect::new(10, 0, 2, 13), Tile::Stock);
+    b.paint(front, Rect::new(17, 3, 3, 9), Tile::Stock);
+    b.paint(back, Rect::new(9, 0, 3, 13), Tile::Stock);
     b.paint(gallery, Rect::new(1, 3, 3, 22), Tile::Stock);
     // The weighbridge, in the back hall beside the pit.
     b.paint(back, Rect::new(1, 8, 6, 6), Tile::Offer);

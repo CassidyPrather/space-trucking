@@ -335,16 +335,28 @@ fn main() {
             |bits| fixture::thrown(save, usize::from(slot), bits),
         )
     };
-    let met = met.map(|save| throw_into(&save, STARBOARD));
+    // `--showcase`: whichever board was asked for, with the ship's
+    // rubbish swept out and the economy's tells set out instead — fresh
+    // and spoiled food, stamped post, big and small things at their own
+    // size (`fixture::showcase`).
+    let showcase = args.iter().any(|arg| arg == "--showcase");
+    let dress = |save: String| {
+        if showcase {
+            fixture::showcase(&save)
+        } else {
+            save
+        }
+    };
+    let met = met.map(|save| dress(throw_into(&save, STARBOARD)));
     let mut bridge = {
         met.as_deref().map_or_else(
             || {
                 if underway {
                     Bridge::boot_fixture(&cast_off(7, 0.75))
                 } else if let Some(poi) = docked {
-                    Bridge::boot_fixture(&throw_into(&fixture::docked_at(poi), PORT))
-                } else if fixture {
-                    Bridge::boot_fixture(&fixture::SAVE)
+                    Bridge::boot_fixture(&dress(throw_into(&fixture::docked_at(poi), PORT)))
+                } else if fixture || showcase {
+                    Bridge::boot_fixture(&dress(fixture::SAVE.clone()))
                 } else {
                     Bridge::boot(dev)
                 }
@@ -964,17 +976,17 @@ mod tests {
 /// that reaches nothing — and a click reaches nothing through the whole
 /// input schedule, never through one system in it. So the schedule runs
 /// here for real, in its real order, over a real [`Sim`]: `room::survey`
-/// reads the graph, the charts and the amber latches stand where the
-/// plan says, the instruments ride their cargo, `rig::steer` and
+/// reads the graph, the charts and the fixtures stand where the plan
+/// says, the helm stands on the bridge, `rig::steer` and
 /// `rig::pose` fly the camera, the pointer is `surface::pick`'s own
 /// answer, and [`advance`] routes the frame exactly as it does in the
 /// window. A whole scripted session runs in well under a second, which
-/// is why the monkey below can afford a hundred of them.
+/// is why the monkey below can afford dozens of them.
 ///
 /// Three things stand in, and each is a window rather than a rule:
 ///
 /// - **The meshes.** Nothing in the input path casts a ray at a mesh;
-///   the charts and the latches carry their own quads.
+///   the charts and the fixtures carry their own quads.
 /// - **The cursor pixel.** A focused cursor rests on a sim point, and
 ///   working out which one is the whole of what the window's viewport
 ///   arithmetic does. The script names the sim point instead.
@@ -988,13 +1000,15 @@ mod session {
     use bevy::time::TimeUpdateStrategy;
     use space_trucking::sim::Turn;
     use space_trucking::sim::cargo::Loc;
-    use space_trucking::sim::room::{Plane, SHIP as CABIN};
-    use space_trucking::sim::{Cue, Kind, Surf, Vec2 as SimVec2, cargo, layout};
+    use space_trucking::sim::room::{Host, Plane, SHIP as CABIN, Verb};
+    use space_trucking::sim::{
+        Cue, Kind, ShipState, Surf, Vec2 as SimVec2, cargo, layout, splitmix,
+    };
 
     use super::*;
     use crate::bridge::LIFT_STEP;
     use crate::pieces::Riding;
-    use crate::rig::{CabinCamera, CameraRig, EYE_HEIGHT, REACH};
+    use crate::rig::{CabinCamera, CameraRig, EYE_HEIGHT, Focus, Mode, REACH};
     use crate::room::{Envelope, InRoom, Occupancy, Plan};
     use crate::surface::{Aimable, SimSurface, Station};
 
@@ -1069,8 +1083,8 @@ mod session {
     }
 
     /// What `room::rebuild` puts in the world that the input path reads:
-    /// every space's charts. A fixture is worked through its chart's own
-    /// cells, so the charts are all a press needs.
+    /// every space's charts, and every fixture's pick face standing proud
+    /// of its chart.
     fn stage(mut commands: Commands, plan: Res<Plan>, standing: Query<Entity, With<InRoom>>) {
         if !plan.is_changed() {
             return;
@@ -1085,6 +1099,13 @@ mod session {
             };
             for (station, surface) in &placed.charts {
                 commands.spawn((*station, *surface, tag));
+            }
+            for fixture in placed.net.fixtures {
+                commands.spawn((
+                    Station::Fixture,
+                    crate::room::fixture_face(placed, *fixture),
+                    tag,
+                ));
             }
         }
     }
@@ -1122,7 +1143,7 @@ mod session {
             let rect = layout::piece_rect(sim.rooms(), piece);
             if let Some(face) = crate::pieces::standing_surface(
                 &charts,
-                (piece.kind, piece.variant),
+                (piece.kind, piece.look),
                 rect,
                 crate::pieces::berth_at(piece),
             ) {
@@ -1240,6 +1261,11 @@ mod session {
                 )
                 .add_systems(Update, advance.in_set(Phase::Advance));
             app.world_mut().spawn((CabinCamera, Transform::default()));
+            // The helm is bolted to the bridge, not laid by the plan:
+            // its surfaces stand from boot, as `helm::spawn` stands them.
+            for (station, surface) in crate::helm::faces() {
+                app.world_mut().spawn((station, surface));
+            }
             let mut cabin = Self { app };
             cabin.steps(3);
             cabin
@@ -1273,6 +1299,18 @@ mod session {
 
         fn hold_keys(&mut self, keys: &[KeyCode]) {
             self.app.world_mut().resource_mut::<Hands>().keys = keys.to_vec();
+        }
+
+        fn hold_right(&mut self, down: bool) {
+            self.app.world_mut().resource_mut::<Hands>().right = down;
+        }
+
+        fn rest_cursor(&mut self, at: Option<SimVec2>) {
+            self.app.world_mut().resource_mut::<Cursor>().0 = at;
+        }
+
+        fn roaming(&self) -> bool {
+            self.app.world().resource::<CameraRig>().roaming()
         }
 
         /// Stand the body somewhere, looking at a point.
@@ -1378,7 +1416,7 @@ mod session {
                     for (kind, x, y) in pieces {
                         let _ = writeln!(
                             save,
-                            "piece {next} {} 0 hold {CABIN} {x} {y} 0 0",
+                            "piece {next} {} 100 0 - 0 hold {CABIN} {x} {y} 0 0",
                             kind.index()
                         );
                         next += 1;
@@ -1504,6 +1542,405 @@ mod session {
         fn lift(&self) -> u16 {
             self.app.world().resource::<Shell>().bridge.lift()
         }
+
+        /// Every fixture standing this frame — its verb and its pick
+        /// face — and the helm's faces, which are worked by focus and
+        /// carry no verb.
+        fn fixtures(&self) -> Vec<(Option<Verb>, SimSurface)> {
+            let plan = self.app.world().resource::<Plan>();
+            let mut out: Vec<(Option<Verb>, SimSurface)> = plan
+                .rooms
+                .iter()
+                .flat_map(|placed| {
+                    placed.net.fixtures.iter().map(move |fixture| {
+                        (
+                            Some(fixture.verb),
+                            crate::room::fixture_face(placed, *fixture),
+                        )
+                    })
+                })
+                .collect();
+            out.extend(crate::helm::faces().map(|(_, face)| (None, face)));
+            out
+        }
+
+        /// Stand arm's length off `face`, on whichever side of it a body
+        /// can stand, looking at its middle.
+        fn step_up_to(&mut self, face: SimSurface) {
+            let envelope = self.app.world().resource::<Envelope>();
+            let eye = [face.normal(), -face.normal()]
+                .into_iter()
+                .map(|n| {
+                    let want = face.center + n * 0.6;
+                    let got =
+                        envelope.nearest(Vec3::new(want.x, face.center.y, want.z), EYE_HEIGHT);
+                    (got, got.xz().distance(want.xz()))
+                })
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .map(|(eye, _)| eye)
+                .expect("two sides");
+            self.stand(eye, face.center);
+        }
+
+        /// Stand somewhere the envelope offers, picked by `h`: a patch of
+        /// ground — a deck, the stair, a loft, an airlock collar, a
+        /// host's floor — and a point on it.
+        fn somewhere(&mut self, h: u64) {
+            let envelope = self.app.world().resource::<Envelope>();
+            let ground = envelope.ground[(h >> 32) as usize % envelope.ground.len()];
+            let (s, t) = (
+                ((h >> 40) & 0xFF) as f32 / 255.0,
+                ((h >> 48) & 0xFF) as f32 / 255.0,
+            );
+            let at = Vec2::new(
+                (ground.hi.x - ground.lo.x).mul_add(s, ground.lo.x),
+                (ground.hi.y - ground.lo.y).mul_add(t, ground.lo.y),
+            );
+            let eye = envelope.nearest(
+                Vec3::new(at.x, ground.height(at) + EYE_HEIGHT, at.y),
+                EYE_HEIGHT,
+            );
+            self.stand(eye, eye + Vec3::new(s - 0.5, 0.0, t - 0.5));
+        }
+
+        /// **Walk to eye position `goal` on the keyboard**: look along
+        /// the [`route`] to the next waypoint, hold `W`, and let
+        /// `rig::steer` and the envelope do the rest — a stair is a
+        /// climb, a jamb a glance. A leg that stalls is routed again
+        /// from wherever the body got to.
+        fn walk_to(&mut self, goal: Vec3) -> Result<(), String> {
+            let mut path: Vec<Vec3> = Vec::new();
+            let (mut plans, mut on_leg) = (0, 0);
+            for _ in 0..4000 {
+                let here = self.pos();
+                if here.xz().distance(goal.xz()) < 0.15 && (here.y - goal.y).abs() < 0.3 {
+                    self.hold_keys(&[]);
+                    return Ok(());
+                }
+                while path.last().is_some_and(|next| {
+                    // On its own floor: a stair's edge stands over
+                    // the deck beside it.
+                    next.xz().distance(here.xz()) < 0.03 && (next.y - here.y).abs() < 0.3
+                }) {
+                    path.pop();
+                    on_leg = 0;
+                }
+                let Some(next) = path.last().copied().filter(|_| on_leg < 60) else {
+                    plans += 1;
+                    if plans > 12 {
+                        break;
+                    }
+                    path = route(self.app.world().resource::<Envelope>(), here, goal)
+                        .ok_or_else(|| format!("no walk from {here:?} to {goal:?}"))?;
+                    on_leg = 0;
+                    continue;
+                };
+                self.look(Vec3::new(next.x, here.y, next.z));
+                self.hold_keys(&[KeyCode::KeyW]);
+                self.step();
+                on_leg += 1;
+            }
+            self.hold_keys(&[]);
+            Err(format!(
+                "the walk to {goal:?} kept stalling, last at {:?}",
+                self.pos()
+            ))
+        }
+
+        /// **Can the player still act?** Let go of everything, step out
+        /// of whatever the camera is in, send home whatever is still in
+        /// hand, let any leg underway run out, walk up to the chart —
+        /// through the ship, by its stair, to stand aft of the table —
+        /// focus it, and chart a course. Every step is something a
+        /// player does with the hardware they have; the walk is the one
+        /// thing a key does, and the mouse alone does the rest.
+        fn can_still_chart(&mut self) -> Result<(), String> {
+            self.hold_left(false);
+            self.hold_right(false);
+            self.hold_keys(&[]);
+            self.rest_cursor(None);
+            self.steps(4);
+            for _ in 0..10 {
+                if self.roaming() {
+                    break;
+                }
+                // A left click reclaims a parked cursor and dismisses the
+                // menu; a right click steps out of a station.
+                self.click();
+                self.hold_right(true);
+                self.step();
+                self.hold_right(false);
+                self.steps(30);
+            }
+            if !self.roaming() {
+                return Err(format!(
+                    "the camera never came back: {:?}",
+                    self.app.world().resource::<CameraRig>().mode
+                ));
+            }
+            // A carry outlives the buttons — it is hands-free — and a
+            // click with a piece in hand is the drop, never a focus. A
+            // right click sends the piece home.
+            if self.sim().held(0).is_some() {
+                self.hold_right(true);
+                self.step();
+                self.hold_right(false);
+                self.steps(2);
+            }
+            if let Some(held) = self.sim().held(0) {
+                return Err(format!("a right click left piece {} in hand", held.piece));
+            }
+            // A course is charted at a dock: whatever leg the session
+            // left underway — the event's, or one the monkey launched —
+            // runs out first, and whatever it takes away goes.
+            if let ShipState::Traveling {
+                progress,
+                leg_ticks,
+                ..
+            } = self.sim().ship().state
+            {
+                self.app
+                    .world_mut()
+                    .resource_mut::<Shell>()
+                    .bridge
+                    .sim
+                    .fast_forward(leg_ticks.saturating_sub(progress) + 1);
+                self.steps(4);
+            }
+            let ShipState::Docked(here) = self.sim().ship().state else {
+                return Err("the leg never ended".into());
+            };
+            let map = crate::helm::chart_face();
+            let stand = map.center + map.normal() * 0.75;
+            let goal = self
+                .app
+                .world()
+                .resource::<Envelope>()
+                .nearest(Vec3::new(stand.x, map.center.y + 0.5, stand.z), EYE_HEIGHT);
+            self.walk_to(goal)?;
+            self.look(map.center);
+            self.steps(3);
+            self.click();
+            self.steps(60);
+            if !matches!(
+                self.app.world().resource::<CameraRig>().mode,
+                Mode::Focused { focus: Focus::Tank }
+            ) {
+                return Err(format!(
+                    "a click on the chart did not focus it, from {:?}",
+                    self.pos()
+                ));
+            }
+            let pois = u8::try_from(space_trucking::sim::POI_COUNT).unwrap_or(u8::MAX);
+            let Some(target) = (0..pois).find(|&id| id != here && self.sim().poi_chartable(id))
+            else {
+                return Err("nothing is chartable".into());
+            };
+            let at = self.sim().poi_pos(target);
+            self.rest_cursor(Some(at));
+            self.steps(2);
+            self.click();
+            if self.sim().ship().selected == Some(target) {
+                Ok(())
+            } else {
+                Err(format!(
+                    "a press on the chart's glass selected {:?}, not {target}",
+                    self.sim().ship().selected
+                ))
+            }
+        }
+    }
+
+    /// The plan grid [`route`] walks, metres: under a body's own
+    /// [`crate::room::BODY`], so no step between two neighbours can
+    /// straddle a wall.
+    const GRID: f32 = 0.25;
+
+    /// How far one frame of walking carries the body: `rig::steer`'s
+    /// pace over one pinned frame, rounded up.
+    const STRIDE: f32 = 0.025;
+
+    /// **A walking route over the envelope**: the waypoints from eye
+    /// `from` to eye `goal`, nearest last, each one a step
+    /// [`Envelope::step`] takes whole from the one before — so every leg
+    /// is floor a body stands on, clear of every wall it shares a height
+    /// with, and a change of deck happens only where some ramp climbs.
+    ///
+    /// A breadth-first search over a plan grid, one node per grid point
+    /// per floor height, worked out from the envelope rather than
+    /// written down: the ship is re-laid whenever docs/SHIP.md moves a
+    /// wall, and a docked host brings floor of its own.
+    fn route(envelope: &Envelope, from: Vec3, goal: Vec3) -> Option<Vec<Vec3>> {
+        use std::collections::{HashMap, VecDeque};
+        type Key = (i32, i32, i32);
+        #[allow(clippy::cast_possible_truncation)] // a ship's worth of grid
+        let key = |p: Vec3| -> Key {
+            (
+                (p.x / GRID).round() as i32,
+                (p.z / GRID).round() as i32,
+                p.y.round() as i32,
+            )
+        };
+        let snap = |v: f32| (v / GRID).round() * GRID;
+        let mut came: HashMap<Key, (Vec3, Option<Key>)> = HashMap::new();
+        let mut queue = VecDeque::new();
+        came.insert(key(from), (from, None));
+        queue.push_back(key(from));
+        while let Some(at) = queue.pop_front() {
+            let here = came[&at].0;
+            if here.xz().distance(goal.xz()) < GRID && (here.y - goal.y).abs() < 0.5 {
+                let mut path = vec![goal];
+                let mut back = came[&at].1.map(|_| at);
+                while let Some(k) = back {
+                    let (p, prev) = came[&k];
+                    // The start is where the body already is.
+                    if prev.is_some() {
+                        path.push(p);
+                    }
+                    back = prev;
+                }
+                return Some(path);
+            }
+            for (dx, dz) in (-1..=1).flat_map(|dx| (-1..=1).map(move |dz| (dx, dz))) {
+                let want = Vec3::new(
+                    (dx as f32).mul_add(GRID, snap(here.x)),
+                    here.y,
+                    (dz as f32).mul_add(GRID, snap(here.z)),
+                );
+                if want.xz().distance(here.xz()) < 1e-4 {
+                    continue;
+                }
+                // Walked at the walk's own stride, every stride whole: a
+                // leg the envelope would only take in one long jump cuts
+                // a corner a body wedges on.
+                let mut next = here;
+                for _ in 0..32 {
+                    if next.xz().distance(want.xz()) <= 1e-4 {
+                        break;
+                    }
+                    let to = next + (want - next).with_y(0.0).clamp_length_max(STRIDE);
+                    let got = envelope.step(next, to, EYE_HEIGHT);
+                    if got.xz().distance(to.xz()) > 1e-4 {
+                        break;
+                    }
+                    next = got;
+                }
+                if next.xz().distance(want.xz()) > 1e-4 {
+                    continue;
+                }
+                let k = key(next);
+                if let std::collections::hash_map::Entry::Vacant(slot) = came.entry(k) {
+                    slot.insert((next, Some(at)));
+                    queue.push_back(k);
+                }
+            }
+        }
+        None
+    }
+
+    /// The boards the monkey plays on, by run: moored at Venus with its
+    /// market alongside to port, and underway with each event alongside
+    /// to starboard, met the way the game meets one — the boards the
+    /// starboard latch has something to shut on.
+    fn monkey_board(run: u64) -> String {
+        static BOARDS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+        let boards = BOARDS.get_or_init(|| {
+            let mut boards = vec![crate::fixture::docked_at(0)];
+            for host in [Host::Wreck, Host::Parlor, Host::Pump] {
+                boards.push(crate::fixture::alongside(host).expect("an event to meet"));
+            }
+            boards
+        });
+        boards[(run % boards.len() as u64) as usize].clone()
+    }
+
+    /// **Nothing a pair of hands can do leaves the player unable to
+    /// act.**
+    ///
+    /// The cabin monkey, per the drag-monkey tradition the 2D prototype
+    /// started and `gesture::tests::gesture_monkey_mask_integrity` keeps:
+    /// seeded pseudo-random hands on the real hardware — look, walk,
+    /// click, right-click, `E`, `Esc` — with a standing bias toward the
+    /// fixtures in reach of the plan (the starboard latch above all, so
+    /// an event alongside really is shut off under it, and the hosts'
+    /// switches and handshakes) and toward the helm. However the session
+    /// ends, the player can still walk up to the chart — from the hold,
+    /// the furnace room, an airlock, a mezzanine, the loft or a host's
+    /// own space, by the stair — and chart a course with the mouse
+    /// alone ([`Cabin::can_still_chart`]).
+    ///
+    /// The claim is deliberately end to end rather than per-system.
+    /// Every lockup this file has had was a state no single system was
+    /// wrong about: a grip nobody released, an aim that outlived its
+    /// room, a pose in a wall. What they share is the sentence below.
+    #[test]
+    fn no_pair_of_hands_leaves_the_player_unable_to_act() {
+        let (mut parted, mut flipped) = (0, 0);
+        for run in 0..20u64 {
+            let seed = splitmix(0xBADD_C0DE, run);
+            let mut cabin = Cabin::new(&monkey_board(run));
+            for i in 0..300u64 {
+                let h = splitmix(seed, i);
+                let bit = |n: u32| (h >> n) & 1 == 1;
+                cabin.hold_left(bit(0) || bit(1));
+                cabin.hold_right(bit(2) && bit(3) && bit(4));
+                let mut keys = Vec::new();
+                for (n, key) in [
+                    (5, KeyCode::KeyW),
+                    (7, KeyCode::KeyA),
+                    (9, KeyCode::KeyS),
+                    (11, KeyCode::KeyD),
+                ] {
+                    if bit(n) && bit(n + 1) {
+                        keys.push(key);
+                    }
+                }
+                if bit(13) && bit(14) && bit(15) {
+                    keys.push(KeyCode::KeyE);
+                }
+                if bit(16) && bit(17) && bit(18) && bit(19) {
+                    keys.push(KeyCode::Escape);
+                }
+                cabin.hold_keys(&keys);
+                // Where the eyes go: mostly a wander, sometimes straight
+                // at some fixture from arm's length — the latch half the
+                // time — which is the only way a seam ever parts.
+                // Or anywhere at all a body stands — the stand-in for a
+                // walk across the ship, so a session ends in every corner
+                // of it. The last stretch is hands alone.
+                let fixtures = cabin.fixtures();
+                if i < 240 && bit(20) && bit(21) && bit(23) {
+                    cabin.somewhere(h);
+                } else if i < 240 && bit(20) && bit(21) {
+                    let latch = fixtures
+                        .iter()
+                        .find(|(verb, _)| *verb == Some(Verb::Latch))
+                        .filter(|_| bit(22));
+                    let (_, face) = latch.unwrap_or(&fixtures[(h >> 32) as usize % fixtures.len()]);
+                    cabin.step_up_to(*face);
+                } else {
+                    let mut rig = cabin.rig();
+                    rig.yaw = ((h >> 40) & 0xFF) as f32 / 255.0 * std::f32::consts::TAU;
+                    rig.pitch = (((h >> 48) & 0xFF) as f32 / 255.0 - 0.5) * 2.0;
+                }
+                cabin.rest_cursor(Some(SimVec2::new(
+                    ((h >> 24) & 0x3FF) as f32,
+                    ((h >> 34) & 0x1FF) as f32,
+                )));
+                cabin.step();
+                let cues = cabin.sim().cues();
+                parted += u32::from(cues.iter().any(|c| matches!(c, Cue::Parted)));
+                flipped += u32::from(cues.iter().any(|c| matches!(c, Cue::Switch { .. })));
+            }
+            if let Err(why) = cabin.can_still_chart() {
+                panic!("run {run}: {why}");
+            }
+        }
+        println!("the monkey parted {parted} seams and threw {flipped} switches");
+        assert!(
+            parted > 0,
+            "the monkey never parted a seam, so it never tested one"
+        );
     }
 
     /// **`R` is only a letter now.** It used to start a new run, which

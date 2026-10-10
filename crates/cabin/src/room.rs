@@ -499,9 +499,11 @@ pub fn preset(rooms: &Rooms, name: &str) -> Option<(Vec3, f32, f32)> {
             c(-5.5, 0.0, -9.0) + eye + Vec3::Y * up,
             c(2.0, -2.0, -12.0) + Vec3::Y * up,
         )),
+        // Over the bridge rail, aft of the chart table: the chart, the
+        // lever and the ETA gauge in one frame.
         "helm" => Some(look(
-            c(0.0, 0.0, -4.5) + eye + Vec3::Y * up,
-            c(0.0, -1.0, -9.0) + Vec3::Y * up,
+            c(0.8, 0.4, -4.8) + eye + Vec3::Y * up,
+            c(1.0, 1.6, -8.5) + Vec3::Y * up,
         )),
         "overlook" => Some(look(
             c(2.0, 0.0, -7.0) + eye + Vec3::Y * up,
@@ -803,6 +805,28 @@ pub fn fixture_site(
     )
 }
 
+/// **Fixture `fixture`'s pick face**: its rect on its chart, standing
+/// proud of the chart, bound to the fixture's own cells.
+#[must_use]
+pub fn fixture_face(placed: &Placed, fixture: space_trucking::sim::room::Fixture) -> SimSurface {
+    let (mid, inward, hu, hv) = fixture_site(placed, fixture);
+    let (x0, y0) = placed.net.fixture_cell(fixture);
+    let cell = layout::cell_rect(placed.id, x0, y0);
+    SimSurface {
+        center: mid + inward * FIXTURE_PROUD,
+        half_u: hu,
+        half_v: hv,
+        rect: layout::Rect::new(
+            cell.x,
+            cell.y,
+            f32::from(fixture.at.w) * layout::CELL,
+            f32::from(fixture.at.h) * layout::CELL,
+        ),
+        axes: None,
+        deep: 0.0,
+    }
+}
+
 /// **The default fixture hardware**: a plate set into the chart, a knob
 /// that throws, and a lamp that reads the sim. A host's look may hide it
 /// (`look::Look::hides_fixtures`) and draw its own over the same rect;
@@ -821,25 +845,7 @@ fn fixtures(
         let rot = Quat::from_mat3(&Mat3::from_cols(hu.normalize(), hv.normalize(), inward));
         let size = Vec2::new(hu.length(), hv.length()) * 2.0;
         // The pick face, always: bound to the fixture's own cells.
-        let (x0, y0) = placed.net.fixture_cell(*fixture);
-        let cell = layout::cell_rect(placed.id, x0, y0);
-        commands.spawn((
-            Station::Fixture,
-            SimSurface {
-                center: mid + inward * FIXTURE_PROUD,
-                half_u: hu,
-                half_v: hv,
-                rect: layout::Rect::new(
-                    cell.x,
-                    cell.y,
-                    f32::from(fixture.at.w) * layout::CELL,
-                    f32::from(fixture.at.h) * layout::CELL,
-                ),
-                axes: None,
-                deep: 0.0,
-            },
-            tag,
-        ));
+        commands.spawn((Station::Fixture, fixture_face(placed, *fixture), tag));
         if look.hides_fixtures {
             continue;
         }

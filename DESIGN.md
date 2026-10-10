@@ -166,7 +166,7 @@ Example trigger conditions:
 Example events:
 
 - Flying through the asteroid belt causes hull breaches (for some reason the atmosphere isn't pressurized, but the breaches are ugly and cause some minor inconvenience until repaired)
-- There are rats on the ship which will damage the cargo (i.e. requiring repair) unless dealt with
+- ~~There are rats on the ship which will damage the cargo (i.e. requiring repair) unless dealt with~~ (cut; food spoils on its own instead, slowly, and cold things keep it — docs/ECONOMY.md)
 - Player has a secret objective to color-code the cargo
 - A cargo mimic appears in an under-scrutinized area
 - When Suspicious Cargo is present, sometimes the lights in the ship go dim and the "hum" of suspicious cargo becomes global; when the lights come back on, the ship should have teleported closer to its destination

@@ -54,3 +54,106 @@ to = "SourceFiles/Textures/PolygonConstruction_Texture_02_A.png"
 pack = "construction"
 from = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
 to = "SourceFiles/Textures/PolygonConstruction_Texture_04_A.png"
+
+# POLYGON Construction's third machinery paint, grey on the site huts —
+# and, on the drums, jerrycans and toolboxes the pack paints red, olive.
+# On those bodies the four numbers read: `_01` red (as bought), `_02`
+# (`construction_orange`) blue, `_03` (this) olive, `_04`
+# (`construction_green`) ochre. The wares' colour language
+# (docs/ECONOMY.md, Appendix A) is written in those four.
+
+[skin.construction_grey]
+pack = "construction"
+from = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
+to = "SourceFiles/Textures/PolygonConstruction_Texture_03_A.png"
+
+# Two more Sci-Fi Horror schemes, without their emission atlases (no
+# look that wears them glows, and a skin's emission atlas is a second
+# 4 MiB): `_04_B` turns the panels teal and the gas cylinder white;
+# `_04_C` turns them rust-brown and the cylinder black.
+
+[skin.horror_teal]
+pack = "scifi_horror"
+from = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+to = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_04_B.png"
+
+[skin.horror_rust]
+pack = "scifi_horror"
+from = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
+to = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_04_C.png"
+
+# POLYGON Casino: the number repaints the chips, the bottles, the
+# leather and the chandelier crystal (and the slot screens, which carry
+# lettering: no slot machine wears these). Named after the chips:
+# `_01` red (as bought), `_02` rose, `_03` violet, `_04` gold.
+
+[skin.casino_rose]
+pack = "casino"
+from = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+to = "SourceFiles/Textures/Alts/PolygonCasino_Texture_02_A.png"
+
+[skin.casino_violet]
+pack = "casino"
+from = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+to = "SourceFiles/Textures/Alts/PolygonCasino_Texture_03_A.png"
+
+[skin.casino_gold]
+pack = "casino"
+from = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+to = "SourceFiles/Textures/Alts/PolygonCasino_Texture_04_A.png"
+
+# POLYGON Office: the number re-covers the upholstery. `_03` oxblood
+# and navy leather, `_04` tan and brown (and an ochre on the red chair).
+
+[skin.office_oxblood]
+pack = "office"
+from = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+to = "SourceFiles/Textures/PolygonOffice_Texture_03_A.png"
+
+[skin.office_tan]
+pack = "office"
+from = "SourceFiles/Textures/PolygonOffice_Texture_01_A.png"
+to = "SourceFiles/Textures/PolygonOffice_Texture_04_A.png"
+
+# POLYGON Military: the number moves the camouflage tiles, which the
+# sacks and the woven rugs sit on. `_03` slate sacks and cream rugs,
+# `_04` pale sacks and dark rugs.
+
+[skin.military_slate]
+pack = "military"
+from = "SourceFiles/Textures/PolygonMilitary_Texture_01_A.png"
+to = "SourceFiles/Textures/PolygonMilitary_Texture_03_A.png"
+
+[skin.military_pale]
+pack = "military"
+from = "SourceFiles/Textures/PolygonMilitary_Texture_01_A.png"
+to = "SourceFiles/Textures/PolygonMilitary_Texture_04_A.png"
+
+# POLYGON Dungeon Realms: the crystal swatch. As bought, amethyst;
+# `_03` ruby; `_04` quartz.
+
+[skin.dungeon_ruby]
+pack = "dungeon_realms"
+from = "SourceFiles/Textures/Dungeons_2_Texture_01_A.png"
+to = "SourceFiles/Textures/Dungeons_2_Texture_03_A.png"
+
+[skin.dungeon_quartz]
+pack = "dungeon_realms"
+from = "SourceFiles/Textures/Dungeons_2_Texture_01_A.png"
+to = "SourceFiles/Textures/Dungeons_2_Texture_04_A.png"
+
+# POLYGON Sci-Fi Cyber City: `_03` turns the canisters' teal windows
+# violet — the exotic-hazard colour.
+
+[skin.cyber_violet]
+pack = "cyber_city"
+from = "SourceFiles/Textures/Alts/PolygonCyberCity_Texture_01_A.png"
+to = "SourceFiles/Textures/Alts/PolygonCyberCity_Texture_03_A.png"
+
+# POLYGON Street Racer: `_02` paints the red tool trolleys and chests
+# blue.
+
+[skin.racer_blue]
+pack = "street_racer"
+from = "SourceFiles/Textures/PolygonStreetRacer_Texture_01_A.png"
+to = "SourceFiles/Textures/PolygonStreetRacer_Texture_02_A.png"

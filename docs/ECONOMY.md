@@ -555,6 +555,15 @@ Answered questions keep their wording and say what was done.
   paytable glow as lettering); and the rat on a tray (rats are cut). The
   slot machines are now a one-armed bandit and a lotto drum. The metal
   ingots are the military gold stacks untinted.
+- **Colour means contents.** About eighty looks are guises: bought meshes
+  in another of their pack's colourways, a palette-role tint or a
+  smaller size (`wares::GUISES`). Where a kind is one thing in many
+  variants (alloys, hazards, gases, fuels, gems, paints, chip
+  denominations), the colour says which, by the table in Appendix A.
+  The ingots are tinted, not recoloured, because the military gold
+  plates sit on a swatch no Military colourway moves. The horror gas
+  cylinder moved from the derelict's ship parts to the oxygen tanks,
+  so that one body is not two kinds.
 - **Everything else in the night went with the market:** the input
   frame's night bit and the cabin's clock read (wire `SNP9`).
 
@@ -575,6 +584,54 @@ pack's colourways, tinted, or at another size, spelled
 `crate_small+small`. Nearly every pack ships a dozen colourways
 (docs/ART_PIPELINE.md, "Colourways and sizes"), so a kind with one good
 mesh can still have several looks.
+
+### The colour language
+
+A kind is still one kind (the cap is 64 and nearly full): a "metal" is
+`MetalIngots` whatever it is made of. **Its colour says what is inside.**
+Where a guise is named for its contents (`+copper`, `+oxidiser`,
+`+oxygen`), the colour is this table's, and a new look of the kind keeps
+to it. The colours are the packs' own colourways, except the ingots,
+which are tinted with palette roles ("Two voices"). Most colours
+borrow a real convention, so they read without a legend to anyone who
+has seen a gas bottle or a fuel can.
+
+| Kind | Colour → contents | How |
+|---|---|---|
+| MetalIngots | grey nickel-silver · red copper · blue-grey blued steel · gold · dark iron | the fantasy bar as bought and tinted `POI_MARS`, `POI_EARTH`; the military gold plate; the dark bar |
+| ChemicalDrum | red flammable · ochre oxidiser · olive/green toxic · blue cryogenic · violet exotic | construction drum `_01`/`_04`/`_03`; horror canister green/blue; Cyber City canister `cyber_violet` |
+| OxygenTank | white oxygen · black nitrogen · red hydrogen · dark green argon · brown helium (EN 1089-3) | horror gas cylinder in `horror_teal`, `horror_rust`, as bought, `horror_red`, `horror_yellow` |
+| OilDrum | red petrol · ochre diesel · blue kerosene · olive lube (fuel-can colours); a black drum is crude | construction jerrycan in its four schemes |
+| WaterDrum | blue, and only water is a blue drum | as bought |
+| Gemstones | purple amethyst · red ruby · white quartz | dungeon crystals as bought, `dungeon_ruby`, `dungeon_quartz` |
+| PaintTin | the drip is the paint: purple, green, pink, orange; red, blue, ochre | construction tins in their schemes |
+| CasinoChip | red · rose · violet · gold: four denominations | casino chips in the casino's four schemes |
+| FineWine | dark red red wine · green white · violet port · blue sparkling | casino bottle in its schemes |
+| LabGlassware, ReactorCell | the reagent's colour; the cell's band (variety) | horror beaker and cell |
+| Salt | pale, never coloured (section 2.1) | military sack `military_pale` |
+
+**Origin or variety.** Each kind above is made in one place (Neptune
+the metal, Uranus the chemicals and gems, Jupiter the gas), so the
+colours sit in the kind's ordinary pool: one station's shelf showing
+five alloys. Where colour says *who made it* it is a place's own pool:
+the pump's fuel cans come in all four grades, Saturn's benches and
+table wear the research ship's deck colours, the derelict's cots have
+gone to rust, and the casino's furniture comes in its three other
+schemes. Earth's upholstery, the tool trolleys and the rugs are
+recoloured for variety alone, and the look ids say only which skin
+(`+office_tan`).
+
+**Sizes** are only ever smaller (the fit never scales a look past its
+size): a half sack, a small crate of carrots, a short water drum, a
+young plant, a short ingot.
+
+**What did not take.** A pack's colourways move its big tiles and keep
+its swatch strip, so most props on the strip do not change at all. The
+Military pack's gold plate (the old ingot), its ammo boxes, the Farm and
+Town packs' props, the Office computers and the Battle Royale guns look
+the same in every scheme. That is why the ingots are tinted rather than
+skinned. The casino schemes also relabel the slot machine screens, so no
+slot machine wears them.
 
 #### ProduceCrate (6)
 

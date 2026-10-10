@@ -470,6 +470,38 @@ moves a mesh depends on the pack: Sci-Fi Horror's repaint the panels
 Construction's the machinery paint, Sci-Fi Space's only the accent
 strips. Look before declaring; `--props guises` is the place.
 
+**What a sweep of the cargo looks found** (every look of the wares in
+every colourway of its pack, rendered side by side in Blender, October
+2026). Three rules held across the packs:
+
+- **The number moves the props; the letter moves the ground.** In
+  Construction and Office, `_02_B` and `_02_C` paint the props exactly
+  as `_02_A` does and change only the floor and wall tiles, and the
+  other packs' atlases show the same layout, so `_0N_A` is the one
+  worth declaring. Sci-Fi Horror and Police Station are the
+  exceptions: every letter is a different scheme there.
+- **The swatch strip does not move.** Each atlas keeps its strip of
+  colour ramps and changes its big tiles, so a mesh UV'd onto the strip
+  wears the same colours in every scheme. The Military pack's gold plate
+  and ammo boxes, the Farm and Town packs' props, the Office computers
+  and the Battle Royale guns are the same in all of them. The Military
+  sacks and rugs, which sit on the camouflage tiles, do change.
+- **The red-blue-olive-ochre family.** Many packs cycle one swatch
+  through red, blue, olive and ochre across `_01` to `_04`:
+  Construction's drums, cans, tins and toolboxes, Street Racer's tool
+  trolleys, Apocalypse's armchair and toolbox, and Gang Warfare's
+  jerrycan. That is the hazard and fuel-grade palette the wares use
+  (docs/ECONOMY.md, Appendix A, "The colour language"). The
+  Construction skins are named after the site huts (`construction_orange`
+  is `_02`), so on a drum `construction_orange` is blue, and
+  `construction_green` is ochre.
+
+The skins declared from that sweep are in `art/manifest.d/skins.toml`,
+each with a note on what it does to the bodies that wear it. `cargo run
+-p cabin --release -- --props wares --shot out.png` (and `wares2`,
+`wares3` …) shows every guise in `wares::GUISES` beside its mesh as
+bought, each fitted into one cell.
+
 ## The catalogue: searching art by what it looks like
 
 `find` answers the question a file name can answer. Ask it for a barrel

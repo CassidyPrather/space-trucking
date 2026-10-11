@@ -609,8 +609,98 @@ fn convert_all(
             converter.describe()
         );
     }
-    for (asset, one) in &wanted {
-        let converter = converter.as_ref().expect("a converter when there is work");
+    if let Some(converter) = &converter {
+        convert_wanted(cache, converter, &wanted)?;
+    }
+    // What the game loads: every converted file again, beside its
+    // textures at the size they are drawn (`shrink`).
+    let edge = shrink::edge()?;
+    let made: Vec<&Converted> = sourced.iter().map(|(_, one)| &one.converted).collect();
+    let pictures: Vec<String> = skins
+        .iter()
+        .flat_map(|found| {
+            [Some(&found.from), Some(&found.to)]
+                .into_iter()
+                .chain(
+                    found
+                        .emissive
+                        .iter()
+                        .flat_map(|(from, to)| [Some(from), Some(to)]),
+                )
+                .flatten()
+        })
+        .map(shared_name)
+        .collect();
+    shrink::publish(cache, edge, &made, &pictures)?;
+    index_all(cache, sourced, converter.as_ref(), skins, edge)
+}
+
+/// How many meshes `resolve` converts at once: `$ART_JOBS`, or half the
+/// machine's threads. Each is its own Blender in its own stage directory
+/// writing its own file, so they share nothing but the `tex/` pictures,
+/// which are named for their content and written beside and renamed. An
+/// edit to the converter script converts all nine hundred again, which
+/// one at a time is three hours.
+fn convert_jobs() -> usize {
+    std::env::var("ART_JOBS")
+        .ok()
+        .and_then(|n| n.parse::<usize>().ok())
+        .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get() / 2))
+        .clamp(1, 16)
+}
+
+/// Convert every one of `wanted`, several at once ([`convert_jobs`]);
+/// the first failure stops the others taking more work and is handed back.
+/// Assets made from one source file share its stage directory, so they
+/// go to one thread together, one after another.
+fn convert_wanted(
+    cache: &Cache,
+    converter: &convert::Converter,
+    wanted: &[&(&Asset, Sourced)],
+) -> Result<(), String> {
+    let mut by_stage: BTreeMap<&str, Vec<&(&Asset, Sourced)>> = BTreeMap::new();
+    for one in wanted {
+        by_stage.entry(one.1.digest.as_str()).or_default().push(one);
+    }
+    let groups: Vec<Vec<&(&Asset, Sourced)>> = by_stage.into_values().collect();
+    let next = AtomicUsize::new(0);
+    let failed: Mutex<Option<String>> = Mutex::new(None);
+    std::thread::scope(|scope| {
+        for _ in 0..convert_jobs().min(groups.len()).max(1) {
+            scope.spawn(|| {
+                loop {
+                    let Some(group) = groups.get(next.fetch_add(1, Ordering::Relaxed)) else {
+                        return;
+                    };
+                    for (asset, one) in group {
+                        if failed.lock().map_or(true, |f| f.is_some()) {
+                            return;
+                        }
+                        if let Err(why) = convert_one(cache, converter, asset, one) {
+                            if let Ok(mut slot) = failed.lock() {
+                                slot.get_or_insert(why);
+                            }
+                            return;
+                        }
+                    }
+                }
+            });
+        }
+    });
+    match failed.into_inner() {
+        Ok(None) => Ok(()),
+        Ok(Some(why)) => Err(why),
+        Err(_) => Err(String::from("a conversion thread panicked")),
+    }
+}
+
+fn convert_one(
+    cache: &Cache,
+    converter: &convert::Converter,
+    asset: &Asset,
+    one: &Sourced,
+) -> Result<(), String> {
+    {
         let stage = cache.stage(&one.digest);
         fsx::remove_dir_all(&stage)?;
         let name = one
@@ -680,27 +770,7 @@ fn convert_all(
             )
         );
     }
-    // What the game loads: every converted file again, beside its
-    // textures at the size they are drawn (`shrink`).
-    let edge = shrink::edge()?;
-    let made: Vec<&Converted> = sourced.iter().map(|(_, one)| &one.converted).collect();
-    let pictures: Vec<String> = skins
-        .iter()
-        .flat_map(|found| {
-            [Some(&found.from), Some(&found.to)]
-                .into_iter()
-                .chain(
-                    found
-                        .emissive
-                        .iter()
-                        .flat_map(|(from, to)| [Some(from), Some(to)]),
-                )
-                .flatten()
-        })
-        .map(shared_name)
-        .collect();
-    shrink::publish(cache, edge, &made, &pictures)?;
-    index_all(cache, sourced, converter.as_ref(), skins, edge)
+    Ok(())
 }
 
 /// **Copy every image a dressing reads into the stage, and write the plan

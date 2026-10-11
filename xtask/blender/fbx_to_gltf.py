@@ -92,6 +92,17 @@ and light both. A material it dresses is the plan's, and `paint_with`
 and `light_with` pass over it; a material it cannot place is left to the
 declared atlas exactly as before.
 
+**And a colour is not a surface.** The sixth defect was a shutter lit
+only from behind, whichever way it was hung. The same rebind fed the
+colour atlas to the importer's NORMAL map node too, so the glTF carried
+the albedo as its `normalTexture`; a dark rust swatch decodes to a
+tangent-space normal pointing INTO the surface, and every face shaded as
+if turned away from its own lamps. 111 of 940 meshes carried it. A
+placeholder wired (through a Normal Map or Bump node) into the shader's
+normal is never a place for the atlas: `unwire_normals` takes it off,
+and the mesh shades by its own vertex normals. A normal map that loads
+is a statement and stays — the material is left alone before this runs.
+
 One thing it still deliberately does not do: correct scale. A Synty FBX
 arrives at whatever unit its exporter chose, and guessing here would put
 the correction somewhere nobody can see it, while `art/manifest.toml`'s
@@ -306,6 +317,50 @@ def feeders(tree, socket):
     ]
 
 
+def upstream_images(tree, socket):
+    """Every image node anywhere upstream of `socket`, through any chain
+    of nodes (a Normal Map, a Bump, a Separate/Combine) between."""
+    found, seen = [], []
+    todo = [link.from_node for link in tree.links if link.to_socket == socket]
+    while todo:
+        node = todo.pop()
+        if any(node == one for one in seen):
+            continue
+        seen.append(node)
+        if node.type == "TEX_IMAGE":
+            found.append(node)
+        todo.extend(link.from_node for link in tree.links if link.to_node == node)
+    return found
+
+
+def unwire_normals(tree, shader):
+    """Take every silent image off this shader's normal inputs, and hand
+    back the image nodes that fed them (none of which is colour).
+
+    Called only for a material with no usable image at all, so whatever
+    feeds its normal is a placeholder for a map that is not on this
+    machine. Rebinding the colour atlas there — what `paint_material`
+    used to do to every placeholder alike — exports the albedo as the
+    glTF `normalTexture`, and a dark swatch then bends each face's normal
+    into the mesh: lit from behind, dark from in front. With the link
+    gone the shader's normal falls back to the mesh's own.
+    """
+    if shader is None:
+        return []
+    fed = []
+    for name in ("Normal", "Coat Normal", "Clearcoat Normal"):
+        socket = shader.inputs.get(name)
+        if socket is None:
+            continue
+        images = upstream_images(tree, socket)
+        if not images:
+            continue
+        fed.extend(images)
+        for link in [link for link in tree.links if link.to_socket == socket]:
+            tree.links.remove(link)
+    return fed
+
+
 def light_with(path, dressed=()):
     """Wire this emissive atlas into every material in the scene but the
     `dressed` ones, whose light the pack's prefab already decided.
@@ -473,8 +528,10 @@ def paint_material(material, image):
     the nodes, their links and the UV coordinates feeding them are all
     exactly right and only the pixels are missing, so the atlas is
     rebound onto those nodes rather than a second node being built beside
-    them — two nodes claiming one Base Color is a worse answer than a
-    normal map wearing a colour atlas. A material with no image nodes at
+    them, since two nodes claiming one Base Color is no answer at all. A
+    node feeding the shader's normal is not rebound: `unwire_normals`
+    takes it off, since a colour atlas worn as a normal map turns the
+    faces inside out to the lights. A material with no image nodes at
     all is the original bare-Synty case and gets one made for it.
 
     The boundary is deliberate: one loadable image anywhere in a material
@@ -503,6 +560,7 @@ def paint_material(material, image):
         return  # it named its own, and the name resolved
     shader = principled(tree)
     lit = [node for node, _ in feeders(tree, emission_socket(shader))] if shader else []
+    lit += unwire_normals(tree, shader)
     # Equality and not identity: Blender hands back a fresh wrapper for
     # the same node on every access, so `is` never matches and the
     # emission node is swept into the colour rebinding after all.
@@ -663,6 +721,7 @@ def dress_material(material, slot):
         ) or tree.nodes.new("ShaderNodeOutputMaterial")
         tree.links.new(shader.outputs["BSDF"], output.inputs["Surface"])
     lit = [node for node, _ in feeders(tree, emission_socket(shader))]
+    lit += unwire_normals(tree, shader)
     colour_nodes = [node for node in textures if not any(node == one for one in lit)]
     base_color = shader.inputs.get("Base Color")
     if albedo:

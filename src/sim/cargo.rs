@@ -187,10 +187,85 @@ pub enum Kind {
 
 /// Number of cargo kinds.
 ///
-/// The discovery ledger is a `u64` bitmask per station (`Sim::familiar`),
-/// so **64 is the ceiling**. The next kind past it widens that mask
-/// before it widens this number.
+/// Nothing caps it: every per-kind bitset is a [`KindSet`], whose width
+/// follows this number, so appending a kind is the whole job.
 pub const KIND_COUNT: usize = 64;
+
+/// 64-bit words a [`KindSet`] needs to give every kind a bit.
+const KIND_WORDS: usize = KIND_COUNT.div_ceil(u64::BITS as usize);
+
+// The set holds every kind, with no word to spare.
+const _: () = assert!(KIND_WORDS * u64::BITS as usize >= KIND_COUNT);
+const _: () = assert!((KIND_WORDS - 1) * (u64::BITS as usize) < KIND_COUNT);
+
+/// **A set of cargo kinds**: one bit per kind, bit `k` for
+/// `Kind::ALL[k]`, as wide as [`KIND_COUNT`] needs and no wider.
+///
+/// `Copy` and plain words, and no bit past the last kind is ever set —
+/// so two equal sets are equal words, and a save holds the same set the
+/// sim did.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct KindSet([u64; KIND_WORDS]);
+
+impl KindSet {
+    /// No kind at all.
+    pub const EMPTY: Self = Self([0; KIND_WORDS]);
+
+    /// Every kind.
+    pub const ALL: Self = {
+        let mut words = [u64::MAX; KIND_WORDS];
+        let spare = KIND_WORDS * u64::BITS as usize - KIND_COUNT;
+        words[KIND_WORDS - 1] >>= spare;
+        Self(words)
+    };
+
+    /// Whether `kind` is in the set.
+    #[must_use]
+    pub const fn contains(self, kind: Kind) -> bool {
+        let k = kind.index();
+        self.0[k / 64] & (1 << (k % 64)) != 0
+    }
+
+    /// Put `kind` in the set.
+    pub const fn insert(&mut self, kind: Kind) {
+        let k = kind.index();
+        self.0[k / 64] |= 1 << (k % 64);
+    }
+
+    /// The set as one hex number, bit `k` for kind `k`, at least four
+    /// digits wide — the width the save's `familiar` line has always
+    /// used, so a set of the first 64 kinds reads as the `u64` it was.
+    #[must_use]
+    pub fn to_hex(self) -> String {
+        use std::fmt::Write as _;
+        let top = self.0.iter().rposition(|&word| word != 0).unwrap_or(0);
+        let mut out = format!("{:04x}", self.0[top]);
+        for word in self.0[..top].iter().rev() {
+            let _ = write!(out, "{word:016x}");
+        }
+        out
+    }
+
+    /// The inverse of [`Self::to_hex`]: any width, but `None` for a bit
+    /// past the last kind, or for anything that is not hex.
+    #[must_use]
+    pub fn from_hex(text: &str) -> Option<Self> {
+        if text.is_empty() || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return None;
+        }
+        let digits = text.trim_start_matches('0').as_bytes();
+        let mut words = [0_u64; KIND_WORDS];
+        for (word, chunk) in digits.rchunks(16).enumerate() {
+            let chunk = std::str::from_utf8(chunk).ok()?;
+            *words.get_mut(word)? = u64::from_str_radix(chunk, 16).ok()?;
+        }
+        let stray = words
+            .iter()
+            .zip(Self::ALL.0)
+            .any(|(word, all)| word & !all != 0);
+        (!stray).then_some(Self(words))
+    }
+}
 
 /// **Where a piece was made**: the pool its look is drawn from
 /// (docs/ECONOMY.md, 1 and 5, question 1).
@@ -2467,6 +2542,57 @@ pub fn chill(host: &Net, pieces: &[Piece], room: RoomId, target: Foot) -> u8 {
 mod tests {
     use super::*;
     use crate::sim::room::{Host, PORT, Plane};
+
+    /// **A kind set holds every kind, the highest included**, alone and
+    /// together, its hex survives the trip, and a bit past the last kind
+    /// never reads back in.
+    #[test]
+    fn a_kind_set_holds_every_kind() {
+        let last = Kind::ALL[KIND_COUNT - 1];
+        let mut set = KindSet::EMPTY;
+        set.insert(last);
+        assert!(set.contains(last));
+        assert!(
+            Kind::ALL[..KIND_COUNT - 1]
+                .iter()
+                .all(|&k| !set.contains(k))
+        );
+        assert_eq!(KindSet::from_hex(&set.to_hex()), Some(set));
+
+        let mut all = KindSet::EMPTY;
+        for kind in Kind::ALL {
+            let mut alone = KindSet::EMPTY;
+            alone.insert(kind);
+            assert!(
+                alone.contains(kind) && KindSet::ALL.contains(kind),
+                "{kind:?}"
+            );
+            assert_eq!(KindSet::from_hex(&alone.to_hex()), Some(alone), "{kind:?}");
+            all.insert(kind);
+        }
+        assert_eq!(all, KindSet::ALL);
+        assert_eq!(KindSet::from_hex(&all.to_hex()), Some(all));
+
+        // The old encoding reads the same: four digits at least, any width.
+        assert_eq!(KindSet::EMPTY.to_hex(), "0000");
+        assert_eq!(
+            KindSet::from_hex("0").map(KindSet::to_hex).as_deref(),
+            Some("0000")
+        );
+        let mut gems = KindSet::EMPTY;
+        gems.insert(Kind::ALL[1]);
+        assert_eq!(gems.to_hex(), "0002");
+        // A bit past the last kind, or not hex at all, is refused.
+        let past = format!("{:x}{}", 1 << (KIND_COUNT % 4), "0".repeat(KIND_COUNT / 4));
+        assert_eq!(KindSet::from_hex(&past), None);
+        assert_eq!(
+            KindSet::from_hex(&format!("{}{past}", "0".repeat(40))),
+            None
+        );
+        assert_eq!(KindSet::from_hex(""), None);
+        assert_eq!(KindSet::from_hex("+1"), None);
+        assert_eq!(KindSet::from_hex("xyz"), None);
+    }
 
     /// The ship as it leaves the yard, for the placement tests.
     fn ship() -> Rooms {

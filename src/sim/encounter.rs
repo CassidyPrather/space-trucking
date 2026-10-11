@@ -277,8 +277,10 @@ pub fn salvage_can_hold(kind: Kind) -> bool {
 }
 
 /// Chance denominator for a ruin fragment in a derelict's hold: one in
-/// six. Whoever crewed it was hauling one when the lights went out.
-const FRAGMENT_CHANCE: u64 = 6;
+/// two, the richest source there is — richer than Saturn, which harvests
+/// derelicts, and Neptune. Whoever crewed it was hauling one when the
+/// lights went out.
+const FRAGMENT_CHANCE: u64 = 2;
 
 /// **What a derelict's hold holds** (docs/ECONOMY.md, 4.3), from the
 /// encounter's hash: one or two dead letters, two or three pieces of the

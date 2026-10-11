@@ -193,10 +193,12 @@ const EXPORT_CRATE_CHANCE: u64 = 2;
 
 /// **The outer ring's shady places** and how often each has a ruin
 /// fragment under the counter, as a chance denominator (docs/ECONOMY.md,
-/// 4.3): Neptune, whose broken moons nobody watches, one visit in four;
-/// and Saturn's ring-barons, who sell whatever the rings give up, one in
-/// five. Nowhere else but Venus deals in fragments over a counter.
-pub(crate) const SHADY: [(PoiId, u64); 2] = [(SATURN, 5), (NEPTUNE, 4)];
+/// 4.3): Saturn's ring-barons, who harvest the derelicts and sell whatever
+/// the rings give up, one visit in three; and Neptune, whose broken moons
+/// nobody watches, one in five. The derelicts themselves are richer still
+/// (`encounter::FRAGMENT_CHANCE`). Nowhere else but Venus deals in
+/// fragments over a counter.
+pub(crate) const SHADY: [(PoiId, u64); 2] = [(SATURN, 3), (NEPTUNE, 5)];
 
 /// The crate offer's chance denominator at `station`, if it makes one at
 /// all; with `fenced` (contraband aboard) a shady place always does —
@@ -276,7 +278,7 @@ pub(crate) fn open(seed: u64, station: PoiId, visit: u32) -> Barter {
 /// A ruin fragment (the suspicious crate) is offered only where they are
 /// sold at all (docs/ECONOMY.md, 4.3): at Venus, which exports them, one
 /// visit in two, and at the outer ring's shady places ([`SHADY`]) one in
-/// four or five — every visit, with contraband aboard to trade for it.
+/// three or five — every visit, with contraband aboard to trade for it.
 /// Never while `aboard` already carries one anywhere, and never at the
 /// Guild: fragments flow in from the edges and home to the hangar.
 /// `cap` is the room's own tile count, so the slot count is the room's,

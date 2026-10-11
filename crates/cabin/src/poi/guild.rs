@@ -630,7 +630,11 @@ const FACE_IN: Quat = Quat::from_xyzw(-FRAC_1_SQRT_2, 0.0, 0.0, FRAC_1_SQRT_2);
 const fn leaf(i: u32, r: u32, side: f32) -> Prop {
     let x = side * (MEET * 0.5 + LEAF_W * 0.5 + i as f32 * PITCH_X);
     let top = FOOT + LEAF_H + r as f32 * PITCH_Y;
-    Prop::new(LEAF, p(x, top, SHUT_Z - LEAF_D * 0.5)).scale(LEAF_S)
+    // Turned about: the leaf's own −Z face, the one with the vents
+    // either side of its grate, looks across the drop at the hall.
+    Prop::new(LEAF, p(x, top, SHUT_Z - LEAF_D * 0.5))
+        .yaw(PI)
+        .scale(LEAF_S)
 }
 
 /// The leaves either side of the meeting, low down, that the klaxon jolts.
@@ -799,8 +803,9 @@ const fn hangar(kit: &mut Kit) {
     );
     kit.put(
         Prop::new(LEAF, p(5.0, slot_y + 1.75, SHUT_Z + 0.25))
+            .yaw(PI)
             .scale(1.3)
-            .tilt(Quat::from_xyzw(0.258_8, 0.0, 0.0, 0.965_9)),
+            .tilt(Quat::from_xyzw(-0.258_8, 0.0, 0.0, 0.965_9)),
     );
     kit.put(Prop::new("guild_beacon", p(5.0, slot_y + 1.95, SHUT_Z + 0.2)).scale(2.0));
     kit.put(
@@ -989,8 +994,10 @@ static LAMPS: [Lamp; 16] = [
         500_000.0,
         6.0,
     ),
-    // The shutter's face in the dark. (Its leaves are modelled facing
-    // away, so it is lit, oddly, from behind: from the hangar's side.)
+    // The shutter's face in the dark. The leaf's metal answers only
+    // light from the hangar's side, whichever way it is hung (its shading
+    // comes through the converter facing −Z), so it is washed from
+    // behind; a lamp in front of it leaves it black.
     Lamp::new(
         p(0.0, 0.0, SHUT_Z - 3.0),
         palette::EERIE_BRIGHT,

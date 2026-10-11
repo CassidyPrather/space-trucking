@@ -122,6 +122,10 @@ pack = "casino"
 source = "SourceFiles/FBX/Props/SM_Prop_Water_Fountain_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
 sha256 = "bfba86cdb51700ce30e0254f506526a5f90eb9a4a14e3d27d161f11d0b612743"
+# The water's faces are mapped across the middle of the atlas (its
+# SECURITY sign, its taxi stripe, its flames): every one of them wears the
+# palette's pale blue instead. The basin's own faces sit far left of it.
+unletter = [[0.34, 0.0, 0.66, 1.0, 0.3696, 0.5532]]
 
 # A rearing winged horse statue in pale grey stone, captured mid-leap with its wings …
 [asset.venus_pegasus]

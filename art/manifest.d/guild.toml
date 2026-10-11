@@ -72,13 +72,6 @@ source = "Source_Files/FBX/SM_Prop_Floodlights_02.fbx"
 texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
 sha256 = "dc86653206837b85097dd8a10873fc6287f735d07a357dec0ffdbc27470b242d"
 
-# A chunky, low-poly crane hook with a blocky orange housing and a thick, dark grey curved …
-[asset.guild_crane_hook]
-pack = "apocalypse"
-source = "Source_Files/FBX/SM_Bld_Crane_Hook_01.fbx"
-texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
-sha256 = "9addc1f73f11d7aab0e0d178f5f1b1b72ae78d7cabe78f5c527e3e3988807d89"
-
 # A long, low industrial roller conveyor on six dark, slender legs with small circular feet
 [asset.guild_roller]
 pack = "construction"

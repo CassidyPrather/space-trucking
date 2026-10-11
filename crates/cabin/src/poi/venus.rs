@@ -467,7 +467,7 @@ const WARM: Color = Color::srgb(1.0, 0.86, 0.66);
 /// screenshot of what they do. Never true on a commit.
 const PREVIEW: bool = false;
 
-const BASE_LAMPS: [Lamp; 10] = [
+const BASE_LAMPS: [Lamp; 12] = [
     // The golden hour, in through both clerestories.
     Lamp::new(v(6.6, 4.8, -6.0), GOLD, 650_000.0, 18.0),
     Lamp::new(v(-6.6, 4.8, -9.0), ROSE, 520_000.0, 18.0),
@@ -483,6 +483,11 @@ const BASE_LAMPS: [Lamp; 10] = [
     Lamp::new(v(5.6, 2.6, -12.0), GOLD, 150_000.0, 8.0),
     // The grotto.
     Lamp::new(v(0.0, 2.4, -17.5), GOLD, 240_000.0, 10.0),
+    // The wine cellar either side of it, under the back wall's sconces:
+    // the boutique's racks and cabinets, which the fountain's light does
+    // not reach.
+    Lamp::new(v(-5.4, 2.2, -18.6), WARM, 300_000.0, 7.0),
+    Lamp::new(v(5.4, 2.2, -18.6), WARM, 300_000.0, 7.0),
     // The lounge.
     Lamp::new(v(0.0, 5.4, -17.5), ROSE, 260_000.0, 10.0),
 ];

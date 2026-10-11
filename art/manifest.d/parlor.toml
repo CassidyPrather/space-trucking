@@ -110,6 +110,9 @@ source = "SourceFiles/FBX/Props/SM_Prop_Fortune_Wheel_03.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
 emissive = "SourceFiles/Textures/Emissive/PolygonCasino_Emissive_01_A.png"
 sha256 = "d87f7cfedfe538bc0818ed85b691cbf107a5a57e32ed1dedc3331eede3e75826"
+# The prize wheel's numbers (games_01's wheel strip), each segment its own
+# plain colour, and the LUCKY SPIN! board behind it slid onto the sunburst.
+unletter = [[0.693, 0.81, 0.7383, 0.905, 0.7061, 0.8936], [0.7363, 0.81, 0.7822, 0.905, 0.7588, 0.874], [0.7803, 0.81, 0.8252, 0.905, 0.8008, 0.8857], [0.8232, 0.81, 0.8691, 0.905, 0.8457, 0.874], [0.8672, 0.81, 0.9121, 0.905, 0.8916, 0.8857], [0.9102, 0.81, 0.957, 0.905, 0.9326, 0.874], [0.9551, 0.81, 1.0, 0.905, 0.9736, 0.8857], [0.693, 0.903, 0.7383, 1.0, 0.7158, 0.9668], [0.7363, 0.903, 0.7822, 1.0, 0.7549, 0.9805], [0.7803, 0.903, 0.8252, 1.0, 0.8027, 0.9688], [0.8232, 0.903, 0.8691, 1.0, 0.8496, 0.9805], [0.8672, 0.903, 0.9131, 1.0, 0.8896, 0.9688], [0.9111, 0.903, 0.957, 1.0, 0.9297, 0.9805], [0.9551, 0.903, 1.0, 1.0, 0.9775, 0.9688], [0.53, 0.51, 0.73, 0.77, 0.6, 0.51, 0.8, 0.77]]
 
 # A low, rounded rectangular table with a thick, carved wooden rim and four splayed legs …
 [asset.parlor_roulette]
@@ -117,6 +120,10 @@ pack = "casino"
 source = "SourceFiles/FBX/Props/SM_Prop_Roulette_Table_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
 sha256 = "0a90e7841af35c75583a5d263a12f4c886b15cdcdc0a6f3fcfa05d0fce3f7192"
+# The layout's numbers and words: the felt plain green (the table's own
+# node only; the wheel set in it keeps its pockets).
+unletter = [[0.455, 0.245, 0.96, 0.495, 0.47, 0.27]]
+unletter_on = ["SM_Prop_Roulette_Table_01"]
 
 # A semi-circular casino table with a dark wooden rim and a black front panel, featuring …
 [asset.parlor_blackjack]
@@ -124,6 +131,8 @@ pack = "casino"
 source = "SourceFiles/FBX/Props/SM_Prop_Blackjack_Table_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
 sha256 = "489c7c0564aa23e86102d36d344d3a8e75122e9dfb41ae9621c55b185643f604"
+# INSURANCE PAYS 2 TO 1: the felt plain green.
+unletter = [[0.1, 0.27, 0.4, 0.45, 0.12, 0.3]]
 
 # A low, rectangular craps table with a rounded, padded rim in burnt orange and a dark b …
 [asset.parlor_craps]
@@ -131,6 +140,8 @@ pack = "casino"
 source = "SourceFiles/FBX/Props/SM_Prop_Craps_Table_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
 sha256 = "7006a2381be96d46e56a5dadb38f25dd3303a37cd07a3028c411415e3e83acc4"
+# COME, PLACE BETS and the odds: the felt plain green.
+unletter = [[0.36, 0.0, 0.98, 0.25, 0.37, 0.12]]
 
 # An oval casino table with a green felt playing surface, a dark wooden rim, and a sturd …
 [asset.parlor_poker]
@@ -146,6 +157,10 @@ source = "SourceFiles/FBX/Props/SM_Prop_Slot_Machine_03.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
 emissive = "SourceFiles/Textures/Emissive/PolygonCasino_Emissive_01_A.png"
 sha256 = "c28a189bccb3d4a31d5ff449fa7b584424a0695e49877b16023fe2e037d9695a"
+# ANCIENT TREASURE on the topper: the temple picture above the words, and
+# the reels without their SPIN2WIN banner (games_01's screen only).
+unletter = [[0.234, 0.002, 0.495, 0.147, 0.29, 0.004, 0.435, 0.082], [0.006, 0.793, 0.309, 0.999, 0.006, 0.836, 0.309, 0.999]]
+unletter_on = ["", "games_01"]
 
 # A chunky, retro one-armed bandit with a brown cabinet, a cream top marquee, and a silv …
 [asset.parlor_bandit]
@@ -266,6 +281,8 @@ source = "SourceFiles/FBX/Props/SM_Prop_ATM_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
 emissive = "SourceFiles/Textures/Emissive/PolygonCasino_Emissive_01_A.png"
 sha256 = "d8a7efc1cbc77afc273fc5f2b91215887736c6348334d73b3f8a9e7d5ff42198"
+# The ATM sign, a blank white lightbox.
+unletter = [[0.885, 0.0, 1.0, 0.085, 0.8955, 0.04]]
 
 # A tall, narrow cabinet with a white casing and a dark grey front panel, mounted on a r …
 [asset.parlor_chip_dispenser]
@@ -279,8 +296,8 @@ sha256 = "eb13d4bacc476e707c6744c8af7049e020829cb48faa887b66efe7dcee445774"
 [asset.parlor_marquee]
 pack = "casino"
 source = "SourceFiles/FBX/Props/SM_Prop_Casino_Neon_09.fbx"
-texture = "SourceFiles/Textures/Misc/Polygon_Casino_Neon_Tex_01.png"
-emissive = "SourceFiles/Textures/Misc/Polygon_Casino_Neon_Tex_01.png"
+texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+emissive = "SourceFiles/Textures/Emissive/PolygonCasino_Emissive_01_A.png"
 sha256 = "ff9f19483687a2f58b37d73ec946561d4426862dc78f42442c3ac3282cc60bfa"
 
 # A stylized golden crown with five jagged points, rendered as a simple wireframe of thi …
@@ -298,6 +315,8 @@ source = "SourceFiles/FBX/Props/SM_Prop_Casino_Dice_Sign_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
 emissive = "SourceFiles/Textures/Emissive/PolygonCasino_Emissive_01_A.png"
 sha256 = "2efef88396c7333408c6cd6819728e3d218c431109ed411c960b2fbdac2a597d"
+# A sign, so it burns: the pack lights it at the strength of paint.
+glow = 3.0
 
 # A four-leaf clover outlined in bright neon green, with a curved stem, rendered as a fl …
 [asset.parlor_neon_clover]
@@ -306,6 +325,8 @@ source = "SourceFiles/FBX/Props/SM_Prop_Neon_Shape_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonClub_Texture_01_A.png"
 emissive = "SourceFiles/Textures/Emissive/PolygonClub_Emissive_01_A.png"
 sha256 = "57ac91ab1154a9b727ec465e3fec274e11b7bf28b899bfdbcb08d355c910141c"
+# Neon: Nightclubs ships no Unity material to say how hard it burns.
+glow = 4.0
 
 # A hollow, open heart outline with a faceted, low-poly rim, rendered in a vibrant, glos …
 [asset.parlor_neon_heart]
@@ -314,6 +335,8 @@ source = "SourceFiles/FBX/Props/SM_Prop_Neon_Shape_07.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonClub_Texture_01_A.png"
 emissive = "SourceFiles/Textures/Emissive/PolygonClub_Emissive_01_A.png"
 sha256 = "832c6b3525d5578babdaf782a99c2f7d5a2e66d997929db9479ddc82afe01625"
+# Neon: Nightclubs ships no Unity material to say how hard it burns.
+glow = 4.0
 
 # A dark, faceted ceiling mount with a central stem supports a ring of thin, hanging str …
 [asset.parlor_orbs]
@@ -366,6 +389,8 @@ source = "SourceFiles/FBX/Props/SM_Prop_Neon_Shape_02.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonClub_Texture_01_A.png"
 emissive = "SourceFiles/Textures/Emissive/PolygonClub_Emissive_01_A.png"
 sha256 = "0a2e0f8345dab575046ee27605bb9b42f80d661c5c89609478d54f591855b926"
+# Neon: Nightclubs ships no Unity material to say how hard it burns.
+glow = 4.0
 
 # A tall, narrow lightning bolt outline rendered as a glowing yellow neon tube, with a s …
 [asset.parlor_neon_zap]
@@ -374,6 +399,8 @@ source = "SourceFiles/FBX/Props/SM_Prop_Neon_Shape_03.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonClub_Texture_01_A.png"
 emissive = "SourceFiles/Textures/Emissive/PolygonClub_Emissive_01_A.png"
 sha256 = "d9eab754d3e8c5ecac0c3dd1853fcbaff1b87f962a7fc35361d5c7657f81dfb9"
+# Neon: Nightclubs ships no Unity material to say how hard it burns.
+glow = 4.0
 
 # A flat, faceted blue ring with a low-poly, geometric profile, appearing as a simple ne …
 [asset.parlor_neon_ring]
@@ -382,3 +409,5 @@ source = "SourceFiles/FBX/Props/SM_Prop_Neon_Shape_06.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonClub_Texture_01_A.png"
 emissive = "SourceFiles/Textures/Emissive/PolygonClub_Emissive_01_A.png"
 sha256 = "27b4b0989b37a2dc0be7e3aba0f5f3c1fababbcae24edafc2b54b8e7042e2317"
+# Neon: Nightclubs ships no Unity material to say how hard it burns.
+glow = 4.0

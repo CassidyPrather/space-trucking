@@ -183,6 +183,10 @@ struct Sourced {
     /// How this asset's conversion is addressed in the cache: the mesh,
     /// the atlas above, the dressing, and the script that will read them.
     converted: Converted,
+    /// What the conversion is asked to fix on the way (`$ART_FIXUPS`):
+    /// the manifest's `unletter`, `drop` and `glow`, and a neon's
+    /// brightness out of its Unity material.
+    fixups: Option<String>,
     /// Set when the manifest carried no digest for it yet.
     unrecorded: bool,
 }
@@ -418,13 +422,14 @@ fn source(
         )
     });
     let recipe = dressing.as_ref().map(unity::Dressing::recipe);
+    let fixups = asset.fixups(dressing.as_ref().and_then(unity::Dressing::glow));
     let converted = Converted::of(
         &digest,
         atlas.as_ref().map(|one| one.digest.as_str()),
         emissive.as_ref().map(|one| one.digest.as_str()),
         recipe.as_deref(),
     )
-    .fixed(asset.fixups().as_deref());
+    .fixed(fixups.as_deref());
     Ok(Sourced {
         unrecorded: asset.sha256 == Asset::NO_DIGEST_YET,
         digest,
@@ -433,6 +438,7 @@ fn source(
         emissive,
         dressing,
         converted,
+        fixups,
     })
 }
 
@@ -650,7 +656,7 @@ fn convert_all(
             painted.as_deref(),
             lit.as_deref(),
             dressed.as_deref(),
-            asset.fixups().as_deref(),
+            one.fixups.as_deref(),
         )?;
         // Every embedded image out into `tex/`, one file per picture, so
         // the game uploads an atlas once and not once per prop.

@@ -99,11 +99,22 @@ impl Value {
 /// every one of those coordinates moved to `to`, a point of plain colour,
 /// so the face keeps its shape and wears one swatch. With no `to` the
 /// faces are deleted instead, for lettering that is a decal plane of its
-/// own.
+/// own. With `frame` instead of `to`, the rectangle's faces are moved
+/// into that rectangle, stretched to fit: a picture with a word along
+/// one edge (a slot machine's reels under their banner) keeps the
+/// picture and loses the word.
+///
+/// `on` (the asset's `unletter_on`, one per row) names the picture the
+/// row is about, by file name without its extension, or the object:
+/// only faces of a material painted with it (or of that object) are
+/// touched, for a mesh with two pictures whose words and swatches share
+/// the same corner of the square.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Unletter {
     pub rect: [f32; 4],
     pub to: Option<[f32; 2]>,
+    pub frame: Option<[f32; 4]>,
+    pub on: Option<String>,
 }
 
 /// A pack as downloaded: the directory the owner unzipped it into, and
@@ -200,6 +211,12 @@ pub struct Asset {
     /// gives them: a pane of glass the converted material draws as an
     /// opaque slice of the atlas, words and all.
     pub drop: Vec<String>,
+    /// **How hard the mesh's lit faces burn** (`glow`): the conversion
+    /// turns the emission of every material wired to an emissive image
+    /// up to this, where the pack's own atlas at strength one reads as
+    /// paint. For a neon off a pack with no Unity material to say so
+    /// (Nightclubs); a Casino neon's is read off its material.
+    pub glow: Option<f32>,
     /// Multiplied onto the size the game's own description asks for.
     pub scale: [f32; 3],
     /// Shifted, in the description's frame, after scaling.
@@ -238,8 +255,13 @@ impl Asset {
     /// converter is handed** (`$ART_FIXUPS`), or `None` for the common
     /// asset that asks for none. The same text is folded into the name of
     /// the converted file, so an edit to a rectangle converts again.
-    pub fn fixups(&self) -> Option<String> {
-        if self.unletter.is_empty() && self.drop.is_empty() {
+    ///
+    /// `glow` is what the pack's own material says a neon burns at
+    /// ([`crate::unity::Dressing::glow`]); the manifest's `glow` line
+    /// overrules it.
+    pub fn fixups(&self, glow: Option<f32>) -> Option<String> {
+        let glow = self.glow.or(glow);
+        if self.unletter.is_empty() && self.drop.is_empty() && glow.is_none() {
             return None;
         }
         // Through the shortest spelling of the f32, so 0.3 is written 0.3.
@@ -253,6 +275,7 @@ impl Asset {
                     row.rect
                         .iter()
                         .chain(row.to.iter().flatten())
+                        .chain(row.frame.iter().flatten())
                         .copied()
                         .map(number)
                         .collect(),
@@ -265,13 +288,24 @@ impl Asset {
             .cloned()
             .map(crate::json::Json::Text)
             .collect();
-        Some(
-            crate::json::Json::Map(vec![
-                ("unletter".to_owned(), crate::json::Json::List(rows)),
-                ("drop".to_owned(), crate::json::Json::List(drop)),
-            ])
-            .write(),
-        )
+        let mut fields = vec![
+            ("unletter".to_owned(), crate::json::Json::List(rows)),
+            ("drop".to_owned(), crate::json::Json::List(drop)),
+        ];
+        if self.unletter.iter().any(|row| row.on.is_some()) {
+            let on = self
+                .unletter
+                .iter()
+                .map(|row| crate::json::Json::Text(row.on.clone().unwrap_or_default()))
+                .collect();
+            fields.push(("unletter_on".to_owned(), crate::json::Json::List(on)));
+        }
+        // Only when asked for, so the fixups every other asset was
+        // converted under are the same text still.
+        if let Some(glow) = glow {
+            fields.push(("glow".to_owned(), number(glow)));
+        }
+        Some(crate::json::Json::Map(fields).write())
     }
 }
 
@@ -457,8 +491,27 @@ impl Manifest {
             let offset = draft.take_triple("offset", "asset", &id, path, [0.0; 3])?;
             let rotation = draft.take_triple("rotation", "asset", &id, path, [0.0; 3])?;
             let fill = draft.take_triple("fill", "asset", &id, path, [1.0; 3])?;
-            let unletter = draft.take_unletter(&id, path)?;
+            let mut unletter = draft.take_unletter(&id, path)?;
+            let on = draft.take_words("unletter_on", "asset", &id, path)?;
+            if !on.is_empty() {
+                if on.len() != unletter.len() {
+                    return Err(complain(
+                        draft.line,
+                        format!(
+                            "`unletter_on` in `[asset.{id}]` names {} pictures for {} \
+                             `unletter` rows; it is one per row, `\"\"` for a row that \
+                             applies to every picture",
+                            on.len(),
+                            unletter.len()
+                        ),
+                    ));
+                }
+                for (row, picture) in unletter.iter_mut().zip(on) {
+                    row.on = (!picture.is_empty()).then_some(picture);
+                }
+            }
             let drop = draft.take_words("drop", "asset", &id, path)?;
+            let glow = draft.take_optional_glow(&id, path)?;
             draft.refuse_leftovers("asset", &id, path)?;
             let line = draft.line;
             if !self.packs.contains_key(&pack) {
@@ -533,6 +586,7 @@ impl Manifest {
                     glass,
                     unletter,
                     drop,
+                    glow,
                     scale,
                     offset,
                     rotation,
@@ -745,26 +799,55 @@ impl Draft {
         let mut out = Vec::new();
         for row in rows {
             let fraction = |value: &f32| value.is_finite() && (0.0..=1.0).contains(value);
-            if !matches!(row.len(), 4 | 6) || !row.iter().all(fraction) {
+            if !matches!(row.len(), 4 | 6 | 8) || !row.iter().all(fraction) {
                 return Err(complain(format!(
                     "`unletter` in `[asset.{id}]` has the row {row:?}; each row is a rectangle \
                      `u0, v0, u1, v1` and, to move its faces rather than delete them, the point \
-                     `u, v` to move them to — four or six numbers, each a fraction of the \
-                     picture from 0 to 1"
+                     `u, v` to move them to, or a second rectangle to stretch them into — \
+                     four, six or eight numbers, each a fraction of the picture from 0 to 1"
                 )));
             }
-            if row[0] >= row[2] || row[1] >= row[3] {
+            let empty = |at: usize| row[at] >= row[at + 2] || row[at + 1] >= row[at + 3];
+            if empty(0) || (row.len() == 8 && empty(4)) {
                 return Err(complain(format!(
-                    "`unletter` in `[asset.{id}]` has the row {row:?}, whose rectangle is \
-                     empty: `u0` has to be under `u1` and `v0` under `v1`"
+                    "`unletter` in `[asset.{id}]` has the row {row:?}, with a rectangle that \
+                     is empty: `u0` has to be under `u1` and `v0` under `v1`"
                 )));
             }
             out.push(Unletter {
                 rect: [row[0], row[1], row[2], row[3]],
                 to: (row.len() == 6).then(|| [row[4], row[5]]),
+                frame: (row.len() == 8).then(|| [row[4], row[5], row[6], row[7]]),
+                on: None,
             });
         }
         Ok(out)
+    }
+
+    /// **`glow`**: one number, how hard a mesh's lit faces burn — over
+    /// nought, and no brighter than a sun.
+    pub fn take_optional_glow(&mut self, id: &str, path: &Path) -> Result<Option<f32>, Complaint> {
+        match self.fields.remove("glow") {
+            None => Ok(None),
+            #[allow(clippy::cast_possible_truncation)]
+            Some((Value::Number(value), _))
+                if value.is_finite() && value > 0.0 && value <= 50.0 =>
+            {
+                Ok(Some(value as f32))
+            }
+            Some((other, line)) => Err(Complaint {
+                file: path.to_path_buf(),
+                line,
+                message: format!(
+                    "`glow` in `[asset.{id}]` is {}, and it has to be one number over 0 and \
+                     at most 50, like `glow = 4.0`",
+                    match other {
+                        Value::Number(value) => value.to_string(),
+                        other => other.kind().to_owned(),
+                    }
+                ),
+            }),
+        }
     }
 
     /// A list of quoted strings, or none.
@@ -1768,28 +1851,63 @@ mod tests {
                 Unletter {
                     rect: [0.25, 0.44, 0.31, 0.475],
                     to: Some([0.28, 0.4]),
+                    frame: None,
+                    on: None,
                 },
                 Unletter {
                     rect: [0.0, 0.1, 0.2, 0.3],
                     to: None,
+                    frame: None,
+                    on: None,
                 },
             ]
         );
         assert_eq!(desk.drop, ["Glass_01", "Glass_02"]);
         assert_eq!(
-            desk.fixups().as_deref(),
+            desk.fixups(None).as_deref(),
             Some(
                 "{\"unletter\":[[0.25,0.44,0.31,0.475,0.28,0.4],[0,0.1,0.2,0.3]],\
                  \"drop\":[\"Glass_01\",\"Glass_02\"]}"
             )
         );
         let plain = parse(&format!("{PACK}{asset}")).expect("no fixups");
-        assert_eq!(plain.assets["desk"].fixups(), None);
+        assert_eq!(plain.assets["desk"].fixups(None), None);
+        // A neon the pack's material lights, and one the manifest does:
+        // the line overrules the material.
+        assert_eq!(
+            plain.assets["desk"].fixups(Some(3.5)).as_deref(),
+            Some("{\"unletter\":[],\"drop\":[],\"glow\":3.5}")
+        );
+        let reframed = parse(&format!(
+            "{PACK}{asset}unletter = [[0.0, 0.8, 0.3, 1.0, 0.0, 0.85, 0.3, 1.0]]\n\
+             unletter_on = [\"games_01\"]\nglow = 4.0\n"
+        ))
+        .expect("a frame, its picture and a glow that read");
+        let reframed = &reframed.assets["desk"];
+        assert_eq!(reframed.unletter[0].frame, Some([0.0, 0.85, 0.3, 1.0]));
+        assert_eq!(reframed.unletter[0].on.as_deref(), Some("games_01"));
+        assert_eq!(
+            reframed.fixups(Some(3.5)).as_deref(),
+            Some(
+                "{\"unletter\":[[0,0.8,0.3,1,0,0.85,0.3,1]],\"drop\":[],\
+                 \"unletter_on\":[\"games_01\"],\"glow\":4}"
+            )
+        );
+        assert!(
+            parse(&format!(
+                "{PACK}{asset}unletter = [[0.0, 0.8, 0.3, 1.0]]\nunletter_on = [\"a\", \"b\"]\n"
+            ))
+            .is_err(),
+            "two pictures for one row were accepted"
+        );
         for bad in [
             "unletter = [[0.5, 0.5, 0.4, 0.6]]",
             "unletter = [[0.1, 0.1, 1.5, 0.6]]",
             "unletter = [[0.1, 0.1, 0.5]]",
+            "unletter = [[0.0, 0.8, 0.3, 1.0, 0.3, 0.85, 0.0, 1.0]]",
             "unletter = \"everywhere\"",
+            "glow = 0.0",
+            "glow = \"bright\"",
         ] {
             assert!(
                 parse(&format!("{PACK}{asset}{bad}\n")).is_err(),

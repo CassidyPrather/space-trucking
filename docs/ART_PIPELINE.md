@@ -1432,6 +1432,45 @@ and `sm_prop_supercomputer_01` (`NERVNET`, on the eye too, and
 pictures (`SYSTEM CONTROL`, `SYNCOMM.NET`) are separate textures and are
 not touched: at 480×270 they are a few pixels of grey.
 
+**A row of eight numbers reframes**: `u0, v0, u1, v1, f0, g0, f1, g1`
+stretches the rectangle's faces into the second rectangle, so a picture
+with a word along one edge keeps the picture — the slot cabinet's
+temple topper without `ANCIENT TREASURE` under it, its reels without the
+`SPIN2WIN` banner, the prize wheel's `LUCKY SPIN!` board slid onto its
+own sunburst. **`unletter_on`** is one string per row naming the
+picture (file name, no extension) or the object the row is about, `""`
+for every face: a mesh wearing two pictures can have a word on one in
+the same corner of the square as the other's swatches (the slot
+cabinet's `games_01` screen over 46 atlas faces), and a table and the
+wheel set in it share one picture.
+
+The Parlor's second pass: the prize wheel's numbers (each segment its
+own plain colour), the roulette, craps and blackjack felts plain green,
+the ATM's sign blank, and the arcade cabinet's `BOOP-A-MOLE` and score
+digits (`cargo_slot_machine_2`, still retired as a cargo look but
+standing in the Parlor's banks).
+
+#### `glow`: a neon is not paint
+
+A neon converted at the pack's own emission strength of one reads as
+paint in this renderer — the cabin's own lit things run at 4 and over
+(`glow.rs`), which is where the bloom starts. **`glow = 4.0`** in an
+asset's table is a fixup like the two above: `fixup_gltf.py` turns the
+Emission Strength of every material whose emission is fed by an image
+up to it, and the exporter writes it as
+`KHR_materials_emissive_strength`, which Bevy reads.
+
+Casino's neons need no line: their Unity material is the pack's neon
+shader (`SyntyStudios_Polygon_NeonShader`), which `unity.rs` now reads —
+`_AlbedoMap` for the paint, and an `_Emission` that is a chase pattern
+scrolled along the second UV set, multiplied by the (saturated) albedo
+and `_Brightness`. A still frame cannot scroll, so the light is the
+albedo itself and `_Brightness` arrives as the asset's `glow`. Before,
+neither property name was known, so the slot was silence, the declared
+atlas painted it, and the declared emissive atlas lit it at one.
+Nightclubs ships no `.unitypackage` here, so its neon shapes carry the
+line by hand.
+
 ### The promise, and where it meets the fact
 
 `scale` and `fill` are **redundant on purpose**, and the redundancy is

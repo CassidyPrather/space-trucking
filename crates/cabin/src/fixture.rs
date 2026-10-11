@@ -77,33 +77,8 @@ type ShowcaseItem = (
 /// theirs. A screenshot board, sandboxed like every other.
 #[must_use]
 pub fn showcase(save: &str) -> String {
-    use space_trucking::sim::cargo::{self, Look, Origin};
-    use space_trucking::sim::{Kind, Piece, SHIP};
-    use std::fmt::Write as _;
-
-    let swept: Vec<&str> = save
-        .lines()
-        .filter(|line| {
-            let words: Vec<&str> = line.split_whitespace().collect();
-            let rubbish = words.first() == Some(&"piece")
-                && words.get(8) == Some(&"0")
-                && words
-                    .get(2)
-                    .and_then(|k| k.parse::<usize>().ok())
-                    .and_then(|k| Kind::ALL.get(k))
-                    .is_some_and(|&kind| !cargo::lamp(kind));
-            !rubbish && !line.starts_with("next_piece")
-        })
-        .collect();
-    let swept = swept.join("\n") + "\n";
-    let mut next: u32 = save
-        .lines()
-        .find_map(|line| line.strip_prefix("next_piece "))
-        .and_then(|n| n.parse().ok())
-        .unwrap_or(0);
-    let sim = Sim::from_save(&(swept.clone() + &format!("next_piece {next}\n")))
-        .expect("a swept board parses");
-    let mut pieces: Vec<Piece> = sim.pieces().to_vec();
+    use space_trucking::sim::Kind;
+    use space_trucking::sim::cargo::Origin;
     let mars = Origin::Station(2);
     let guild = Origin::Station(6);
     // Laid out in rows on the well deck (eight across, twelve deep), by
@@ -134,6 +109,73 @@ pub fn showcase(save: &str) -> String {
         ((7, 3), Kind::FloorLamp, Origin::Station(1), None, 0),
         ((3, 6), Kind::FloorLamp, Origin::Station(1), None, 0),
     ];
+    lay_out(save, &set)
+}
+
+/// **Every stamp, side by side** (`--showcase post`): `save` swept as
+/// [`showcase`] sweeps it, and on the well deck a letter bundle and a
+/// parcel for each of the eleven places on the chart, by POI index —
+/// letters in two rows, parcels in the two after, a lamp among them —
+/// so a screenshot can hold every stamp against every other.
+#[must_use]
+pub fn post(save: &str) -> String {
+    use space_trucking::sim::Kind;
+    use space_trucking::sim::cargo::Origin;
+    let mut set: Vec<ShowcaseItem> = Vec::new();
+    // The letters six to a row, clear of the bed the board keeps in the
+    // near corner; the parcels eight to a row, the last three under the
+    // row's far end.
+    for to in 0..11_u8 {
+        let (col, row) = if to < 6 { (to + 2, 0) } else { (to - 4, 1) };
+        set.push((
+            (col, 3 + row),
+            Kind::Letters,
+            Origin::Station(6),
+            Some(to),
+            0,
+        ));
+        let (col, row) = if to < 8 { (to, 0) } else { (to - 3, 1) };
+        set.push((
+            (col, 6 + row),
+            Kind::Parcel,
+            Origin::Station(6),
+            Some(to),
+            0,
+        ));
+    }
+    set.push(((7, 4), Kind::FloorLamp, Origin::Station(1), None, 0));
+    lay_out(save, &set)
+}
+
+/// `save` swept of the ship's rubbish, with `set` laid out on the well.
+fn lay_out(save: &str, set: &[ShowcaseItem]) -> String {
+    use space_trucking::sim::cargo::{self, Look};
+    use space_trucking::sim::{Kind, Piece, SHIP};
+    use std::fmt::Write as _;
+
+    let swept: Vec<&str> = save
+        .lines()
+        .filter(|line| {
+            let words: Vec<&str> = line.split_whitespace().collect();
+            let rubbish = words.first() == Some(&"piece")
+                && words.get(8) == Some(&"0")
+                && words
+                    .get(2)
+                    .and_then(|k| k.parse::<usize>().ok())
+                    .and_then(|k| Kind::ALL.get(k))
+                    .is_some_and(|&kind| !cargo::lamp(kind));
+            !rubbish && !line.starts_with("next_piece")
+        })
+        .collect();
+    let swept = swept.join("\n") + "\n";
+    let mut next: u32 = save
+        .lines()
+        .find_map(|line| line.strip_prefix("next_piece "))
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(0);
+    let sim = Sim::from_save(&(swept.clone() + &format!("next_piece {next}\n")))
+        .expect("a swept board parses");
+    let mut pieces: Vec<Piece> = sim.pieces().to_vec();
     let ship = sim.rooms().net(SHIP).expect("the ship");
     let well = ship
         .surfs()
@@ -141,7 +183,7 @@ pub fn showcase(save: &str) -> String {
         .find(|&(_, _, w, h)| (w, h) == (8, 12))
         .expect("the ship has a well");
     let mut out = swept;
-    for (i, ((dx, dy), kind, origin, addressee, rot)) in set.into_iter().enumerate() {
+    for (i, ((dx, dy), kind, origin, addressee, rot)) in set.iter().copied().enumerate() {
         let corner = (cargo::fine(well.0 + dx), cargo::fine(well.1 + dy));
         let Some((x, y, turn)) = cargo::anchored(ship, kind, corner.0, corner.1) else {
             continue;

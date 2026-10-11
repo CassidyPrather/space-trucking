@@ -340,9 +340,10 @@ colour on the chart.** Implemented: every piece carries an
 `addressee: Option<PoiId>` that saves and syncs (`Piece::addressee`),
 the shelf channel is `barter::stock_kinds`'s (never at the Hermitage,
 which puts nothing out for strangers), addresses are any trading POI
-but the sender (`barter::address`), and the cabin draws a faintly lit
-seal over the top and a band down the face in the addressee's chart
-colour (`pieces::stamp`).
+but the sender (`barter::address`), and the cabin draws the
+addressee's **stamp** on the top and every side of the piece, faintly
+lit (`pieces::stamp`, `crate::stamps`): a 32×32 picture per place, the
+chart glyph's shape on a ground no other stamp shares.
 
 ### 4.4 Where this departs from cargo.md (⚑)
 
@@ -426,12 +427,27 @@ Answered questions keep their wording and say what was done.
    state)? Is stamp colour enough to read an address? Should
    undelivered mail go stale? *Answered: per-piece addressee, yes;
    undelivered mail never goes stale.* `Piece::addressee` saves and
-   syncs; the stamp is the addressee's chart colour, lit faintly so it
-   reads in a dark hold; mail is worth `MAIL_AT_ADDRESS` (5) at its
-   address, ten for a dead letter (origin `Wreck`), and its row
-   anywhere else; and delivered mail is kept by its addressee (§4.1 †).
-   Venus, Jupiter and Saturn's chart colours are three warm tans, so
-   their stamps are the hardest pair to tell apart.
+   syncs; mail is worth `MAIL_AT_ADDRESS` (5) at its address, ten for
+   a dead letter (origin `Wreck`), and its row anywhere else; and
+   delivered mail is kept by its addressee (§4.1 †). *Colour alone was
+   not enough* — Venus, Jupiter and Saturn's chart colours are three
+   warm tans — so the stamp is a picture now: one cell per POI of a
+   small atlas baked in Rust at startup (`crate::stamps`, 128×96 with
+   mips), worn on the top and sides of the bundle or parcel, lit
+   faintly so it reads in a dark hold. Each is the chart glyph's motif
+   in a two-ink pair no other stamp shares (`palette::stamp`), and the
+   grounds of the nine places that take post sit round the wheel:
+   Venus a gold planet with halo and glitter on hot pink; Earth a
+   gridded steel-blue globe under a smog arc on concrete grey; Mars the
+   banner's gold sun rising behind a green sprout over furrows on red;
+   Jupiter the banded ellipse and spot on deep brown; Uranus a teal
+   disc in a ring stood on end on ice; Neptune a white trident over the
+   brine on deep blue; the Guild an eye in the heptagon on violet;
+   Saturn the ringed planet in dark silhouette on pale gold; the
+   Hermitage a lumpy rock with one lit window on moss. The comet (an
+   ice head and tail on night) and ??? (two diamonds on deep teal) have
+   stamps too, though nothing is posted to them. No text, no numerals.
+   `--showcase post` lays every stamp out on letters and parcels.
 4. **Fixtures retirement.** With the instruments out of cargo, can a
    ship still lose its chart tank or lever (theft, events), or is that
    whole game over? *Answered: the basic instruments are never stolen or

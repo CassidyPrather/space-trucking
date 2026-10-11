@@ -109,6 +109,68 @@ pub mod accent {
     pub const SATURN_RING: Color = hex(0xa8936b);
 }
 
+/// **The post's stamps** (`crate::stamps`): one ground and one motif ink
+/// per destination, chosen so no two stamps share a pair — the chart's
+/// own hues put Venus, Jupiter and Saturn on three warm tans, and a stamp
+/// has to tell them apart across a dim hold. The motif is the chart
+/// glyph's shape; the ground is what separates them at a distance, so the
+/// nine places that take post sit round the colour wheel (pink, red,
+/// orange, gold, moss, ice, blue, violet, and Earth's grey).
+pub mod stamp {
+    use super::{Color, hex};
+    /// The paper margin every stamp shares, and its perforations' shadow.
+    pub const PAPER: Color = hex(0xefe6cc);
+    pub const PERF: Color = hex(0x3a3428);
+
+    /// Venus: gaudy gold on hot pink, a halo and glitter.
+    pub const VENUS_GROUND: Color = hex(0xd8457f);
+    pub const VENUS_GOLD: Color = hex(0xffc22e);
+    pub const VENUS_RIM: Color = hex(0xc98612);
+    /// Earth: a steel-blue globe gridded over like an office floor, under
+    /// a smog arc, on concrete grey.
+    pub const EARTH_GROUND: Color = hex(0x676b66);
+    pub const EARTH_GLOBE: Color = hex(0x4a72a6);
+    pub const EARTH_GRID: Color = hex(0x1f2b3a);
+    /// Mars: the banner's gold sun rising red, over furrows and a sprout.
+    pub const MARS_GROUND: Color = hex(0xb5361f);
+    pub const MARS_FURROW: Color = hex(0x6e1d10);
+    pub const MARS_SUN: Color = hex(0xf5c43a);
+    pub const MARS_SPROUT: Color = hex(0x7fd04a);
+    /// Jupiter: the banded ellipse and its spot, on deep brown.
+    pub const JUPITER_GROUND: Color = hex(0x2e1c12);
+    pub const JUPITER_BAND: Color = hex(0xe8862a);
+    pub const JUPITER_CREAM: Color = hex(0xf6ddb0);
+    pub const JUPITER_RUST: Color = hex(0xb2552a);
+    pub const JUPITER_SPOT: Color = hex(0xa02818);
+    /// Uranus: a teal disc under a ring stood on end, on ice.
+    pub const URANUS_GROUND: Color = hex(0xc8f0f4);
+    pub const URANUS_DISC: Color = hex(0x3fb0c2);
+    pub const URANUS_RING: Color = hex(0x175e6c);
+    /// Neptune: a white trident over the brine, on deep blue.
+    pub const NEPTUNE_GROUND: Color = hex(0x1f3c9e);
+    pub const NEPTUNE_TRIDENT: Color = hex(0xeef6ff);
+    pub const NEPTUNE_WAVE: Color = hex(0x62d4ff);
+    /// The Guild: an eye in the seven-sided mark, on violet.
+    pub const GUILD_GROUND: Color = hex(0x5a4e92);
+    pub const GUILD_EDGE: Color = hex(0xcdbcf6);
+    pub const GUILD_CORE: Color = hex(0x2e2552);
+    /// Saturn: the ringed planet in silhouette, on pale gold.
+    pub const SATURN_GROUND: Color = hex(0xead492);
+    pub const SATURN_BODY: Color = hex(0x7a5a30);
+    pub const SATURN_RING: Color = hex(0x3a2814);
+    /// The Hermitage: a lumpy rock with one lit window, on moss.
+    pub const HERMITAGE_GROUND: Color = hex(0x456a2e);
+    pub const HERMITAGE_ROCK: Color = hex(0x9a8062);
+    pub const HERMITAGE_SHADE: Color = hex(0x463624);
+    /// The comet: an ice head and its tail, on night.
+    pub const COMET_GROUND: Color = hex(0x121828);
+    pub const COMET_HEAD: Color = hex(0xeaf8ff);
+    pub const COMET_TAIL: Color = hex(0x8cc8e0);
+    /// ???: two diamonds, not entirely committed, on deep teal.
+    pub const WANDERER_GROUND: Color = hex(0x0e3a36);
+    pub const WANDERER_DIM: Color = hex(0x3f9a80);
+}
+
 // ---- Station character roles (crates/cabin/src/poi/) ----
 //
 // A station's character (`poi::Character`) composes from the roles above

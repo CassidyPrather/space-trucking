@@ -38,6 +38,7 @@ mod prop;
 mod rig;
 mod room;
 mod ship;
+mod stamps;
 mod surface;
 mod viewport;
 mod wares;
@@ -339,9 +340,14 @@ fn main() {
     // rubbish swept out and the economy's tells set out instead — fresh
     // and spoiled food, stamped post, big and small things at their own
     // size (`fixture::showcase`).
+    // `--showcase post` lays out every stamp instead, a letter bundle and
+    // a parcel for each place on the chart (`fixture::post`).
     let showcase = args.iter().any(|arg| arg == "--showcase");
+    let post = flag_value("--showcase").as_deref() == Some("post");
     let dress = |save: String| {
-        if showcase {
+        if post {
+            fixture::post(&save)
+        } else if showcase {
             fixture::showcase(&save)
         } else {
             save

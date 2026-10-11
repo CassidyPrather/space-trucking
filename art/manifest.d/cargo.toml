@@ -827,6 +827,9 @@ pack = "casino"
 source = "SourceFiles/FBX/Props/SM_Prop_Arcade_Machine_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
 sha256 = "e725e05fe457513c1fa055081b3a28723cf6a9ff25f9357532a61ea1a68d761a"
+# BOOP-A-MOLE on the marquee, plain yellow, and the score displays' digits
+# (grey and orange) blank.
+unletter = [[0.5, 0.15, 0.62, 0.25, 0.508, 0.205], [0.69, 0.5, 1.0, 0.545, 0.6875, 0.5225], [0.61, 0.598, 0.81, 0.623, 0.83, 0.72]]
 
 # A low, wide heap of crumpled dark grey plastic with a glossy sheen, holding a crushed …
 [asset.cargo_trash_bag_1]

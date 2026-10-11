@@ -666,6 +666,15 @@ const fn tally_at(i: usize) -> Vec3 {
     )
 }
 
+/// Rung `i` of the tally, lit (a dome looking out) or dark (turned into
+/// the shutter, a socket).
+const fn rung(i: usize, lit: bool) -> Prop {
+    Prop::new("guild_beacon", tally_at(i))
+        .tilt(if lit { FACE_OUT } else { FACE_IN })
+        .scale(TALLY_S)
+        .tint(if lit { TALLY_LIT } else { TALLY_DARK })
+}
+
 #[allow(clippy::too_many_lines)] // one wall, read bottom to top
 const fn hangar(kit: &mut Kit) {
     // The drop's floor, and the cliff under the hall's edge.
@@ -673,17 +682,37 @@ const fn hangar(kit: &mut Kit) {
     let mut k = 0;
     while k < 11 {
         let x = -41.25 + k as f32 * 7.5;
-        kit.put(Prop::new(WALL, p(x, PIT, -20.0 - 0.4)).yaw(FACE_NEG_Z).scale(3.0));
+        kit.put(
+            Prop::new(WALL, p(x, PIT, -20.0 - 0.4))
+                .yaw(FACE_NEG_Z)
+                .scale(3.0),
+        );
         k += 1;
     }
     // The station's own end, either side of the hall, going up.
     let mut k = 0;
     while k < 3 {
         let x = 7.5 + k as f32 * 10.0;
-        kit.put(Prop::new(WALL, p(x, 0.0, -20.0 - 0.4)).yaw(FACE_NEG_Z).scale(4.0));
-        kit.put(Prop::new(WALL, p(-x - 10.0, 0.0, -20.0 - 0.4)).yaw(FACE_NEG_Z).scale(4.0));
-        kit.put(Prop::new(WALL, p(x, 12.0, -20.0 - 0.4)).yaw(FACE_NEG_Z).scale(4.0));
-        kit.put(Prop::new(WALL, p(-x - 10.0, 12.0, -20.0 - 0.4)).yaw(FACE_NEG_Z).scale(4.0));
+        kit.put(
+            Prop::new(WALL, p(x, 0.0, -20.0 - 0.4))
+                .yaw(FACE_NEG_Z)
+                .scale(4.0),
+        );
+        kit.put(
+            Prop::new(WALL, p(-x - 10.0, 0.0, -20.0 - 0.4))
+                .yaw(FACE_NEG_Z)
+                .scale(4.0),
+        );
+        kit.put(
+            Prop::new(WALL, p(x, 12.0, -20.0 - 0.4))
+                .yaw(FACE_NEG_Z)
+                .scale(4.0),
+        );
+        kit.put(
+            Prop::new(WALL, p(-x - 10.0, 12.0, -20.0 - 0.4))
+                .yaw(FACE_NEG_Z)
+                .scale(4.0),
+        );
         k += 1;
     }
 
@@ -725,26 +754,23 @@ const fn hangar(kit: &mut Kit) {
     let mut r = 1;
     while r < ROWS {
         let y = beacon(r).y;
-        kit.put(Prop::new("guild_beacon", p(-1.0, y, SHUT_Z)).tilt(FACE_OUT).scale(4.0));
-        kit.put(Prop::new("guild_beacon", p(1.0, y, SHUT_Z)).tilt(FACE_OUT).scale(4.0));
+        kit.put(
+            Prop::new("guild_beacon", p(-1.0, y, SHUT_Z))
+                .tilt(FACE_OUT)
+                .scale(4.0),
+        );
+        kit.put(
+            Prop::new("guild_beacon", p(1.0, y, SHUT_Z))
+                .tilt(FACE_OUT)
+                .scale(4.0),
+        );
         r += 1;
     }
     // The tally: every rung dark and lit, `tally` picks.
     let mut i = 0;
     while i < TALLY_N {
-        let at = tally_at(i);
-        kit.put(
-            Prop::new("guild_beacon", at)
-                .tilt(FACE_IN)
-                .scale(TALLY_S)
-                .tint(TALLY_DARK),
-        );
-        kit.put(
-            Prop::new("guild_beacon", at)
-                .tilt(FACE_OUT)
-                .scale(TALLY_S)
-                .tint(TALLY_LIT),
-        );
+        kit.put(rung(i, false));
+        kit.put(rung(i, true));
         i += 1;
     }
 
@@ -792,7 +818,13 @@ const fn hangar(kit: &mut Kit) {
 
     // What waits on the drop's floor to be taken in.
     kit.heap("crate_ribbed", CRATE, p(10.5, PIT, -30.5), (4, 3), 0.15);
-    kit.heap("crate_small", (0.8, 0.62, 0.75), p(-4.0, PIT, -31.0), (3, 2), -0.4);
+    kit.heap(
+        "crate_small",
+        (0.8, 0.62, 0.75),
+        p(-4.0, PIT, -31.0),
+        (3, 2),
+        -0.4,
+    );
 }
 
 /// **The tally burns the Guild's count.** Each rung of the ladder stands
@@ -811,26 +843,21 @@ pub fn tally(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut hum: Local<Option<Handle<StandardMaterial>>>,
-    mut rungs: Query<(
-        Entity,
-        &crate::prop::Placed,
-        &mut Visibility,
-        Option<&ChildOf>,
-        Has<PointLight>,
-        Has<Seamed>,
-    )>,
+    mut rungs: Query<Rung>,
 ) {
     let deliveries = shell.bridge.sim.deliveries();
     for (entity, placed, mut visibility, parent, lit_already, seamed) in &mut rungs {
         let prop = &placed.0;
-        if prop.asset != "guild_beacon" || prop.at.y != TALLY_Y || prop.at.z != SHUT_Z {
+        if prop.asset != "guild_beacon" {
             continue;
         }
-        let Some(rung) = (0..TALLY_N).find(|&i| tally_at(i).x == prop.at.x) else {
+        let Some((i, lit)) = (0..TALLY_N)
+            .flat_map(|i| [(i, false), (i, true)])
+            .find(|&(i, lit)| *prop == rung(i, lit))
+        else {
             continue;
         };
-        let lit = prop.tint == Some(TALLY_LIT);
-        let burns = deliveries >= crate::console::DELIVERY_LAMPS[rung];
+        let burns = deliveries >= crate::console::DELIVERY_LAMPS[i];
         *visibility = if lit == burns {
             Visibility::Inherited
         } else {
@@ -850,7 +877,7 @@ pub fn tally(
                 },
             ));
         }
-        if rung == 0 && !lit && !seamed {
+        if i == 0 && !lit && !seamed {
             let Some(anchor) = parent.map(ChildOf::parent) else {
                 continue;
             };
@@ -876,6 +903,17 @@ pub fn tally(
     }
 }
 
+/// What [`tally`] asks of every prop: which, its standing, its parent,
+/// whether it glows yet, whether the seams hang from it.
+type Rung<'a> = (
+    Entity,
+    &'a crate::prop::Placed,
+    &'a mut Visibility,
+    Option<&'a ChildOf>,
+    Has<PointLight>,
+    Has<Seamed>,
+);
+
 /// The look's seams have been hung (on the first dark rung, which every
 /// docking spawns afresh).
 #[derive(Component)]
@@ -886,17 +924,17 @@ pub struct Seamed;
 fn seams() -> Vec<(Vec3, Vec3)> {
     let z = SHUT_Z - LEAF_D - 0.06;
     let tall = ROWS as f32 * PITCH_Y;
-    let wide = 2.0 * COLS as f32 * PITCH_X + MEET;
-    let mid_y = FOOT + tall * 0.5;
+    let wide = (2.0 * COLS as f32).mul_add(PITCH_X, MEET);
+    let mid_y = tall.mul_add(0.5, FOOT);
     let mut out = vec![(Vec3::new(0.0, mid_y, z), Vec3::new(MEET + 0.3, tall, 0.1))];
     for i in 0..COLS - 1 {
-        let x = MEET * 0.5 + LEAF_W + 0.15 + i as f32 * PITCH_X;
+        let x = (i as f32).mul_add(PITCH_X, MEET.mul_add(0.5, LEAF_W + 0.15));
         for side in [-1.0, 1.0] {
             out.push((Vec3::new(side * x, mid_y, z), Vec3::new(0.6, tall, 0.1)));
         }
     }
     for r in 1..ROWS {
-        let y = FOOT + r as f32 * PITCH_Y - 0.3;
+        let y = (r as f32).mul_add(PITCH_Y, FOOT - 0.3);
         out.push((Vec3::new(0.0, y, z), Vec3::new(wide, 0.9, 0.1)));
     }
     out
@@ -932,14 +970,39 @@ static LAMPS: [Lamp; 16] = [
     Lamp::new(p(0.5, 2.8, -19.6), palette::EERIE_BRIGHT, 350_000.0, 8.0),
     // The hum, where it bleeds out of the seams (`tally` hangs them):
     // down the meeting, and along the seam at the hall's height.
-    Lamp::new(p(0.0, 4.6, SHUT_Z + 0.5), palette::EERIE_BRIGHT, 500_000.0, 6.0),
-    Lamp::new(p(0.0, 13.0, SHUT_Z + 0.5), palette::EERIE_BRIGHT, 500_000.0, 7.0),
+    Lamp::new(
+        p(0.0, 4.6, SHUT_Z + 0.5),
+        palette::EERIE_BRIGHT,
+        500_000.0,
+        6.0,
+    ),
+    Lamp::new(
+        p(0.0, 13.0, SHUT_Z + 0.5),
+        palette::EERIE_BRIGHT,
+        500_000.0,
+        7.0,
+    ),
     // The slot's mouth, and the face of the shutter in the dark.
-    Lamp::new(p(5.0, -4.0, SHUT_Z + 1.0), palette::EERIE_BRIGHT, 500_000.0, 6.0),
+    Lamp::new(
+        p(5.0, -4.0, SHUT_Z + 1.0),
+        palette::EERIE_BRIGHT,
+        500_000.0,
+        6.0,
+    ),
     // The shutter's face in the dark. (Its leaves are modelled facing
     // away, so it is lit, oddly, from behind: from the hangar's side.)
-    Lamp::new(p(0.0, 0.0, SHUT_Z - 3.0), palette::EERIE_BRIGHT, 8_000_000.0, 24.0),
-    Lamp::new(p(-14.0, 10.0, SHUT_Z - 3.0), palette::EERIE, 6_000_000.0, 24.0),
+    Lamp::new(
+        p(0.0, 0.0, SHUT_Z - 3.0),
+        palette::EERIE_BRIGHT,
+        8_000_000.0,
+        24.0,
+    ),
+    Lamp::new(
+        p(-14.0, 10.0, SHUT_Z - 3.0),
+        palette::EERIE,
+        6_000_000.0,
+        24.0,
+    ),
 ];
 
 static SWITCHES: [Switch; 3] = [
@@ -952,7 +1015,12 @@ static SWITCHES: [Switch; 3] = [
             Lamp::new(beacon(1), palette::LAMP_NO, 3_000_000.0, 11.0),
             Lamp::new(beacon(2), palette::LAMP_NO, 3_000_000.0, 11.0),
             Lamp::new(beacon(3), palette::LAMP_NO, 3_000_000.0, 11.0),
-            Lamp::new(p(-8.25, PIT + 3.3, SHUT_Z + 0.8), palette::AMBER, 300_000.0, 5.0),
+            Lamp::new(
+                p(-8.25, PIT + 3.3, SHUT_Z + 0.8),
+                palette::AMBER,
+                300_000.0,
+                5.0,
+            ),
         ],
     },
     // Lockdown: the cage's gate swings shut, and its roof light burns red.

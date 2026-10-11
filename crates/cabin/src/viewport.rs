@@ -2475,4 +2475,63 @@ mod tests {
     }
 
     // ------------------------------------------------- one wall, one sky --
+
+    // ------------------------------------------------------ the hulls --
+
+    /// Every host's shell wraps its own dressing, seen from outside: no
+    /// prop that stands about the place (its middle within the reach of
+    /// the charts across the floor, at any height) pokes out through the
+    /// plate, and nothing at all reaches past the mouth's face toward the
+    /// docked ship. Worked in each space's own frame, mouth to +Z.
+    #[test]
+    fn every_hull_encloses_its_hosts_dressing() {
+        use space_trucking::sim::hosts::HOSTS;
+        use space_trucking::sim::room::Rooms;
+        const SLACK: f32 = 0.01;
+        let mut faults = Vec::new();
+        for host in HOSTS {
+            let Some(net) = host.net() else {
+                continue;
+            };
+            let id = Rooms::slot_for(host.role());
+            let placed = crate::room::Placed {
+                id,
+                host: Some(host),
+                net,
+                frame: crate::room::frame(id),
+                charts: crate::room::charts(id, net),
+            };
+            let to_local = placed.frame.compute_affine().inverse();
+            let local = |(a, b): (Vec3, Vec3)| {
+                let (a, b) = (to_local.transform_point3(a), to_local.transform_point3(b));
+                (a.min(b), a.max(b))
+            };
+            let (hull_lo, hull_hi) = local(hull_box(&placed));
+            let (chart_lo, chart_hi) = local(placed.bounds());
+            let look = crate::look::of(Some(host));
+            let switched = look.switches.iter().flat_map(|s| s.on.iter().chain(s.off));
+            let jolted = look.flashes.iter().flat_map(|f| f.kick.iter());
+            for prop in look.props.iter().chain(switched).chain(jolted) {
+                let Some((lo, hi)) = prop.extent() else {
+                    continue;
+                };
+                let mid = ((lo + hi) * 0.5).xz();
+                let about = mid.cmpge(chart_lo.xz() - DRESS_REACH).all()
+                    && mid.cmple(chart_hi.xz() + DRESS_REACH).all();
+                let through =
+                    (lo - hull_lo).min_element() < -SLACK || (hull_hi - hi).min_element() < -SLACK;
+                if hi.z > hull_hi.z + SLACK || (about && through) {
+                    faults.push(format!(
+                        "{host:?}: {} at {lo:.2}..{hi:.2} outside {hull_lo:.2}..{hull_hi:.2}",
+                        prop.asset
+                    ));
+                }
+            }
+        }
+        assert!(
+            faults.is_empty(),
+            "props through the hull:\n{}",
+            faults.join("\n")
+        );
+    }
 }

@@ -78,6 +78,8 @@ const WATER: f32 = -1.6;
 const M: f32 = 5.0;
 /// How far a kit wall reaches under its own origin.
 const WALL_FOOT: f32 = 1.0;
+/// The mouth wall's depth over the kit's (0.22 m of 0.83).
+const MOUTH_SQUASH: f32 = 0.265;
 /// The sheave the wire runs over, under the roof over the pool.
 const SHEAVE: f32 = 9.2;
 
@@ -167,10 +169,20 @@ fn fabric(out: &mut Vec<Prop>) {
                 "neptune_wall_strip"
             })
         });
-        // The mouth wall: the doorway in the middle module.
-        wall_run(out, Vec3::new(-HX, y, 0.0), Vec3::X, 3, |i| {
-            (storey == 1 || i != 1).then_some("neptune_wall_vent")
-        });
+        // The mouth wall: the doorway in the middle module. Its
+        // thickness is outboard, which here is toward the docked ship:
+        // pressed to a plain wall's 0.22 m, not the kit's 0.83 through
+        // the hull and into the airlock.
+        for i in [0, 1, 2] {
+            if storey == 1 || i != 1 {
+                let x = (i as f32).mul_add(M, -HX);
+                out.push(p("neptune_wall_vent", x, y, 0.0).stretch(Vec3::new(
+                    1.0,
+                    1.0,
+                    MOUTH_SQUASH,
+                )));
+            }
+        }
         // The far wall: the great window over the deck in the middle.
         wall_run(out, Vec3::new(HX, y, FAR), Vec3::NEG_X, 3, |i| {
             (storey == 0 || i != 1).then_some(if storey == 0 {
@@ -183,7 +195,9 @@ fn fabric(out: &mut Vec<Prop>) {
     // The frame's opening starts at its own origin: stood on the deck
     // (not on the walls' foot, which left a metre of sill across the way
     // in) and drawn up to meet the storey over it.
-    out.push(p("neptune_mouth", -2.5, 0.0, 0.0).stretch(Vec3::new(1.0, 1.19, 1.0)));
+    // Pressed thin like the wall it is set in: the kit's frame stands
+    // 0.7 m proud of either face.
+    out.push(p("neptune_mouth", -2.5, 0.0, 0.0).stretch(Vec3::new(1.0, 1.19, 0.3)));
     // The roof.
     for i in 0..3 {
         for j in 0..5 {
@@ -195,9 +209,10 @@ fn fabric(out: &mut Vec<Prop>) {
             ));
         }
     }
-    // Pillars at the module joints of either flank.
+    // Pillars at the module joints of either flank; the pair at the
+    // mouth stood back so they end flush with the mouth wall's face.
     for k in 0..6 {
-        let z = -(k as f32) * M;
+        let z = if k == 0 { -0.5 } else { -(k as f32) * M };
         for (x, yaw) in [(-HX, -FRAC_PI_2), (HX, FRAC_PI_2)] {
             for storey in 0..2 {
                 out.push(

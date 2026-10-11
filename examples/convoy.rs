@@ -8,7 +8,7 @@
 //! verdict. This is a dev tool: text is fine here, the game renders none.
 
 use space_trucking::net::guild::GuildServer;
-use space_trucking::net::harness::{CONVOY_SEED, Convoy, LinkProfile, delivery_voyage};
+use space_trucking::net::harness::{Convoy, LinkProfile, convoy_seed, delivery_voyage};
 use space_trucking::net::session::state_hash;
 use space_trucking::sim::Sim;
 
@@ -44,7 +44,7 @@ fn verdict(label: &str, convoy: &Convoy, converged: bool) -> bool {
             .sim()
             .is_some_and(|sim| sim.save_string() == helm_save)
     });
-    let mut replay = Sim::new(CONVOY_SEED);
+    let mut replay = Sim::new(convoy_seed());
     for frames in &convoy.sealed_log {
         replay.crew_tick(frames);
     }
@@ -61,8 +61,8 @@ fn main() {
     let (script_a, end_a) = delivery_voyage(6);
     let (script_b, end_b) = delivery_voyage(3);
     let hostile = LinkProfile::hostile();
-    let mut a = Convoy::new(CONVOY_SEED, 0xA11CE, 6, 1, &hostile, script_a);
-    let mut b = Convoy::new(CONVOY_SEED, 0xB0B, 3, 2, &hostile, script_b);
+    let mut a = Convoy::new(convoy_seed(), 0xA11CE, 6, 1, &hostile, script_a);
+    let mut b = Convoy::new(convoy_seed(), 0xB0B, 3, 2, &hostile, script_b);
     let mut guild = GuildServer::new();
 
     // The voyages: drags, a launch, a warped cruise, a trade, the Guild's

@@ -11,7 +11,7 @@
 
 use std::time::Instant;
 
-use space_trucking::net::harness::delivery_voyage;
+use space_trucking::net::harness::{convoy_seed, delivery_voyage};
 use space_trucking::net::{Convoy, GuildServer, LinkProfile};
 use space_trucking::replay::{MAX_ENTRIES, Recording};
 use space_trucking::sim::{CrewFrame, InputFrame, MAX_CREW, Sim, TICK_DT, Vec2};
@@ -67,7 +67,14 @@ fn a_hundred_thousand_crew_ticks_fit_the_budget() {
 fn the_convoy_voyage_fits_the_budget() {
     let (script, end) = delivery_voyage(MAX_CREW);
     let mut guild = GuildServer::new();
-    let mut convoy = Convoy::new(176, 0xF1A7, MAX_CREW, 1, &LinkProfile::hostile(), script);
+    let mut convoy = Convoy::new(
+        convoy_seed(),
+        0xF1A7,
+        MAX_CREW,
+        1,
+        &LinkProfile::hostile(),
+        script,
+    );
     within("convoy delivery voyage", 5_000, || {
         while convoy.sealed() < end {
             convoy.step();

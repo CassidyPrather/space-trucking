@@ -1374,13 +1374,14 @@ fn sync_pieces(
 fn sync_fixtures(
     time: Res<Time>,
     shell: Res<Shell>,
+    mains: Res<crate::fx::Mains>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut lamps: Query<(&mut LampGlow, &mut Dimmable)>,
     mut blossoms: Query<(&Blossom, &mut Visibility)>,
 ) {
     let pieces = shell.bridge.sim.pieces();
     let rooms = shell.bridge.sim.rooms();
-    let power = shell.bridge.sim.light();
+    let power = mains.level;
     let step = time.delta_secs() / LAMP_WAKE;
     for (mut lamp, mut dimmable) in &mut lamps {
         let piece = pieces.iter().find(|piece| piece.id == lamp.piece);
@@ -1441,6 +1442,7 @@ fn sync_fixtures(
 fn sync_screens(
     time: Res<Time>,
     shell: Res<Shell>,
+    mains: Res<crate::fx::Mains>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut screens: Query<&mut ScreenGlow>,
 ) {
@@ -1454,7 +1456,7 @@ fn sync_screens(
             .is_some_and(|piece| {
                 matches!(piece.loc, Loc::Hold { .. }) && !cargo::hushed_in(rooms, pieces, piece)
             });
-        let target = if alive { sim.light() } else { 0.0 };
+        let target = if alive { mains.level } else { 0.0 };
         screen.level = if screen.level < target {
             (screen.level + step).min(target)
         } else {

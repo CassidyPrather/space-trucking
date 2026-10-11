@@ -515,8 +515,69 @@ pub fn demo(name: &str) -> Option<&'static [Prop]> {
         "demo" => Some(&DEMO),
         "walls" => Some(&WALLS),
         "guises" => Some(&GUISES),
-        _ => None,
+        _ => {
+            let page = name.strip_prefix("wares")?;
+            let page = if page.is_empty() {
+                1
+            } else {
+                page.parse().ok().filter(|&page| page > 0)?
+            };
+            Some(wares(page))
+        }
     }
+}
+
+/// **`--props wares`, `wares2` …: every guise of the look table**
+/// (`crate::wares::GUISES`) beside the mesh as bought, one run per mesh,
+/// each fitted into one cell so a slab pile and a pill bottle can be
+/// compared side by side. A page holds what fits the stage's frame; the
+/// later pages carry on where it stopped, and an empty one is none.
+fn wares(page: usize) -> &'static [Prop] {
+    const CELL: f32 = 0.5;
+    const ACROSS: usize = 16;
+    const DEEP: usize = 7;
+    let mut runs: Vec<Vec<crate::guise::Guise>> = Vec::new();
+    for (_, guise) in crate::wares::GUISES {
+        match runs.iter_mut().find(|run| run[0].asset == guise.asset) {
+            Some(run) => run.push(*guise),
+            None => runs.push(vec![crate::guise::Guise::of(guise.asset), *guise]),
+        }
+    }
+    // Pack the runs into rows of `ACROSS` cells, a gap between runs.
+    let mut rows: Vec<Vec<Option<crate::guise::Guise>>> = vec![Vec::new()];
+    for run in runs {
+        let row = rows.last_mut().expect("a row");
+        let needs = run.len() + usize::from(!row.is_empty());
+        if row.len() + needs > ACROSS && !row.is_empty() {
+            rows.push(Vec::new());
+        }
+        let row = rows.last_mut().expect("a row");
+        if !row.is_empty() {
+            row.push(None);
+        }
+        row.extend(run.into_iter().map(Some));
+    }
+    let mut props = Vec::new();
+    for (r, row) in rows.iter().skip((page - 1) * DEEP).take(DEEP).enumerate() {
+        for (c, guise) in row.iter().enumerate() {
+            let Some(guise) = guise else { continue };
+            let Some((mid, half)) = guise.bounds() else {
+                continue;
+            };
+            // Scaled by the mesh as bought, so a guise's own size shows.
+            let bought = bounds(guise.asset).map_or(half, |(_, half)| half);
+            let scale = 0.9 * CELL / (2.0 * bought.max_element().max(1e-3));
+            #[allow(clippy::cast_precision_loss)] // a few dozen cells
+            let cell = Vec3::new(
+                (c as f32 - (ACROSS as f32 - 1.0) / 2.0) * CELL,
+                0.0,
+                (r as f32).mul_add(CELL * 1.25, -2.4),
+            );
+            let foot = Vec3::new(mid.x, mid.y - half.y, mid.z) * scale;
+            props.push(guise.prop(cell - foot).scale(scale));
+        }
+    }
+    Box::leak(props.into_boxed_slice())
 }
 
 /// The set the stage spawns.

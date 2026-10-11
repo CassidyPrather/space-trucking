@@ -14,8 +14,8 @@
 //! save can rebuild the whole thing without storing it. The persistent
 //! run RNG is spent only on cosmetic variant rolls.
 
-use super::cargo::{Category, KIND_COUNT, Kind, Loc, MAIL_AT_ADDRESS, Piece, Tag, lamp_lit};
-use super::map::{GUILD, HERMITAGE, POI_COUNT, PoiId};
+use super::cargo::{Category, KIND_COUNT, Kind, Loc, MAIL_AT_ADDRESS, Piece, Tag};
+use super::map::{GUILD, HERMITAGE, NEPTUNE, POI_COUNT, PoiId, SATURN};
 use super::room::{RoomId, Rooms, Tile};
 use super::splitmix;
 
@@ -66,6 +66,7 @@ pub const VALUE: [[u8; KIND_COUNT]; POI_COUNT] = [
         3, 2, 2, 2, 2, 2, 4, 4, 4, 0, 0, 2, 0, 0, 5, 0, 2, 1, // furniture, lights, decor, plants, medicine, weapons
         1, 2, 3, 0, 1, 4, 6, 4, 1, 5, // mail, chips, mysteries, fluff, casino
         1, 1, 1, 1, 1, 1, 1, 1, // junk
+        3, // contraband
     ],
     // Earth
     [
@@ -74,6 +75,7 @@ pub const VALUE: [[u8; KIND_COUNT]; POI_COUNT] = [
         0, 0, 0, 0, 0, 3, 0, 0, 0, 4, 4, 0, 3, 3, 4, 5, 5, 4, // furniture, lights, decor, plants, medicine, weapons
         1, 2, 3, 4, 1, 4, 3, 2, 1, 3, // mail, chips, mysteries, fluff, casino
         1, 1, 1, 2, 2, 2, 2, 1, // junk
+        4, // contraband
     ],
     // Mars
     [
@@ -82,6 +84,7 @@ pub const VALUE: [[u8; KIND_COUNT]; POI_COUNT] = [
         2, 3, 3, 3, 3, 3, 3, 3, 3, 1, 2, 4, 2, 1, 0, 4, 6, 5, // furniture, lights, decor, plants, medicine, weapons
         1, 2, 3, 4, 1, 4, 2, 1, 1, 1, // mail, chips, mysteries, fluff, casino
         2, 2, 1, 2, 2, 2, 1, 3, // junk
+        5, // contraband
     ],
     // Jupiter
     [
@@ -90,6 +93,7 @@ pub const VALUE: [[u8; KIND_COUNT]; POI_COUNT] = [
         3, 3, 3, 3, 2, 3, 3, 3, 3, 4, 4, 2, 3, 3, 3, 3, 2, 2, // furniture, lights, decor, plants, medicine, weapons
         1, 2, 1, 4, 1, 4, 4, 1, 1, 3, // mail, chips, mysteries, fluff, casino
         1, 1, 1, 1, 2, 1, 3, 1, // junk
+        3, // contraband
     ],
     // Uranus
     [
@@ -98,6 +102,7 @@ pub const VALUE: [[u8; KIND_COUNT]; POI_COUNT] = [
         3, 3, 3, 3, 3, 4, 3, 3, 3, 3, 3, 2, 3, 2, 2, 3, 2, 2, // furniture, lights, decor, plants, medicine, weapons
         1, 2, 1, 4, 1, 4, 4, 1, 1, 2, // mail, chips, mysteries, fluff, casino
         1, 1, 1, 1, 1, 1, 1, 1, // junk
+        3, // contraband
     ],
     // Neptune
     [
@@ -106,6 +111,7 @@ pub const VALUE: [[u8; KIND_COUNT]; POI_COUNT] = [
         3, 3, 3, 3, 3, 4, 4, 4, 4, 3, 3, 2, 4, 2, 3, 3, 2, 2, // furniture, lights, decor, plants, medicine, weapons
         1, 2, 1, 4, 1, 4, 3, 2, 1, 2, // mail, chips, mysteries, fluff, casino
         1, 1, 2, 1, 2, 2, 1, 1, // junk
+        5, // contraband
     ],
     // Guild
     [
@@ -114,6 +120,7 @@ pub const VALUE: [[u8; KIND_COUNT]; POI_COUNT] = [
         2, 2, 2, 2, 1, 2, 1, 1, 1, 2, 2, 1, 1, 3, 1, 3, 0, 0, // furniture, lights, decor, plants, medicine, weapons
         1, 2, 0, 0, 1, 0, 5, 1, 1, 2, // mail, chips, mysteries, fluff, casino
         1, 1, 1, 1, 2, 1, 2, 1, // junk
+        0, // contraband
     ],
     // Saturn
     [
@@ -122,6 +129,7 @@ pub const VALUE: [[u8; KIND_COUNT]; POI_COUNT] = [
         0, 2, 0, 3, 3, 0, 0, 0, 3, 3, 3, 0, 3, 4, 3, 4, 2, 2, // furniture, lights, decor, plants, medicine, weapons
         1, 2, 1, 4, 1, 4, 3, 1, 1, 3, // mail, chips, mysteries, fluff, casino
         2, 3, 2, 2, 3, 4, 4, 1, // junk
+        6, // contraband
     ],
     // Hermitage
     [
@@ -130,6 +138,7 @@ pub const VALUE: [[u8; KIND_COUNT]; POI_COUNT] = [
         6, 4, 4, 4, 4, 5, 3, 3, 3, 3, 5, 2, 5, 2, 0, 2, 1, 1, // furniture, lights, decor, plants, medicine, weapons
         1, 2, 1, 4, 2, 4, 2, 3, 1, 1, // mail, chips, mysteries, fluff, casino
         1, 2, 2, 1, 1, 1, 1, 2, // junk
+        1, // contraband
     ],
     // comet (no trade)
     [
@@ -138,6 +147,7 @@ pub const VALUE: [[u8; KIND_COUNT]; POI_COUNT] = [
         2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, // furniture, lights, decor, plants, medicine, weapons
         1, 2, 2, 4, 2, 4, 2, 2, 1, 2, // mail, chips, mysteries, fluff, casino
         1, 1, 1, 1, 1, 1, 1, 1, // junk
+        2, // contraband
     ],
     // ??? (no trade)
     [
@@ -146,6 +156,7 @@ pub const VALUE: [[u8; KIND_COUNT]; POI_COUNT] = [
         2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, // furniture, lights, decor, plants, medicine, weapons
         1, 2, 2, 4, 2, 4, 2, 2, 1, 2, // mail, chips, mysteries, fluff, casino
         1, 1, 1, 1, 1, 1, 1, 1, // junk
+        2, // contraband
     ],
 ];
 
@@ -174,14 +185,34 @@ const STOCK_MAX: usize = 4;
 /// Chance a stock roll picks from the station's produce, in tenths.
 const PRODUCE_CHANCE: u64 = 7;
 
-/// Chance denominator for a far station's crate offer: one visit in five.
-const CRATE_CHANCE: u64 = 5;
-
 /// Chance denominator for the crate offer where the crates are produce
 /// (Venus, docs/ECONOMY.md 4.4): one visit in two. Still one crate at a
 /// time and never while one rides aboard, because the singleton is the
 /// crate's own rule.
 const EXPORT_CRATE_CHANCE: u64 = 2;
+
+/// **The outer ring's shady places** and how often each has a ruin
+/// fragment under the counter, as a chance denominator (docs/ECONOMY.md,
+/// 4.3): Saturn's ring-barons, who harvest the derelicts and sell whatever
+/// the rings give up, one visit in three; and Neptune, whose broken moons
+/// nobody watches, one in five. The derelicts themselves are richer still
+/// (`encounter::FRAGMENT_CHANCE`). Nowhere else but Venus deals in
+/// fragments over a counter.
+pub(crate) const SHADY: [(PoiId, u64); 2] = [(SATURN, 3), (NEPTUNE, 5)];
+
+/// The crate offer's chance denominator at `station`, if it makes one at
+/// all; with `fenced` (contraband aboard) a shady place always does —
+/// bring the black market what it wants and it shows you what it keeps
+/// out of sight.
+fn crate_chance(station: PoiId, fenced: bool) -> Option<u64> {
+    if station != GUILD && VALUE[usize::from(station)][Kind::SuspiciousCrate.index()] == 0 {
+        return Some(EXPORT_CRATE_CHANCE);
+    }
+    SHADY
+        .iter()
+        .find(|&&(shady, _)| shady == station)
+        .map(|&(_, chance)| if fenced { 1 } else { chance })
+}
 
 /// Stream salts under the visit hash, so the crate roll, the stock count,
 /// and each stocked kind draw independent values.
@@ -243,10 +274,13 @@ pub(crate) fn open(seed: u64, station: PoiId, visit: u32) -> Barter {
 ///
 /// Two to four goods, each 70% from the station's produce and 30%
 /// uniform over the rest of the shelf goods ([`shelf_good`]); crates
-/// never come from those rolls. A far station offers a crate one visit in
-/// five, and a station that exports them (Venus) one in two — never while
-/// `aboard` already carries one anywhere — and the Guild never offers
-/// one: crates flow outward from the frontier and home to the hangar.
+/// never come from those rolls, and contraband only from the Guild's own.
+/// A ruin fragment (the suspicious crate) is offered only where they are
+/// sold at all (docs/ECONOMY.md, 4.3): at Venus, which exports them, one
+/// visit in two, and at the outer ring's shady places ([`SHADY`]) one in
+/// three or five — every visit, with contraband aboard to trade for it.
+/// Never while `aboard` already carries one anywhere, and never at the
+/// Guild: fragments flow in from the edges and home to the hangar.
 /// `cap` is the room's own tile count, so the slot count is the room's,
 /// not a fixed four.
 #[must_use]
@@ -265,16 +299,10 @@ pub(crate) fn stock_kinds(
     let crate_aboard = aboard
         .iter()
         .any(|piece| matches!(piece.kind.tag(), Some(Tag::Suspicious)));
-    // The Hermitage never deals in crates; its economy is the karma one.
-    let chance = if VALUE[usize::from(station)][Kind::SuspiciousCrate.index()] == 0 {
-        EXPORT_CRATE_CHANCE
-    } else {
-        CRATE_CHANCE
-    };
-    let offer_crate = station != GUILD
-        && station != HERMITAGE
-        && !crate_aboard
-        && splitmix(h, SALT_CRATE) % chance == 0;
+    let fenced = aboard.iter().any(|piece| piece.kind == Kind::Contraband);
+    let offer_crate = !crate_aboard
+        && crate_chance(station, fenced)
+            .is_some_and(|chance| splitmix(h, SALT_CRATE) % chance == 0);
 
     let mut goods = Vec::new();
     if offer_crate && goods.len() < room {
@@ -334,7 +362,8 @@ fn well_lit(rooms: &Rooms, piece: &Piece, pieces: &[Piece]) -> bool {
     }
     if super::cargo::berth_tile(rooms, piece.kind, piece.loc) == Some(Tile::Offer) {
         return pieces.iter().any(|other| {
-            lamp_lit(other) && matches!(other.loc, Loc::Hold { room, .. } if rooms.riding(room))
+            matches!(other.loc, Loc::Hold { room, .. } if rooms.riding(room))
+                && super::cargo::lamp_burning(rooms, pieces, other)
         });
     }
     let Some((room, foot)) = super::cargo::Foot::at(rooms, piece) else {
@@ -452,10 +481,13 @@ fn stock_kind(station: PoiId, roll: u64) -> Kind {
     let produce = |kind: Kind| shelf_good(kind) && VALUE[usize::from(station)][kind.index()] == 0;
     let has_produce = Kind::ALL.iter().any(|&kind| produce(kind));
     let from_produce = has_produce && roll % 10 < PRODUCE_CHANCE;
+    // Contraband is the Guild's to fence: it never turns up on another
+    // shelf by chance.
     let pool: Vec<Kind> = Kind::ALL
         .iter()
         .copied()
         .filter(|&kind| shelf_good(kind) && produce(kind) == from_produce)
+        .filter(|&kind| kind != Kind::Contraband || from_produce)
         .collect();
     pool[((roll / 10) % pool.len() as u64) as usize]
 }
@@ -484,10 +516,6 @@ mod tests {
 
     /// Venus, the first row: wine, gilt, rugs and the crates.
     const VENUS: PoiId = 0;
-
-    /// Earth, a far station for the crates: it neither makes nor seizes
-    /// them.
-    const EARTH: PoiId = 1;
 
     /// A ship with the Guild's market docked, and that slot.
     fn stall() -> (Rooms, RoomId) {
@@ -749,54 +777,95 @@ mod tests {
     }
 
     #[test]
-    fn far_stations_offer_crates_one_in_five_and_respect_the_singleton() {
-        let mut offered = 0_usize;
-        for n in 1..=600 {
-            let stock = stock_kinds(0xFEED, EARTH, n, &[], 0, false, 5);
-            let crates = stock
-                .iter()
-                .filter(|&&kind| kind == Kind::SuspiciousCrate)
-                .count();
-            assert!(crates <= 1, "visit {n} stocked {crates} crates");
-            offered += crates;
-        }
-        assert!(
-            (70..=180).contains(&offered),
-            "{offered}/600 crate offers is far from one in five"
-        );
+    fn fragments_are_sold_only_at_venus_and_the_shady_places() {
+        let aboard_one = |kind: Kind| {
+            [piece(kind, {
+                let (x, y) = testkit::deck(0, 0);
+                whole(&Rooms::new(), SHIP, kind, x, y)
+            })]
+        };
+        let offers = |station: PoiId, aboard: &[Piece]| {
+            (1..=600)
+                .filter(|&n| {
+                    let stock = stock_kinds(0xFEED, station, n, aboard, 0, false, 5);
+                    let crates = stock
+                        .iter()
+                        .filter(|&&kind| kind == Kind::SuspiciousCrate)
+                        .count();
+                    assert!(
+                        crates <= 1,
+                        "visit {n} at {station} stocked {crates} crates"
+                    );
+                    crates == 1
+                })
+                .count()
+        };
         // Venus makes them, and offers one every other visit.
-        let at_venus = (1..=600)
-            .filter(|&n| {
-                stock_kinds(0xFEED, VENUS, n, &[], 0, false, 5).contains(&Kind::SuspiciousCrate)
-            })
-            .count();
+        let at_venus = offers(VENUS, &[]);
         assert!(
             (240..=360).contains(&at_venus),
             "{at_venus}/600 crate offers at Venus is far from one in two"
         );
+        // The shady places keep one under the counter, now and then.
+        for (station, chance) in SHADY {
+            let offered = offers(station, &[]);
+            let expected = 600 / chance as usize;
+            assert!(
+                offered * 2 > expected && offered < expected * 2,
+                "{offered}/600 crate offers at {station} is far from one in {chance}"
+            );
+            // Bring them contraband and they always bring one out.
+            assert_eq!(offers(station, &aboard_one(Kind::Contraband)), 600);
+        }
+        // Nobody else deals in them over a counter, contraband or not.
         for station in 0..POI_COUNT as PoiId {
-            if matches!(
-                station,
-                GUILD | HERMITAGE | super::super::map::COMET | super::super::map::WANDERER
-            ) {
+            if station == VENUS || SHADY.iter().any(|&(shady, _)| shady == station) {
                 continue;
             }
-            let some = (1..=60).any(|n| {
-                stock_kinds(0xFEED, station, n, &[], 0, false, 5).contains(&Kind::SuspiciousCrate)
-            });
-            assert!(some, "station {station} never offered a crate");
-        }
-        // One aboard anywhere suppresses the offer.
-        let aboard = [piece(Kind::SuspiciousCrate, {
-            let (x, y) = testkit::deck(0, 0);
-            whole(&Rooms::new(), SHIP, Kind::SuspiciousCrate, x, y)
-        })];
-        for n in 1..=100 {
-            assert!(
-                !stock_kinds(0xFEED, VENUS, n, &aboard, 0, false, 5)
-                    .contains(&Kind::SuspiciousCrate),
-                "visit {n} offered a second crate"
+            assert_eq!(offers(station, &[]), 0, "station {station} sold a fragment");
+            assert_eq!(
+                offers(station, &aboard_one(Kind::Contraband)),
+                0,
+                "station {station} sold a fragment for contraband"
             );
+        }
+        // One aboard anywhere suppresses the offer, even for contraband.
+        let mut both = aboard_one(Kind::SuspiciousCrate).to_vec();
+        both.extend(aboard_one(Kind::Contraband));
+        assert_eq!(offers(VENUS, &both), 0, "Venus offered a second crate");
+        for (station, _) in SHADY {
+            assert_eq!(
+                offers(station, &both),
+                0,
+                "{station} offered a second crate"
+            );
+        }
+    }
+
+    /// **Contraband is the Guild's to fence**: it is Guild produce, the
+    /// Guild's shelf puts it out, and no other shelf ever rolls it.
+    #[test]
+    fn only_the_guild_fences_contraband() {
+        assert_eq!(VALUE[usize::from(GUILD)][Kind::Contraband.index()], 0);
+        let fenced = (1..=200)
+            .filter(|&n| {
+                stock_kinds(0xFEED, GUILD, n, &[], 0, false, 5).contains(&Kind::Contraband)
+            })
+            .count();
+        assert!(
+            fenced > 40,
+            "the Guild fenced contraband on {fenced}/200 visits"
+        );
+        for station in 0..POI_COUNT as PoiId {
+            if station == GUILD {
+                continue;
+            }
+            for n in 1..=300 {
+                assert!(
+                    !stock_kinds(0xFEED, station, n, &[], 6, false, 5).contains(&Kind::Contraband),
+                    "station {station} put contraband out on visit {n}"
+                );
+            }
         }
     }
 

@@ -465,6 +465,13 @@ pub struct Dimmable {
     pub intensity: f32,
 }
 
+/// **A light that never ran on the ship's power** — the firebox, a
+/// chandelier's candles, a luminous coat. The blackout omen takes every
+/// electric light aboard to nothing and passes these by (DESIGN.md, Lore:
+/// "non-electric light sources would be fine").
+#[derive(Component)]
+pub struct Unpowered;
+
 /// The roaming crosshair dot (UI, hidden while focused).
 #[derive(Component)]
 pub struct Crosshair;

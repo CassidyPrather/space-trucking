@@ -298,6 +298,8 @@ pub const fn kind_color(kind: Kind) -> Color {
         Kind::BrokenPanel => hex(0x6a7078),
         Kind::EWaste => hex(0x7a7a6a),
         Kind::ScrapWood => hex(0xa07a4a),
+        // The Guild's fenced goods: case-black with the Guild's violet in it.
+        Kind::Contraband => hex(0x3a2f4a),
     }
 }
 

@@ -31,6 +31,7 @@
 
 mod adopt;
 mod archive;
+mod bundle;
 mod cache;
 mod convert;
 mod describe;
@@ -41,6 +42,7 @@ mod json;
 mod manifest;
 mod preview;
 mod sha256;
+mod shrink;
 mod store;
 mod unity;
 mod unitypackage;
@@ -71,6 +73,10 @@ cargo xtask art <command>
   dex [text]       read that catalogue back, searching what it says as well as what things
                    are called
   bounds           rewrite art/bounds.toml from the cache's index (resolve does this too)
+  bundle [--out <dir>]
+                   write what a shipped build carries — the meshes crates/cabin/src names,
+                   their textures at the size they are drawn, and an index of only those —
+                   to <dir> (default art/cache/bundle), and say how large it is
   adopt <mesh>...  add a catalogued mesh to the manifest as a prop: looks it up in art/dex
                    (by id or name, `pack/id` where two packs share one), declares its pack
                    if need be, and appends an [asset.*] to art/manifest.d/<fragment>.toml
@@ -127,6 +133,8 @@ fn main() {
         ["art", "describe", rest @ ..] => describe(rest),
         ["art", "dex", rest @ ..] => catalogue(rest),
         ["art", "bounds"] => bounds(),
+        ["art", "bundle", rest @ ..] => read_manifest()
+            .and_then(|manifest| bundle::run(&repo(), &manifest, &Cache::open(&repo()), rest)),
         ["art", "adopt", rest @ ..] if !rest.is_empty() => adopt::run(rest),
         _ => {
             eprint!("{}", usage());
@@ -415,7 +423,8 @@ fn source(
         atlas.as_ref().map(|one| one.digest.as_str()),
         emissive.as_ref().map(|one| one.digest.as_str()),
         recipe.as_deref(),
-    );
+    )
+    .fixed(asset.fixups().as_deref());
     Ok(Sourced {
         unrecorded: asset.sha256 == Asset::NO_DIGEST_YET,
         digest,
@@ -641,6 +650,7 @@ fn convert_all(
             painted.as_deref(),
             lit.as_deref(),
             dressed.as_deref(),
+            asset.fixups().as_deref(),
         )?;
         // Every embedded image out into `tex/`, one file per picture, so
         // the game uploads an atlas once and not once per prop.
@@ -656,7 +666,27 @@ fn convert_all(
             )
         );
     }
-    index_all(cache, sourced, converter.as_ref(), skins)
+    // What the game loads: every converted file again, beside its
+    // textures at the size they are drawn (`shrink`).
+    let edge = shrink::edge()?;
+    let made: Vec<&Converted> = sourced.iter().map(|(_, one)| &one.converted).collect();
+    let pictures: Vec<String> = skins
+        .iter()
+        .flat_map(|found| {
+            [Some(&found.from), Some(&found.to)]
+                .into_iter()
+                .chain(
+                    found
+                        .emissive
+                        .iter()
+                        .flat_map(|(from, to)| [Some(from), Some(to)]),
+                )
+                .flatten()
+        })
+        .map(shared_name)
+        .collect();
+    shrink::publish(cache, edge, &made, &pictures)?;
+    index_all(cache, sourced, converter.as_ref(), skins, edge)
 }
 
 /// **Copy every image a dressing reads into the stage, and write the plan
@@ -701,6 +731,7 @@ fn index_all(
     sourced: &[(&Asset, Sourced)],
     converter: Option<&Converter>,
     skins: &[SkinFound],
+    edge: u32,
 ) -> Result<(), String> {
     // **Every promise is checked, and the ones that fail are reported
     // together.** The same rule the missing-asset report follows: being
@@ -720,7 +751,7 @@ fn index_all(
         }
         resolved.push(Resolved {
             id: asset.id.clone(),
-            glb: one.converted.relative(),
+            glb: shrink::drawn_glb(edge, &one.converted),
             sha256: one.digest.clone(),
             dresses: asset.dresses.clone(),
             room: asset.room.clone(),
@@ -759,7 +790,7 @@ fn index_all(
         ));
     }
     let text = manifest::render_index(&resolved)
-        + &manifest::render_skins(&index_skins(cache, sourced, skins));
+        + &manifest::render_skins(&index_skins(cache, sourced, skins, edge));
     fsx::write(&cache.index(), &text)?;
     // Read back what was just written. The index is the one file here
     // that something else will parse later, and a build that finds it
@@ -782,6 +813,7 @@ fn index_skins(
     cache: &Cache,
     sourced: &[(&Asset, Sourced)],
     skins: &[SkinFound],
+    edge: u32,
 ) -> Vec<manifest::ResolvedSkin> {
     let wearing: Vec<(&str, Vec<String>)> = sourced
         .iter()
@@ -807,7 +839,7 @@ fn index_skins(
             found.skin.from.rsplit('/').next().unwrap_or_default(),
             found.skin.to.rsplit('/').next().unwrap_or_default(),
         );
-        let tex = |atlas: &Atlas| format!("tex/{}", shared_name(atlas));
+        let tex = |atlas: &Atlas| shrink::drawn_texture(edge, &shared_name(atlas));
         out.push(manifest::ResolvedSkin {
             id: found.skin.id.clone(),
             from: tex(&found.from),

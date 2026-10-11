@@ -1,8 +1,7 @@
 # The default economy
 
 > **Status: implemented**, with the departures listed in §6. The
-> owner's answers to §5 are in; questions 2, 7, 8, 11 and 14 are still
-> open. It replaces the arbitrary prototype kinds
+> owner's answers to §5 are in; question 2 is still open. It replaces the arbitrary prototype kinds
 > with an explicit list built from [cargo.md](cargo.md), the lore in
 > [DESIGN.md](../DESIGN.md), and the committed mesh catalogue
 > (`art/dex/*.toml`). Every place this draft departs from cargo.md is
@@ -31,9 +30,10 @@
   kind (`wares::pool`), so a Saturn bench sold on at Earth is still a
   Saturn bench. Every variant is drawn at its own size inside the kind's
   extent, and scaled down only where it is bigger (`pieces::fit`).
-- **Keep the kind count sensible.** This draft has **63 kinds** with
-  **335 catalogued variants**. The discovery mask is a `u64`, so 64 is
-  the ceiling.
+- **Keep the kind count sensible.** This draft has **64 kinds** with
+  **339 catalogued variants**. The discovery mask is a `u64`, so 64 is
+  the ceiling, and Contraband (§5, question 8) reached it: the next kind
+  widens the mask first.
 - **Cargo is conserved and there is no currency.** A trade moves pieces
   and never creates or deletes them. Values are internal 0–6 weights,
   never shown. The only sinks are the furnace and the Guild hangar. The
@@ -118,7 +118,7 @@ in Appendix A.
 | 49 | SuspiciousCrate | mystery | floor | 2×1×1 | 0 | Suspicious | keep |
 | 50 | MysteriousCrate | mystery | floor | 1×1×1 | 1 | | keep |
 | 51 | VeryMysteriousCrate | mystery | floor | 2×2×2 | 0 | Suspicious | keep |
-| 52 | Specimen | mystery / science | floor | 1×1×1 | 1 | | new ⚑ |
+| 52 | Specimen | mystery / science | floor | 1×1×1 | 1 | keeps 12 | new ⚑ (§5, question 7) |
 | 53 | Fluff | critter | floor | 1×1×1 | 3 | | keep (multiplies) |
 | 54 | CasinoChip | casino | floor | 1×1×1 | 1 | | keep |
 | 55 | SlotMachine | casino | floor | 2×1×4 | 1 | | new, lit like a weak lamp |
@@ -130,6 +130,7 @@ in Appendix A.
 | 61 | BrokenPanel | junk | floor | 2×1×1 | 0 | | new |
 | 62 | EWaste | junk | floor | 1×1×1 | 1 | | new |
 | 63 | ScrapWood | junk | floor | 2×2×1 | 3 | | new |
+| 64 | Contraband | guild (fenced) | floor | 2×1×1 | 2 | | new (§5, question 8) |
 
 ### 2.1 How the look-alikes stay apart
 
@@ -287,6 +288,7 @@ Transpose it and it is `VALUE`.
 | BrokenPanel | 1 | 2 | 2 | 1 | 1 | 2 | 1 | 4 | 1 | 1 | 1 |
 | EWaste | 1 | 2 | 1 | 3 | 1 | 1 | 2 | 4 | 1 | 1 | 1 |
 | ScrapWood | 1 | 1 | 3 | 1 | 1 | 1 | 1 | 1 | 2 | 1 | 1 |
+| Contraband | 3 | 4 | 5 | 3 | 3 | 5 | **0** | 6 | 1 | 2 | 2 |
 
 † **Mail is priced by address, not by row.** The row is the value
 anywhere else. At the addressee the value is **5**. Mail found on a
@@ -303,22 +305,22 @@ The invariants hold. Every trading row keeps at least three kinds at 2
 or more, and every non-junk kind has at least one importer at 4 or
 more. The exceptions are AuthChip, MysteriousCrate and CasinoChip,
 whose worth is their behaviour. Exports per station: Venus 7, Earth 13, Mars 5, Jupiter 4,
-Uranus 6, Neptune 3, Guild 3, Saturn 11, Hermitage 1.
+Uranus 6, Neptune 3, Guild 4, Saturn 11, Hermitage 1.
 
 ### 4.2 Each station in a sentence
 
 | POI | Exports (value 0) | Imports (4–6) | What the hold should say |
 |---|---|---|---|
 | **Venus** | FineWine, Chandelier, Painting, Rug, GildedIdol, Medicine, SuspiciousCrate | Gemstones 6, Specimen 6, CheeseWheel, PottedPlant, LabGlassware, LuminousPaint, SlotMachine 5; ProduceCrate, WaterDrum, LabCabinet, lamps, Fluff 4 | Gold, crystal, pills in bottles and 33 rugs. Tacky beyond reason. |
-| **Earth** | Toolbox, PowerTool, ToolCabinet, Couch, Chair, Table, Cabinet, WallShelf, the three lamps, Poster, PaintTin | WaterDrum 6, ReactorCell 6; MetalIngots, StoneSlabs, CircuitBoards, Computer, Medicine, Firearm, CometIce 5; Chandelier, Painting, PottedPlant, OilDrum, Monitor, AmmoCrate 4 | Grey office furniture and propaganda posters out; water and concrete in. A megastructure that drinks. No food either way. |
-| **Mars** | ProduceCrate, GrainSack, RationBricks, CheeseWheel, PottedPlant | Firearm 6; WaterDrum, MetalIngots, ChemicalDrum, AmmoCrate 5; Salt, PaintTin, ShipPart, Medicine, Poster, CometIce 4 | Wooden crates of carrots. A republic arming itself. |
+| **Earth** | Toolbox, PowerTool, ToolCabinet, Couch, Chair, Table, Cabinet, WallShelf, the three lamps, Poster, PaintTin | WaterDrum 6, ReactorCell 6; MetalIngots, StoneSlabs, CircuitBoards, Computer, Medicine, Firearm, CometIce 5; Chandelier, Painting, PottedPlant, OilDrum, Monitor, AmmoCrate, Contraband 4 | Grey office furniture and propaganda posters out; water and concrete in. A megastructure that drinks. No food either way. |
+| **Mars** | ProduceCrate, GrainSack, RationBricks, CheeseWheel, PottedPlant | Firearm 6; WaterDrum, MetalIngots, ChemicalDrum, AmmoCrate, Contraband 5; Salt, PaintTin, ShipPart, Medicine, Poster, CometIce 4 | Wooden crates of carrots. A republic arming itself. |
 | **Jupiter** | CircuitBoards, Computer, OxygenTank, OilDrum | MetalIngots 5; ProduceCrate, CheeseWheel, WaterDrum, Chandelier, Painting, Specimen 4 | Green boards and beige towers, sold to buy lunch. |
 | **Uranus** | WaterDrum, Salt, ChemicalDrum, ReactorCell, Gemstones, LuminousPaint | Toolbox, PowerTool 5; GrainSack, RationBricks, ToolCabinet, Bed, Specimen 4 | Hazard drums and crystals off broken moons. |
-| **Neptune** | MetalIngots, StoneSlabs, Salt | RationBricks, Toolbox, PowerTool 5; GrainSack, OxygenTank, ShipPart, ToolCabinet, Bed, lamps, LuminousPaint, Rug 4 | Ingot stacks and slab piles; dark, cold, and wants light. |
-| **Guild** | AuthChip, Firearm, AmmoCrate (seizes the crates) | CircuitBoards, Specimen 5; FineWine, CometIce, MetalIngots, ChemicalDrum, Computer, Monitor 4 | Guns and keycards. Pays poorly and asks nothing. |
-| **Saturn** | WaterDrum, Monitor, ShipPart, LabGlassware, LabCabinet, Couch (benches), Table (desks), Bed, CeilingLamp, WallLamp, Poster (Sci-Fi Horror) | ScrapAlloy 6; RationBricks 5; GrainSack, ReactorCell, ToolCabinet, GildedIdol, Medicine, **BrokenPanel, EWaste** 4 | Everything off a dead research ship, refurbished. Buys your rubbish. |
+| **Neptune** | MetalIngots, StoneSlabs, Salt; a ruin fragment one visit in five, every visit with contraband aboard | RationBricks, Toolbox, PowerTool, Contraband 5; GrainSack, OxygenTank, ShipPart, ToolCabinet, Bed, lamps, LuminousPaint, Rug 4 | Ingot stacks and slab piles; dark, cold, and wants light. Its broken moons are nobody's to watch. |
+| **Guild** | AuthChip, Firearm, AmmoCrate, **Contraband** (seizes the crates) | CircuitBoards, Specimen 5; FineWine, CometIce, MetalIngots, ChemicalDrum, Computer, Monitor 4 | Guns, keycards and a fence's cases. Pays poorly and asks nothing. |
+| **Saturn** | WaterDrum, Monitor, ShipPart, LabGlassware, LabCabinet, Couch (benches), Table (desks), Bed, CeilingLamp, WallLamp, Poster (Sci-Fi Horror); a ruin fragment one visit in three, every visit with contraband aboard | ScrapAlloy, Contraband 6; RationBricks 5; GrainSack, ReactorCell, ToolCabinet, GildedIdol, Medicine, **BrokenPanel, EWaste** 4 | Everything off a dead research ship, refurbished. Buys your rubbish, and the Guild's cases. |
 | **Hermitage** | PottedPlant (gift stock only, as today) | Couch 6; Bed, Painting, Rug 5; CheeseWheel, Chair, Table, Cabinet, WallShelf, CometIce, LuminousPaint 4 | Comfort for one lit window. Grows plants for people who gave first. |
-| **Comet** | (no room) It spawns CometIce, sometimes a MysteriousCrate (as today), and rarely a Specimen ⚑ | — | "Sometimes there is something else in the ice." |
+| **Comet** | (no room) It spawns CometIce, sometimes a MysteriousCrate (as today), a Specimen one harvest in eight ⚑ and a ruin fragment (SuspiciousCrate) one in four | — | "Sometimes there is something else in the ice." |
 | **???** | (no room) It trades three MysteriousCrates for one VeryMysteriousCrate (as today) | — | |
 
 ### 4.3 Event places
@@ -327,7 +329,7 @@ These have no `VALUE` row. They place pieces through their own rooms.
 
 | Place | What it puts out | What it takes | Notes |
 |---|---|---|---|
-| **Derelict** (Wreck room) | Letters and Parcel as dead letters, always 1–2. Salvage that overlaps Saturn's exports: ShipPart, Monitor, CeilingLamp/WallLamp, Bed, LabGlassware, RationBricks, ScrapAlloy, plus junk (TrashBag, BrokenPanel, CablePile). A MysteriousCrate 1 time in 3 (as today), and a Specimen rarely. | — | Fixtures spawn on their own surfaces, so the lamps are on its ceiling and the posters on its walls. "Everything in its original place." This replaces today's draw of GildedIdol, CryoCore or BrinePearls. |
+| **Derelict** (Wreck room) | Letters and Parcel as dead letters, always 1–2. Salvage that overlaps Saturn's exports: ShipPart, Monitor, CeilingLamp/WallLamp, Bed, LabGlassware, RationBricks, ScrapAlloy, plus junk (TrashBag, BrokenPanel, CablePile). A MysteriousCrate 1 time in 3 (as today), a Specimen 1 in 8, and a ruin fragment (SuspiciousCrate) 1 in 2: its crew was hauling one when the lights went out. | — | Fixtures spawn on their own surfaces, so the lamps are on its ceiling and the posters on its walls. "Everything in its original place." This replaces today's draw of GildedIdol, CryoCore or BrinePearls. |
 | **Casino** (Parlor) | On a loss, the stake becomes CasinoChip (as today). On a win, each staked piece comes back with a **casino-themed variant**: Couch becomes Sofa_01, Painting becomes Wall_Decor, CeilingLamp becomes Lights_03/05, GildedIdol becomes CasinoSculpture. When the staked kind has no casino variant, the win is a SlotMachine or a casino GildedIdol. ⚑ | anything | cargo.md: "only place to get casino-themed variants". Today a win pays a plain GildedIdol. |
 | **Gas station** (Pump) | A small vending shelf: RationBricks (snack variants) and OilDrum. ⚑ | TrashBag and EmptyBoxes at 1, into its bins as a trade | DESIGN.md says "fuel, snacks". It gives junk a no-questions-asked outlet without breaking conservation. |
 
@@ -345,6 +347,53 @@ addressee's **stamp** on the top and every side of the piece, faintly
 lit (`pieces::stamp`, `crate::stamps`): a 32×32 picture per place, the
 chart glyph's shape on a ground no other stamp shares.
 
+**Where the ruin fragments come from** (DESIGN.md, "The suspicious
+cargo"). The SuspiciousCrate is a fragment of a ruin, and the Guild is
+collecting them. Its official sources are four, and nowhere else sells
+one:
+
+| Source | How often | Where |
+|---|---|---|
+| Venus | one visit in two | the crate offer (`barter::EXPORT_CRATE_CHANCE`) |
+| Saturn | one visit in three; every visit with Contraband aboard | the crate offer (`barter::SHADY`) |
+| Neptune | one visit in five; every visit with Contraband aboard | the crate offer (`barter::SHADY`) |
+| Derelicts | one in two | the wreck's hold (`encounter::FRAGMENT_CHANCE`) |
+| The comet | one harvest in four | the ice (`COMET_FRAGMENT_CHANCE`) |
+
+Saturn and Neptune are the outer ring's shady places: Saturn because its
+ring-barons sell whatever the rings give up, and Neptune because nobody
+lives on its surface to watch what is dug out of its broken moons. The
+odds run **Derelict > Saturn > Neptune**: a wreck is where fragments are
+found, Saturn harvests the wrecks, and Neptune's diggings turn one up
+less often.
+Jupiter is too busy and too respectable, and Uranus's moons are as
+broken as Neptune's but its surface is busy. The singleton rule still
+holds everywhere: one fragment aboard at a time, and no offer while one
+rides.
+
+**The hum.** A fragment hums, and the hum stops electric things near it
+(`cargo::electric`, `cargo::hushed`): every lamp but the chandelier
+(candles), the slot machine, monitors and computers, within **two cells**
+of a suspicious piece in the same room, measured in plan
+(`cargo::HUM_REACH`). A hushed lamp is dark for every rule that reads
+light — the bloom, the well-lit art — and for the eye, and a hushed
+screen is dead glass. Move the lamp, or the crate, and it comes back.
+
+**The blackout.** One leg in eight with a fragment aboard
+(`event::OMEN_CHANCE`), somewhere in its middle half, the whole ship's
+electric light dies for five seconds, the hum swells to full, and then
+the lights come back as the jump lands three quarters of the remaining
+way on. The firebox, a chandelier's candles and luminous paint burn
+through it (`rig::Unpowered`). The ship's instruments die with the
+lamps: the chart and preview tubes, the ETA gauge and the lever's knob,
+the fixture lamps on the ship's own rooms, the furnace beacon, monitors,
+and the hull's running lights and lit ports all read one level
+(`fx::Mains`), which stutters on, off, on as the power comes back under
+the jump. Rules that read light ignore it: it lasts seconds, and nothing
+is priced or bloomed in transit. Nor does anything need gating: the dark
+only falls in transit, and the chart and the lever answer a press only
+at a dock, so a dead instrument is never one a click could have worked.
+
 ### 4.4 Where this departs from cargo.md (⚑)
 
 1. **The Umbra Market is gone, and Mercury with it** (the cargo.md
@@ -353,8 +402,9 @@ chart glyph's shape on a ground no other stamp shares.
    porthole source.
 2. **Venus now exports SuspiciousCrate** (cargo.md). That breaks the
    current comment's invariant that suspicious crates are 4 everywhere
-   but the Guild. The far-station crate roll should keep working, with
-   Venus added as a regular source.
+   but the Guild. The far-station crate roll is gone: only Venus, the
+   shady places (Saturn, Neptune), derelicts and the comet put one out
+   (§4.3).
 3. **Venus exports Painting** (cargo.md's "simple wall decor"). Today
    Venus *buys* paintings at 6. The well-lit-art +1 still applies
    everywhere else.
@@ -371,7 +421,8 @@ chart glyph's shape on a ground no other stamp shares.
    wrecks. That matches the Sci-Fi Horror inspiration. cargo.md lists it
    only as a Venus import.
 8. **Specimen is new.** It covers the comet's "something else in the
-   ice" and the derelicts' research-ship salvage.
+   ice" and the derelicts' research-ship salvage, and it keeps only as
+   cold as it came (§5, question 7).
 9. **Earth imports StoneSlabs** as megastructure material. cargo.md
    lists the slab pile under Neptune's exports without saying who buys
    it.
@@ -474,10 +525,26 @@ Answered questions keep their wording and say what was done.
    pendant's, the slot machine a weak one (`SLOT_LUMENS`) in the
    casino's colour.
 7. **Specimen.** Keep it, or let the comet keep only ice and crates?
-   Cor's mysteries may want this slot for something specific. *Still
-   open.*
+   Cor's mysteries may want this slot for something specific.
+   *Answered: "do with it as you will."* A Specimen is something in a
+   jar: the comet's "something else in the ice" and a derelict lab's
+   leftovers, which Venus collects (6) and the Guild studies (5). It is
+   kept, and it now **keeps only as cold as it came**: it goes off like
+   food (`Kind::keeps`, 12 — six legs in the open hold, twelve against
+   the hull, forever within a cell of anything `Kind::cold`), and a
+   spoiled one trades as rubbish and is drawn browned and furred like
+   spoiled food. The comet's own ice keeps the comet's specimens.
 8. **The Guild's three exports.** Is "guns and keycards" the Guild, or
-   should it also fence something shadier? *Still open.*
+   should it also fence something shadier? *Answered: "Go ahead!"* The
+   Guild fences **Contraband** (kind 64, the last bit of the mask): a
+   guitar case with no guitar in it, a briefcase nobody opens. It is the
+   Guild's produce (0) and no other shelf ever rolls it. The black
+   markets want it — Saturn 6, Neptune 5, Mars 5 (a blockaded republic),
+   Earth 4 — and it closes a loop with the fragments: **dock at a shady
+   place with Contraband aboard and the fragment always comes out from
+   under the counter** (`barter::crate_chance`). The Guild pays the black
+   market in goods it fences, the black market pays in fragments, and
+   the fragments go home to the hangar.
 9. **ScrapAlloy has no producer.** Is that fine (meteor, derelicts and
    start only), or should Neptune or Saturn stock it? *Answered: fine;
    left as it is.*
@@ -519,9 +586,35 @@ Answered questions keep their wording and say what was done.
 ## 6. What was implemented differently, and why
 
 - **Venus's suspicious crates come through the crate offer**, one
-  visit in two instead of one in five, never through the ordinary
-  shelf rolls: a shelf that could roll two would break the one-aboard
-  rule.
+  visit in two, never through the ordinary shelf rolls: a shelf that
+  could roll two would break the one-aboard rule. Saturn and Neptune
+  use the same offer at one in three and one in five (§4.3), and the
+  other stations' old one-in-five offer is gone.
+- **Fragment odds run Derelict > Saturn > Neptune** (owner direction):
+  a derelict's hold one in two, Saturn one visit in three (it harvests
+  the derelicts), Neptune one in five; Venus and the comet are as they
+  were. Saturn used to sit below Neptune only because the networking
+  harness's scripted Saturn voyage leaned on seed 0's Saturn shelf; the
+  harness now searches for its seed (`net::harness::convoy_seed`, the
+  first whose solo playout delivers), so stock odds are free to move.
+- **The instruments die in the blackout** (owner direction: "yes, they
+  should die too"). Before, the tubes went dark with the light but the
+  ETA gauge, the lever knob, fixture lamps and the hull's running lights
+  burned on; now everything electric reads `fx::Mains` and comes back
+  with a stutter. Presentation only; the sim did not move.
+- **The blackout replaced the dim.** The omen used to fire on every leg
+  with a crate aboard and dim the lights to a fifth for three seconds;
+  it now fires one leg in eight, takes the electric light to nothing
+  for five, and the jump brings it back. The save format did not move
+  (the omen line already carried the schedule and the eased light).
+- **Monitors glow, so they can go dead.** The Sci-Fi Space screens
+  (`cargo_monitor_3`–`5`) gained their pack's emissive atlas, and a
+  screen's lit glass is its own material copy (`pieces::ScreenGlow`),
+  dark in the hum and in the blackout. The Horror monitors and the
+  computers have no lit faces, so the hum changes nothing you can see
+  on them.
+- **Contraband is appended**, kind 64, after the junk, so no existing
+  kind's index (and no save) moved.
 - **What an ordinary shelf may roll** is every kind except junk, mail,
   the mysteries (crates and specimens), the casino's goods, comet ice
   and scrap alloy, each of which has its own door (§3, §4.3). Mail's
@@ -569,8 +662,18 @@ Answered questions keep their wording and say what was done.
   monitors, the "SYNCOMM" radio and specimen chamber, the stickered
   medkit and tool cabinet, the video poker cabinet (its marquee and
   paytable glow as lettering); and the rat on a tray (rats are cut). The
-  slot machines are now a one-armed bandit and a lotto drum. The metal
+  slot machines are now a one-armed bandit and a lotto drum, their
+  JACKPOT marquee and banner painted plain red (`unletter`). The metal
   ingots are the military gold stacks untinted.
+- **Colour means contents.** About eighty looks are guises: bought meshes
+  in another of their pack's colourways, a palette-role tint or a
+  smaller size (`wares::GUISES`). Where a kind is one thing in many
+  variants (alloys, hazards, gases, fuels, gems, paints, chip
+  denominations), the colour says which, by the table in Appendix A.
+  The ingots are tinted, not recoloured, because the military gold
+  plates sit on a swatch no Military colourway moves. The horror gas
+  cylinder moved from the derelict's ship parts to the oxygen tanks,
+  so that one body is not two kinds.
 - **Everything else in the night went with the market:** the input
   frame's night bit and the cabin's clock read (wire `SNP9`).
 
@@ -591,6 +694,55 @@ pack's colourways, tinted, or at another size, spelled
 `crate_small+small`. Nearly every pack ships a dozen colourways
 (docs/ART_PIPELINE.md, "Colourways and sizes"), so a kind with one good
 mesh can still have several looks.
+
+### The colour language
+
+A kind is still one kind (the cap is 64 and nearly full): a "metal" is
+`MetalIngots` whatever it is made of. **Its colour says what is inside.**
+Where a guise is named for its contents (`+copper`, `+oxidiser`,
+`+oxygen`), the colour is this table's, and a new look of the kind keeps
+to it. The colours are the packs' own colourways, except the ingots,
+which are tinted with palette roles ("Two voices"). Most colours
+borrow a real convention, so they read without a legend to anyone who
+has seen a gas bottle or a fuel can.
+
+| Kind | Colour → contents | How |
+|---|---|---|
+| MetalIngots | grey nickel-silver · red copper · blue-grey blued steel · gold · dark iron | the fantasy bar as bought and tinted `POI_MARS`, `POI_EARTH`; the military gold plate; the dark bar |
+| ChemicalDrum | red flammable · ochre oxidiser · olive/green toxic · blue cryogenic · violet exotic | construction drum `_01`/`_04`/`_03`; horror canister green/blue; Cyber City canister `cyber_violet` |
+| OxygenTank | white oxygen · black nitrogen · red hydrogen · dark green argon · brown helium (EN 1089-3) | horror gas cylinder in `horror_teal`, `horror_rust`, as bought, `horror_red`, `horror_yellow` |
+| OilDrum | red petrol · ochre diesel · blue kerosene · olive lube (fuel-can colours); a black drum is crude | construction jerrycan in its four schemes |
+| WaterDrum | blue, and only water is a blue drum | as bought |
+| Gemstones | purple amethyst · red ruby · white quartz | dungeon crystals as bought, `dungeon_ruby`, `dungeon_quartz` |
+| PaintTin | the drip is the paint: purple, green, pink, orange; red, blue, ochre | construction tins in their schemes |
+| CasinoChip | red · rose · violet · gold: four denominations | casino chips in the casino's four schemes |
+| FineWine | dark red red wine · green white · violet port · blue sparkling | casino bottle in its schemes |
+| LabGlassware, ReactorCell | the reagent's colour; the cell's band (variety) | horror beaker and cell |
+| Salt | pale, never coloured (section 2.1) | military sack `military_pale` |
+
+**Origin or variety.** Each kind above is made in one place (Neptune
+the metal, Uranus the chemicals and gems, Jupiter the gas), so the
+colours sit in the kind's ordinary pool: one station's shelf showing
+five alloys. Where colour says *who made it* it is a place's own pool:
+the pump's fuel cans come in all four grades, Saturn's benches and
+table wear the research ship's deck colours, the derelict's cots have
+gone to rust, and the casino's furniture comes in its three other
+schemes. Earth's upholstery, the tool trolleys and the rugs are
+recoloured for variety alone, and the look ids say only which skin
+(`+office_tan`).
+
+**Sizes** are only ever smaller (the fit never scales a look past its
+size): a half sack, a small crate of carrots, a short water drum, a
+young plant, a short ingot.
+
+**What did not take.** A pack's colourways move its big tiles and keep
+its swatch strip, so most props on the strip do not change at all. The
+Military pack's gold plate (the old ingot), its ammo boxes, the Farm and
+Town packs' props, the Office computers and the Battle Royale guns look
+the same in every scheme. That is why the ingots are tinted rather than
+skinned. The casino schemes also repaint the casino atlas's slot screens,
+which carry words; the two slot machines in the pool read their reels
+off the games sheet instead, so they wear the schemes safely.
 
 #### ProduceCrate (6)
 
@@ -946,6 +1098,12 @@ mesh can still have several looks.
 #### Specimen (6)
 
 - `sm_prop_alien_specimen_01` … `sm_prop_specimen_chamber_02` (6 meshes) · scifi_horror · `SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Alien_Specimen_01.fbx` … `SM_Prop_Specimen_Chamber_02.fbx` · 0.22–1.24 × 0.11–0.77 × 0.24–0.87 m
+
+#### Contraband (4)
+
+- `sm_prop_guitarcase_01`, `sm_prop_guitarcase_02` · polygon_gang_warfare_pack · `SourceFiles/FBX/Props/SM_Prop_GuitarCase_0{1,2}.fbx` · 0.29–0.47 × 0.06 × 0.77–1.24 m (lying flat)
+- `sm_prop_briefcase_01` · polygon_police_station · `SourceFiles/FBX/SM_Prop_Briefcase_01.fbx` · 0.53 × 0.47 × 0.14 m → 1×1×1
+- `sm_prop_briefcase_02` · polygon_office_pack · `SourceFiles/FBX/SM_Prop_Briefcase_02.fbx` · 0.55 × 0.47 × 0.13 m → 1×1×1
 
 #### Fluff (1)
 

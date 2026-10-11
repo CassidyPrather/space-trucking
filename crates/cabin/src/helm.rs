@@ -10,12 +10,18 @@
 //! hangs beside the chart, passive glass that reads without being
 //! worked, and the ETA gauge hangs over the chart's other end, reading
 //! the leg.
+//!
+//! All of it runs on the ship's power: in the blackout the tubes go to
+//! dead glass, and the gauge's face, marks, needle and lamps and the
+//! lever's knob go dark with them, stuttering back as the jump lands
+//! (`crate::fx::Mains`). The brass and the plate stay; they never glowed.
 
 use bevy::prelude::*;
 
 use space_trucking::sim::ShipState;
 use space_trucking::sim::layout::{self, Rect};
 
+use crate::fx::{Mains, Powered};
 use crate::rig::BAY_CELL;
 use crate::surface::{SimSurface, Station};
 use crate::{Phase, glow, palette};
@@ -184,6 +190,7 @@ fn spawn(
     commands.spawn((
         Mesh3d(skin.cube.clone()),
         MeshMaterial3d(knob),
+        Powered(palette::AMBER.to_linear() * 1.5),
         Transform::from_translation(lever.center + normal * 0.04)
             .with_rotation(rot)
             .with_scale(Vec3::new(0.08, 0.08, 0.08)),
@@ -310,27 +317,33 @@ fn gauge(
             0.05,
         )),
     );
+    let backlight = palette::PHOSPHOR_DIM.to_linear() * 0.12;
     let face = materials.add(StandardMaterial {
         base_color: palette::SCREEN,
-        emissive: palette::PHOSPHOR_DIM.to_linear() * 0.12,
+        emissive: backlight,
         perceptual_roughness: 0.6,
         ..default()
     });
-    cube(
+    let dial = cube(
         commands,
         face,
         Transform::from_translation(hub - Vec3::Z * 0.008).with_scale(Vec3::new(DIAL, DIAL, 0.01)),
     );
-    // The graduations, etched on the chapter ring.
+    commands.entity(dial).insert(Powered(backlight));
+    // The graduations, etched on the chapter ring and lit from behind it
+    // like the face.
     let etched = glow::etched(materials, palette::ICON_LIT);
     for left in PIPS {
-        cube(
+        let pip = cube(
             commands,
             etched.clone(),
             Transform::from_translation(hub + bearing(left) * Vec3::Y * RING + Vec3::Z * 0.002)
                 .with_rotation(bearing(left))
                 .with_scale(Vec3::new(0.014, 0.03, 0.006)),
         );
+        commands
+            .entity(pip)
+            .insert(Powered(palette::ICON_LIT.to_linear() * 0.35));
     }
     // The arrival mark: bigger than a pip, on an amber of its own.
     let arrival = glow::phosphor(materials, palette::AMBER, ARRIVAL_REST);
@@ -345,7 +358,10 @@ fn gauge(
     // The needle, and the brass hub it turns on.
     let needle = glow::phosphor(materials, palette::PHOSPHOR_HOT, 1.6);
     let hand = cube(commands, needle, Transform::from_translation(hub));
-    commands.entity(hand).insert(EtaNeedle { hub });
+    commands.entity(hand).insert((
+        EtaNeedle { hub },
+        Powered(palette::PHOSPHOR_HOT.to_linear() * 1.6),
+    ));
     cube(
         commands,
         skin.brass.clone(),
@@ -376,6 +392,7 @@ fn gauge(
 /// and light the bar.
 fn read(
     shell: Res<crate::Shell>,
+    mains: Res<Mains>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut needles: Query<(&EtaNeedle, &mut Transform)>,
     arrivals: Query<&MeshMaterial3d<StandardMaterial>, With<EtaArrival>>,
@@ -392,7 +409,8 @@ fn read(
     }
     let level = (1.0 - left)
         .powi(3)
-        .mul_add(ARRIVAL_WAKE - ARRIVAL_REST, ARRIVAL_REST);
+        .mul_add(ARRIVAL_WAKE - ARRIVAL_REST, ARRIVAL_REST)
+        * mains.level;
     for mark in &arrivals {
         if let Some(mut mat) = materials.get_mut(&mark.0) {
             mat.emissive = palette::AMBER.to_linear() * level;
@@ -404,7 +422,7 @@ fn read(
             glow::set_lamp(
                 &mut mat,
                 palette::PHOSPHOR,
-                if lamp.0 < on { 0.5 } else { 0.0 },
+                if lamp.0 < on { 0.5 * mains.level } else { 0.0 },
             );
         }
     }

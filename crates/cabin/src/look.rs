@@ -308,6 +308,12 @@ pub fn spawn(
     let anchor = commands
         .spawn((placed.frame, Visibility::default(), tag))
         .id();
+    if placed.host.is_none() {
+        // The ship's own dressing — the flight desk's buttons, the
+        // reactor bank's lamps, the radio's dial — runs on its power and
+        // dies in the blackout (`fx::wire`).
+        commands.entity(anchor).insert(crate::fx::Wired);
+    }
     crate::prop::spawn_props(commands, anchor, look.props);
     for switch in look.switches {
         for (props, on) in [(switch.on, true), (switch.off, false)] {

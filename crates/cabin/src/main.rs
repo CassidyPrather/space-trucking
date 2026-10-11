@@ -344,8 +344,15 @@ fn main() {
     // a parcel for each place on the chart (`fixture::post`).
     let showcase = args.iter().any(|arg| arg == "--showcase");
     let post = flag_value("--showcase").as_deref() == Some("post");
+    // `--hum`: the same, but with a ruin fragment's hum set out instead —
+    // a lamp and a screen in its reach gone dark beside a pair out of it,
+    // specimens kept cold and left warm, and the Guild's contraband
+    // (`fixture::humming`).
+    let hum = args.iter().any(|arg| arg == "--hum");
     let dress = |save: String| {
-        if post {
+        if hum {
+            fixture::humming(&save)
+        } else if post {
             fixture::post(&save)
         } else if showcase {
             fixture::showcase(&save)
@@ -353,7 +360,17 @@ fn main() {
             save
         }
     };
-    let met = met.map(|save| dress(throw_into(&save, STARBOARD)));
+    // `--blackout`: the hum board cast off and held, paused, in the middle
+    // of the blackout omen, every electric light aboard out
+    // (`fixture::blackout`).
+    let blackout = args
+        .iter()
+        .any(|arg| arg == "--blackout")
+        .then(fixture::blackout)
+        .flatten();
+    let met = met
+        .map(|save| dress(throw_into(&save, STARBOARD)))
+        .or(blackout);
     let mut bridge = {
         met.as_deref().map_or_else(
             || {
@@ -361,7 +378,7 @@ fn main() {
                     Bridge::boot_fixture(&cast_off(7, 0.75))
                 } else if let Some(poi) = docked {
                     Bridge::boot_fixture(&dress(throw_into(&fixture::docked_at(poi), PORT)))
-                } else if fixture || showcase {
+                } else if fixture || showcase || hum {
                     Bridge::boot_fixture(&dress(fixture::SAVE.clone()))
                 } else {
                     Bridge::boot(dev)
@@ -512,7 +529,7 @@ fn main() {
 fn show_props(name: &str, shot: Option<String>) {
     let Some(props) = prop::demo(name) else {
         eprintln!(
-            "--props: no prop set called `{name}`; the sets are `demo`, `walls` and `guises`"
+            "--props: no prop set called `{name}`; the sets are `demo`, `walls`, `guises` and `wares` (`wares2` …)"
         );
         std::process::exit(2);
     };

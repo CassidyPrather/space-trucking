@@ -110,6 +110,34 @@ impl Converted {
         }
     }
 
+    /// **The same conversion with the manifest's fixups applied**
+    /// (`unletter`, `drop`): `fixups` is the JSON the converter is handed,
+    /// and it and the fixup script are folded into the recipe. `None`
+    /// leaves the name exactly as it was, so the assets that ask for no
+    /// fixup — nearly all of them — are not converted again because some
+    /// other asset asked for one.
+    #[must_use]
+    pub fn fixed(self, fixups: Option<&str>) -> Self {
+        let Some(fixups) = fixups else {
+            return self;
+        };
+        let recipe = sha256::of_bytes(
+            format!(
+                "art conversion fixups\n\
+                 recipe {}\n\
+                 fixups {fixups}\n\
+                 script {}\n",
+                self.recipe,
+                sha256::of_bytes(crate::convert::FIXUP_SCRIPT.as_bytes()),
+            )
+            .as_bytes(),
+        );
+        Self {
+            source: self.source,
+            recipe: recipe[..RECIPE_SHOWN].to_owned(),
+        }
+    }
+
     /// The converted file, relative to the cache root, with `/`
     /// separators so the index reads the same on every platform.
     pub fn relative(&self) -> String {

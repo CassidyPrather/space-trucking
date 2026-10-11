@@ -154,6 +154,8 @@ source = "SourceFiles/FBX/Props/SM_Prop_Slot_Machine_04.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
 emissive = "SourceFiles/Textures/Emissive/PolygonCasino_Emissive_01_A.png"
 sha256 = "a069835009ec9a3838697989b692067da654552380782f91ec416a280a5386ec"
+# The JACKPOT marquee (games_01's MAX BET badge), painted plain red.
+unletter = [[0.0, 0.375, 0.07, 0.40, 0.75, 0.875]]
 
 # A tall, upright cabinet with a forward-leaning profile and a projecting control deck,  …
 [asset.parlor_video_poker]
@@ -162,6 +164,8 @@ source = "SourceFiles/FBX/Props/SM_Prop_Video_Poker_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
 emissive = "SourceFiles/Textures/Emissive/PolygonCasino_Emissive_01_A.png"
 sha256 = "48b3337a4c9efd90425274418de5e1c5cb3a48a5c04e3e9b43742058ab5022cd"
+# The VIDEO POKER marquee, painted its own plain red.
+unletter = [[0.0, 0.115, 0.21, 0.24, 0.1187, 0.1638]]
 
 # A low-backed chair with a padded, tufted seat and backrest in dark grey, supported by  …
 [asset.parlor_stool]

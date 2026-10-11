@@ -36,6 +36,17 @@ use crate::manifest::Bounds;
 /// a fix to it can reach a machine whose cache is already warm.
 pub const SCRIPT: &str = include_str!("../blender/fbx_to_gltf.py");
 
+/// **The conversion with fixups**: `xtask/blender/fixup_gltf.py`, which
+/// imports [`SCRIPT`] and takes an asset's lettering off just before it
+/// exports. Run in its place only for an asset whose manifest table asks
+/// (`unletter`, `drop`), so the other assets' names — which carry
+/// [`SCRIPT`]'s digest — never move because of it.
+pub const FIXUP_SCRIPT: &str = include_str!("../blender/fixup_gltf.py");
+
+/// The variable the fixups are handed in, as JSON: see
+/// [`crate::manifest::Asset::fixups`].
+pub const FIXUPS: &str = "ART_FIXUPS";
+
 #[derive(Debug)]
 pub enum Converter {
     /// `$ART_CONVERTER`, run as
@@ -93,6 +104,7 @@ impl Converter {
     /// positional because the positionals are optional from the third on,
     /// and a converter that has never heard of this — `cp "$1" "$2"` —
     /// must stay exactly as conforming as it was.
+    #[allow(clippy::too_many_arguments)]
     pub fn run(
         &self,
         cache: &Cache,
@@ -101,20 +113,42 @@ impl Converter {
         texture: Option<&Path>,
         emissive: Option<&Path>,
         materials: Option<&Path>,
+        fixups: Option<&str>,
     ) -> Result<Option<Bounds>, String> {
         if let Some(parent) = destination.parent() {
             fsx::create_dir_all(parent)?;
         }
         let script = match self {
-            Self::Program(_) => PathBuf::new(),
+            Self::Program(program) => {
+                if fixups.is_some() {
+                    return Err(format!(
+                        "{} asks for fixups (`unletter`, `drop`), which are a Blender script, and \
+                         the converter here is $ART_CONVERTER {}; unset it to convert this one \
+                         with Blender",
+                        source.display(),
+                        program.display()
+                    ));
+                }
+                PathBuf::new()
+            }
             Self::Blender(_) => {
                 let script = cache.blender_script();
                 fsx::write(&script, SCRIPT)?;
-                script
+                if fixups.is_some() {
+                    // Beside the converter's, because it imports it.
+                    let fixer = script.with_file_name("fixup_gltf.py");
+                    fsx::write(&fixer, FIXUP_SCRIPT)?;
+                    fixer
+                } else {
+                    script
+                }
             }
         };
         let mut command = self.command(&script, source, destination, texture, emissive);
         dress(&mut command, materials);
+        if let Some(fixups) = fixups {
+            command.env(FIXUPS, fixups);
+        }
         let output = command
             .output()
             .map_err(|err| format!("cannot run {}: {err}", self.describe()))?;
@@ -297,6 +331,18 @@ impl Lookup {
             installed: known_installs(),
         }
     }
+}
+
+/// **Blender, wherever it is, whatever `$ART_CONVERTER` says.** The
+/// converter can be somebody else's program; shrinking the textures the
+/// game draws ([`crate::shrink`]) is a Blender script whichever converted.
+pub fn blender() -> Option<PathBuf> {
+    let lookup = Lookup::from_env();
+    lookup.blender.filter(|path| path.is_file()).or_else(|| {
+        lookup
+            .on_path
+            .or_else(|| lookup.installed.into_iter().find(|path| path.is_file()))
+    })
 }
 
 /// **Find a converter, or say what to install.**

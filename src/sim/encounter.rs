@@ -270,13 +270,23 @@ pub fn salvage_can_hold(kind: Kind) -> bool {
     MAIL.contains(&kind)
         || GOODS.contains(&kind)
         || RUBBISH.contains(&kind)
-        || matches!(kind, Kind::MysteriousCrate | Kind::Specimen)
+        || matches!(
+            kind,
+            Kind::MysteriousCrate | Kind::Specimen | Kind::SuspiciousCrate
+        )
 }
+
+/// Chance denominator for a ruin fragment in a derelict's hold: one in
+/// two, the richest source there is — richer than Saturn, which harvests
+/// derelicts, and Neptune. Whoever crewed it was hauling one when the
+/// lights went out.
+const FRAGMENT_CHANCE: u64 = 2;
 
 /// **What a derelict's hold holds** (docs/ECONOMY.md, 4.3), from the
 /// encounter's hash: one or two dead letters, two or three pieces of the
 /// research-ship salvage Saturn also refurbishes, a piece of rubbish, a
-/// mysterious crate one time in three and a specimen one in eight.
+/// mysterious crate one time in three, a specimen one in eight and a ruin
+/// fragment (a suspicious crate) one in [`FRAGMENT_CHANCE`].
 /// Everything stands where it stood: the lamps go on the hold's deckhead
 /// and its walls, the rest on its deck.
 fn salvage(h: u64) -> Vec<Kind> {
@@ -294,6 +304,9 @@ fn salvage(h: u64) -> Vec<Kind> {
     }
     if (h >> 40) % 8 == 0 {
         out.push(Kind::Specimen);
+    }
+    if (h >> 48) % FRAGMENT_CHANCE == 0 {
+        out.push(Kind::SuspiciousCrate);
     }
     out
 }

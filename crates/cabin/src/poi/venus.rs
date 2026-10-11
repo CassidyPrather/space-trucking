@@ -201,8 +201,11 @@ const fn walls(o: &mut Out) {
     o.push(Prop::new("venus_damask_narrow", v(2.5, 0.0, w)).yaw(ALONG_NEG_X));
     o.push(Prop::new("venus_damask_narrow", v(-1.25, 0.0, w)).yaw(ALONG_NEG_X));
     run(o, "venus_damask", v(-2.5, 0.0, w), ALONG_NEG_X, 2);
-    // Over the mouth, and the whole upper storey.
-    o.push(Prop::new("venus_damask_half", v(1.25, 2.5, w)).yaw(ALONG_NEG_X));
+    // Over the mouth, and the whole upper storey. The half panel is
+    // 1.5 m tall and the storey over it starts half a metre up, so it is
+    // set a centimetre back into the wall: where the two overlap, the
+    // upper panel's face is the one in front, not a flicker of both.
+    o.push(Prop::new("venus_damask_half", v(1.25, 2.5, w + 0.01)).yaw(ALONG_NEG_X));
     run(o, "venus_damask", v(HALF, MEZZ, w), ALONG_NEG_X, 6);
     // The flanks' ground storey, the whole depth.
     run(o, "venus_damask", v(-HALF - w, 0.0, 0.0), ALONG_NEG_Z, 8);

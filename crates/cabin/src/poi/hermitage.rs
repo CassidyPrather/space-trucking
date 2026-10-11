@@ -456,15 +456,22 @@ fn ledge(k: &mut Kit) {
     // Its face, toward the back floor.
     k.rock(Face::PosX, LEDGE_X, (Z1, LEDGE_Z), 0.0, 0.57);
     for x in [-6.6, -4.7] {
-        for z in [-12.1, -16.2] {
-            k.put(p(PLANKS, x, UP - 0.03, z));
+        // The far row a few millimetres under the near one, whose end
+        // it runs beneath: where they overlap, one face, not two.
+        for (z, drop) in [(-12.1, 0.0), (-16.2, 0.006)] {
+            k.put(p(PLANKS, x, UP - 0.03 - drop, z));
         }
     }
     // The rail along its edge.
     for z in [-10.4, -13.8, -17.1] {
         k.put(p(POST, LEDGE_X - 0.2, UP, z).scale(0.2));
     }
-    k.put(p(PLANK, LEDGE_X - 0.2, UP + 1.0, -17.2).scale(0.76));
+    // Drawn short enough to meet the next rail, not run along it.
+    k.put(
+        p(PLANK, LEDGE_X - 0.2, UP + 1.0, -17.2)
+            .scale(0.76)
+            .stretch(v(1.0, 1.0, 3.2 / 3.8)),
+    );
     k.put(p(PLANK, LEDGE_X - 0.2, UP + 1.0, -14.0).scale(0.72));
     // The guest bed at its far end, a pillow, a candle on a table.
     k.put(p(BED, -6.85, UP, -16.15));
@@ -620,7 +627,7 @@ fn shelves(k: &mut Kit) {
             k.put(
                 p(PLANK, X1 + 0.03, y, z)
                     .tilt(on_edge)
-                    .stretch(v(1.0, 1.0, 1.04)),
+                    .stretch(v(1.0, 1.0, 1.03)),
             );
         }
     }

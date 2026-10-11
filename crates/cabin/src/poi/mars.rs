@@ -519,7 +519,8 @@ const SWITCHES: [Switch; 4] = [
         bit: 1,
         on: &[
             p("mars_water_plane", -0.9, 0.3, -17.3).scale(0.36),
-            p("mars_water_plane", -0.9, 0.3, -15.6).scale(0.36),
+            // Butted to the one before (each is 1.8 m), not laid over it.
+            p("mars_water_plane", -0.9, 0.3, -15.5).scale(0.36),
             p("mars_water_plane", 1.0, 0.0, -13.8).scale(0.25),
         ],
         off: &[],

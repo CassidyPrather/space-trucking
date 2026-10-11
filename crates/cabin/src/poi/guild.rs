@@ -442,8 +442,18 @@ const fn armoury(kit: &mut Kit) {
     // The cage's sides and roof.
     kit.put(Prop::new("cell_grille", p(-7.5, 0.0, CAGE.0)));
     kit.put(Prop::new("cell_grille", p(-7.5, 0.0, CAGE.1)));
-    kit.put(Prop::new("cell_grille", p(-7.5, UP, CAGE.1)).tilt(QUARTER_X));
-    kit.put(Prop::new("cell_grille", p(-7.5, UP, CAGE.1 - M)).tilt(QUARTER_X));
+    // The roof: two grilles laid flat. Each is 3 m tall stood up, so
+    // each is drawn down to the 2.5 m module: they meet, not overlap.
+    kit.put(
+        Prop::new("cell_grille", p(-7.5, UP, CAGE.1))
+            .tilt(QUARTER_X)
+            .stretch(Vec3::new(1.0, M / 3.0, 1.0)),
+    );
+    kit.put(
+        Prop::new("cell_grille", p(-7.5, UP, CAGE.1 - M))
+            .tilt(QUARTER_X)
+            .stretch(Vec3::new(1.0, M / 3.0, 1.0)),
+    );
     // Its lamp, inside, and the warning light on its roof.
     kit.put(
         Prop::new("hangar_strip", p(-6.2, UP - 0.12, -12.5))

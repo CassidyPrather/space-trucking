@@ -44,6 +44,8 @@ mod surface;
 mod viewport;
 mod wares;
 mod wear;
+#[cfg(test)]
+mod zfight;
 
 use std::time::Duration;
 

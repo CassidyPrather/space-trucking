@@ -1393,10 +1393,17 @@ impl HullKit {
 /// through the hull. A prop whose middle stands well clear of the charts
 /// is scenery out in the dark (a hangar's heaps, a far rock) and is left
 /// outside, as it is.
+///
+/// A host's dressing is wrapped whole, not cut at the reach: a prop that
+/// belongs to the place grows the hull round all of it, and anything
+/// standing over or under the charts' own footprint (a well dropping
+/// through storey after storey, a parlour upstairs, a roof's tackle) is
+/// the building's however far it goes.
 fn hull_box(placed: &crate::room::Placed) -> (Vec3, Vec3) {
     // Worked in the space's own frame, where the mouth faces +Z: a host
     // grows round its dressing but never toward the ship.
     let to_local = placed.frame.compute_affine().inverse();
+    let host = placed.host.is_some();
     let box_of = |corners: [Vec3; 2], map: &dyn Fn(Vec3) -> Vec3| {
         let (mut lo, mut hi) = (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY));
         for corner in 0..8_u8 {
@@ -1409,20 +1416,34 @@ fn hull_box(placed: &crate::room::Placed) -> (Vec3, Vec3) {
     };
     let (lo, hi) = box_of(placed.bounds().into(), &|p| to_local.transform_point3(p));
     let (near_lo, near_hi) = (lo - Vec3::splat(DRESS_REACH), hi + Vec3::splat(DRESS_REACH));
-    let near_hi = if placed.host.is_some() {
-        near_hi.with_z(hi.z)
+    let (near_lo, near_hi) = if host {
+        (
+            near_lo.with_y(f32::NEG_INFINITY),
+            near_hi.with_z(hi.z).with_y(f32::INFINITY),
+        )
     } else {
-        near_hi
+        (near_lo, near_hi)
+    };
+    // Where a host's hull may go: anywhere but toward the ship.
+    let (cap_lo, cap_hi) = if host {
+        (Vec3::NEG_INFINITY, Vec3::INFINITY.with_z(hi.z))
+    } else {
+        (near_lo, near_hi)
     };
     let (mut grown_lo, mut grown_hi) = (lo, hi);
-    for prop in crate::look::of(placed.host).props {
+    // Every prop the place can show: its standing dressing, and what a
+    // toggle stands or a press jolts (a crane's wire, a dropped load).
+    let look = crate::look::of(placed.host);
+    let switched = look.switches.iter().flat_map(|s| s.on.iter().chain(s.off));
+    let jolted = look.flashes.iter().flat_map(|f| f.kick.iter());
+    for prop in look.props.iter().chain(switched).chain(jolted) {
         let Some((p_lo, p_hi)) = prop.extent() else {
             continue;
         };
         let middle = (p_lo + p_hi) * 0.5;
         if middle.cmpge(near_lo).all() && middle.cmple(near_hi).all() {
-            grown_lo = grown_lo.min(p_lo.max(near_lo));
-            grown_hi = grown_hi.max(p_hi.min(near_hi));
+            grown_lo = grown_lo.min(p_lo.max(cap_lo));
+            grown_hi = grown_hi.max(p_hi.min(cap_hi));
         }
     }
     let (lo, hi) = box_of([grown_lo, grown_hi], &|p| placed.frame.transform_point(p));

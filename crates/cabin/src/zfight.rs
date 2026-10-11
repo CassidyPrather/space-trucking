@@ -329,11 +329,7 @@ fn looks() -> Vec<(String, &'static Look)> {
 
 /// **Fights known and left to other work**, by look and asset: each must
 /// still be found (so a fix strikes it from here), and nothing else may.
-const KNOWN: [(&str, &str); 1] = [
-    // The restroom front's two quarter panels (`poi::pump`'s walls),
-    // 0.47 m wide at a 0.31 m pitch. Being reworked with the Pump's walls.
-    ("Pump", "pump_wall_quarter"),
-];
+const KNOWN: [(&str, &str); 0] = [];
 
 /// Whether `line` is one of [`KNOWN`]'s: its asset, in a scene named
 /// for its look (`Pump`, or `ship+Pump@port`).

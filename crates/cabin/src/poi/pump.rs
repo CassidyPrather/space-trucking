@@ -265,9 +265,13 @@ fn walls(out: &mut Vec<Prop>) {
     }
     mullion(out, 2.5, LOFT, FACE);
     // The restroom's front, its doorway (x 5..6.25) and its pictograms.
-    for x0 in [LOO_X, LOO_X + 0.3125] {
-        out.push(p("pump_wall_quarter", x0, 1.875, FACE).scale(0.75));
-    }
+    // One quarter panel over the doorway, stretched to its 1.25 m: two
+    // side by side at a 0.31 m pitch fought over the overlap.
+    out.push(
+        p("pump_wall_quarter", LOO_X, 1.875, FACE)
+            .scale(0.75)
+            .stretch(Vec3::new(4.0 / 3.0, 1.0, 1.0)),
+    );
     panel(out, "pump_wall_narrow", Vec3::new(6.25, 0.0, FACE), Vec3::X);
     out.push(p("pump_loo_sign", 6.9, 2.35, FACE + 0.62).yaw(FACE_POS_X));
     out.push(p("pump_loo_man", 7.1, 1.4, FACE + 0.02).scale(1.8));
@@ -458,25 +462,30 @@ fn canopy(out: &mut Vec<Prop>) {
             out.push(p("pump_ceiling", x, CANOPY_Y + 0.4, z - M));
         }
     }
-    // The rim: its long sides (along −Z) and its ends.
+    // The rim: its long sides (along −Z) and its ends, each an even run
+    // of 4 m boards stretched to fit, so no two share a stretch of face.
     let s = 1.6;
-    for k in 0..4 {
-        let z = z0 - k as f32 * 4.0;
-        let z = z.max(z1 + 4.0);
-        out.push(
-            p("pump_fascia", x0, CANOPY_Y + 0.08, z)
-                .yaw(FRAC_PI_2)
-                .scale(s),
-        );
-        out.push(
-            p("pump_fascia", x1, CANOPY_Y + 0.08, z)
-                .yaw(FRAC_PI_2)
-                .scale(s),
-        );
+    let long = (z0 - z1) / 3.0;
+    for k in 0..3 {
+        let z = z0 - k as f32 * long;
+        for x in [x0, x1] {
+            out.push(
+                p("pump_fascia", x, CANOPY_Y + 0.08, z)
+                    .yaw(FRAC_PI_2)
+                    .scale(s)
+                    .stretch(Vec3::new(long / 4.0, 1.0, 1.0)),
+            );
+        }
     }
-    for x in [x0, x1 - 4.0] {
-        out.push(p("pump_fascia", x, CANOPY_Y + 0.08, z0).scale(s));
-        out.push(p("pump_fascia", x, CANOPY_Y + 0.08, z1).scale(s));
+    let end = (x1 - x0) / 2.0;
+    for x in [x0, x0 + end] {
+        for z in [z0, z1] {
+            out.push(
+                p("pump_fascia", x, CANOPY_Y + 0.08, z)
+                    .scale(s)
+                    .stretch(Vec3::new(end / 4.0, 1.0, 1.0)),
+            );
+        }
     }
 }
 

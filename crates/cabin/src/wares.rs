@@ -130,7 +130,6 @@ pub const fn ware(kind: Kind) -> Ware {
             "cargo_metal_ingots_3+steel",
             "cargo_metal_ingots_4",
             "cargo_metal_ingots_5",
-            "cargo_metal_ingots_3+small",
         ]),
         Kind::StoneSlabs => plain(&[
             "cargo_stone_slabs_1",
@@ -797,19 +796,18 @@ pub const GUISES: &[(&str, Guise)] = &[
     // Ingots: the alloy. The fantasy bar as bought is nickel-silver, the
     // military plate gold and the dark bar iron; the tints are palette
     // roles, as every tint is ("Two voices"): Mars's red for copper,
-    // Earth's blue-grey for blued steel. Brass and amber were tried for
-    // bronze and a tinted gold, and at 480x270 the three were one brown.
+    // Uranus's pale cyan for blued steel. Brass and amber were tried for
+    // bronze and a tinted gold, and at 480x270 the three were one brown;
+    // Earth's blue-grey was tried for the steel, and on Neptune's racks it
+    // read as the dark iron bar beside it. The bar is a hand's length, so
+    // a smaller one (`+small`) was a speck on the shelf and is gone.
     (
         "cargo_metal_ingots_3+copper",
         Guise::of("cargo_metal_ingots_3").tint(palette::POI_MARS),
     ),
     (
         "cargo_metal_ingots_3+steel",
-        Guise::of("cargo_metal_ingots_3").tint(palette::POI_EARTH),
-    ),
-    (
-        "cargo_metal_ingots_3+small",
-        Guise::of("cargo_metal_ingots_3").size(0.7),
+        Guise::of("cargo_metal_ingots_3").tint(palette::POI_URANUS),
     ),
     // Gemstones: the stone. Amethyst as bought, ruby, quartz.
     (

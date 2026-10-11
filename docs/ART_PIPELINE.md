@@ -154,7 +154,9 @@ anything derived from a mesh. Two more, `bounds` and `adopt`, came later
 with [props](#props-placed-by-id-boxed-by-bounds) and write to git for
 the same reason. And `bundle` ([what a shipped build
 carries](#what-a-shipped-build-carries-cargo-xtask-art-bundle)) writes
-the release asset directory.
+the release asset directory, which `cargo xtask package` ([a folder that
+runs](#a-folder-that-runs-cargo-xtask-package)) puts beside a release
+executable.
 
 Everything else they write goes under `art/cache/`, which is gitignored
 and disposable:
@@ -1753,39 +1755,122 @@ The cache is everything a manifest ever named, converted and kept —
 gigabytes of stale `glb/` recipes, `tex/` at the packs' own size, the
 unpacked archives. `cargo xtask art bundle [--out <dir>]` (default
 `art/cache/bundle`) writes the sliver a built game needs, as a
-directory `$ART_CACHE` can point at:
+directory the game reads as its art cache:
 
 ```text
 <out>/index.toml              the index, cut to what the game places
-<out>/drawn-1024/glb/*.glb    those meshes
+<out>/drawn-1024/glb/*.glb    those meshes, slimmed (below)
 <out>/drawn-1024/tex/*.png    the textures they name, and the placed colourways'
 ```
 
-**What the game places is read off its source** (`xtask/src/bundle.rs`):
-every asset the cabin draws is named by a string literal —
-`Prop::new("crate_small", ..)`, a look in `wares.rs`, a station's
-`p("sm_prop_cage_01", ..)` — so a manifest id spelled as a literal
-anywhere in `crates/cabin/src` is carried, and one spelled nowhere is
-not. It errs towards carrying: a comment or a demo set counts. Every
-`fabric/` and `fitting/` binding is carried regardless, because the cabin
-loads those at boot by binding. A skin is carried when its id is a
-literal.
+**What the game places is the cabin's own answer.** `placed::every`
+(`crates/cabin/src/placed.rs`) walks every table that places a mesh by
+id — each cargo kind's pools, ordinary and per origin, through their
+guises (so `cargo_chemical_drum_1+horror_green` names a mesh and a
+colourway); the ship's look and every host's `poi::look`, with each
+switch's on and off sets and each flash's kick; and the `--props`
+stages, which a shipped executable still answers to. The xtask has no
+Bevy in its graph and cannot call it, so the list is written down in
+git as `art/placed.txt` (ids are names, not art), and three cabin tests
+hold it to the code:
 
-Today: **848 of 937 assets and all 6 colourways, 967 files, 70.5 MiB**
-(39.4 MiB of meshes, 30.7 MiB of textures; 41.6 MiB zipped), against
-319 MiB for the same meshes with their textures as converted, and a
-cache of 284 MiB of `tex/` and 3.1 GB of `glb/`. The game run from the
-bundle draws the Guild's trade room pixel for pixel as it does from the
-cache. The 89 left out are adopted props no code places yet (72 of them
-in `mars.toml`).
+- `the_written_list_is_this_one` — the file is the walk. After changing
+  a pool or a look, `ART_PLACED_WRITE=1 cargo test -p cabin placed`
+  writes it again.
+- `every_id_the_source_spells_is_placed` — any manifest id spelled as a
+  string anywhere in `crates/cabin/src` must be in the walk, or be named
+  in the test with its reason. So a new way of placing a mesh that the
+  walk does not know is a failing test, not a whitebox in a shipped
+  build. Today eight are spelled and never placed, and the old text scan
+  shipped all of them: the half-height window wall whose hole
+  `look::OPENINGS` measures but no look hangs, and the seven looks
+  `wares::tests::no_look_carries_lettering` keeps retired.
+- `every_placed_id_is_declared` — a typo in a table fails, except
+  `no_such_prop`, the demo stage's deliberate stranger.
 
-What finishing it would take: copying the directory beside the release
-executable and pointing `cache_root` at it when there is no
-`art/cache` (today it needs `$ART_CACHE`); deciding whether the meshes
-are worth Draco or meshopt compression, now that they are over half the
-bundle; and, if the guard should be exact rather than generous, a cabin
-test that lists the ids its pools and stations name instead of a scan of
-its text.
+`space-trucking --assets` prints the same list.
+
+Every `fabric/` and `fitting/` binding is carried as well, whatever its
+id, because the cabin loads those at boot by binding rather than by id.
+
+**The meshes are slimmed on the way out** (`glb::slim`), lossless for
+anything drawn: a second UV set is dropped when no texture names
+`texCoord` 1 (Bevy reads one only for lightmaps, and this game bakes
+none), so are colour sets past the first (the loader maps `COLOR_0`
+alone), and the first UV set is stored as normalised 16-bit integers
+wherever every coordinate is inside `[0, 1]` — core glTF, no extension,
+widened back to `f32` by the loader, one step a sixty-fourth of a texel
+at 1024². A file shaped any other way than Blender writes it (skins,
+morph targets, shared or sparse views, an image still embedded) is
+shipped as converted. Shot against shot, the package's
+`--docked 6 --view trade` differs from the cache's by a mean of 0.07
+levels in 255 (0.15% of pixels by more than 8, scattered texels along
+edges, nothing visible side by side), and the
+boot view not at all; two runs of either are identical.
+
+Today: **844 of 940 assets and all 20 colourways, 978 files,
+68.7 MiB** — 32.9 MiB of meshes (39.4 MiB as converted), 35.5 MiB of
+textures — against 347 MiB for the same meshes with their textures as
+converted. The 96 left out are adopted props nothing places yet.
+
+#### Meshes: what was weighed
+
+Measured over the bundle's meshes as converted (39.4 MiB, 1,265
+primitives):
+
+| what | MiB | note |
+| --- | --- | --- |
+| `POSITION` | 13.5 | `f32`; smaller needs `KHR_mesh_quantization` |
+| `NORMAL` | 13.5 | the same |
+| `TEXCOORD_0` | 9.0 | 8.8 of it inside `[0, 1]`: now 16-bit |
+| `TEXCOORD_1` | 2.7 | 323 primitives, read by nothing: dropped |
+| indices | 3.6 | already 16-bit |
+| JSON | 1.8 | |
+| tangents | 0 | Blender writes none |
+
+- **Bevy 0.19 reads none of the compression extensions.** Its glTF
+  loader's own table marks `KHR_draco_mesh_compression`,
+  `KHR_mesh_quantization` and `EXT_meshopt_compression` unsupported, and
+  its attribute conversion takes only `f32` positions and normals. So
+  each would mean decoding in our own loader, or Bevy growing it.
+- **Deduplicating identical meshes across files** saves 0.6 MiB: not
+  worth sharing buffers between files for.
+- **Deflate does most of what meshopt would**: the slimmed meshes zip to
+  9.6 MiB (11.2 as converted), while the PNGs barely move (35.5 →
+  34.7). Zipped, textures are three quarters of a download, so the next
+  real saving is texture compression, not meshes.
+
+### A folder that runs: `cargo xtask package`
+
+```sh
+cargo xtask package [--out <dir>]     # default dist/space-trucking (gitignored)
+```
+
+builds the cabin in release (`cargo build --release -p cabin`, finding
+the executable from cargo's own report, so `$CARGO_TARGET_DIR` is
+honoured) and writes:
+
+```text
+<out>/space-trucking.exe     the game (no extension off Windows)
+<out>/assets/                the bundle above
+<out>/LICENSE, CREDITS.md
+```
+
+Today that is 150 MiB — an 81 MiB executable and 69 MiB of art — and
+69 MiB zipped. Zip the folder, unzip it anywhere, run the executable:
+no environment variables, any working directory. The cabin's art root
+(`art::cache_root`) is, first of:
+
+1. `$ART_CACHE`, if set;
+2. `assets/` beside the executable, if it holds an `index.toml`;
+3. `art/cache` under the working directory — a build under `target/`
+   has no `assets/` beside it, so `cargo run` from the repository is
+   exactly what it was.
+
+To check one by hand: copy `<out>` somewhere outside the repository and
+run `space-trucking --shot shot.png` there; the Guild's trade room
+should come out dressed, not whitebox. A package is a built game, which
+Synty's licence allows; never commit one.
 
 ### What the cache is addressed by
 
@@ -1864,10 +1949,13 @@ unconditional dependency, and `--features whitebox` changes only the
 cabin's own `cfg`, so switching between the two recompiles one crate.
 
 At boot, in every build but the whitebox one, the cabin reads
-`$ART_CACHE/index.toml` and asks the asset server for every `.glb` a
-`dresses` line names. The art cache is the asset root — nothing else in
-this game reads a file through the asset server, so there is no
-`assets/` directory to share and a path out of the index is a path the
+`index.toml` out of its art root (`$ART_CACHE`, a package's `assets/`,
+or `art/cache`; see [a folder that
+runs](#a-folder-that-runs-cargo-xtask-package)) and asks the asset
+server for every `.glb` a `dresses` line names. The art cache is the
+asset root — nothing else in this game reads a file through the asset
+server, so there is no other `assets/` to share and a path out of the
+index is a path the
 server takes verbatim. `pieces::build_kind` then spawns that scene in the
 rig's place **instead of** stamping the whitebox parts: two graphical
 implementations of one object means the player sees one of them. With one

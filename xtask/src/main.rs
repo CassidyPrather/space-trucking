@@ -40,6 +40,7 @@ mod fsx;
 mod glb;
 mod json;
 mod manifest;
+mod package;
 mod preview;
 mod sha256;
 mod shrink;
@@ -62,6 +63,10 @@ use store::{Found, Hit, Store, count, slashed};
 fn usage() -> String {
     format!(
         "\
+cargo xtask package [--out <dir>]
+                   build the cabin in release and write a folder that runs anywhere: the
+                   executable, and the bundle as assets/ beside it (default dist/space-trucking)
+
 cargo xtask art <command>
 
   check            find every asset the manifest names, hash it, and report; converts nothing
@@ -74,9 +79,10 @@ cargo xtask art <command>
                    are called
   bounds           rewrite art/bounds.toml from the cache's index (resolve does this too)
   bundle [--out <dir>]
-                   write what a shipped build carries — the meshes crates/cabin/src names,
-                   their textures at the size they are drawn, and an index of only those —
-                   to <dir> (default art/cache/bundle), and say how large it is
+                   write what a shipped build carries — the meshes art/placed.txt names
+                   (the cabin's own list) and every fabric/fitting binding, their textures
+                   at the size they are drawn, and an index of only those — to <dir>
+                   (default art/cache/bundle), and say how large it is
   adopt <mesh>...  add a catalogued mesh to the manifest as a prop: looks it up in art/dex
                    (by id or name, `pack/id` where two packs share one), declares its pack
                    if need be, and appends an [asset.*] to art/manifest.d/<fragment>.toml
@@ -136,6 +142,8 @@ fn main() {
         ["art", "bundle", rest @ ..] => read_manifest()
             .and_then(|manifest| bundle::run(&repo(), &manifest, &Cache::open(&repo()), rest)),
         ["art", "adopt", rest @ ..] if !rest.is_empty() => adopt::run(rest),
+        ["package", rest @ ..] => read_manifest()
+            .and_then(|manifest| package::run(&repo(), &manifest, &Cache::open(&repo()), rest)),
         _ => {
             eprint!("{}", usage());
             std::process::exit(2);

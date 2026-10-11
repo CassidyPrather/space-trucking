@@ -20,7 +20,8 @@
 //!
 //! **The loading half is in the default build**, and compiled out under
 //! `--features whitebox`. That is where
-//! `bevy_gltf` comes in, and where `$ART_CACHE/index.toml`
+//! `bevy_gltf` comes in, and where the art root's `index.toml`
+//! (`cache_root`: `$ART_CACHE`, a package's `assets/`, or `art/cache`)
 //! — written by `cargo xtask art resolve` on the machine of somebody who
 //! holds the licence — is read at boot. Everything about it fails soft:
 //! no cache, no entry, an entry that will not parse, a file that is not
@@ -585,9 +586,17 @@ mod loading {
     use super::{Dressing, Dressings, FABRIC_COUNT, Fabric, ROOM_SLOTS, room_slot};
     use crate::Phase;
 
-    /// **Where the resolved art is**: `$ART_CACHE` if it is set, and
-    /// `art/cache` beside wherever the game was started otherwise —
-    /// exactly the two places `cargo xtask art resolve` writes to.
+    /// **Where the resolved art is**, first of:
+    ///
+    /// 1. `$ART_CACHE`, if it is set;
+    /// 2. `assets/` beside the executable, if it holds an `index.toml` —
+    ///    a shipped package (`cargo xtask package`), wherever it was
+    ///    unzipped and whatever directory it was started from;
+    /// 3. `art/cache` beside wherever the game was started — where
+    ///    `cargo xtask art resolve` writes, so `cargo run` from the repo.
+    ///
+    /// A build under `target/` has no `assets/` beside it, so a
+    /// developer's run falls through to the third exactly as before.
     ///
     /// The answer comes back absolute, and has to: this path becomes the
     /// asset server's root, and Bevy resolves a *relative* root against
@@ -597,9 +606,26 @@ mod loading {
     /// root would name two different places while spelled identically.
     #[must_use]
     pub fn cache_root() -> PathBuf {
-        let root = std::env::var_os("ART_CACHE")
-            .map_or_else(|| PathBuf::from("art").join("cache"), PathBuf::from);
+        let root = std::env::var_os("ART_CACHE").map_or_else(
+            || {
+                std::env::current_exe()
+                    .ok()
+                    .and_then(|exe| shipped_beside(&exe))
+                    .unwrap_or_else(|| PathBuf::from("art").join("cache"))
+            },
+            PathBuf::from,
+        );
         std::path::absolute(&root).unwrap_or(root)
+    }
+
+    /// The directory a shipped package keeps its art in, beside `exe`.
+    pub const SHIPPED: &str = "assets";
+
+    /// `assets/` beside `exe`, when it is a package's: one with an index.
+    #[must_use]
+    pub fn shipped_beside(exe: &std::path::Path) -> Option<PathBuf> {
+        let dir = exe.parent()?.join(SHIPPED);
+        dir.join("index.toml").is_file().then_some(dir)
     }
 
     /// **Where this run's resolved art is.** A resource rather than a
@@ -1290,5 +1316,23 @@ mod tests {
         let clad = one("fabric/wall");
         assert!(clad.strangers.is_empty(), "{:?}", clad.strangers);
         assert!(clad.any());
+    }
+
+    /// **A package's art is found beside its executable**, and only a
+    /// package's: an `assets/` with no index in it is somebody's
+    /// unrelated folder, and a build under `target/` has none at all.
+    #[cfg(not(feature = "whitebox"))]
+    #[test]
+    fn a_package_finds_its_art_beside_the_executable() {
+        use super::loading::shipped_beside;
+
+        let dir = std::env::temp_dir().join("space-trucking-art-package");
+        let _ = std::fs::remove_dir_all(&dir);
+        let exe = dir.join("space-trucking.exe");
+        std::fs::create_dir_all(dir.join("assets")).expect("a scratch package");
+        assert_eq!(shipped_beside(&exe), None, "no index, no package");
+        std::fs::write(dir.join("assets").join("index.toml"), "").expect("an index");
+        assert_eq!(shipped_beside(&exe), Some(dir.join("assets")));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

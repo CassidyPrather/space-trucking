@@ -121,9 +121,10 @@ pub const fn ware(kind: Kind) -> Ware {
         ),
         Kind::CometIce => plain(&["crystal_shard"]),
         // Neptune's alone: nickel, copper and steel bars, gold plate and
-        // dark iron (Appendix A's colour language).
+        // dark iron (Appendix A's colour language). Not
+        // `cargo_metal_ingots_1`: it is a gold table service, goblets and a
+        // pitcher, which Neptune keeps as dressing.
         Kind::MetalIngots => plain(&[
-            "cargo_metal_ingots_1",
             "cargo_metal_ingots_3",
             "cargo_metal_ingots_3+copper",
             "cargo_metal_ingots_2",

@@ -714,7 +714,7 @@ has seen a gas bottle or a fuel can.
 
 | Kind | Colour → contents | How |
 |---|---|---|
-| MetalIngots | grey nickel-silver · red copper · pale blue blued steel · gold · dark iron | the fantasy bar as bought and tinted `POI_MARS`, `POI_URANUS`; the military gold plate; the dark bar |
+| MetalIngots | grey nickel-silver · red copper · pale blue blued steel · gold · dark iron | the fantasy bar as bought and tinted `POI_MARS`, `POI_URANUS`; the military gold bar stack; the dark bar |
 | ChemicalDrum | red flammable · ochre oxidiser · olive/green toxic · blue cryogenic · violet exotic | construction drum `_01`/`_04`/`_03`; horror canister green/blue; Cyber City canister `cyber_violet` |
 | OxygenTank | white oxygen · black nitrogen · red hydrogen · dark green argon · brown helium (EN 1089-3) | horror gas cylinder in `horror_teal`, `horror_rust`, as bought, `horror_red`, `horror_yellow` |
 | OilDrum | red petrol · ochre diesel · blue kerosene · olive lube (fuel-can colours); a black drum is crude | construction jerrycan in its four schemes |

@@ -356,6 +356,242 @@ fn renumber_views(json: &mut Json, renumber: &[Option<usize>]) {
     }
 }
 
+// ------------------------------------------------------------- slimming --
+
+const FLOAT: usize = 5126;
+const UNSIGNED_SHORT: f64 = 5123.0;
+
+/// **The same mesh in fewer bytes, as Bevy 0.19 reads it**, or `None`
+/// for a file this does not understand well enough to touch (it is then
+/// shipped as converted).
+///
+/// Two things, both lossless as far as anything the game draws:
+///
+/// - **Attributes nothing reads are dropped**: every `TEXCOORD_n` past
+///   the first when no texture in the file names `texCoord` n (Bevy
+///   reads a second UV set only for lightmaps and for a texture that
+///   asks for it, and this game bakes no lightmaps), and every
+///   `COLOR_n` past the first (Bevy's loader maps `COLOR_0` alone).
+/// - **The first UV set is stored as normalised 16-bit integers** where
+///   every coordinate is inside `[0, 1]`: core glTF 2.0 allows it with no
+///   extension, Bevy's loader widens it back to `f32` on load
+///   (`into_tex_coord_values`), and one step is 1/65535 — a sixty-fourth
+///   of a texel on a 1024² atlas.
+///
+/// Positions and normals stay `f32`: storing them smaller is
+/// `KHR_mesh_quantization`, which Bevy 0.19's loader does not support.
+#[must_use]
+pub fn slim(bytes: &[u8]) -> Option<Vec<u8>> {
+    let mut glb = read(bytes).ok()??;
+    slim_glb(&mut glb)?;
+    Some(write(&glb))
+}
+
+/// Whether every view is read by exactly one accessor and nothing but
+/// mesh primitives reads an accessor: the shape Blender writes, and the
+/// only one [`slim_glb`] rebuilds.
+fn plain_enough(json: &Json) -> Option<()> {
+    for refusal in ["skins", "animations", "extensionsRequired"] {
+        if json.get(refusal).is_some() {
+            return None;
+        }
+    }
+    if list_len(json.get("buffers")) > 1 {
+        return None;
+    }
+    let mut seen = Vec::new();
+    let Some(Json::List(accessors)) = json.get("accessors") else {
+        return None;
+    };
+    for accessor in accessors {
+        if accessor.get("sparse").is_some() {
+            return None;
+        }
+        let view = accessor.get("bufferView")?.index()?;
+        if seen.contains(&view) {
+            return None;
+        }
+        seen.push(view);
+    }
+    // Every view is some accessor's: none is an image still embedded, or
+    // anything else this would drop without knowing.
+    if seen.len() != list_len(json.get("bufferViews")) {
+        return None;
+    }
+    for mesh in list(json.get("meshes")) {
+        for primitive in list(mesh.get("primitives")) {
+            if primitive.get("targets").is_some() {
+                return None;
+            }
+        }
+    }
+    Some(())
+}
+
+fn list(json: Option<&Json>) -> &[Json] {
+    match json {
+        Some(Json::List(items)) => items,
+        _ => &[],
+    }
+}
+
+/// Every `texCoord` any texture reference in the document names.
+fn uv_sets_named(json: &Json, out: &mut Vec<usize>) {
+    match json {
+        Json::Map(members) => {
+            for (key, value) in members {
+                if key == "texCoord" {
+                    out.extend(value.index());
+                } else {
+                    uv_sets_named(value, out);
+                }
+            }
+        }
+        Json::List(items) => items.iter().for_each(|item| uv_sets_named(item, out)),
+        _ => {}
+    }
+}
+
+/// Whether a primitive attribute is one nothing reads.
+fn unread(name: &str, uv_sets: &[usize]) -> bool {
+    let set = |prefix: &str| {
+        name.strip_prefix(prefix)
+            .and_then(|n| n.parse::<usize>().ok())
+    };
+    set("TEXCOORD_").is_some_and(|n| n > 0 && !uv_sets.contains(&n))
+        || set("COLOR_").is_some_and(|n| n > 0)
+}
+
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+fn slim_glb(glb: &mut Glb) -> Option<()> {
+    plain_enough(&glb.json)?;
+    let mut uv_sets = Vec::new();
+    uv_sets_named(&glb.json, &mut uv_sets);
+
+    // Which accessors stay, and which hold a first UV set.
+    let accessor_count = list_len(glb.json.get("accessors"));
+    let mut kept = vec![false; accessor_count];
+    let mut first_uv = vec![false; accessor_count];
+    for mesh in list(glb.json.get("meshes")) {
+        for primitive in list(mesh.get("primitives")) {
+            if let Some(Json::Map(attributes)) = primitive.get("attributes") {
+                for (name, accessor) in attributes {
+                    let at = accessor.index().filter(|&at| at < accessor_count)?;
+                    if !unread(name, &uv_sets) {
+                        kept[at] = true;
+                    }
+                    if name == "TEXCOORD_0" {
+                        first_uv[at] = true;
+                    }
+                }
+            }
+            if let Some(indices) = primitive.get("indices") {
+                kept[indices.index().filter(|&at| at < accessor_count)?] = true;
+            }
+        }
+    }
+
+    // The new accessors and views, one view each, and the new chunk.
+    let accessors = list(glb.json.get("accessors"));
+    let mut new_accessors = Vec::new();
+    let mut new_views = Vec::new();
+    let mut renumber: Vec<Option<usize>> = vec![None; accessor_count];
+    let mut bin = Vec::new();
+    for (at, accessor) in accessors.iter().enumerate() {
+        if !kept[at] {
+            continue;
+        }
+        let view_at = accessor.get("bufferView")?.index()?;
+        let view = glb.json.get("bufferViews")?.at(view_at)?;
+        let (offset, length) = view_span(&glb.json, view_at).ok()?;
+        let mut bytes = glb.bin.get(offset..offset + length)?.to_vec();
+        let mut accessor = clone(accessor);
+        let mut view = clone(view);
+        if first_uv[at] {
+            if let Some(narrow) = narrow_uvs(&accessor, &view, &bytes) {
+                bytes = narrow;
+                accessor.set("componentType", Json::Number(UNSIGNED_SHORT));
+                accessor.set("normalized", Json::Bool(true));
+                accessor.set("byteOffset", Json::Number(0.0));
+                accessor.remove("min");
+                accessor.remove("max");
+                view.remove("byteStride");
+            }
+        }
+        while bin.len() % 4 != 0 {
+            bin.push(0);
+        }
+        view.set("byteOffset", Json::Number(bin.len() as f64));
+        view.set("byteLength", Json::Number(bytes.len() as f64));
+        bin.extend_from_slice(&bytes);
+        accessor.set("bufferView", Json::Number(new_views.len() as f64));
+        renumber[at] = Some(new_accessors.len());
+        new_views.push(view);
+        new_accessors.push(accessor);
+    }
+    // Point every primitive at the new numbering, without the unread.
+    if let Some(Json::List(meshes)) = glb.json.get_mut("meshes") {
+        for mesh in meshes {
+            let Some(Json::List(primitives)) = mesh.get_mut("primitives") else {
+                continue;
+            };
+            for primitive in primitives {
+                if let Some(Json::Map(attributes)) = primitive.get_mut("attributes") {
+                    attributes.retain(|(name, _)| !unread(name, &uv_sets));
+                    for (_, accessor) in attributes.iter_mut() {
+                        let new = renumber[accessor.index()?]?;
+                        *accessor = Json::Number(new as f64);
+                    }
+                }
+                if let Some(indices) = primitive.get_mut("indices") {
+                    let new = renumber[indices.index()?]?;
+                    *indices = Json::Number(new as f64);
+                }
+            }
+        }
+    }
+    glb.json.set("accessors", Json::List(new_accessors));
+    glb.json.set("bufferViews", Json::List(new_views));
+    if let Some(Json::List(buffers)) = glb.json.get_mut("buffers") {
+        if let Some(first) = buffers.first_mut() {
+            first.set("byteLength", Json::Number(bin.len() as f64));
+        }
+    }
+    glb.bin = bin;
+    Some(())
+}
+
+/// A float `VEC2` accessor's values as normalised `u16`s, when every one
+/// is inside `[0, 1]`.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+fn narrow_uvs(accessor: &Json, view: &Json, bytes: &[u8]) -> Option<Vec<u8>> {
+    if accessor.get("componentType")?.index()? != FLOAT
+        || accessor.get("type")?.text()? != "VEC2"
+        || accessor.get("normalized").is_some()
+    {
+        return None;
+    }
+    let count = accessor.get("count")?.index()?;
+    let offset = accessor
+        .get("byteOffset")
+        .and_then(Json::index)
+        .unwrap_or(0);
+    let stride = view.get("byteStride").and_then(Json::index).unwrap_or(8);
+    let mut out = Vec::with_capacity(count * 4);
+    for n in 0..count {
+        for k in 0..2 {
+            let at = offset + n * stride + k * 4;
+            let value = f32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?);
+            if !(0.0..=1.0).contains(&value) {
+                return None;
+            }
+            let short = (value * 65535.0).round() as u16;
+            out.extend_from_slice(&short.to_le_bytes());
+        }
+    }
+    Some(out)
+}
+
 fn clone(json: &Json) -> Json {
     match json {
         Json::Null => Json::Null,
@@ -476,6 +712,114 @@ mod tests {
         )
         .unwrap();
         assert_ne!(a, c);
+    }
+
+    /// A mesh the way Blender writes one with its textures shared: one
+    /// triangle with positions, two UV sets, and indices, each in a view
+    /// of its own.
+    fn two_uv_sets(uv: [f32; 6], material: &str) -> Vec<u8> {
+        let floats = |values: &[f32]| -> Vec<u8> {
+            values
+                .iter()
+                .flat_map(|value| value.to_le_bytes())
+                .collect()
+        };
+        let mut bin = floats(&[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0]); // 36
+        bin.extend(floats(&uv)); // 24, at 36
+        bin.extend(floats(&[0.5; 6])); // 24, at 60
+        bin.extend([0u8, 0, 1, 0, 2, 0]); // 6, at 84
+        let document = format!(
+            "{{\"asset\":{{\"version\":\"2.0\"}},\
+             \"meshes\":[{{\"primitives\":[{{\"attributes\":{{\"POSITION\":0,\"TEXCOORD_0\":1,\
+             \"TEXCOORD_1\":2}},\"indices\":3,\"material\":0}}]}}],\
+             \"materials\":[{material}],\
+             \"accessors\":[\
+             {{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\",\
+             \"min\":[0,0,0],\"max\":[1,1,0]}},\
+             {{\"bufferView\":1,\"componentType\":5126,\"count\":3,\"type\":\"VEC2\"}},\
+             {{\"bufferView\":2,\"componentType\":5126,\"count\":3,\"type\":\"VEC2\"}},\
+             {{\"bufferView\":3,\"componentType\":5123,\"count\":3,\"type\":\"SCALAR\"}}],\
+             \"bufferViews\":[{{\"buffer\":0,\"byteLength\":36}},\
+             {{\"buffer\":0,\"byteOffset\":36,\"byteLength\":24}},\
+             {{\"buffer\":0,\"byteOffset\":60,\"byteLength\":24}},\
+             {{\"buffer\":0,\"byteOffset\":84,\"byteLength\":6}}],\
+             \"buffers\":[{{\"byteLength\":90}}]}}"
+        );
+        write(&Glb {
+            json: json::parse(&document).expect("the fixture is JSON"),
+            bin,
+        })
+    }
+
+    fn accessor(glb: &Glb, at: usize) -> &Json {
+        glb.json
+            .get("accessors")
+            .and_then(|all| all.at(at))
+            .expect("an accessor")
+    }
+
+    fn attribute(glb: &Glb, name: &str) -> Option<usize> {
+        glb.json
+            .get("meshes")?
+            .at(0)?
+            .get("primitives")?
+            .at(0)?
+            .get("attributes")?
+            .get(name)?
+            .index()
+    }
+
+    /// **A slimmed mesh drops the UV set nothing reads and stores the
+    /// one it does as 16-bit**, and its positions and indices are the
+    /// bytes they were.
+    #[test]
+    fn a_slimmed_mesh_keeps_what_is_drawn_in_fewer_bytes() {
+        let fat = two_uv_sets([0.0, 0.0, 1.0, 0.0, 0.25, 0.5], "{}");
+        let thin = slim(&fat).expect("slims");
+        assert!(thin.len() < fat.len(), "{} !< {}", thin.len(), fat.len());
+        let glb = read(&thin).expect("reads").expect("a glb");
+        assert_eq!(attribute(&glb, "TEXCOORD_1"), None);
+        assert_eq!(list_len(glb.json.get("accessors")), 3);
+        let uv = attribute(&glb, "TEXCOORD_0").expect("a first UV set");
+        let uv = accessor(&glb, uv);
+        assert_eq!(uv.get("componentType").and_then(Json::index), Some(5123));
+        assert_eq!(uv.get("normalized"), Some(&Json::Bool(true)));
+        let span = |accessor: &Json| {
+            let view = accessor.get("bufferView").and_then(Json::index).unwrap();
+            let (at, len) = view_span(&glb.json, view).unwrap();
+            glb.bin[at..at + len].to_vec()
+        };
+        let shorts: Vec<u16> = span(uv)
+            .chunks(2)
+            .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+            .collect();
+        assert_eq!(shorts, [0, 0, 65535, 0, 16384, 32768]);
+        let position = accessor(&glb, attribute(&glb, "POSITION").unwrap());
+        assert_eq!(span(position).len(), 36);
+        let indices = glb.json.get("meshes").unwrap().at(0).unwrap();
+        let indices = indices.get("primitives").unwrap().at(0).unwrap();
+        let indices = accessor(&glb, indices.get("indices").and_then(Json::index).unwrap());
+        assert_eq!(span(indices), [0, 0, 1, 0, 2, 0]);
+    }
+
+    /// **What could be drawn is kept as it was**: a UV set a texture
+    /// names, and coordinates outside `[0, 1]` (a tiling texture), which
+    /// sixteen normalised bits cannot hold.
+    #[test]
+    fn a_slimmed_mesh_keeps_what_a_texture_names_and_what_tiles() {
+        let named = two_uv_sets(
+            [0.0; 6],
+            r#"{"pbrMetallicRoughness":{"baseColorTexture":{"index":0,"texCoord":1}}}"#,
+        );
+        let glb = read(&slim(&named).expect("slims")).unwrap().unwrap();
+        assert!(attribute(&glb, "TEXCOORD_1").is_some());
+
+        let tiled = two_uv_sets([0.0, 0.0, 2.0, 0.0, 0.0, -1.0], "{}");
+        let glb = read(&slim(&tiled).expect("slims")).unwrap().unwrap();
+        let uv = accessor(&glb, attribute(&glb, "TEXCOORD_0").unwrap());
+        assert_eq!(uv.get("componentType").and_then(Json::index), Some(5126));
+
+        assert!(slim(b"not a glb").is_none());
     }
 
     /// **A file that is not a binary glTF is left alone**: the stand-in

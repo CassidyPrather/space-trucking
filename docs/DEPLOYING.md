@@ -3,6 +3,12 @@ Releases ship native binaries: publishing a GitHub Release triggers CI's
 `space-trucking`) for Linux x86_64, macOS aarch64, and Windows x86_64 and
 attaches the archives to the release.
 
+CI has no packs, so those binaries draw the whitebox. A dressed build is
+made on the machine that holds the Synty licence: `cargo xtask package`
+writes `dist/space-trucking/`, the release executable with the art it
+places in `assets/` beside it, which runs from wherever it is unzipped
+(docs/ART_PIPELINE.md, "A folder that runs").
+
 The retired 2D console's web build (wasm + GitHub Pages) left with it —
 see docs/BAY.md for the decision. If a web target returns (Bevy compiles
 to wasm), the old `build-web.sh` + Pages pipeline in git history is the

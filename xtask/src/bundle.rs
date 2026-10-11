@@ -6,7 +6,8 @@
 //! A built game needs a sliver of that — the meshes the game places, the
 //! textures those meshes name, at the size they are drawn — and this
 //! writes exactly that sliver as a directory the game can be pointed at
-//! (`$ART_CACHE`), with an index naming only what is in it:
+//! (`$ART_CACHE`, or `assets/` beside the executable in a package — see
+//! `crate::package`), with an index naming only what is in it:
 //!
 //! ```text
 //! <out>/index.toml                 the cache's index, cut to what is placed
@@ -14,17 +15,16 @@
 //! <out>/drawn-1024/tex/*.png       the textures they name, and the placed colourways'
 //! ```
 //!
-//! **What the game places is read off its source.** Every asset the
-//! cabin draws is named by a string literal — `Prop::new("crate_small",
-//! ..)`, a look in `wares.rs`, a station's `p("sm_prop_cage_01", ..)` —
-//! so a manifest id that appears as a literal in `crates/cabin/src` is
-//! placed, and one that appears nowhere is not. A literal in a comment or
-//! a demo set counts too: the scan errs towards carrying a mesh nothing
-//! draws, never towards leaving out one something does. Every asset
-//! bound to the shell or a station's furniture (`dresses = "fabric/.."`,
-//! `"fitting/.."`) is carried whether or not code names it, because the
-//! cabin loads those at boot by their binding. A colourway is carried
-//! when its id is a literal.
+//! **What the game places is the cabin's own answer**, not a guess at
+//! its text: `crate::placed::every` in the cabin walks every table that
+//! places a mesh by id — the cargo pools and their guises, the ship's and
+//! every host's look, the `--props` stages — and the cabin's tests keep
+//! `art/placed.txt` equal to it (and fail when the cabin's source spells
+//! a declared id that walk never reaches). This reads that file, because
+//! this package has no Bevy in its graph and cannot call the cabin.
+//! Every asset bound to the shell or a station's furniture (`dresses =
+//! "fabric/.."`, `"fitting/.."`) is carried too, whether or not code
+//! names it, because the cabin loads those at boot by their binding.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -34,23 +34,95 @@ use crate::fsx;
 use crate::glb;
 use crate::manifest::{self, Manifest};
 
+/// Where the cabin writes down what it places.
+pub fn placed_path(repo: &Path) -> PathBuf {
+    repo.join("art").join("placed.txt")
+}
+
+/// **What `art/placed.txt` names**: the asset ids and the colourways.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Placed {
+    pub assets: BTreeSet<String>,
+    pub skins: BTreeSet<String>,
+}
+
+/// `asset <id>` and `skin <id>` lines; `#` comments and blank lines are
+/// skipped, and anything else is a refusal naming its line.
+pub fn parse_placed(path: &Path, text: &str) -> Result<Placed, String> {
+    let mut placed = Placed::default();
+    for (n, line) in text.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        match line.split_once(' ') {
+            Some(("asset", id)) => placed.assets.insert(id.trim().to_owned()),
+            Some(("skin", id)) => placed.skins.insert(id.trim().to_owned()),
+            _ => {
+                return Err(format!(
+                    "{}:{}: expected `asset <id>` or `skin <id>`, found `{line}`",
+                    path.display(),
+                    n + 1
+                ));
+            }
+        };
+    }
+    if placed.assets.is_empty() {
+        return Err(format!("{} places nothing", path.display()));
+    }
+    Ok(placed)
+}
+
+/// What one bundle came to.
+#[derive(Debug, Default)]
+pub struct Written {
+    pub files: usize,
+    pub bytes: u64,
+    /// Of which meshes, as written: slimmed by [`glb::slim`] where it
+    /// could, as converted where it could not.
+    pub mesh_bytes: u64,
+    /// How many meshes [`glb::slim`] rewrote.
+    pub slimmed: usize,
+    /// The same meshes as the resolver wrote them.
+    pub mesh_bytes_as_converted: u64,
+}
+
 pub fn run(repo: &Path, manifest: &Manifest, cache: &Cache, words: &[&str]) -> Result<(), String> {
     let out = match words {
         [] => cache.root.join("bundle"),
         ["--out", dir] => PathBuf::from(dir),
         _ => return Err("usage: cargo xtask art bundle [--out <dir>]".to_owned()),
     };
+    write(repo, manifest, cache, &out).map(|_| ())
+}
+
+/// **Write the bundle into `out`**, replacing whatever was there, and say
+/// how large it came out.
+pub fn write(
+    repo: &Path,
+    manifest: &Manifest,
+    cache: &Cache,
+    out: &Path,
+) -> Result<Written, String> {
     let index_path = cache.index();
     let text = fsx::read_to_string(&index_path)
         .map_err(|why| format!("{why}\n  `cargo xtask art resolve` writes the index first"))?;
     let resolved = manifest::read_index(&index_path, &text).map_err(|c| c.to_string())?;
     let skins = manifest::read_index_skins(&index_path, &text).map_err(|c| c.to_string())?;
-    let literals = literals(&repo.join("crates").join("cabin").join("src"))?;
+    let list = placed_path(repo);
+    let wanted = parse_placed(&list, &fsx::read_to_string(&list)?)?;
 
+    let unresolved: Vec<&str> = wanted
+        .assets
+        .iter()
+        .filter(|id| manifest.assets.contains_key(*id))
+        .filter(|id| !resolved.iter().any(|entry| &entry.id == *id))
+        .map(String::as_str)
+        .collect();
     let placed: Vec<manifest::Resolved> = resolved
         .into_iter()
         .filter(|entry| {
-            literals.contains(&entry.id)
+            wanted.assets.contains(&entry.id)
                 || entry
                     .dresses
                     .as_deref()
@@ -59,7 +131,7 @@ pub fn run(repo: &Path, manifest: &Manifest, cache: &Cache, words: &[&str]) -> R
         .collect();
     let worn: Vec<manifest::ResolvedSkin> = skins
         .into_iter()
-        .filter(|skin| literals.contains(&skin.id))
+        .filter(|skin| wanted.skins.contains(&skin.id))
         .collect();
 
     // Every file, relative to the cache root, that the cut index needs.
@@ -81,18 +153,19 @@ pub fn run(repo: &Path, manifest: &Manifest, cache: &Cache, words: &[&str]) -> R
         }
     }
 
-    fsx::remove_dir_all(&out)?;
-    let mut bytes = 0u64;
+    fsx::remove_dir_all(out)?;
+    let mut written = Written {
+        files: files.len(),
+        ..Written::default()
+    };
     let mut whole = 0u64;
     for file in &files {
-        let from = cache.root.join(file);
-        fsx::copy(&from, &out.join(file))?;
-        bytes += size(&from);
+        carry(&cache.root.join(file), &out.join(file), &mut written)?;
         whole += size(&full_size(cache, file));
     }
     let index = manifest::render_index(&placed) + &manifest::render_skins(&worn);
     fsx::write(&out.join("index.toml"), &index)?;
-    bytes += index.len() as u64;
+    written.bytes += index.len() as u64;
 
     let unplaced = manifest.assets.len() - placed.len();
     println!(
@@ -104,16 +177,53 @@ pub fn run(repo: &Path, manifest: &Manifest, cache: &Cache, words: &[&str]) -> R
         out.display()
     );
     println!(
-        "art: {} files, {}; the same meshes with their textures as converted would be {}",
-        files.len(),
-        mib(bytes),
+        "art: {} files, {} ({} of it meshes, {} as converted, {} of them slimmed); the same \
+         meshes with their textures as converted would be {}",
+        written.files,
+        mib(written.bytes),
+        mib(written.mesh_bytes),
+        mib(written.mesh_bytes_as_converted),
+        written.slimmed,
         mib(whole)
     );
     if unplaced > 0 {
         println!(
-            "art: {unplaced} declared assets are named nowhere in crates/cabin/src and were left out"
+            "art: {unplaced} declared assets are placed nowhere (art/placed.txt) and were left out"
         );
     }
+    if !unresolved.is_empty() {
+        println!(
+            "art: warning: {} placed assets are not in the index and will draw the whitebox \
+             (`cargo xtask art resolve` first): {}",
+            unresolved.len(),
+            unresolved.join(", ")
+        );
+    }
+    Ok(written)
+}
+
+/// One file into the bundle: a mesh slimmed ([`glb::slim`]) where it can
+/// be, anything else copied.
+fn carry(from: &Path, to: &Path, written: &mut Written) -> Result<(), String> {
+    if from
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("glb"))
+    {
+        let converted =
+            std::fs::read(from).map_err(|err| format!("cannot read {}: {err}", from.display()))?;
+        let slim = glb::slim(&converted);
+        if let Some(parent) = to.parent() {
+            fsx::create_dir_all(parent)?;
+        }
+        std::fs::write(to, slim.as_deref().unwrap_or(&converted))
+            .map_err(|err| format!("cannot write {}: {err}", to.display()))?;
+        written.slimmed += usize::from(slim.is_some());
+        written.mesh_bytes_as_converted += converted.len() as u64;
+        written.mesh_bytes += size(to);
+    } else {
+        fsx::copy(from, to)?;
+    }
+    written.bytes += size(to);
     Ok(())
 }
 
@@ -130,12 +240,12 @@ fn full_size(cache: &Cache, file: &str) -> PathBuf {
     cache.root.join(tail)
 }
 
-fn size(path: &Path) -> u64 {
+pub fn size(path: &Path) -> u64 {
     std::fs::metadata(path).map_or(0, |meta| meta.len())
 }
 
 #[allow(clippy::cast_precision_loss)]
-fn mib(bytes: u64) -> String {
+pub fn mib(bytes: u64) -> String {
     format!("{:.1} MiB", bytes as f64 / (1024.0 * 1024.0))
 }
 
@@ -155,69 +265,36 @@ fn normal(path: &Path) -> String {
     parts.join("/")
 }
 
-/// **Every double-quoted string of identifier characters in the cabin's
-/// source** — the ids the game names its art by.
-fn literals(root: &Path) -> Result<BTreeSet<String>, String> {
-    let mut found = BTreeSet::new();
-    let mut trouble = None;
-    fsx::walk(root, &mut |path| {
-        if path.extension().is_none_or(|ext| ext != "rs") {
-            return;
-        }
-        match std::fs::read_to_string(path) {
-            Ok(text) => found.extend(quoted_words(&text)),
-            Err(err) => trouble = Some(format!("cannot read {}: {err}", path.display())),
-        }
-    })?;
-    if found.is_empty() {
-        return Err(format!(
-            "no source under {} names anything; is this the repository root?",
-            root.display()
-        ));
-    }
-    trouble.map_or(Ok(found), Err)
-}
-
-/// Every stretch between two quote marks, inside a string or not: a
-/// `'"'` char literal would put a parity count out of step for the rest
-/// of the file, and code between two strings is never one bare id with
-/// no spaces, brackets or dots in it — so taking all of them costs
-/// nothing and can miss nothing.
-fn quoted_words(text: &str) -> impl Iterator<Item = String> + '_ {
-    text.split('"')
-        .filter(|word| {
-            !word.is_empty()
-                && word
-                    .bytes()
-                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
-        })
-        .map(str::to_owned)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// **An id is placed when the cabin spells it as a string.** The scan
-    /// is the whole of how a shipped build decides what to carry, so it
-    /// must find the ids in the shapes the cabin writes them, and must
-    /// not take prose or format strings for ids.
     #[test]
-    fn ids_are_read_off_string_literals() {
-        let source = r#"
-            k.put(p("sm_prop_workbench_03", 1.6, UP, -18.9));
-            ("cargo_chemical_drum_1+horror_green", Guise::of("cargo_chemical_drum_1").skin("horror_green")),
-            eprintln!("no prop called `{name}`");
-        "#;
-        let words: BTreeSet<String> = quoted_words(source).collect();
-        for id in [
-            "sm_prop_workbench_03",
-            "cargo_chemical_drum_1",
-            "horror_green",
-        ] {
-            assert!(words.contains(id), "{id} not found in {words:?}");
-        }
-        assert!(!words.iter().any(|word| word.contains(' ')), "{words:?}");
+    fn the_placed_list_is_read_line_by_line() {
+        let path = Path::new("placed.txt");
+        let placed = parse_placed(
+            path,
+            "# a header\n\nasset crate_small\nasset sm_prop_cage_01\nskin horror_green\n",
+        )
+        .expect("a list");
+        assert_eq!(
+            placed.assets,
+            BTreeSet::from(["crate_small".to_owned(), "sm_prop_cage_01".to_owned()])
+        );
+        assert_eq!(placed.skins, BTreeSet::from(["horror_green".to_owned()]));
+        let refused = parse_placed(path, "asset a\ncrate_small\n").expect_err("a stray line");
+        assert!(refused.contains("placed.txt:2"), "{refused}");
+        assert!(parse_placed(path, "# nothing\n").is_err());
+    }
+
+    /// **The list the cabin wrote is one this reads.**
+    #[test]
+    fn the_cabins_list_parses() {
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let path = placed_path(&repo);
+        let text = std::fs::read_to_string(&path).expect("art/placed.txt");
+        let placed = parse_placed(&path, &text).expect("the cabin's list");
+        assert!(placed.assets.contains("crate_small"));
     }
 
     #[test]

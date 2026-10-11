@@ -40,6 +40,7 @@ mod fsx;
 mod glb;
 mod json;
 mod manifest;
+mod package;
 mod preview;
 mod sha256;
 mod shrink;
@@ -62,6 +63,10 @@ use store::{Found, Hit, Store, count, slashed};
 fn usage() -> String {
     format!(
         "\
+cargo xtask package [--out <dir>]
+                   build the cabin in release and write a folder that runs anywhere: the
+                   executable, and the bundle as assets/ beside it (default dist/space-trucking)
+
 cargo xtask art <command>
 
   check            find every asset the manifest names, hash it, and report; converts nothing
@@ -74,9 +79,10 @@ cargo xtask art <command>
                    are called
   bounds           rewrite art/bounds.toml from the cache's index (resolve does this too)
   bundle [--out <dir>]
-                   write what a shipped build carries — the meshes crates/cabin/src names,
-                   their textures at the size they are drawn, and an index of only those —
-                   to <dir> (default art/cache/bundle), and say how large it is
+                   write what a shipped build carries — the meshes art/placed.txt names
+                   (the cabin's own list) and every fabric/fitting binding, their textures
+                   at the size they are drawn, and an index of only those — to <dir>
+                   (default art/cache/bundle), and say how large it is
   adopt <mesh>...  add a catalogued mesh to the manifest as a prop: looks it up in art/dex
                    (by id or name, `pack/id` where two packs share one), declares its pack
                    if need be, and appends an [asset.*] to art/manifest.d/<fragment>.toml
@@ -136,6 +142,8 @@ fn main() {
         ["art", "bundle", rest @ ..] => read_manifest()
             .and_then(|manifest| bundle::run(&repo(), &manifest, &Cache::open(&repo()), rest)),
         ["art", "adopt", rest @ ..] if !rest.is_empty() => adopt::run(rest),
+        ["package", rest @ ..] => read_manifest()
+            .and_then(|manifest| package::run(&repo(), &manifest, &Cache::open(&repo()), rest)),
         _ => {
             eprint!("{}", usage());
             std::process::exit(2);
@@ -183,6 +191,10 @@ struct Sourced {
     /// How this asset's conversion is addressed in the cache: the mesh,
     /// the atlas above, the dressing, and the script that will read them.
     converted: Converted,
+    /// What the conversion is asked to fix on the way (`$ART_FIXUPS`):
+    /// the manifest's `unletter`, `drop` and `glow`, and a neon's
+    /// brightness out of its Unity material.
+    fixups: Option<String>,
     /// Set when the manifest carried no digest for it yet.
     unrecorded: bool,
 }
@@ -418,13 +430,14 @@ fn source(
         )
     });
     let recipe = dressing.as_ref().map(unity::Dressing::recipe);
+    let fixups = asset.fixups(dressing.as_ref().and_then(unity::Dressing::glow));
     let converted = Converted::of(
         &digest,
         atlas.as_ref().map(|one| one.digest.as_str()),
         emissive.as_ref().map(|one| one.digest.as_str()),
         recipe.as_deref(),
     )
-    .fixed(asset.fixups().as_deref());
+    .fixed(fixups.as_deref());
     Ok(Sourced {
         unrecorded: asset.sha256 == Asset::NO_DIGEST_YET,
         digest,
@@ -433,6 +446,7 @@ fn source(
         emissive,
         dressing,
         converted,
+        fixups,
     })
 }
 
@@ -650,7 +664,7 @@ fn convert_all(
             painted.as_deref(),
             lit.as_deref(),
             dressed.as_deref(),
-            asset.fixups().as_deref(),
+            one.fixups.as_deref(),
         )?;
         // Every embedded image out into `tex/`, one file per picture, so
         // the game uploads an atlas once and not once per prop.

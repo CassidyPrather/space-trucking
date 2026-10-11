@@ -1,7 +1,7 @@
 # The default economy
 
 > **Status: implemented**, with the departures listed in §6. The
-> owner's answers to §5 are in; question 2 is still open. It replaces the arbitrary prototype kinds
+> owner's answers to §5 are in. It replaces the arbitrary prototype kinds
 > with an explicit list built from [cargo.md](cargo.md), the lore in
 > [DESIGN.md](../DESIGN.md), and the committed mesh catalogue
 > (`art/dex/*.toml`). Every place this draft departs from cargo.md is
@@ -31,9 +31,9 @@
   Saturn bench. Every variant is drawn at its own size inside the kind's
   extent, and scaled down only where it is bigger (`pieces::fit`).
 - **Keep the kind count sensible.** This draft has **64 kinds** with
-  **339 catalogued variants**. The discovery mask is a `u64`, so 64 is
-  the ceiling, and Contraband (§5, question 8) reached it: the next kind
-  widens the mask first.
+  **339 catalogued variants**. There is no ceiling: the discovery mask
+  is a `cargo::KindSet`, as wide as the kind count needs (§5, question
+  2), so the next kind is only appended.
 - **Cargo is conserved and there is no currency.** A trade moves pieces
   and never creates or deletes them. Values are internal 0–6 weights,
   never shown. The only sinks are the furnace and the Guild hangar. The
@@ -472,8 +472,14 @@ Answered questions keep their wording and say what was done.
    catalogue was widened where kinds were thin (§6, *Looks*).
 2. **Kind count.** 63 needs the `familiar` mask widened from u32 to u64.
    Is 63 right, or should junk fold down? A pair to merge would be
-   EmptyBoxes into TrashBag. *Still open; the mask is a `u64`, so 64 is
-   the ceiling.*
+   EmptyBoxes into TrashBag. *Answered: "Let's widen."* No kind folds;
+   the cap went instead. The `familiar` mask and anything else kept per
+   kind as bits is a `cargo::KindSet`, words of 64 bits whose number
+   follows `KIND_COUNT` by const, so a 65th kind needs no other edit. A
+   compile-time assertion keeps the set holding every kind, and the
+   tests set the highest. The save's `familiar` line is the same hex
+   number it was, any width — at 64 kinds byte for byte — so the save
+   stays `STV28` and the wire, which never carried the mask, `SNP9`.
 3. **Mail.** Is a per-piece `addressee` acceptable (save and lockstep
    state)? Is stamp colour enough to read an address? Should
    undelivered mail go stale? *Answered: per-piece addressee, yes;
@@ -536,7 +542,7 @@ Answered questions keep their wording and say what was done.
    spoiled food. The comet's own ice keeps the comet's specimens.
 8. **The Guild's three exports.** Is "guns and keycards" the Guild, or
    should it also fence something shadier? *Answered: "Go ahead!"* The
-   Guild fences **Contraband** (kind 64, the last bit of the mask): a
+   Guild fences **Contraband** (kind 64, the last appended): a
    guitar case with no guitar in it, a briefcase nobody opens. It is the
    Guild's produce (0) and no other shelf ever rolls it. The black
    markets want it — Saturn 6, Neptune 5, Mars 5 (a blockaded republic),
@@ -697,7 +703,7 @@ mesh can still have several looks.
 
 ### The colour language
 
-A kind is still one kind (the cap is 64 and nearly full): a "metal" is
+A kind is still one kind (the count is uncapped, but kept sensible): a "metal" is
 `MetalIngots` whatever it is made of. **Its colour says what is inside.**
 Where a guise is named for its contents (`+copper`, `+oxidiser`,
 `+oxygen`), the colour is this table's, and a new look of the kind keeps

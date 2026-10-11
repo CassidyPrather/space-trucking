@@ -33,6 +33,7 @@ mod menu;
 mod outline;
 mod palette;
 mod pieces;
+mod placed;
 mod poi;
 mod prop;
 mod rig;
@@ -244,6 +245,12 @@ fn main() {
             .position(|arg| arg == flag)
             .and_then(|at| args.get(at + 1).cloned())
     };
+    // `--assets`: print every asset id and colourway the game can place
+    // (`placed::every`) and exit — what a shipped build has to carry.
+    if args.iter().any(|arg| arg == "--assets") {
+        print!("{}", placed::render());
+        return;
+    }
     let shot = flag_value("--shot");
     // `--props <name>`: a bare stage with one named prop set on it
     // (`prop::demo`) and nothing of the game — no save read, no sim — so

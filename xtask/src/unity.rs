@@ -169,6 +169,11 @@ pub struct Material {
     pub emission: Option<String>,
     /// The base colour, for a material that has no albedo map.
     pub colour: Option<[f32; 3]>,
+    /// **How hard a neon burns**: the `_Brightness` of Casino's neon
+    /// shader, whose light is its own albedo multiplied up — `emission`
+    /// is then the albedo map. `None` for every material whose light,
+    /// if any, is an emission map at the pack's own brightness.
+    pub glow: Option<f32>,
 }
 
 /// One YAML document of a Unity asset: class id, file id, body.
@@ -377,6 +382,14 @@ fn modified(body: &str) -> Vec<Renderer> {
 /// and URP ones (`_MainTex`, `_BaseMap`, `_EmissionMap`, switched by the
 /// `_EMISSION` keyword). An emission map on a material whose emission is
 /// off is not a light, and is left out.
+///
+/// **And Casino's neon shader** (`SyntyStudios_Polygon_NeonShader`):
+/// `_AlbedoMap`, and an `_Emission` map that is not a picture of the
+/// light at all but a chase pattern scrolled along the second UV set,
+/// multiplied by the albedo (saturated) and by `_Brightness`. A still
+/// frame cannot scroll, so the light is the albedo itself and the
+/// brightness rides along as [`Material::glow`]. Missing both of these
+/// is what drew every casino neon as flat paint.
 pub fn material(text: &str) -> Material {
     let name = documents(text)
         .into_iter()
@@ -396,10 +409,20 @@ pub fn material(text: &str) -> Material {
                 .and_then(|value| value.trim().parse().ok())
         })
     };
-    let albedo = ["_Albedo_Map", "_BaseMap", "_MainTex", "_BaseColorMap"]
-        .iter()
-        .find_map(|property| texture(property));
+    let albedo = [
+        "_Albedo_Map",
+        "_AlbedoMap",
+        "_BaseMap",
+        "_MainTex",
+        "_BaseColorMap",
+    ]
+    .iter()
+    .find_map(|property| texture(property));
+    let glow = texture("_Emission")
+        .and_then(|_| float("_Brightness"))
+        .filter(|brightness| brightness.is_finite() && *brightness > 0.0 && albedo.is_some());
     let emission = match float("_Enable_Emission").map(|on| on != 0.0) {
+        _ if glow.is_some() => albedo.clone(),
         Some(false) => None,
         Some(true) => ["_Emission_Map", "_EmissionMap"]
             .iter()
@@ -430,6 +453,7 @@ pub fn material(text: &str) -> Material {
         albedo,
         emission,
         colour,
+        glow,
     }
 }
 
@@ -518,6 +542,9 @@ pub struct Slot {
     /// A flat colour, for a material with no map at all.
     pub colour: Option<[f32; 3]>,
     pub emissive: Option<Picture>,
+    /// A neon's brightness ([`Material::glow`]); `emissive` is then the
+    /// albedo, and the conversion turns its emission up to this.
+    pub glow: Option<f32>,
 }
 
 /// A renderer with its slots resolved.
@@ -561,17 +588,31 @@ impl Dressing {
                     None => writeln!(text, "slot {index} -"),
                     Some(slot) => writeln!(
                         text,
-                        "slot {index} {} albedo={} colour={} emissive={}",
+                        "slot {index} {} albedo={} colour={} emissive={}{}",
                         slot.material,
                         picture(&slot.albedo),
                         slot.colour
                             .map_or_else(|| "-".to_owned(), |rgb| format!("{rgb:?}")),
                         picture(&slot.emissive),
+                        // Only where there is one, so every recipe written
+                        // before neon was read is the same recipe still.
+                        slot.glow
+                            .map_or_else(String::new, |glow| format!(" glow={glow}")),
                     ),
                 };
             }
         }
         sha256::of_bytes(text.as_bytes())
+    }
+
+    /// **How hard this mesh's neon burns**, if any slot is neon: the
+    /// brightest, handed to the conversion as the `glow` fixup.
+    pub fn glow(&self) -> Option<f32> {
+        self.renderers
+            .iter()
+            .flat_map(|renderer| renderer.slots.iter().flatten())
+            .filter_map(|slot| slot.glow)
+            .reduce(f32::max)
     }
 
     /// Every image the converter will read, each once.
@@ -830,6 +871,12 @@ impl Package {
                         }
                     }
                 }
+                if unity.glow.is_some() {
+                    // A neon's light is its own paint, whichever atlas
+                    // won the paint: never the declared emissive atlas,
+                    // which is laid out for the pack's lamps.
+                    emissive.clone_from(&albedo);
+                }
                 let colour = if albedo.is_none() { unity.colour } else { None };
                 if albedo.is_none() && colour.is_none() {
                     slots.push(None);
@@ -841,6 +888,7 @@ impl Package {
                     albedo,
                     colour,
                     emissive,
+                    glow: unity.glow,
                 }));
             }
             renderers.push(Dressed {
@@ -1102,6 +1150,25 @@ mod tests {
         assert_eq!(lit.emission.as_deref(), Some(WALL_MAT));
         assert_eq!(lit.colour, Some([1.0, 0.5, 0.25]));
         assert_eq!(material(&mat("0")).emission, None);
+        assert_eq!(lit.glow, None);
+    }
+
+    /// **A casino neon burns its own paint.** The neon shader's albedo is
+    /// `_AlbedoMap` and its `_Emission` is a chase pattern on the second
+    /// UV set, so the light is the albedo, at the shader's brightness.
+    #[test]
+    fn a_casino_neon_burns_its_own_paint() {
+        let neon = format!(
+            "--- !u!21 &2100000\nMaterial:\n  m_Name: Neon_Mat_02\n  \
+             m_SavedProperties:\n    m_TexEnvs:\n    - _AlbedoMap:\n        \
+             m_Texture: {{fileID: 2800000, guid: {ATLAS_MAT}, type: 3}}\n    - _Emission:\n        \
+             m_Texture: {{fileID: 2800000, guid: {WALL_MAT}, type: 3}}\n    m_Floats:\n    \
+             - _Brightness: 3.74\n    - _Saturation: 2\n    m_Colors:\n    - _Tint: {{r: 1, g: 0, b: 0.98, a: 0}}\n"
+        );
+        let lit = material(&neon);
+        assert_eq!(lit.albedo.as_deref(), Some(ATLAS_MAT));
+        assert_eq!(lit.emission.as_deref(), Some(ATLAS_MAT));
+        assert_eq!(lit.glow, Some(3.74));
     }
 
     /// **A colourway is one family and a tiling texture is another.** The
@@ -1157,12 +1224,14 @@ mod tests {
                         albedo: Some(picture("PolygonSciFiHorror_01_A.png", 'a')),
                         colour: None,
                         emissive: Some(picture("PolygonSciFiHorror_Emissive_01_A.png", 'e')),
+                        glow: None,
                     }),
                     Some(Slot {
                         material: "Wall_01".to_owned(),
                         albedo: Some(wall),
                         colour: None,
                         emissive: None,
+                        glow: None,
                     }),
                 ],
             }],

@@ -98,7 +98,7 @@ const GAP0: f32 = 1.25;
 const GAP1: f32 = 5.0;
 const GAP_H: f32 = 3.125;
 const PIT: f32 = -1.5;
-const GROTTO_Z: f32 = -24.0;
+const GROTTO_Z: f32 = -20.5;
 /// The bell's line: the gift rug's middle, across.
 const BELL_X: f32 = -1.56;
 
@@ -609,10 +609,26 @@ fn shelves(k: &mut Kit) {
         let drop = if i % 2 == 0 { 2.75 } else { 2.55 };
         k.put(p(hang, 6.0 + 0.3 * (i % 3) as f32, drop, z - 0.5).yaw(i as f32));
     }
-    // The planks along the foot, where the pots stand.
+    // The boards the stock wall is: planks stood on edge against the
+    // rock over the painted rows (y 1.25..2.5, z −6.25..−16.25), their
+    // faces just behind the chart, so the stencil sits on timber rather
+    // than hanging in the air in front of the rock's hollows.
+    let on_edge = Quat::from_rotation_z(FRAC_PI_2);
+    for i in 0..4 {
+        let y = 1.334 + 0.368 * i as f32;
+        for z in [-16.45, -11.3] {
+            k.put(
+                p(PLANK, X1 + 0.03, y, z)
+                    .tilt(on_edge)
+                    .stretch(v(1.0, 1.0, 1.04)),
+            );
+        }
+    }
+    // The planks along the foot, where the pots stand: let into the floor
+    // so the stencil over them still shows.
     for x in [6.45, 6.85, 7.25] {
         for z in [-17.0, -12.5, -8.0] {
-            k.put(p(PLANK, x, 0.03, z).scale(0.9));
+            k.put(p(PLANK, x, -0.025, z).scale(0.9));
         }
     }
     // The watering can's bucket, under its pull.
@@ -661,15 +677,13 @@ fn grotto(k: &mut Kit) {
     // The drop's lip: the floor's edge, broken.
     k.put(p(STONE, 3.1, PIT + 0.4, Z1 - 0.9).scale(0.7));
     // A track down the grotto's floor, running out to the crack.
-    for z in [-20.5, -23.0] {
-        k.put(p(TRACK, 3.1, PIT + 0.02, z));
-    }
+    k.put(p(TRACK, 3.1, PIT + 0.02, GROTTO_Z + 0.9));
     // Caps.
-    k.put(p(CAP_BIG, 1.9, PIT, -21.5).yaw(0.5));
-    k.put(p(CAP_MID, 4.3, PIT, -20.2).yaw(2.0).scale(0.8));
-    k.put(p(CAP_SMALL, 2.5, PIT, -19.6).yaw(1.0));
-    k.put(p(CAP_SMALL, 4.5, PIT, -22.6).scale(1.3));
-    k.put(p(CAP_PATCH, 3.2, PIT, -22.0));
+    k.put(p(CAP_BIG, 1.9, PIT, -19.7).yaw(0.5));
+    k.put(p(CAP_MID, 4.3, PIT, -19.0).yaw(2.0).scale(0.8));
+    k.put(p(CAP_SMALL, 2.5, PIT, -18.6).yaw(1.0));
+    k.put(p(CAP_SMALL, 4.5, PIT, -20.0).scale(1.3));
+    k.put(p(CAP_PATCH, 3.2, PIT, -19.6));
     // The hermits' ladder down into it.
     k.put(
         p(LADDER, 4.3, PIT, -18.4)
@@ -709,7 +723,7 @@ fn lamps() -> Vec<Lamp> {
         // The ledge's lantern.
         Lamp::new(v(-5.4, 4.3, -13.8), FIRE, 260_000.0, 8.0),
         // The grotto's caps.
-        Lamp::new(v(3.1, -0.4, -21.0), GROTTO, 380_000.0, 8.0),
+        Lamp::new(v(3.1, -0.4, -19.3), GROTTO, 380_000.0, 8.0),
         // The bell's candles.
         Lamp::new(v(BELL_X, 1.6, Z1 + 1.4), CANDLE_LIGHT, 160_000.0, 5.0),
         // The roof, so the rock reads to its top.

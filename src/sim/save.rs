@@ -19,7 +19,7 @@ use std::fmt;
 use std::fmt::Write as _;
 use std::str::FromStr;
 
-use super::cargo::{self, Kind, Loc, Piece};
+use super::cargo::{self, Kind, KindSet, Loc, Piece};
 use super::encounter::{Encounter, EncounterKind, Encounters};
 use super::event::{Omen, Phase};
 use super::map::{POI_COUNT, PoiId, Ship, ShipState};
@@ -79,8 +79,8 @@ pub(crate) fn serialize(sim: &Sim) -> String {
     let _ = writeln!(out, "deliveries {}", sim.deliveries);
     let _ = writeln!(out, "karma {}", sim.karma);
     let _ = write!(out, "familiar");
-    for mask in sim.familiar {
-        let _ = write!(out, " {mask:04x}");
+    for known in sim.familiar {
+        let _ = write!(out, " {}", known.to_hex());
     }
     let _ = writeln!(out);
     let _ = write!(out, "visits");
@@ -389,18 +389,19 @@ fn parse_parade(reader: &mut Reader<'_>) -> Result<(Option<u64>, Option<u64>), S
 }
 
 /// The `familiar` line: one hex kind bitmask per POI, in map order,
-/// written at least four digits wide — a mask past bit 15 simply runs
-/// longer, so the reader takes any width.
-fn parse_familiar(reader: &mut Reader<'_>) -> Result<[u64; POI_COUNT], SaveError> {
+/// written at least four digits wide ([`KindSet::to_hex`]) — a mask past
+/// bit 15 simply runs longer, past bit 63 longer still, so the reader
+/// takes any width. A bit past the last kind is malformed.
+fn parse_familiar(reader: &mut Reader<'_>) -> Result<[KindSet; POI_COUNT], SaveError> {
     let line = reader.next_line()?;
     let mut tokens = line.split_whitespace();
     if tokens.next() != Some("familiar") {
         return Err(reader.err());
     }
-    let mut familiar = [0_u64; POI_COUNT];
-    for mask in &mut familiar {
+    let mut familiar = [KindSet::EMPTY; POI_COUNT];
+    for known in &mut familiar {
         let token = tokens.next().ok_or_else(|| reader.err())?;
-        *mask = u64::from_str_radix(token, 16).map_err(|_| reader.err())?;
+        *known = KindSet::from_hex(token).ok_or_else(|| reader.err())?;
     }
     Ok(familiar)
 }
@@ -1034,6 +1035,33 @@ mod tests {
         let restored = Sim::from_save(&save).expect("it parses");
         assert_eq!(restored.pieces, sim.pieces);
         assert!(restored.pieces.iter().any(Piece::dead_letter));
+    }
+
+    /// **The discovery ledger keeps its highest kind**: the last kind
+    /// learned at a station comes back from the save, and a ledger with a
+    /// bit past the last kind is malformed rather than quietly dropped.
+    #[test]
+    fn the_familiar_line_keeps_the_highest_kind() {
+        let mut sim = Sim::new(9);
+        let last = Kind::ALL[KIND_COUNT - 1];
+        sim.familiar[0].insert(last);
+        let save = sim.save_string();
+        let restored = Sim::from_save(&save).expect("own save parses");
+        assert!(restored.familiar[0].contains(last));
+        assert_eq!(restored.familiar, sim.familiar);
+
+        let line = save
+            .lines()
+            .find(|l| l.starts_with("familiar "))
+            .expect("familiar line");
+        let past = format!("{:x}{}", 1 << (KIND_COUNT % 4), "0".repeat(KIND_COUNT / 4));
+        let mut tokens: Vec<&str> = line.split(' ').collect();
+        tokens[1] = &past;
+        let mangled = save.replacen(line, &tokens.join(" "), 1);
+        assert!(
+            matches!(Sim::from_save(&mangled), Err(SaveError::Parse { .. })),
+            "a kind past the last parsed"
+        );
     }
 
     /// **A save from any other version is refused, whole.** Nothing here

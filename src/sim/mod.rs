@@ -47,9 +47,9 @@ use std::ops::{Add, AddAssign, Mul, MulAssign, Sub};
 
 pub use barter::{Barter, VALUE};
 pub use cargo::{
-    FINE, Foot, KIND_COUNT, Kind, Loc, Look, Mount, Origin, Piece, Spot, Tag, Turn, Violation,
-    first_fit, lamp, lamp_lit, lit_adjacent, mount_accepts, placement_check, placement_legal,
-    player_owned,
+    FINE, Foot, KIND_COUNT, Kind, KindSet, Loc, Look, Mount, Origin, Piece, Spot, Tag, Turn,
+    Violation, first_fit, lamp, lamp_lit, lit_adjacent, mount_accepts, placement_check,
+    placement_legal, player_owned,
 };
 use encounter::Encounters;
 pub use encounter::{Encounter, EncounterKind};
@@ -137,17 +137,11 @@ const STOKE_PERIOD: u64 = 720;
 /// "how much fire is banked" against the same number the fire uses.
 pub const STOKE_PER_FLAM: u64 = 900;
 
-/// Every kind's bit set in a discovery-ledger mask (see `Sim::familiar`).
-///
-/// Written as a shift down rather than a shift up so the day the table
-/// reaches the mask's width it still reads (see `cargo::KIND_COUNT`).
-pub(crate) const KNOWN_ALL: u64 = u64::MAX >> (u64::BITS as usize - KIND_COUNT);
-
 /// The discovery ledger a fresh contractor starts with: the Guild is home
 /// turf — every kind reads true there — and everywhere else is fog.
-fn home_familiar() -> [u64; POI_COUNT] {
-    let mut familiar = [0_u64; POI_COUNT];
-    familiar[usize::from(GUILD)] = KNOWN_ALL;
+fn home_familiar() -> [KindSet; POI_COUNT] {
+    let mut familiar = [KindSet::EMPTY; POI_COUNT];
+    familiar[usize::from(GUILD)] = KindSet::ALL;
     familiar
 }
 
@@ -565,10 +559,10 @@ pub struct Sim {
     stoke: u64,
     /// Pieces ever gifted to the Hermitage; its stock grows from this.
     karma: u32,
-    /// Per-station bitmask of kinds the player has traded there — the
-    /// discovery ledger. Bit k set means kind k's value has been seen
+    /// Per-station set of kinds the player has traded there — the
+    /// discovery ledger. Kind k in the set means its value has been seen
     /// demonstrated in public at that station.
-    familiar: [u64; POI_COUNT],
+    familiar: [KindSet; POI_COUNT],
     /// Which room each crew member's body is in, refreshed from the frame
     /// every application round. Transient: the gates consult it inside
     /// press handlers only, never the tick, and it is never serialized.
@@ -1033,7 +1027,7 @@ impl Sim {
         let Some(barter) = &self.barter else {
             return true;
         };
-        self.familiar[usize::from(barter.station)] & (1_u64 << kind.index()) != 0
+        self.familiar[usize::from(barter.station)].contains(kind)
     }
 
     /// Whether POI `id` is currently on the map at all. The comet exists
@@ -1659,9 +1653,9 @@ impl Sim {
             .map(|piece| piece.kind)
             .collect();
         if let Some(station) = station {
-            let mask = &mut self.familiar[usize::from(station)];
+            let known = &mut self.familiar[usize::from(station)];
             for kind in learned {
-                *mask |= 1_u64 << kind.index();
+                known.insert(kind);
             }
         }
 

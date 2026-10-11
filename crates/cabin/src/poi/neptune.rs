@@ -326,7 +326,8 @@ fn deck(out: &mut Vec<Prop>) {
             .scale(0.62),
     );
     for x in [-0.7, 0.7] {
-        out.push(p("neptune_rope_rail", x, DECK, -15.4).scale(0.9));
+        // Butted end to end (each is 2.39 m), not one post over another.
+        out.push(p("neptune_rope_rail", x, DECK, -15.31).scale(0.9));
         out.push(p("neptune_rope_rail", x, DECK, -17.7).scale(0.9));
     }
     // The winch: a ship's wheel on its A-frame, the drum behind it.

@@ -321,7 +321,7 @@ fn airlocks(out: &mut Vec<Prop>) {
     out.push(Prop::new("sm_bld_airlock_01", Vec3::new(-5.0, 0.0, -1.5)).yaw(yaw_onto(Vec3::Z)));
     // Starboard: at x = 5 m, z −3.75..−1.25, faced the other way.
     out.push(Prop::new("sm_bld_airlock_01", Vec3::new(5.0, 0.0, -1.0)).yaw(yaw_onto(Vec3::NEG_Z)));
-    for z in [1.8, 2.4] {
+    for z in [1.77, 2.43] {
         out.push(Prop::new("sm_prop_space_suit_01", Vec3::new(-4.85, 0.3, z)).yaw(FRAC_PI_2));
     }
     out.push(Prop::new("sm_prop_locker_01", Vec3::new(4.95, 0.0, -0.4)).yaw(-FRAC_PI_2));

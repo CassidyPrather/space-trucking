@@ -404,7 +404,8 @@ fn island(out: &mut Vec<Prop>) {
     // The second pump (the first is its counter's flash, which jolts it).
     out.push(pump(PUMPS[1]));
     // Stickers over each face's header, a can and a pump, stuck over
-    // whatever the last owner painted there.
+    // whatever the last owner painted there. The two overlap, so the pump
+    // is stuck a centimetre over the can rather than in its plane.
     for z in PUMPS {
         for (dx, yaw, side) in [(0.47, FACE_POS_X, 1.0), (-0.45, FACE_NEG_X, -1.0)] {
             out.push(
@@ -413,9 +414,14 @@ fn island(out: &mut Vec<Prop>) {
                     .scale(1.25),
             );
             out.push(
-                p("pump_icon_pump", ISLAND_X + dx, 2.1, z - 0.1 - 0.15 * side)
-                    .yaw(yaw)
-                    .scale(1.25),
+                p(
+                    "pump_icon_pump",
+                    ISLAND_X + dx + 0.01 * side,
+                    2.1,
+                    z - 0.1 - 0.15 * side,
+                )
+                .yaw(yaw)
+                .scale(1.25),
             );
         }
     }
@@ -557,9 +563,10 @@ fn office(out: &mut Vec<Prop>) {
     // The stair, up from the forecourt beside the shop.
     let s = 1.031;
     out.push(p("sm_bld_walkway_stairs_01", SHOP_X, LOFT - 0.29 * s, -20.31).scale(s));
-    // The stairwell's rails.
+    // The stairwell's rails, the second butted to the first (each runs
+    // 2.74 m, end posts and all) rather than over its end.
     for x in [SHOP_X, LOO_X] {
-        for z0 in [FACE, -17.5] {
+        for z0 in [FACE, FACE - 2.75] {
             out.push(p("sm_bld_platform_railing_02", x, LOFT, z0 - 0.1));
         }
     }
@@ -584,13 +591,15 @@ fn office(out: &mut Vec<Prop>) {
 }
 
 /// Where the camera screens hang on the office's back wall.
-const SCREENS: [(f32, f32); 3] = [(-4.9, 4.75), (-3.2, 4.75), (-4.05, 3.95)];
+/// The lower one overlaps the two above it, so it hangs 3 cm proud of
+/// them (the third figure): their faces overlap, but not in one plane.
+const SCREENS: [(f32, f32, f32); 3] = [(-4.9, 4.75, 0.0), (-3.2, 4.75, 0.0), (-4.05, 3.95, 0.03)];
 
 /// The camera screens, dark: turned to the wall, as somebody left them.
 fn screens_dark() -> Vec<Prop> {
     SCREENS
         .iter()
-        .map(|&(x, y)| p("earth_tv", x, y, D + 0.26).yaw(PI))
+        .map(|&(x, y, proud)| p("earth_tv", x, y, D + 0.26 + proud).yaw(PI))
         .collect()
 }
 
@@ -598,7 +607,7 @@ fn screens_dark() -> Vec<Prop> {
 fn screens_lit() -> Vec<Prop> {
     SCREENS
         .iter()
-        .map(|&(x, y)| p("earth_tv", x, y, D + 0.02))
+        .map(|&(x, y, proud)| p("earth_tv", x, y, D + 0.02 + proud))
         .collect()
 }
 

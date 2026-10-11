@@ -454,7 +454,10 @@ const fn trophies(b: &mut Buf) {
     b.put(p("sat_veh_part_engine_02", X0 + 1.0, 7.4, -4.0));
     b.put(p("sat_veh_part_engine_02", X1 - 1.0, 7.4, -15.0));
     b.put(p("sat_env_debris_shell_06", X1 - 0.3, 5.0, -9.0).yaw(ALONG_NEG_Z));
-    b.put(p(NOSE, 0.5, 6.6, -0.6).yaw(0.15));
+    // Its tail bolted to the wall, its nose out over the hall (it was
+    // turned the other way, five metres of it through the wall and into
+    // the ship docked there).
+    b.put(p(NOSE, 0.5, 6.6, -0.6).yaw(std::f32::consts::PI + 0.15));
 }
 
 // ---- Light ----

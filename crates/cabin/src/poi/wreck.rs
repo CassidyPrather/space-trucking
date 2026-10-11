@@ -684,21 +684,24 @@ fn corridor(k: &mut Kit) {
 /// **Past your light**: through the jammed door the corridor goes on,
 /// and the gravity did not. A chair and a mug hang in the dark.
 fn beyond(k: &mut Kit) {
-    k.tiles(true, (2.5, 5.0), 0.0, (-32.5, CORRIDOR_END));
-    k.tiles(false, (2.5, 5.0), ROOF, (-32.5, CORRIDOR_END));
-    for i in 0..4 {
-        let z = -32.5 + i as f32 * M;
+    // Two modules of it: as far as the hull goes (any further and the
+    // corridor stood out of the derelict's side, in the void).
+    let end = CORRIDOR_END - 2.0 * M;
+    k.tiles(true, (2.5, 5.0), 0.0, (end, CORRIDOR_END));
+    k.tiles(false, (2.5, 5.0), ROOF, (end, CORRIDOR_END));
+    for i in 0..2 {
+        let z = end + i as f32 * M;
         k.put(p(WALL, 2.5 - HALF, 0.0, z).yaw(FACE_POS_X));
         k.put(p(WALL, 5.0 + HALF, 0.0, z + M).yaw(FACE_NEG_X));
     }
-    k.put(p(WALL, 2.5, 0.0, -32.5 - HALF).yaw(FACE_POS_Z));
+    k.put(p(WALL, 2.5, 0.0, end - HALF).yaw(FACE_POS_Z));
     k.put(
         p(CHAIR, 3.5, 1.1, -26.0)
             .yaw(0.8)
             .tilt(Quat::from_rotation_x(0.9) * Quat::from_rotation_z(0.4)),
     );
     k.put(p(MUG, 4.1, 1.7, -24.2).tilt(Quat::from_rotation_z(1.2)));
-    k.put(p(BOOK, 3.2, 0.6, -28.0).tilt(Quat::from_rotation_x(1.4)));
+    k.put(p(BOOK, 3.2, 0.6, -26.6).tilt(Quat::from_rotation_x(1.4)));
 }
 
 // ---- The cabin ----

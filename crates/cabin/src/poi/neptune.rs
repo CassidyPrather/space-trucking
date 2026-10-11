@@ -180,7 +180,10 @@ fn fabric(out: &mut Vec<Prop>) {
             })
         });
     }
-    out.push(p("neptune_mouth", -2.5, WALL_FOOT, 0.0));
+    // The frame's opening starts at its own origin: stood on the deck
+    // (not on the walls' foot, which left a metre of sill across the way
+    // in) and drawn up to meet the storey over it.
+    out.push(p("neptune_mouth", -2.5, 0.0, 0.0).stretch(Vec3::new(1.0, 1.19, 1.0)));
     // The roof.
     for i in 0..3 {
         for j in 0..5 {

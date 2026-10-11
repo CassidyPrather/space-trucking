@@ -630,7 +630,11 @@ const FACE_IN: Quat = Quat::from_xyzw(-FRAC_1_SQRT_2, 0.0, 0.0, FRAC_1_SQRT_2);
 const fn leaf(i: u32, r: u32, side: f32) -> Prop {
     let x = side * (MEET * 0.5 + LEAF_W * 0.5 + i as f32 * PITCH_X);
     let top = FOOT + LEAF_H + r as f32 * PITCH_Y;
-    Prop::new(LEAF, p(x, top, SHUT_Z - LEAF_D * 0.5)).scale(LEAF_S)
+    // Turned about: the leaf's own −Z face, the one with the vents
+    // either side of its grate, looks across the drop at the hall.
+    Prop::new(LEAF, p(x, top, SHUT_Z - LEAF_D * 0.5))
+        .yaw(PI)
+        .scale(LEAF_S)
 }
 
 /// The leaves either side of the meeting, low down, that the klaxon jolts.
@@ -649,14 +653,19 @@ const fn shudder() -> [Prop; 2 * SHUDDERS as usize] {
 
 /// **The tally**: six lamps across the shutter at the height of the hall,
 /// one for each rung of the delivery ladder (`console::DELIVERY_LAMPS`).
-/// Each rung is two props on the same spot, one dark and one lit, told
-/// apart by their tint; [`tally`] stands whichever the Guild's count says.
+/// Each rung is two props on the same spot, a dark socket and a lit lamp;
+/// [`tally`] stands whichever the Guild's count says. The lit lamp is a
+/// white-bodied fitting tinted the hum's violet: the beacons' dome is red
+/// in its texture, and a tint can only darken it, so a lit rung read as
+/// one more warning light.
 const TALLY_N: usize = 6;
 const TALLY_Y: f32 = 2.2;
 const TALLY_STEP: f32 = 1.6;
 const TALLY_S: f32 = 4.0;
-const TALLY_DARK: Color = Color::srgb(0.16, 0.14, 0.2);
-const TALLY_LIT: Color = Color::srgb(1.0, 0.8, 1.0);
+const TALLY_DARK: Color = Color::srgb(0.3, 0.27, 0.36);
+const TALLY_LAMP: &str = "cargo_ceiling_lamp_8";
+const TALLY_LAMP_S: f32 = 2.0;
+const TALLY_LIT: Color = Color::srgb(0.86, 0.62, 1.0);
 
 const fn tally_at(i: usize) -> Vec3 {
     p(
@@ -666,13 +675,20 @@ const fn tally_at(i: usize) -> Vec3 {
     )
 }
 
-/// Rung `i` of the tally, lit (a dome looking out) or dark (turned into
-/// the shutter, a socket).
+/// Rung `i` of the tally, lit (a pale lamp standing out of the shutter,
+/// its body along +Z) or dark (a beacon turned into the shutter, a socket).
 const fn rung(i: usize, lit: bool) -> Prop {
-    Prop::new("guild_beacon", tally_at(i))
-        .tilt(if lit { FACE_OUT } else { FACE_IN })
-        .scale(TALLY_S)
-        .tint(if lit { TALLY_LIT } else { TALLY_DARK })
+    if lit {
+        Prop::new(TALLY_LAMP, tally_at(i))
+            .tilt(FACE_IN)
+            .scale(TALLY_LAMP_S)
+            .tint(TALLY_LIT)
+    } else {
+        Prop::new("guild_beacon", tally_at(i))
+            .tilt(FACE_IN)
+            .scale(TALLY_S)
+            .tint(TALLY_DARK)
+    }
 }
 
 #[allow(clippy::too_many_lines)] // one wall, read bottom to top
@@ -799,8 +815,9 @@ const fn hangar(kit: &mut Kit) {
     );
     kit.put(
         Prop::new(LEAF, p(5.0, slot_y + 1.75, SHUT_Z + 0.25))
+            .yaw(PI)
             .scale(1.3)
-            .tilt(Quat::from_xyzw(0.258_8, 0.0, 0.0, 0.965_9)),
+            .tilt(Quat::from_xyzw(-0.258_8, 0.0, 0.0, 0.965_9)),
     );
     kit.put(Prop::new("guild_beacon", p(5.0, slot_y + 1.95, SHUT_Z + 0.2)).scale(2.0));
     kit.put(
@@ -848,7 +865,7 @@ pub fn tally(
     let deliveries = shell.bridge.sim.deliveries();
     for (entity, placed, mut visibility, parent, lit_already, seamed) in &mut rungs {
         let prop = &placed.0;
-        if prop.asset != "guild_beacon" {
+        if prop.asset != "guild_beacon" && prop.asset != TALLY_LAMP {
             continue;
         }
         let Some((i, lit)) = (0..TALLY_N)
@@ -948,7 +965,7 @@ const TALLY_GLOW: f32 = 160_000.0;
 
 // ---- Light ----
 
-static LAMPS: [Lamp; 16] = [
+static LAMPS: [Lamp; 17] = [
     // The vestibule's cold work light.
     Lamp::new(p(0.0, 2.6, -2.5), palette::POI_COMET, 320_000.0, 9.0),
     // The hall, under the high deckhead: the bureau's hard white.
@@ -982,6 +999,14 @@ static LAMPS: [Lamp; 16] = [
         500_000.0,
         7.0,
     ),
+    // The tally's starboard end, which the meeting's light falls short
+    // of: its dark sockets still read as sockets from the overlook.
+    Lamp::new(
+        p(3.2, 3.4, SHUT_Z + 1.8),
+        palette::EERIE_BRIGHT,
+        260_000.0,
+        5.0,
+    ),
     // The slot's mouth, and the face of the shutter in the dark.
     Lamp::new(
         p(5.0, -4.0, SHUT_Z + 1.0),
@@ -989,8 +1014,10 @@ static LAMPS: [Lamp; 16] = [
         500_000.0,
         6.0,
     ),
-    // The shutter's face in the dark. (Its leaves are modelled facing
-    // away, so it is lit, oddly, from behind: from the hangar's side.)
+    // The shutter's face in the dark. The leaf's metal answers only
+    // light from the hangar's side, whichever way it is hung (its shading
+    // comes through the converter facing −Z), so it is washed from
+    // behind; a lamp in front of it leaves it black.
     Lamp::new(
         p(0.0, 0.0, SHUT_Z - 3.0),
         palette::EERIE_BRIGHT,

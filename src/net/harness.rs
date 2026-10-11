@@ -13,6 +13,7 @@
 
 use std::collections::BTreeMap;
 use std::ops::Range;
+use std::sync::OnceLock;
 
 use super::guild::{ClusterReporter, GuildServer};
 use super::protocol::Message;
@@ -34,12 +35,38 @@ const REPORT_RESEND: u64 = 64;
 /// needs a transit chit, so the crate run charts outward).
 const SATURN: map::PoiId = 7;
 
-/// Seed for the canonical delivery voyage, found by search.
+/// **The seed for the canonical delivery voyage**, searched for.
 ///
-/// Saturn's first shelf offers a suspicious crate and the three starter
-/// pieces cover its asking price, so [`delivery_voyage`] ends with a
-/// Guild delivery.
-pub const CONVOY_SEED: u64 = 0;
+/// The first seed whose ideal playout of the scripted voyage ends in a
+/// Guild delivery: Saturn's first shelf offers a suspicious crate and the
+/// starter scrap covers its asking price.
+///
+/// Searched for, not pinned: the stock odds are design (docs/ECONOMY.md,
+/// 4.3) and move with it, and what the networking tests care about is not
+/// which seed it is but that the voyage they play under fire delivers.
+/// The search plays each candidate solo for every crew size the tests
+/// use, once per process.
+///
+/// # Panics
+///
+/// If no seed in the first few thousand delivers, which would mean Saturn
+/// no longer sells fragments at all.
+#[must_use]
+pub fn convoy_seed() -> u64 {
+    static SEED: OnceLock<u64> = OnceLock::new();
+    *SEED.get_or_init(|| {
+        (0..4096)
+            .find(|&seed| {
+                [3, MAX_CREW].into_iter().all(|crew| {
+                    let (script, end) = voyage(seed, crew);
+                    let mut sim = Sim::new(seed);
+                    script.playout(&mut sim, end);
+                    sim.deliveries() == 1
+                })
+            })
+            .expect("some seed's Saturn sells a fragment the starter scrap can buy")
+    })
+}
 
 // ------------------------------------------------------------------ link --
 
@@ -407,8 +434,8 @@ impl Script {
     }
 }
 
-/// The canonical scripted voyage for [`CONVOY_SEED`], spread across a
-/// crew of `crew` players (at least 3).
+/// The canonical scripted voyage for [`convoy_seed`], spread across a
+/// crew of `crew` players (at least 3). Play it on `Sim::new(convoy_seed())`.
 ///
 /// Select Saturn and launch, warp through the cruise, carry the starter
 /// cargo into Saturn's own room with parallel carries, mark the crate on
@@ -422,6 +449,12 @@ impl Script {
 /// choreography be written down at all.
 #[must_use]
 pub fn delivery_voyage(crew: usize) -> (Script, u64) {
+    voyage(convoy_seed(), crew)
+}
+
+/// [`delivery_voyage`]'s choreography for any `seed`: only the starter
+/// scrap's position depends on it.
+fn voyage(seed: u64, crew: usize) -> (Script, u64) {
     /// The airlock the dock comes alongside.
     const CALLER: RoomId = PORT;
     let saturn = Host::Saturn.net().expect("Saturn trades");
@@ -471,7 +504,7 @@ pub fn delivery_voyage(crew: usize) -> (Script, u64) {
     script.drag(
         a + 2,
         role(2),
-        starter(CONVOY_SEED, crate::sim::Kind::ScrapAlloy),
+        starter(seed, crate::sim::Kind::ScrapAlloy),
         offer(0),
     );
     script.press(a + 8, role(0), shake);
@@ -1008,7 +1041,7 @@ mod tests {
     fn the_delivery_voyage_script_delivers_solo() {
         for crew in [3, 6] {
             let (script, end) = delivery_voyage(crew);
-            let mut sim = Sim::new(CONVOY_SEED);
+            let mut sim = Sim::new(convoy_seed());
             script.playout(&mut sim, end);
             assert_eq!(sim.deliveries(), 1, "crew of {crew}");
             assert_eq!(sim.ship().state, crate::sim::ShipState::Docked(map::GUILD));
@@ -1022,7 +1055,7 @@ mod tests {
     #[test]
     fn lockstep_replicas_agree_bit_identically_under_hostile_links() {
         let (script, end) = delivery_voyage(6);
-        let mut convoy = Convoy::new(CONVOY_SEED, 0x11CC, 6, 1, &LinkProfile::hostile(), script);
+        let mut convoy = Convoy::new(convoy_seed(), 0x11CC, 6, 1, &LinkProfile::hostile(), script);
         convoy.run_until_sealed(end);
         assert!(convoy.drain(600), "everyone catches up once sealing stops");
         assert_replicas_agree(&convoy);
@@ -1120,7 +1153,7 @@ mod tests {
     #[test]
     fn sealed_schedule_replay_equals_live_play() {
         let (script, _) = delivery_voyage(6);
-        let mut convoy = Convoy::new(CONVOY_SEED, 0x4E91, 6, 1, &LinkProfile::hostile(), script);
+        let mut convoy = Convoy::new(convoy_seed(), 0x4E91, 6, 1, &LinkProfile::hostile(), script);
         let leg = map::leg_ticks(map::GUILD, SATURN, 12);
         let mut warp_bursts = 0_u64;
         while convoy.sealed() < 12 + leg {
@@ -1136,7 +1169,7 @@ mod tests {
         assert!(warp_bursts > 100, "the cruise must actually seal in bursts");
         assert!(convoy.drain(600));
         assert_replicas_agree(&convoy);
-        let mut replay = Sim::new(CONVOY_SEED);
+        let mut replay = Sim::new(convoy_seed());
         for frames in &convoy.sealed_log {
             replay.crew_tick(frames);
         }

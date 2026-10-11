@@ -1321,6 +1321,10 @@ fn hull_outside(
     }
 }
 
+/// A running light's glow, and a lit port's.
+const RUNNING_GAIN: f32 = 8.0;
+const PORT_GAIN: f32 = 2.2;
+
 /// What every shell outside is made of, made once per rebuild.
 struct HullKit {
     cube: Handle<Mesh>,
@@ -1344,11 +1348,14 @@ impl HullKit {
             })
         };
         let (red, green, amber) = (
-            glow(palette::LAMP_NO, 8.0),
-            glow(palette::LAMP_OK, 8.0),
-            glow(palette::AMBER, 8.0),
+            glow(palette::LAMP_NO, RUNNING_GAIN),
+            glow(palette::LAMP_OK, RUNNING_GAIN),
+            glow(palette::AMBER, RUNNING_GAIN),
         );
-        let (ports_ship, ports_host) = (glow(palette::GLINT, 2.2), glow(palette::AMBER, 2.2));
+        let (ports_ship, ports_host) = (
+            glow(palette::GLINT, PORT_GAIN),
+            glow(palette::AMBER, PORT_GAIN),
+        );
         Self {
             cube: meshes.add(Cuboid::new(1.0, 1.0, 1.0)),
             bulb: meshes.add(Sphere::new(RUNNING_R).mesh().ico(1).expect("ico in range")),
@@ -1457,13 +1464,18 @@ fn shell_of(commands: &mut Commands, kit: &HullKit, placed: &crate::room::Placed
         ))
         .id();
     let mut put = |material: &Handle<StandardMaterial>, at: Vec3, size: Vec3| {
-        commands.spawn((
+        let mut port = commands.spawn((
             Mesh3d(kit.cube.clone()),
             MeshMaterial3d(material.clone()),
             Transform::from_translation(at).with_scale(size),
             outside(),
             ChildOf(hull),
         ));
+        // The ship's ports are lit by its own lamps, and go dark with
+        // them in the blackout (`fx::Mains`).
+        if material == &kit.ports_ship {
+            port.insert(crate::fx::Powered(palette::GLINT.to_linear() * PORT_GAIN));
+        }
     };
     put(&kit.plate, Vec3::ZERO, span);
     // Belts at every storey and round the roof's edge.
@@ -1558,7 +1570,7 @@ fn running_lights(commands: &mut Commands, kit: &HullKit, root: Entity, half: Ve
         };
         for sy in [-1.0_f32, 1.0] {
             for sz in [-1.0_f32, 1.0] {
-                commands.spawn((
+                let mut bulb = commands.spawn((
                     Mesh3d(kit.bulb.clone()),
                     MeshMaterial3d(lamp.clone()),
                     Transform::from_translation(
@@ -1567,6 +1579,16 @@ fn running_lights(commands: &mut Commands, kit: &HullKit, root: Entity, half: Ve
                     outside(),
                     ChildOf(root),
                 ));
+                // Your own running lights die in the blackout with every
+                // other electric thing aboard (`fx::Mains`).
+                if ship {
+                    let hue = if sx < 0.0 {
+                        palette::LAMP_NO
+                    } else {
+                        palette::LAMP_OK
+                    };
+                    bulb.insert(crate::fx::Powered(hue.to_linear() * RUNNING_GAIN));
+                }
             }
         }
     }

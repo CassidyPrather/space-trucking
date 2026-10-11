@@ -316,9 +316,9 @@ Uranus 6, Neptune 3, Guild 4, Saturn 11, Hermitage 1.
 | **Mars** | ProduceCrate, GrainSack, RationBricks, CheeseWheel, PottedPlant | Firearm 6; WaterDrum, MetalIngots, ChemicalDrum, AmmoCrate, Contraband 5; Salt, PaintTin, ShipPart, Medicine, Poster, CometIce 4 | Wooden crates of carrots. A republic arming itself. |
 | **Jupiter** | CircuitBoards, Computer, OxygenTank, OilDrum | MetalIngots 5; ProduceCrate, CheeseWheel, WaterDrum, Chandelier, Painting, Specimen 4 | Green boards and beige towers, sold to buy lunch. |
 | **Uranus** | WaterDrum, Salt, ChemicalDrum, ReactorCell, Gemstones, LuminousPaint | Toolbox, PowerTool 5; GrainSack, RationBricks, ToolCabinet, Bed, Specimen 4 | Hazard drums and crystals off broken moons. |
-| **Neptune** | MetalIngots, StoneSlabs, Salt; a ruin fragment one visit in four, every visit with contraband aboard | RationBricks, Toolbox, PowerTool, Contraband 5; GrainSack, OxygenTank, ShipPart, ToolCabinet, Bed, lamps, LuminousPaint, Rug 4 | Ingot stacks and slab piles; dark, cold, and wants light. Its broken moons are nobody's to watch. |
+| **Neptune** | MetalIngots, StoneSlabs, Salt; a ruin fragment one visit in five, every visit with contraband aboard | RationBricks, Toolbox, PowerTool, Contraband 5; GrainSack, OxygenTank, ShipPart, ToolCabinet, Bed, lamps, LuminousPaint, Rug 4 | Ingot stacks and slab piles; dark, cold, and wants light. Its broken moons are nobody's to watch. |
 | **Guild** | AuthChip, Firearm, AmmoCrate, **Contraband** (seizes the crates) | CircuitBoards, Specimen 5; FineWine, CometIce, MetalIngots, ChemicalDrum, Computer, Monitor 4 | Guns, keycards and a fence's cases. Pays poorly and asks nothing. |
-| **Saturn** | WaterDrum, Monitor, ShipPart, LabGlassware, LabCabinet, Couch (benches), Table (desks), Bed, CeilingLamp, WallLamp, Poster (Sci-Fi Horror); a ruin fragment one visit in five, every visit with contraband aboard | ScrapAlloy, Contraband 6; RationBricks 5; GrainSack, ReactorCell, ToolCabinet, GildedIdol, Medicine, **BrokenPanel, EWaste** 4 | Everything off a dead research ship, refurbished. Buys your rubbish, and the Guild's cases. |
+| **Saturn** | WaterDrum, Monitor, ShipPart, LabGlassware, LabCabinet, Couch (benches), Table (desks), Bed, CeilingLamp, WallLamp, Poster (Sci-Fi Horror); a ruin fragment one visit in three, every visit with contraband aboard | ScrapAlloy, Contraband 6; RationBricks 5; GrainSack, ReactorCell, ToolCabinet, GildedIdol, Medicine, **BrokenPanel, EWaste** 4 | Everything off a dead research ship, refurbished. Buys your rubbish, and the Guild's cases. |
 | **Hermitage** | PottedPlant (gift stock only, as today) | Couch 6; Bed, Painting, Rug 5; CheeseWheel, Chair, Table, Cabinet, WallShelf, CometIce, LuminousPaint 4 | Comfort for one lit window. Grows plants for people who gave first. |
 | **Comet** | (no room) It spawns CometIce, sometimes a MysteriousCrate (as today), a Specimen one harvest in eight ⚑ and a ruin fragment (SuspiciousCrate) one in four | — | "Sometimes there is something else in the ice." |
 | **???** | (no room) It trades three MysteriousCrates for one VeryMysteriousCrate (as today) | — | |
@@ -329,7 +329,7 @@ These have no `VALUE` row. They place pieces through their own rooms.
 
 | Place | What it puts out | What it takes | Notes |
 |---|---|---|---|
-| **Derelict** (Wreck room) | Letters and Parcel as dead letters, always 1–2. Salvage that overlaps Saturn's exports: ShipPart, Monitor, CeilingLamp/WallLamp, Bed, LabGlassware, RationBricks, ScrapAlloy, plus junk (TrashBag, BrokenPanel, CablePile). A MysteriousCrate 1 time in 3 (as today), a Specimen 1 in 8, and a ruin fragment (SuspiciousCrate) 1 in 6: its crew was hauling one when the lights went out. | — | Fixtures spawn on their own surfaces, so the lamps are on its ceiling and the posters on its walls. "Everything in its original place." This replaces today's draw of GildedIdol, CryoCore or BrinePearls. |
+| **Derelict** (Wreck room) | Letters and Parcel as dead letters, always 1–2. Salvage that overlaps Saturn's exports: ShipPart, Monitor, CeilingLamp/WallLamp, Bed, LabGlassware, RationBricks, ScrapAlloy, plus junk (TrashBag, BrokenPanel, CablePile). A MysteriousCrate 1 time in 3 (as today), a Specimen 1 in 8, and a ruin fragment (SuspiciousCrate) 1 in 2: its crew was hauling one when the lights went out. | — | Fixtures spawn on their own surfaces, so the lamps are on its ceiling and the posters on its walls. "Everything in its original place." This replaces today's draw of GildedIdol, CryoCore or BrinePearls. |
 | **Casino** (Parlor) | On a loss, the stake becomes CasinoChip (as today). On a win, each staked piece comes back with a **casino-themed variant**: Couch becomes Sofa_01, Painting becomes Wall_Decor, CeilingLamp becomes Lights_03/05, GildedIdol becomes CasinoSculpture. When the staked kind has no casino variant, the win is a SlotMachine or a casino GildedIdol. ⚑ | anything | cargo.md: "only place to get casino-themed variants". Today a win pays a plain GildedIdol. |
 | **Gas station** (Pump) | A small vending shelf: RationBricks (snack variants) and OilDrum. ⚑ | TrashBag and EmptyBoxes at 1, into its bins as a trade | DESIGN.md says "fuel, snacks". It gives junk a no-questions-asked outlet without breaking conservation. |
 
@@ -342,9 +342,10 @@ colour on the chart.** Implemented: every piece carries an
 `addressee: Option<PoiId>` that saves and syncs (`Piece::addressee`),
 the shelf channel is `barter::stock_kinds`'s (never at the Hermitage,
 which puts nothing out for strangers), addresses are any trading POI
-but the sender (`barter::address`), and the cabin draws a faintly lit
-seal over the top and a band down the face in the addressee's chart
-colour (`pieces::stamp`).
+but the sender (`barter::address`), and the cabin draws the
+addressee's **stamp** on the top and every side of the piece, faintly
+lit (`pieces::stamp`, `crate::stamps`): a 32×32 picture per place, the
+chart glyph's shape on a ground no other stamp shares.
 
 **Where the ruin fragments come from** (DESIGN.md, "The suspicious
 cargo"). The SuspiciousCrate is a fragment of a ruin, and the Guild is
@@ -354,14 +355,17 @@ one:
 | Source | How often | Where |
 |---|---|---|
 | Venus | one visit in two | the crate offer (`barter::EXPORT_CRATE_CHANCE`) |
-| Saturn | one visit in five; every visit with Contraband aboard | the crate offer (`barter::SHADY`) |
-| Neptune | one visit in four; every visit with Contraband aboard | the crate offer (`barter::SHADY`) |
-| Derelicts | one in six | the wreck's hold (`encounter::FRAGMENT_CHANCE`) |
+| Saturn | one visit in three; every visit with Contraband aboard | the crate offer (`barter::SHADY`) |
+| Neptune | one visit in five; every visit with Contraband aboard | the crate offer (`barter::SHADY`) |
+| Derelicts | one in two | the wreck's hold (`encounter::FRAGMENT_CHANCE`) |
 | The comet | one harvest in four | the ice (`COMET_FRAGMENT_CHANCE`) |
 
 Saturn and Neptune are the outer ring's shady places: Saturn because its
 ring-barons sell whatever the rings give up, and Neptune because nobody
-lives on its surface to watch what is dug out of its broken moons.
+lives on its surface to watch what is dug out of its broken moons. The
+odds run **Derelict > Saturn > Neptune**: a wreck is where fragments are
+found, Saturn harvests the wrecks, and Neptune's diggings turn one up
+less often.
 Jupiter is too busy and too respectable, and Uranus's moons are as
 broken as Neptune's but its surface is busy. The singleton rule still
 holds everywhere: one fragment aboard at a time, and no offer while one
@@ -380,8 +384,15 @@ screen is dead glass. Move the lamp, or the crate, and it comes back.
 electric light dies for five seconds, the hum swells to full, and then
 the lights come back as the jump lands three quarters of the remaining
 way on. The firebox, a chandelier's candles and luminous paint burn
-through it (`rig::Unpowered`). Rules that read light ignore it: it lasts
-seconds, and nothing is priced or bloomed in transit.
+through it (`rig::Unpowered`). The ship's instruments die with the
+lamps: the chart and preview tubes, the ETA gauge and the lever's knob,
+the fixture lamps on the ship's own rooms, the furnace beacon, monitors,
+and the hull's running lights and lit ports all read one level
+(`fx::Mains`), which stutters on, off, on as the power comes back under
+the jump. Rules that read light ignore it: it lasts seconds, and nothing
+is priced or bloomed in transit. Nor does anything need gating: the dark
+only falls in transit, and the chart and the lever answer a press only
+at a dock, so a dead instrument is never one a click could have worked.
 
 ### 4.4 Where this departs from cargo.md (⚑)
 
@@ -467,12 +478,27 @@ Answered questions keep their wording and say what was done.
    state)? Is stamp colour enough to read an address? Should
    undelivered mail go stale? *Answered: per-piece addressee, yes;
    undelivered mail never goes stale.* `Piece::addressee` saves and
-   syncs; the stamp is the addressee's chart colour, lit faintly so it
-   reads in a dark hold; mail is worth `MAIL_AT_ADDRESS` (5) at its
-   address, ten for a dead letter (origin `Wreck`), and its row
-   anywhere else; and delivered mail is kept by its addressee (§4.1 †).
-   Venus, Jupiter and Saturn's chart colours are three warm tans, so
-   their stamps are the hardest pair to tell apart.
+   syncs; mail is worth `MAIL_AT_ADDRESS` (5) at its address, ten for
+   a dead letter (origin `Wreck`), and its row anywhere else; and
+   delivered mail is kept by its addressee (§4.1 †). *Colour alone was
+   not enough* — Venus, Jupiter and Saturn's chart colours are three
+   warm tans — so the stamp is a picture now: one cell per POI of a
+   small atlas baked in Rust at startup (`crate::stamps`, 128×96 with
+   mips), worn on the top and sides of the bundle or parcel, lit
+   faintly so it reads in a dark hold. Each is the chart glyph's motif
+   in a two-ink pair no other stamp shares (`palette::stamp`), and the
+   grounds of the nine places that take post sit round the wheel:
+   Venus a gold planet with halo and glitter on hot pink; Earth a
+   gridded steel-blue globe under a smog arc on concrete grey; Mars the
+   banner's gold sun rising behind a green sprout over furrows on red;
+   Jupiter the banded ellipse and spot on deep brown; Uranus a teal
+   disc in a ring stood on end on ice; Neptune a white trident over the
+   brine on deep blue; the Guild an eye in the heptagon on violet;
+   Saturn the ringed planet in dark silhouette on pale gold; the
+   Hermitage a lumpy rock with one lit window on moss. The comet (an
+   ice head and tail on night) and ??? (two diamonds on deep teal) have
+   stamps too, though nothing is posted to them. No text, no numerals.
+   `--showcase post` lays every stamp out on letters and parcels.
 4. **Fixtures retirement.** With the instruments out of cargo, can a
    ship still lose its chart tank or lever (theft, events), or is that
    whole game over? *Answered: the basic instruments are never stolen or
@@ -562,8 +588,20 @@ Answered questions keep their wording and say what was done.
 - **Venus's suspicious crates come through the crate offer**, one
   visit in two, never through the ordinary shelf rolls: a shelf that
   could roll two would break the one-aboard rule. Saturn and Neptune
-  use the same offer at one in five and one in four (§4.3), and the
+  use the same offer at one in three and one in five (§4.3), and the
   other stations' old one-in-five offer is gone.
+- **Fragment odds run Derelict > Saturn > Neptune** (owner direction):
+  a derelict's hold one in two, Saturn one visit in three (it harvests
+  the derelicts), Neptune one in five; Venus and the comet are as they
+  were. Saturn used to sit below Neptune only because the networking
+  harness's scripted Saturn voyage leaned on seed 0's Saturn shelf; the
+  harness now searches for its seed (`net::harness::convoy_seed`, the
+  first whose solo playout delivers), so stock odds are free to move.
+- **The instruments die in the blackout** (owner direction: "yes, they
+  should die too"). Before, the tubes went dark with the light but the
+  ETA gauge, the lever knob, fixture lamps and the hull's running lights
+  burned on; now everything electric reads `fx::Mains` and comes back
+  with a stutter. Presentation only; the sim did not move.
 - **The blackout replaced the dim.** The omen used to fire on every leg
   with a crate aboard and dim the lights to a fifth for three seconds;
   it now fires one leg in eight, takes the electric light to nothing

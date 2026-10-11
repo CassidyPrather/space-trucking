@@ -213,6 +213,7 @@ pub fn tube_glass(
 fn repaint(
     time: Res<Time>,
     shell: Res<Shell>,
+    mains: Res<crate::fx::Mains>,
     pointer: Res<VirtualPointer>,
     mut feedback: ResMut<Feedback>,
     screens: Option<ResMut<Screens>>,
@@ -225,8 +226,10 @@ fn repaint(
     let screens = &mut *screens;
     let sim = &shell.bridge.sim;
     let t = time.elapsed_secs();
-    screens.map_canvas.mood(sim.light(), sim.omen());
-    screens.preview_canvas.mood(sim.light(), sim.omen());
+    // The tubes run on the ship's power: dead glass in the blackout, and
+    // stuttering back with the lamps (`fx::Mains`).
+    screens.map_canvas.mood(mains.level, sim.omen());
+    screens.preview_canvas.mood(mains.level, sim.omen());
     paint_map(&mut screens.map_canvas, sim, t, pointer.sim, &feedback);
     paint_preview(&mut screens.preview_canvas, sim, t);
     for (handle, canvas) in [

@@ -112,6 +112,41 @@ pub fn showcase(save: &str) -> String {
     lay_out(save, &set)
 }
 
+/// **Every stamp, side by side** (`--showcase post`): `save` swept as
+/// [`showcase`] sweeps it, and on the well deck a letter bundle and a
+/// parcel for each of the eleven places on the chart, by POI index —
+/// letters in two rows, parcels in the two after, a lamp among them —
+/// so a screenshot can hold every stamp against every other.
+#[must_use]
+pub fn post(save: &str) -> String {
+    use space_trucking::sim::Kind;
+    use space_trucking::sim::cargo::Origin;
+    let mut set: Vec<ShowcaseItem> = Vec::new();
+    // The letters six to a row, clear of the bed the board keeps in the
+    // near corner; the parcels eight to a row, the last three under the
+    // row's far end.
+    for to in 0..11_u8 {
+        let (col, row) = if to < 6 { (to + 2, 0) } else { (to - 4, 1) };
+        set.push((
+            (col, 3 + row),
+            Kind::Letters,
+            Origin::Station(6),
+            Some(to),
+            0,
+        ));
+        let (col, row) = if to < 8 { (to, 0) } else { (to - 3, 1) };
+        set.push((
+            (col, 6 + row),
+            Kind::Parcel,
+            Origin::Station(6),
+            Some(to),
+            0,
+        ));
+    }
+    set.push(((7, 4), Kind::FloorLamp, Origin::Station(1), None, 0));
+    lay_out(save, &set)
+}
+
 /// **A ruin fragment's hum, side by side with nothing** (`--hum`): `save`
 /// swept as the showcase sweeps it, and on the well deck a suspicious
 /// crate with a floor lamp and a screen within its reach — dark, dead —

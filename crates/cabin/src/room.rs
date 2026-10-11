@@ -919,6 +919,7 @@ pub fn occupy(
 fn fixture_fx(
     time: Res<Time>,
     shell: Res<Shell>,
+    mains: Res<crate::fx::Mains>,
     mut fx: ResMut<SeamFx>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     lamps: Query<&FixtureLamp>,
@@ -969,7 +970,14 @@ fn fixture_fx(
                 },
             ),
         };
-        glow::set_lamp(&mut mat, hue, level);
+        // The ship's own fixtures run on its power and die in the
+        // blackout (`fx::Mains`); a room alongside keeps its own.
+        let power = if sim.rooms().riding(lamp.room) {
+            mains.level
+        } else {
+            1.0
+        };
+        glow::set_lamp(&mut mat, hue, level * power);
     }
     for (throw, mut transform) in &mut throws {
         let held = matches!(throw.verb, Verb::Toggle(bit) if sim.switch(throw.room, bit));

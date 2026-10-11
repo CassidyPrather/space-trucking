@@ -190,9 +190,11 @@ pub fn fittings(
 /// beacon ("the stoker's next beat takes this"); a feeding flares the
 /// firebox glass, whose standing ember tracks the banked fire; a seam
 /// parting is the beacon's hard red strobe, done inside half a second.
+#[allow(clippy::too_many_arguments)] // a system: its arguments are its queries
 fn sync(
     time: Res<Time>,
     shell: Res<Shell>,
+    mains: Res<crate::fx::Mains>,
     mut fx: ResMut<AirlockFx>,
     beacons: Query<&Beacon>,
     fireboxes: Query<&Firebox>,
@@ -229,12 +231,18 @@ fn sync(
                 // Hard on/off at strobe cadence: motion and brightness
                 // carry the alarm, not hue alone.
                 let on = (t * 22.0).sin() > 0.0;
-                glow::set_lamp(&mut mat, palette::LAMP_NO, if on { 1.0 } else { 0.1 });
+                glow::set_lamp(
+                    &mut mat,
+                    palette::LAMP_NO,
+                    if on { 1.0 } else { 0.1 } * mains.level,
+                );
             } else if staged {
+                // The beacon is the ship's own lamp: it dies with the
+                // power (`fx::Mains`); the fire below it does not.
                 glow::set_lamp(
                     &mut mat,
                     palette::AMBER,
-                    glow::breathe(t, 2.2, 0.0).mul_add(0.35, 0.45),
+                    glow::breathe(t, 2.2, 0.0).mul_add(0.35, 0.45) * mains.level,
                 );
             } else {
                 glow::set_lamp(&mut mat, palette::AMBER, 0.0);

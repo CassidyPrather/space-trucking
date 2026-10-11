@@ -124,12 +124,23 @@ pub fn share_textures(glb: &Path, textures: &Path) -> Result<Vec<String>, String
             fsx::create_dir_all(textures)?;
             // Written beside and renamed, so a run that dies half way
             // through never leaves a truncated picture under a digest
-            // that says it is whole.
-            let partial = textures.join(format!("{name}.partial"));
+            // that says it is whole. The partial is named for this thread,
+            // since `resolve` converts several meshes at once and two of
+            // them can carry the same picture.
+            let partial = textures.join(format!(
+                "{name}.{}-{:?}.partial",
+                std::process::id(),
+                std::thread::current().id()
+            ));
             std::fs::write(&partial, data)
                 .map_err(|err| format!("cannot write {}: {err}", partial.display()))?;
-            std::fs::rename(&partial, &path)
-                .map_err(|err| format!("cannot write {}: {err}", path.display()))?;
+            if let Err(err) = std::fs::rename(&partial, &path) {
+                // Another thread got the same picture there first.
+                let _ = std::fs::remove_file(&partial);
+                if !path.is_file() {
+                    return Err(format!("cannot write {}: {err}", path.display()));
+                }
+            }
         }
         Ok(())
     })?;

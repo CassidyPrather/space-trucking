@@ -121,9 +121,14 @@ source = "SourceFiles/FBX/Props/SM_Prop_Roulette_Table_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
 sha256 = "0a90e7841af35c75583a5d263a12f4c886b15cdcdc0a6f3fcfa05d0fce3f7192"
 # The layout's numbers and words: the felt plain green (the table's own
-# node only; the wheel set in it keeps its pockets).
-unletter = [[0.455, 0.245, 0.96, 0.495, 0.47, 0.27]]
-unletter_on = ["SM_Prop_Roulette_Table_01"]
+# node only). The wheel set in it maps its pockets onto the same layout's
+# number cells, so its rows come after: each run of same-coloured cells
+# across a course of the grid goes to the middle of the layout's red or
+# black diamond (where the wheel's own pocket walls already sample), and
+# the 0 to the green the wheel's hub already wears, so the pockets read
+# plain red, black and green.
+unletter = [[0.455, 0.245, 0.96, 0.495, 0.47, 0.27], [0.5376, 0.2875, 0.5667, 0.3285, 0.6959, 0.462], [0.5682, 0.2875, 0.5964, 0.3285, 0.7495, 0.4637], [0.5985, 0.2875, 0.6585, 0.3285, 0.6959, 0.462], [0.6603, 0.2875, 0.6893, 0.3285, 0.7495, 0.4637], [0.6916, 0.2875, 0.7503, 0.3285, 0.6959, 0.462], [0.7528, 0.2875, 0.7821, 0.3285, 0.7495, 0.4637], [0.7842, 0.2875, 0.8437, 0.3285, 0.6959, 0.462], [0.8448, 0.2875, 0.874, 0.3285, 0.7495, 0.4637], [0.8755, 0.2875, 0.9045, 0.3285, 0.6959, 0.462], [0.5385, 0.3305, 0.5664, 0.37, 0.7495, 0.4637], [0.5675, 0.3305, 0.5962, 0.37, 0.6959, 0.462], [0.5984, 0.3305, 0.6584, 0.37, 0.7495, 0.4637], [0.6594, 0.3305, 0.6888, 0.37, 0.6959, 0.462], [0.6907, 0.3305, 0.7505, 0.37, 0.7495, 0.4637], [0.7521, 0.3305, 0.7812, 0.37, 0.6959, 0.462], [0.7827, 0.3305, 0.8437, 0.37, 0.7495, 0.4637], [0.845, 0.3305, 0.8737, 0.37, 0.6959, 0.462], [0.875, 0.3305, 0.9045, 0.37, 0.7495, 0.4637], [0.5387, 0.373, 0.5666, 0.413, 0.6959, 0.462], [0.5687, 0.373, 0.5965, 0.413, 0.7495, 0.4637], [0.5981, 0.373, 0.6271, 0.413, 0.6959, 0.462], [0.6295, 0.373, 0.6896, 0.413, 0.7495, 0.4637], [0.6907, 0.373, 0.7497, 0.413, 0.6959, 0.462], [0.7519, 0.373, 0.7813, 0.413, 0.7495, 0.4637], [0.7831, 0.373, 0.8127, 0.413, 0.6959, 0.462], [0.8139, 0.373, 0.8737, 0.413, 0.7495, 0.4637], [0.8748, 0.373, 0.9044, 0.413, 0.6959, 0.462], [0.4985, 0.334, 0.5355, 0.3655, 0.5258, 0.3792]]
+unletter_on = ["SM_Prop_Roulette_Table_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01", "SM_Prop_Roulette_Table_01_Wheel_01"]
 
 # A semi-circular casino table with a dark wooden rim and a black front panel, featuring …
 [asset.parlor_blackjack]

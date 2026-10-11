@@ -465,6 +465,38 @@ fn a_broken_emissive_reference_is_unwired_rather_than_painted_with_the_colour_at
     assert!(ran.glb.is_file(), "{}", ran.said);
 }
 
+/// **A colour is not a surface: a normal map the FBX cannot find is
+/// unwired, never painted with the colour atlas.**
+///
+/// The sixth defect. The rebind fed the colour atlas to the importer's
+/// normal map placeholder too, the glTF carried the albedo as its
+/// `normalTexture`, and a dark swatch bent every face's normal into the
+/// mesh: the Guild's shutter lit only from behind, whichever way it was
+/// hung, and 110 other meshes with it.
+#[test]
+fn a_broken_normal_reference_is_unwired_rather_than_painted_with_the_colour_atlas() {
+    let ran = script!("stray-normal", "broken_normal_reference", true);
+    assert!(ran.ok, "{}", ran.said);
+    assert!(
+        ran.said
+            .contains("MAT_01A/imported_diffuse image = atlas.png"),
+        "the colour reference was not rebound:\n{}",
+        ran.said
+    );
+    assert!(
+        !ran.said.contains("imported_normal image = atlas.png"),
+        "the colour atlas was painted onto the normal map — a surface turned inside out:\n{}",
+        ran.said
+    );
+    assert!(
+        ran.said
+            .contains("unlinked Normal Map.Normal -> Principled BSDF.Normal"),
+        "the broken normal reference was left wired:\n{}",
+        ran.said
+    );
+    assert!(ran.glb.is_file(), "{}", ran.said);
+}
+
 /// **A declared emissive is rebound onto the emission node the importer
 /// built**, the way the colour atlas is rebound onto the colour one: the
 /// wiring is what the FBX asked for, only the pixels are missing, and a

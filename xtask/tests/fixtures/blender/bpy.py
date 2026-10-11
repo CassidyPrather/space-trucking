@@ -115,16 +115,18 @@ class Sockets:
 PORTS = {
     "TEX_IMAGE": ((), ("Color", "Alpha")),
     "BSDF_PRINCIPLED": (
-        ("Base Color", "Metallic", "Roughness", "Emission Color", "Emission Strength"),
+        ("Base Color", "Metallic", "Roughness", "Emission Color", "Emission Strength", "Normal"),
         ("BSDF",),
     ),
     "OUTPUT_MATERIAL": (("Surface",), ()),
+    "NORMAL_MAP": (("Strength", "Color"), ("Normal",)),
 }
 
 IDNAMES = {
     "ShaderNodeTexImage": "TEX_IMAGE",
     "ShaderNodeBsdfPrincipled": "BSDF_PRINCIPLED",
     "ShaderNodeOutputMaterial": "OUTPUT_MATERIAL",
+    "ShaderNodeNormalMap": "NORMAL_MAP",
 }
 
 
@@ -440,6 +442,40 @@ def build_scene():
             sink="Emission Color",
         )
         return [Object("SM_Prop_Lamp_01", MeshData([material]))]
+    if SCENE == "broken_normal_reference":
+        # The case that lit the Guild's shutter from behind: Sci-Fi
+        # Horror's door names a colour atlas and a normal map, neither on
+        # this machine, and the importer wires the second through a
+        # Normal Map node into the shader's Normal.
+        material = Material("MAT_01A")
+        material.wire_image(
+            Image(
+                "PolygonHorrorSpace_Texture_01_A.png",
+                "U:/Dropbox/SyntyStudios/PolygonHorrorSpace/Working/_Textures/Alts/"
+                "PolygonHorrorSpace_Texture_01_A.png",
+                has_data=True,
+                size=(0, 0),
+            )
+        )
+        tree = material.node_tree
+        normal = Node(
+            tree,
+            "TEX_IMAGE",
+            "imported_normal",
+            image=Image(
+                "PolygonHorrorSpace_Normal_01.png",
+                "U:/Dropbox/SyntyStudios/PolygonHorrorSpace/Working/_Textures/"
+                "PolygonHorrorSpace_Normal_01.png",
+                has_data=True,
+                size=(0, 0),
+            ),
+        )
+        bend = Node(tree, "NORMAL_MAP", "Normal Map")
+        tree.nodes.extend([normal, bend])
+        shader = next(one for one in tree.nodes if one.type == "BSDF_PRINCIPLED")
+        tree.links.append(Link(normal.outputs["Color"], bend.inputs["Color"]))
+        tree.links.append(Link(bend.outputs["Normal"], shader.inputs["Normal"]))
+        return [Object("SM_Bld_Door_Double_02_Top", MeshData([material]))]
     if SCENE == "image_node_without_image":
         material = Material("M_Crate")
         material.wire_image(None)

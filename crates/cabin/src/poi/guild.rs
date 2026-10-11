@@ -965,7 +965,7 @@ const TALLY_GLOW: f32 = 160_000.0;
 
 // ---- Light ----
 
-static LAMPS: [Lamp; 17] = [
+static LAMPS: [Lamp; 19] = [
     // The vestibule's cold work light.
     Lamp::new(p(0.0, 2.6, -2.5), palette::POI_COMET, 320_000.0, 9.0),
     // The hall, under the high deckhead: the bureau's hard white.
@@ -1014,10 +1014,8 @@ static LAMPS: [Lamp; 17] = [
         500_000.0,
         6.0,
     ),
-    // The shutter's face in the dark. The leaf's metal answers only
-    // light from the hangar's side, whichever way it is hung (its shading
-    // comes through the converter facing −Z), so it is washed from
-    // behind; a lamp in front of it leaves it black.
+    // The hangar's own light, between the leaves and the plate behind
+    // them: what the seams show.
     Lamp::new(
         p(0.0, 0.0, SHUT_Z - 3.0),
         palette::EERIE_BRIGHT,
@@ -1028,6 +1026,21 @@ static LAMPS: [Lamp; 17] = [
         p(-14.0, 10.0, SHUT_Z - 3.0),
         palette::EERIE,
         6_000_000.0,
+        24.0,
+    ),
+    // The shutter's face in the dark, washed from the drop. (The leaves
+    // used to answer only light from behind, whichever way they were
+    // hung: the converter had worn their colour atlas as a normal map.)
+    Lamp::new(
+        p(0.0, -2.0, SHUT_Z + 6.0),
+        palette::EERIE_BRIGHT,
+        4_000_000.0,
+        24.0,
+    ),
+    Lamp::new(
+        p(-14.0, 10.0, SHUT_Z + 6.0),
+        palette::EERIE,
+        3_000_000.0,
         24.0,
     ),
 ];

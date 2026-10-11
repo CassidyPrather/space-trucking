@@ -1641,6 +1641,28 @@ and what it could not pair.
 Only `resolve` reads the packages; `check` still never opens a
 `.unitypackage` for a mesh its Source Files carry.
 
+**And a colour is not a surface.** The sixth defect was the Guild's
+hangar shutter, lit only from the hangar's side whichever way its leaves
+were hung. Its FBX names a normal map it cannot find as well as the
+colour atlas, the importer wires that placeholder through a Normal Map
+node into the shader's Normal, and the rebind fed the colour atlas to it
+too — so the `.glb` carried the albedo as its `normalTexture`. A dark
+rust swatch decodes to a tangent-space normal pointing *into* the
+surface: every face shaded as if turned away from its own lamps, lit by
+what stood behind it. 111 of the 940 meshes carried it — 54 of them Sci-Fi
+Horror's (the wreck, the shutter), the rest Sci-Fi Worlds, Apocalypse,
+Cyber City and a few more — and they read dark under the room's lamps
+and lit by whatever stood behind them. `unwire_normals` now takes every
+silent image off the shader's normal inputs before the colour rebind,
+and the mesh shades by its own vertex normals; a normal map that loads
+is a statement and is left alone with the rest of its material.
+
+Editing the converter converts everything again, so `resolve` converts
+several meshes at once: `$ART_JOBS` of them, by default half the
+machine's threads. Each is its own Blender in its own stage directory;
+they share only `tex/`, whose pictures are named for their content and
+written under a per-thread partial name, then renamed.
+
 **And a conversion handed an atlas it painted nothing with is refused.**
 Before exporting, the script checks that at least one material in the
 scene bears an image that can be loaded, and if none does it exits

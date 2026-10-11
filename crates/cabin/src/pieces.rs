@@ -437,6 +437,8 @@ struct SharedBits {
     slash: Handle<StandardMaterial>,
     flash: Handle<StandardMaterial>,
     glyph: Handle<StandardMaterial>,
+    /// The post's stamps, one material per destination (`crate::stamps`).
+    stamps: crate::stamps::Stamps,
 }
 
 // ------------------------------------------------------------------ helpers --
@@ -1149,6 +1151,7 @@ fn ico(radius: f32) -> Mesh {
 fn spawn_overlays(
     mut commands: Commands,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut images: ResMut<Assets<Image>>,
     skin: Res<Skin>,
 ) {
     let slash_mat = glow::phosphor(&mut materials, palette::LAMP_NO, 3.0);
@@ -1158,6 +1161,7 @@ fn spawn_overlays(
         slash: slash_mat.clone(),
         flash: flash_mat.clone(),
         glyph: glyph_mat.clone(),
+        stamps: crate::stamps::Stamps::bake(&mut images, &mut materials, STAMP_GLOW),
     });
 
     // The footprint patch: one plate and one slash, aimed every frame at
@@ -2092,6 +2096,8 @@ struct RigParts<'w, 's, 'a> {
     meshes: &'a mut Assets<Mesh>,
     materials: &'a mut Assets<StandardMaterial>,
     skin: &'a Skin,
+    /// The post's stamps, for a letter's address.
+    stamps: &'a crate::stamps::Stamps,
     root: Entity,
     /// Whose rig this is. Every body a rig draws is marked with it, so
     /// that the outline pass can find the parts of one piece when it has
@@ -2172,6 +2178,7 @@ fn spawn_rig(
         meshes: &mut *meshes,
         materials: &mut *materials,
         skin,
+        stamps: &shared.stamps,
         root: body_root,
         piece: piece.id,
     };
@@ -2459,21 +2466,52 @@ fn build_kind(rig: &mut RigParts, piece: &Piece) {
     }
 }
 
-/// **A letter's stamp**: the address, which is a colour, because nothing
-/// in the game is written (docs/ECONOMY.md, 4.3). A seal over the top of
-/// the bundle and a band down its face, both in the destination's own
-/// colour on the chart (`palette::poi_color`) and lit faintly, so the
-/// address reads across a dim hold.
+/// **A letter's stamp**: the address, which is a picture, because nothing
+/// in the game is written (docs/ECONOMY.md, 4.3). One stamp of the
+/// destination's own (`crate::stamps`) square on the top of the bundle,
+/// as large as the top allows, and one on each side, so whichever way the
+/// piece is turned the address faces the crew; each lit faintly, so it
+/// reads across a dim hold.
 fn stamp(rig: &mut RigParts<'_, '_, '_>, to: u8, fit: &Fit) {
     let (mid, half) = (fit.mid, fit.half);
-    let ink = Coat::phosphor(palette::poi_color(to), STAMP_GLOW).material(rig.materials);
+    let ink = rig.stamps.ink(to);
     let thin: f32 = 0.6;
-    // The seal across the top, most of it, and the band down the front.
-    let seal = Transform::from_xyz(mid.x, thin.mul_add(0.5, mid.y + half.y), mid.z)
-        .with_scale(Vec3::new(half.x * 1.5, thin, half.z * 1.5));
-    let band = Transform::from_xyz(mid.x, mid.y, thin.mul_add(0.5, mid.z + half.z))
-        .with_scale(Vec3::new(half.x * 0.6, half.y * 2.02, thin));
-    for place in [seal, band] {
+    let proud = thin * 0.5;
+    let top = half.x.min(half.z) * STAMP_SPAN;
+    let front = half.x.min(half.y) * STAMP_SPAN;
+    let flank = half.z.min(half.y) * STAMP_SPAN;
+    // Every stamp is the cube's +z face, turned to look out of its own
+    // face of the body, which is the one face a cube shows upright: up
+    // the sides, and on the top with its head away from the hold's aft
+    // end, where a crew mostly stands.
+    let face = |at: Vec3, turn: Quat, span: f32| Transform {
+        translation: at,
+        rotation: turn,
+        scale: Vec3::new(span, span, thin),
+    };
+    let mut places = vec![face(
+        Vec3::new(mid.x, mid.y + half.y + proud, mid.z),
+        Quat::from_rotation_x(-FRAC_PI_2),
+        top,
+    )];
+    // A flat envelope's edges are too thin to carry one: its top does.
+    for side in [-1.0_f32, 1.0] {
+        if front >= STAMP_LEAST {
+            places.push(face(
+                Vec3::new(mid.x, mid.y, side.mul_add(half.z + proud, mid.z)),
+                Quat::from_rotation_y(if side > 0.0 { 0.0 } else { PI }),
+                front,
+            ));
+        }
+        if flank >= STAMP_LEAST {
+            places.push(face(
+                Vec3::new(side.mul_add(half.x + proud, mid.x), mid.y, mid.z),
+                Quat::from_rotation_y(side * FRAC_PI_2),
+                flank,
+            ));
+        }
+    }
+    for place in places {
         let body = rig
             .commands
             .spawn((
@@ -2487,9 +2525,16 @@ fn stamp(rig: &mut RigParts<'_, '_, '_>, to: u8, fit: &Fit) {
     }
 }
 
-/// How brightly a stamp's colour burns: enough to read in a dark hold,
+/// How much of a face a stamp spans, of the face's shorter side.
+const STAMP_SPAN: f32 = 1.5;
+
+/// The smallest stamp worth sticking on a side, in rig units (about
+/// seven centimetres): under that it is a speck, not a picture.
+const STAMP_LEAST: f32 = 4.0;
+
+/// How brightly a stamp burns of itself: enough to read in a dark hold,
 /// not enough to be mistaken for a lamp.
-const STAMP_GLOW: f32 = 1.2;
+const STAMP_GLOW: f32 = 0.6;
 
 /// **Food gone off** (docs/ECONOMY.md, 5, question 5): its own body
 /// browned and greened ([`rot_wares`]), and furred over the top with
@@ -3293,6 +3338,7 @@ mod tests {
                 slash: slash_mat,
                 flash,
                 glyph,
+                stamps: crate::stamps::Stamps::default(),
             });
             let world = app.world_mut();
             world.spawn((crate::rig::CabinCamera, Transform::default()));

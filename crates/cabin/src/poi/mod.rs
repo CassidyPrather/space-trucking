@@ -20,6 +20,8 @@ mod venus;
 mod wanderer;
 mod wreck;
 
+pub use guild::tally as guild_tally;
+
 /// The look of `host`. Not `const`, whatever the stubs are: a host may
 /// build its look at run time behind a `OnceLock`, as `crate::ship` does.
 #[must_use]

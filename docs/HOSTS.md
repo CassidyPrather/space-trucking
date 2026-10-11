@@ -216,6 +216,13 @@ cargo run --release -p cabin -- --docked 7 --eye 6,6,-20 --at 0,1,-5 --in port -
 # Your toggles already thrown (bits of your space's switch word, or `all`);
 # from PowerShell, quote comma lists: --throw '0,2'
 cargo run --release -p cabin -- --docked 7 --throw 0,2 --view trade --shot out.png
+# Your shelf set with one piece of every look your exports draw (`all`),
+# or of the kinds named, under your own light; `--stock-skip n` pages on
+# when the shelf is short. Each piece's place (in --eye metres) is printed:
+cargo run --release -p cabin -- --docked 4 --stock ChemicalDrum,Gemstones --shot out.png
+cargo run --release -p cabin -- --alongside pump --stock all --shot out.png
+# The Guild's delivery tally set (its hangar lamps light at 1 2 4 8 16 32):
+cargo run --release -p cabin -- --docked 6 --deliveries 4 --shot out.png
 # The whitebox build, which is what CI sees:
 cargo run --release -p cabin --features whitebox -- --docked 7 --view trade --shot out.png
 ```

@@ -368,8 +368,54 @@ fn main() {
         .any(|arg| arg == "--blackout")
         .then(fixture::blackout)
         .flatten();
+    // `--stock all` (or `--stock FineWine,PaintTin`): the visited host's
+    // shelf cleared and set with one piece of every look its maker draws
+    // for those kinds — `all` is its exports (`fixture::exports`) — so
+    // the colourways and sizes are judged under the place's own light.
+    // `--stock-skip n` pages past the first `n` looks when the shelf is
+    // too short for them all (`fixture::stocked`).
+    let stock = flag_value("--stock");
+    let stock_skip = flag_value("--stock-skip")
+        .and_then(|n| n.parse::<usize>().ok())
+        .unwrap_or(0);
+    let shelve = |save: String, slot: RoomId, origin: space_trucking::sim::cargo::Origin| {
+        let Some(names) = stock.as_deref() else {
+            return save;
+        };
+        let kinds = if names == "all" {
+            fixture::exports(origin)
+        } else {
+            names
+                .split(',')
+                .filter_map(|name| {
+                    space_trucking::sim::Kind::ALL
+                        .iter()
+                        .copied()
+                        .find(|kind| format!("{kind:?}").eq_ignore_ascii_case(name.trim()))
+                })
+                .collect()
+        };
+        fixture::stocked(&save, slot, origin, &kinds, stock_skip)
+    };
+    // `--deliveries n`: the Guild's delivery tally set to `n`, so the
+    // hangar shutter's progress lamps can be shot lit by a real count
+    // (`fixture::delivered`).
+    let deliveries = flag_value("--deliveries").and_then(|n| n.parse::<u32>().ok());
+    let tally =
+        |save: String| deliveries.map_or_else(|| save.clone(), |n| fixture::delivered(&save, n));
+    let met_origin = match flag_value("--alongside").as_deref() {
+        Some("wreck") => space_trucking::sim::cargo::Origin::Wreck,
+        Some("parlor") => space_trucking::sim::cargo::Origin::Casino,
+        _ => space_trucking::sim::cargo::Origin::Pump,
+    };
     let met = met
-        .map(|save| dress(throw_into(&save, STARBOARD)))
+        .map(|save| {
+            tally(shelve(
+                dress(throw_into(&save, STARBOARD)),
+                STARBOARD,
+                met_origin,
+            ))
+        })
         .or(blackout);
     let mut bridge = {
         met.as_deref().map_or_else(
@@ -377,7 +423,11 @@ fn main() {
                 if underway {
                     Bridge::boot_fixture(&cast_off(7, 0.75))
                 } else if let Some(poi) = docked {
-                    Bridge::boot_fixture(&dress(throw_into(&fixture::docked_at(poi), PORT)))
+                    Bridge::boot_fixture(&tally(shelve(
+                        dress(throw_into(&fixture::docked_at(poi), PORT)),
+                        PORT,
+                        space_trucking::sim::cargo::Origin::Station(poi),
+                    )))
                 } else if fixture || showcase || hum {
                     Bridge::boot_fixture(&dress(fixture::SAVE.clone()))
                 } else {

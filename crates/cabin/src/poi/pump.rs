@@ -186,14 +186,25 @@ fn panel(out: &mut Vec<Prop>, asset: &'static str, at: Vec3, along: Vec3) {
 /// The hangar's walls, three rows of 3 m panels, and the building's.
 fn walls(out: &mut Vec<Prop>) {
     let rows = [0.0, 3.0, 6.0];
-    // The mouth, from outside the port wall so the doorway is centred.
+    // The mouth, laid from outside the port wall so the doorway is
+    // centred: whole panels in the middle, and at either end only the
+    // part of one that reaches the flank walls' outer faces — a whole
+    // one stood a metre past them, out through the hull.
+    let edge = HX + 2.0 * WALL_HALF;
     for i in 0..7 {
         let x0 = -8.75 + i as f32 * M;
+        let (lo, hi) = (x0.max(-edge), (x0 + M).min(edge));
         for (r, &y) in rows.iter().enumerate() {
             if i == 3 && r == 0 {
                 continue;
             }
-            panel(out, "pump_wall", Vec3::new(x0, y, WALL_HALF), Vec3::X);
+            out.push(
+                Prop::new("pump_wall", Vec3::new(lo, y, WALL_HALF)).stretch(Vec3::new(
+                    (hi - lo) / M,
+                    1.0,
+                    1.0,
+                )),
+            );
         }
     }
     // Port, the whole depth (along −Z), with the ribbon window in its

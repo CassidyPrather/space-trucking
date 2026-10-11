@@ -192,18 +192,32 @@ fn panel(out: &mut Vec<Prop>, asset: &'static str, at: Vec3, along: Vec3) {
     out.push(Prop::new(asset, at).yaw(yaw));
 }
 
+/// One module of the mouth wall from `x0` (its port end), trimmed to the
+/// hall's outer width: an end module keeps only the stretch from the
+/// flank wall's outer face to the next joint.
+fn mouth_panel(out: &mut Vec<Prop>, asset: &'static str, x0: f32, y: f32) {
+    let edge = HX + 2.0 * WALL_HALF;
+    let (lo, hi) = (x0.max(-edge), (x0 + M).min(edge));
+    out.push(
+        Prop::new(asset, Vec3::new(lo, y, WALL_HALF)).stretch(Vec3::new((hi - lo) / M, 1.0, 1.0)),
+    );
+}
+
 /// The walls: plush to the balcony's height, the house's paper over it,
 /// and a gold trim under the roof.
 fn walls(out: &mut Vec<Prop>) {
     let low = "parlor_plush";
     let high = "parlor_wall";
-    // The mouth, from outside the port wall so the doorway is centred.
+    // The mouth, laid from outside the port wall so the doorway is
+    // centred: whole panels in the middle, and at either end only the
+    // part of one that reaches the flank walls' outer faces — a whole
+    // one stood a metre past them, out through the hull.
     for i in 0..9 {
         let x0 = -11.25 + i as f32 * M;
         if i != 4 {
-            panel(out, low, Vec3::new(x0, 0.0, WALL_HALF), Vec3::X);
+            mouth_panel(out, low, x0, 0.0);
         }
-        panel(out, high, Vec3::new(x0, 3.0, WALL_HALF), Vec3::X);
+        mouth_panel(out, high, x0, 3.0);
     }
     // Over the door, between it and the upper storey.
     panel(out, "parlor_trim", Vec3::new(-1.25, 2.5, 0.0), Vec3::X);

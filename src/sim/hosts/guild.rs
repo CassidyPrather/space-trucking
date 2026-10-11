@@ -8,8 +8,9 @@
 //! (the stock), the long customs counter down the starboard side under
 //! the dispatch **gallery** (the offer floor in front of it, the chit
 //! press on its face), a stair up to the gallery, and at the far end no
-//! wall at all — a railing, an **overlook** jutting out over the dark,
-//! and beyond it the Guild's hangar, which nobody is allowed into.
+//! wall at all — a railing, an **overlook** jutting out over a drop, and
+//! across the drop the Guild's hangar: a wall of shutters taller than
+//! the station, shut, with the hum leaking violet round its seams.
 //!
 //! On the structural kit's grid: a module is four cells (2.5 m), a storey
 //! 3 m. Cells, with the mouth at the origin and the depth to −Z:
@@ -40,8 +41,8 @@ const H: u8 = 4;
 /// The Guild's switch bits and press numbers. The look
 /// (`crates/cabin/src/poi/guild.rs`) keeps the same numbers.
 mod verbs {
-    /// The hangar floodlights, at the overlook console.
-    pub const FLOODS: u8 = 0;
+    /// The shutter's warning beacons, at the overlook console.
+    pub const BEACONS: u8 = 0;
     /// The armoury's lockdown: the barred gate swings shut.
     pub const LOCKDOWN: u8 = 1;
     /// The gallery's blinds over the windows to space.
@@ -50,7 +51,7 @@ mod verbs {
     pub const TICKET: u8 = 0;
     /// The desk bell on the counter.
     pub const BELL: u8 = 1;
-    /// The hangar klaxon, at the overlook console.
+    /// The shutter's klaxon, at the overlook console.
     pub const KLAXON: u8 = 2;
     /// The pneumatic tube on the gallery's near wall.
     pub const TUBE: u8 = 3;
@@ -141,9 +142,9 @@ fn build() -> Net {
     b.fixture(vest_stbd, Rect::new(2, 1, 1, 1), Verb::Press(verbs::TICKET));
     // The armoury's lockdown lever, just past the cage.
     b.fixture(port, Rect::new(18, 1, 1, 1), Verb::Toggle(verbs::LOCKDOWN));
-    // The overlook console: the floods, and the klaxon. Its first cell is
-    // its starboard end.
-    b.fixture(console, Rect::new(2, 0, 1, 1), Verb::Toggle(verbs::FLOODS));
+    // The overlook console: the shutter's beacons, and its klaxon. Its
+    // first cell is its starboard end.
+    b.fixture(console, Rect::new(2, 0, 1, 1), Verb::Toggle(verbs::BEACONS));
     b.fixture(console, Rect::new(1, 0, 1, 1), Verb::Press(verbs::KLAXON));
     // The gallery: the blinds' pull, and the pneumatic tube.
     b.fixture(

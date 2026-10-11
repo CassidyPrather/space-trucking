@@ -30,7 +30,7 @@ static LOOK: Look = Look {
 };
 
 // The switch bits and press numbers: the net's (`sim::hosts::guild`).
-const FLOODS: u8 = 0;
+const BEACONS: u8 = 0;
 const LOCKDOWN: u8 = 1;
 const BLINDS: u8 = 2;
 const TICKET: u8 = 0;
@@ -66,8 +66,6 @@ const UPSIDE_DOWN: Quat = Quat::from_xyzw(1.0, 0.0, 0.0, 0.0);
 /// A quarter turn about X, its own +Y onto −Z: a panel laid flat, or
 /// (the same turn) a pipe's own +Z stood up.
 const QUARTER_X: Quat = Quat::from_xyzw(-FRAC_1_SQRT_2, 0.0, 0.0, FRAC_1_SQRT_2);
-/// A quarter turn about Z, its own +X down: a cable hung plumb.
-const PLUMB: Quat = Quat::from_xyzw(0.0, 0.0, -FRAC_1_SQRT_2, FRAC_1_SQRT_2);
 /// The seizure line's pitch: its −Z end down, about 20°.
 const DOWNHILL: Quat = Quat::from_xyzw(-0.174_1, 0.0, 0.0, 0.984_7);
 
@@ -104,11 +102,6 @@ impl Kit {
     /// A kit wall facing −Z, its run from `x` toward +X.
     const fn wall_nz(&mut self, asset: &'static str, x: f32, y: f32, z: f32) {
         self.put(Prop::new(asset, p(x, y, z + WALL_HALF)).yaw(FACE_NEG_Z));
-    }
-
-    /// A kit wall facing +Z, its run from `x` toward +X.
-    const fn wall_pz(&mut self, asset: &'static str, x: f32, y: f32, z: f32) {
-        self.put(Prop::new(asset, p(x + M, y, z - WALL_HALF)).yaw(FACE_POS_Z));
     }
 
     /// A kit wall facing +X, its run from `z` toward +Z.
@@ -307,13 +300,6 @@ const fn fabric(kit: &mut Kit) {
         let clerestory = k > 0 && k < 5;
         kit.wall_px(if clerestory { WINDOW } else { WALL }, -7.5, UP, z);
         kit.wall_nx(if GALLERY_GLASS[k] { WINDOW } else { WALL }, 7.5, UP, z);
-        k += 1;
-    }
-
-    // The proscenium over the hangar: a header from the deckhead down.
-    let mut k = 0;
-    while k < 6 {
-        kit.wall_pz(HALF, -7.5 + k as f32 * M, 4.5, -20.0);
         k += 1;
     }
 
@@ -584,77 +570,385 @@ const fn gallery(kit: &mut Kit) {
     kit.put(Prop::new("guild_flood_pair", p(-1.9, 1.12, -22.55)).yaw(LOOK_PX));
 }
 
-// ---- The hangar: look, do not enter ----
+// ---- The hangar: shut ----
+//
+// Across a drop from the overlook stands the hangar's face: a wall of
+// shutter leaves taller than the station and wider than the hall can show,
+// rising out of the dark below and going on above the hall's deckhead. It is
+// shut. What the Guild is building in there leaks out at the seams, in
+// the Guild's violet (a plate behind the leaves, lit between the two, so
+// light shows only where the leaves do not meet); the seizure line runs
+// down from the counter into a slot in it; a door for a person, absurdly
+// small, sits at its foot; and the tally of what the Guild has swallowed
+// burns across it at the height of the hall (`tally`).
 
-/// The hangar's floor, a long way down.
+/// The drop's floor, a long way down.
 const PIT: f32 = -9.0;
+/// The shutter's foot, sunk below the drop's floor so that a seam runs
+/// across it at the hall's own height.
+const FOOT: f32 = PIT - 4.9;
+/// The shutter's face.
+const SHUT_Z: f32 = -34.0;
+/// The shutter leaf (`wreck_shutter`, its pivot at its top middle) and the
+/// size it is hung at.
+const LEAF: &str = "wreck_shutter";
+const LEAF_S: f32 = 7.0;
+/// A leaf's measure at that size: its width, its height, its thickness.
+const LEAF_W: f32 = 2.242 * LEAF_S;
+const LEAF_H: f32 = 1.239 * LEAF_S;
+const LEAF_D: f32 = 0.104 * LEAF_S;
+/// The pitch of the leaves: a seam between each.
+const PITCH_X: f32 = LEAF_W + 0.3;
+const PITCH_Y: f32 = LEAF_H + 0.6;
+/// The gap where the two halves meet, down the middle.
+const MEET: f32 = 0.8;
+/// Leaves either side of the meeting, and courses of them.
+const COLS: u32 = 3;
+const ROWS: u32 = 6;
+/// The courses of the two middle columns that shudder when the klaxon
+/// goes (they are hung in [`SHUDDER`], not in the props).
+const SHUDDERS: u32 = 2;
+/// The plate the seams show, standing this far behind the leaves.
+const BACK_Z: f32 = SHUT_Z - 6.0;
+
+/// Where the warning beacons on course `r` burn: in front of the
+/// meeting, half way up the leaf.
+const fn beacon(r: u32) -> Vec3 {
+    p(0.0, FOOT + r as f32 * PITCH_Y + LEAF_H * 0.5, SHUT_Z + 1.2)
+}
+
 /// A suspicious crate's own box (`crate_ribbed`), with a little air.
 const CRATE: (f32, f32, f32) = (1.08, 0.73, 0.78);
 
+/// A lamp dome stood on the shutter's face, looking out of it; and one
+/// turned to face into it, a dark socket.
+const FACE_OUT: Quat = Quat::from_xyzw(FRAC_1_SQRT_2, 0.0, 0.0, FRAC_1_SQRT_2);
+const FACE_IN: Quat = Quat::from_xyzw(-FRAC_1_SQRT_2, 0.0, 0.0, FRAC_1_SQRT_2);
+
+/// The leaf at column `i` (0 at the meeting) of course `r` (0 at the
+/// bottom), on the `side` (±1) of the meeting.
+const fn leaf(i: u32, r: u32, side: f32) -> Prop {
+    let x = side * (MEET * 0.5 + LEAF_W * 0.5 + i as f32 * PITCH_X);
+    let top = FOOT + LEAF_H + r as f32 * PITCH_Y;
+    Prop::new(LEAF, p(x, top, SHUT_Z - LEAF_D * 0.5)).scale(LEAF_S)
+}
+
+/// The leaves either side of the meeting, low down, that the klaxon jolts.
+static SHUDDER: [Prop; 2 * SHUDDERS as usize] = shudder();
+
+const fn shudder() -> [Prop; 2 * SHUDDERS as usize] {
+    let mut out = [Prop::new("", Vec3::ZERO); 2 * SHUDDERS as usize];
+    let mut r = 0;
+    while r < SHUDDERS {
+        out[2 * r as usize] = leaf(0, r, -1.0);
+        out[2 * r as usize + 1] = leaf(0, r, 1.0);
+        r += 1;
+    }
+    out
+}
+
+/// **The tally**: six lamps across the shutter at the height of the hall,
+/// one for each rung of the delivery ladder (`console::DELIVERY_LAMPS`).
+/// Each rung is two props on the same spot, one dark and one lit, told
+/// apart by their tint; [`tally`] stands whichever the Guild's count says.
+const TALLY_N: usize = 6;
+const TALLY_Y: f32 = 2.2;
+const TALLY_STEP: f32 = 1.6;
+const TALLY_S: f32 = 4.0;
+const TALLY_DARK: Color = Color::srgb(0.16, 0.14, 0.2);
+const TALLY_LIT: Color = Color::srgb(1.0, 0.8, 1.0);
+
+const fn tally_at(i: usize) -> Vec3 {
+    p(
+        (i as f32 - (TALLY_N - 1) as f32 * 0.5) * TALLY_STEP,
+        TALLY_Y,
+        SHUT_Z,
+    )
+}
+
+/// Rung `i` of the tally, lit (a dome looking out) or dark (turned into
+/// the shutter, a socket).
+const fn rung(i: usize, lit: bool) -> Prop {
+    Prop::new("guild_beacon", tally_at(i))
+        .tilt(if lit { FACE_OUT } else { FACE_IN })
+        .scale(TALLY_S)
+        .tint(if lit { TALLY_LIT } else { TALLY_DARK })
+}
+
+#[allow(clippy::too_many_lines)] // one wall, read bottom to top
 const fn hangar(kit: &mut Kit) {
-    // The floor, in tiles four times the hall's.
-    kit.tiles_scaled(FLOOR, (-30.0, PIT, -75.0), 6, 5, 4.0);
-    // The ribs of the far walls, receding, a strip light on each.
+    // The drop's floor, and the cliff under the hall's edge.
+    kit.tiles_scaled(FLOOR, (-40.0, PIT, -40.0), 8, 2, 4.0);
     let mut k = 0;
-    while k < 5 {
-        let z = -26.0 - k as f32 * 12.0;
-        kit.put(Prop::new(PILLAR, p(-28.0, PIT, z)).scale(9.0));
-        kit.put(Prop::new(PILLAR, p(28.0, PIT, z)).scale(9.0));
+    while k < 11 {
+        let x = -41.25 + k as f32 * 7.5;
         kit.put(
-            Prop::new("hangar_strip", p(-26.0, 9.0, z))
-                .yaw(LOOK_PX)
-                .scale(3.0),
-        );
-        kit.put(
-            Prop::new("hangar_strip", p(26.0, 9.0, z))
-                .yaw(LOOK_NX)
+            Prop::new(WALL, p(x, PIT, -20.0 - 0.4))
+                .yaw(FACE_NEG_Z)
                 .scale(3.0),
         );
         k += 1;
     }
-    // The heaps. Every one of these was somebody's suspicious crate.
-    kit.heap("crate_ribbed", CRATE, p(-10.0, PIT, -32.0), (6, 4), 0.1);
-    kit.heap("crate_ribbed", CRATE, p(8.0, PIT, -38.0), (7, 5), -0.2);
-    kit.heap("crate_ribbed", CRATE, p(-4.0, PIT, -50.0), (8, 6), 0.05);
-    kit.heap("crate_ribbed", CRATE, p(15.0, PIT, -56.0), (5, 4), 0.3);
-    kit.heap("crate_ribbed", CRATE, p(-17.0, PIT, -60.0), (6, 5), -0.1);
-    kit.heap(
-        "crate_small",
-        (0.8, 0.62, 0.75),
-        p(2.0, PIT, -27.0),
-        (3, 3),
-        0.5,
-    );
-    // The gantry over it all, on two legs.
+    // The station's own end, either side of the hall, going up.
     let mut k = 0;
-    while k < 6 {
-        let at = p(-15.0 + k as f32 * 5.0, 6.0, -36.0);
-        kit.put(Prop::new("sm_prop_pipe_large_bundle_01", at));
+    while k < 3 {
+        let x = 7.5 + k as f32 * 10.0;
+        kit.put(
+            Prop::new(WALL, p(x, 0.0, -20.0 - 0.4))
+                .yaw(FACE_NEG_Z)
+                .scale(4.0),
+        );
+        kit.put(
+            Prop::new(WALL, p(-x - 10.0, 0.0, -20.0 - 0.4))
+                .yaw(FACE_NEG_Z)
+                .scale(4.0),
+        );
+        kit.put(
+            Prop::new(WALL, p(x, 12.0, -20.0 - 0.4))
+                .yaw(FACE_NEG_Z)
+                .scale(4.0),
+        );
+        kit.put(
+            Prop::new(WALL, p(-x - 10.0, 12.0, -20.0 - 0.4))
+                .yaw(FACE_NEG_Z)
+                .scale(4.0),
+        );
         k += 1;
     }
-    kit.put(Prop::new(PILLAR, p(-15.0, PIT, -36.0)).scale(5.0));
-    kit.put(Prop::new(PILLAR, p(15.5, PIT, -36.0)).scale(5.0));
-    // The seizure line: from a hatch by the counter's far end, down into
-    // the dark, crates riding it.
+
+    // The leaves, course on course, but the shuddering ones.
+    let mut r = 0;
+    while r < ROWS {
+        let mut i = 0;
+        while i < COLS {
+            if !(i == 0 && r < SHUDDERS) {
+                kit.put(leaf(i, r, -1.0));
+                kit.put(leaf(i, r, 1.0));
+            }
+            i += 1;
+        }
+        r += 1;
+    }
+    // The plate behind them, which the seams show.
     let mut k = 0;
-    while k < 12 {
+    while k < 3 {
+        let x = -37.5 + k as f32 * 25.0;
+        kit.put(
+            Prop::new(WALL, p(x + 25.0, FOOT, BACK_Z))
+                .yaw(FACE_POS_Z)
+                .scale(10.0)
+                .stretch(Vec3::new(1.0, 1.6, 0.1)),
+        );
+        k += 1;
+    }
+    // The header the whole thing hangs from, high over the hall.
+    let top = FOOT + ROWS as f32 * PITCH_Y + 0.6;
+    let mut k = 0;
+    while k < 8 {
+        let at = p(-40.0 + k as f32 * 10.0, top, SHUT_Z + 0.4);
+        kit.put(Prop::new("sm_prop_pipe_large_bundle_01", at).scale(2.0));
+        k += 1;
+    }
+
+    // The warning beacons down the meeting, either side.
+    let mut r = 1;
+    while r < ROWS {
+        let y = beacon(r).y;
+        kit.put(
+            Prop::new("guild_beacon", p(-1.0, y, SHUT_Z))
+                .tilt(FACE_OUT)
+                .scale(4.0),
+        );
+        kit.put(
+            Prop::new("guild_beacon", p(1.0, y, SHUT_Z))
+                .tilt(FACE_OUT)
+                .scale(4.0),
+        );
+        r += 1;
+    }
+    // The tally: every rung dark and lit, `tally` picks.
+    let mut i = 0;
+    while i < TALLY_N {
+        kit.put(rung(i, false));
+        kit.put(rung(i, true));
+        i += 1;
+    }
+
+    // The seizure line: from a hatch by the counter's far end, down across
+    // the drop and into the slot, crates riding it.
+    let mut k = 0;
+    while k < 7 {
         let at = p(5.0, -0.7 - k as f32 * 0.684, -21.3 - k as f32 * 1.879);
         kit.put(Prop::new("guild_roller", at).tilt(DOWNHILL));
-        if k % 3 == 1 {
+        if k % 2 == 1 {
             let on = p(at.x, at.y + 0.66, at.z);
             kit.put(
                 Prop::new("crate_ribbed", on)
-                    .yaw(0.02 * k as f32)
+                    .yaw(0.03 * k as f32)
                     .tilt(DOWNHILL),
             );
         }
         k += 1;
     }
+    // The slot: a hooded mouth in the shutter, a crate half into it.
+    let slot_y = -4.9;
+    kit.put(
+        Prop::new(HALF, p(5.0 + 1.25, slot_y - 0.2, SHUT_Z + 0.05))
+            .yaw(FACE_POS_Z)
+            .tint(Color::srgb(0.03, 0.02, 0.05)),
+    );
+    kit.put(
+        Prop::new(LEAF, p(5.0, slot_y + 1.75, SHUT_Z + 0.25))
+            .scale(1.3)
+            .tilt(Quat::from_xyzw(0.258_8, 0.0, 0.0, 0.965_9)),
+    );
+    kit.put(Prop::new("guild_beacon", p(5.0, slot_y + 1.95, SHUT_Z + 0.2)).scale(2.0));
+    kit.put(
+        Prop::new("crate_ribbed", p(5.0, slot_y + 0.1, SHUT_Z + 0.25))
+            .yaw(0.04)
+            .tilt(DOWNHILL),
+    );
+
+    // A door for a person, at the shutter's foot: the only way in that is
+    // the size of a person, a lamp over it, and a gangway to it from
+    // nowhere you can reach.
+    kit.put(Prop::new("sm_bld_base_wall_door_01", p(-9.5 + M, PIT, SHUT_Z + 0.1)).yaw(FACE_POS_Z));
+    kit.put(Prop::new("guild_beacon", p(-9.5 + M * 0.5, PIT + 3.15, SHUT_Z + 0.1)).tilt(FACE_OUT));
+    kit.rail(p(-12.0, PIT, SHUT_Z + 2.6), FACE_NEG_Z, 3);
+
+    // What waits on the drop's floor to be taken in.
+    kit.heap("crate_ribbed", CRATE, p(10.5, PIT, -30.5), (4, 3), 0.15);
+    kit.heap(
+        "crate_small",
+        (0.8, 0.62, 0.75),
+        p(-4.0, PIT, -31.0),
+        (3, 2),
+        -0.4,
+    );
 }
+
+/// **The tally burns the Guild's count.** Each rung of the ladder stands
+/// its lit lamp (with a violet glow) once `Sim::deliveries` reaches it,
+/// and its dark one until then. Presentation only: it reads the count.
+///
+/// It also hangs the shutter's **seams** the first time it meets the
+/// look: bars of the hum's violet, burning by themselves (no pack sells
+/// that colour, and light leaking round a shut door is the colour doing
+/// a job), set just behind the leaves so they show only where the leaves
+/// do not meet. They are not electric, and the blackout passes them by.
+#[allow(clippy::needless_pass_by_value)] // a system: its arguments are its queries
+pub fn tally(
+    mut commands: Commands,
+    shell: Res<crate::Shell>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut hum: Local<Option<Handle<StandardMaterial>>>,
+    mut rungs: Query<Rung>,
+) {
+    let deliveries = shell.bridge.sim.deliveries();
+    for (entity, placed, mut visibility, parent, lit_already, seamed) in &mut rungs {
+        let prop = &placed.0;
+        if prop.asset != "guild_beacon" {
+            continue;
+        }
+        let Some((i, lit)) = (0..TALLY_N)
+            .flat_map(|i| [(i, false), (i, true)])
+            .find(|&(i, lit)| *prop == rung(i, lit))
+        else {
+            continue;
+        };
+        let burns = deliveries >= crate::console::DELIVERY_LAMPS[i];
+        *visibility = if lit == burns {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+        if lit && !lit_already {
+            commands.entity(entity).insert((
+                PointLight {
+                    color: palette::EERIE_BRIGHT,
+                    intensity: TALLY_GLOW,
+                    range: 3.5,
+                    shadow_maps_enabled: false,
+                    ..default()
+                },
+                crate::rig::Dimmable {
+                    intensity: TALLY_GLOW,
+                },
+            ));
+        }
+        if i == 0 && !lit && !seamed {
+            let Some(anchor) = parent.map(ChildOf::parent) else {
+                continue;
+            };
+            commands.entity(entity).insert(Seamed);
+            let material = hum
+                .get_or_insert_with(|| {
+                    materials.add(StandardMaterial {
+                        base_color: Color::BLACK,
+                        emissive: palette::EERIE.to_linear() * SEAM_GLOW,
+                        ..default()
+                    })
+                })
+                .clone();
+            for (at, size) in seams() {
+                commands.spawn((
+                    Mesh3d(meshes.add(Cuboid::from_size(size))),
+                    MeshMaterial3d(material.clone()),
+                    Transform::from_translation(at),
+                    ChildOf(anchor),
+                ));
+            }
+        }
+    }
+}
+
+/// What [`tally`] asks of every prop: which, its standing, its parent,
+/// whether it glows yet, whether the seams hang from it.
+type Rung<'a> = (
+    Entity,
+    &'a crate::prop::Placed,
+    &'a mut Visibility,
+    Option<&'a ChildOf>,
+    Has<PointLight>,
+    Has<Seamed>,
+);
+
+/// The look's seams have been hung (on the first dark rung, which every
+/// docking spawns afresh).
+#[derive(Component)]
+pub struct Seamed;
+
+/// Every seam's middle and size: down the meeting, between the columns,
+/// and along every course.
+fn seams() -> Vec<(Vec3, Vec3)> {
+    let z = SHUT_Z - LEAF_D - 0.06;
+    let tall = ROWS as f32 * PITCH_Y;
+    let wide = (2.0 * COLS as f32).mul_add(PITCH_X, MEET);
+    let mid_y = tall.mul_add(0.5, FOOT);
+    let mut out = vec![(Vec3::new(0.0, mid_y, z), Vec3::new(MEET + 0.3, tall, 0.1))];
+    for i in 0..COLS - 1 {
+        let x = (i as f32).mul_add(PITCH_X, MEET.mul_add(0.5, LEAF_W + 0.15));
+        for side in [-1.0, 1.0] {
+            out.push((Vec3::new(side * x, mid_y, z), Vec3::new(0.6, tall, 0.1)));
+        }
+    }
+    for r in 1..ROWS {
+        let y = (r as f32).mul_add(PITCH_Y, FOOT - 0.3);
+        out.push((Vec3::new(0.0, y, z), Vec3::new(wide, 0.9, 0.1)));
+    }
+    out
+}
+
+/// How hard the seams burn.
+const SEAM_GLOW: f32 = 12.0;
+
+/// A lit rung's glow.
+const TALLY_GLOW: f32 = 160_000.0;
 
 // ---- Light ----
 
-static LAMPS: [Lamp; 14] = [
+static LAMPS: [Lamp; 16] = [
     // The vestibule's cold work light.
     Lamp::new(p(0.0, 2.6, -2.5), palette::POI_COMET, 320_000.0, 9.0),
     // The hall, under the high deckhead: the bureau's hard white.
@@ -670,26 +964,63 @@ static LAMPS: [Lamp; 14] = [
     // The gallery.
     Lamp::new(p(5.0, 5.3, -12.5), palette::AMBER, 300_000.0, 10.0),
     // The Guild's violet, washed up the port wall over the cage and
-    // across the far end, where the hall gives onto the dark.
+    // across the far end, where the hall gives onto the drop.
     Lamp::new(p(-6.6, 5.6, -9.0), palette::EERIE, 600_000.0, 12.0),
     Lamp::new(p(-4.0, 5.6, -18.0), palette::EERIE, 500_000.0, 12.0),
     Lamp::new(p(0.5, 2.8, -19.6), palette::EERIE_BRIGHT, 350_000.0, 8.0),
-    // The hangar: whatever is out there has its own electricity.
-    Lamp::new(p(-6.0, 0.0, -30.0), palette::EERIE, 9_000_000.0, 32.0),
-    Lamp::new(p(8.0, 2.0, -40.0), palette::EERIE_BRIGHT, 9_000_000.0, 35.0),
-    Lamp::new(p(-8.0, 4.0, -56.0), palette::EERIE, 12_000_000.0, 40.0),
+    // The hum, where it bleeds out of the seams (`tally` hangs them):
+    // down the meeting, and along the seam at the hall's height.
+    Lamp::new(
+        p(0.0, 4.6, SHUT_Z + 0.5),
+        palette::EERIE_BRIGHT,
+        500_000.0,
+        6.0,
+    ),
+    Lamp::new(
+        p(0.0, 13.0, SHUT_Z + 0.5),
+        palette::EERIE_BRIGHT,
+        500_000.0,
+        7.0,
+    ),
+    // The slot's mouth, and the face of the shutter in the dark.
+    Lamp::new(
+        p(5.0, -4.0, SHUT_Z + 1.0),
+        palette::EERIE_BRIGHT,
+        500_000.0,
+        6.0,
+    ),
+    // The shutter's face in the dark. (Its leaves are modelled facing
+    // away, so it is lit, oddly, from behind: from the hangar's side.)
+    Lamp::new(
+        p(0.0, 0.0, SHUT_Z - 3.0),
+        palette::EERIE_BRIGHT,
+        8_000_000.0,
+        24.0,
+    ),
+    Lamp::new(
+        p(-14.0, 10.0, SHUT_Z - 3.0),
+        palette::EERIE,
+        6_000_000.0,
+        24.0,
+    ),
 ];
 
 static SWITCHES: [Switch; 3] = [
-    // The floods: the hangar's heaps, lit white for once.
+    // The beacons: the shutter's warning lamps burn red down its meeting.
     Switch {
-        bit: FLOODS,
+        bit: BEACONS,
         on: &[],
         off: &[],
         lamps: &[
-            Lamp::new(p(-10.0, 0.0, -30.0), palette::GLINT, 10_000_000.0, 40.0),
-            Lamp::new(p(8.0, 2.0, -42.0), palette::GLINT, 10_000_000.0, 40.0),
-            Lamp::new(p(-6.0, 4.0, -55.0), palette::GLINT, 10_000_000.0, 40.0),
+            Lamp::new(beacon(1), palette::LAMP_NO, 3_000_000.0, 11.0),
+            Lamp::new(beacon(2), palette::LAMP_NO, 3_000_000.0, 11.0),
+            Lamp::new(beacon(3), palette::LAMP_NO, 3_000_000.0, 11.0),
+            Lamp::new(
+                p(-8.25, PIT + 3.3, SHUT_Z + 0.8),
+                palette::AMBER,
+                300_000.0,
+                5.0,
+            ),
         ],
     },
     // Lockdown: the cage's gate swings shut, and its roof light burns red.
@@ -744,24 +1075,18 @@ static FLASHES: [Flash; 4] = [
         travel: Vec3::new(0.0, 0.06, 0.0),
         secs: 0.5,
     },
-    // The klaxon: the hangar flashes red and the hook drops a little.
+    // The klaxon: the drop flashes red, and the leaves at the meeting
+    // jolt out at you, as if something inside had leant on them.
     Flash {
         n: KLAXON,
         lamp: Some(Lamp::new(
-            p(0.0, 3.0, -25.0),
+            p(0.0, 1.0, -25.0),
             palette::LAMP_NO,
             3_000_000.0,
-            40.0,
+            30.0,
         )),
-        kick: &[
-            Prop::new("sm_prop_cable_01", p(3.0, 6.0, -36.0)).tilt(PLUMB),
-            Prop::new("sm_prop_cable_01", p(3.0, 3.5, -36.0)).tilt(PLUMB),
-            Prop::new("sm_prop_cable_01", p(3.0, 1.0, -36.0)).tilt(PLUMB),
-            Prop::new("sm_prop_cable_01", p(3.0, -1.5, -36.0)).tilt(PLUMB),
-            Prop::new("guild_crane_hook", p(3.0, -4.0 - 1.3, -36.0)).scale(1.6),
-            Prop::new("crate_ribbed", p(3.0, -4.0 - 3.6, -36.0)).scale(1.5),
-        ],
-        travel: Vec3::new(0.0, -1.5, 0.0),
+        kick: &SHUDDER,
+        travel: Vec3::new(0.0, 0.0, 0.35),
         secs: 2.5,
     },
     // The tube: a capsule shoots up to wherever the Guild keeps its mind.

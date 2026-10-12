@@ -30,7 +30,7 @@ use space_trucking::sim::layout;
 use space_trucking::sim::room::{
     Chart, Dir, Host, Net, PORT, Plane, RoomId, Rooms, SHIP, STARBOARD, Tile, Verb,
 };
-use space_trucking::sim::{Cue, FINE, Sim};
+use space_trucking::sim::{Cue, FINE, ShipState, Sim};
 
 use crate::rig::{BAY_CELL, EYE_HEIGHT, Skin};
 use crate::surface::{SimSurface, Station};
@@ -214,6 +214,25 @@ impl Placed {
             frame: frame(id),
             charts: charts(id, net),
         })
+    }
+
+    /// **A host's scenery at slot `id`** ([`scenery`]): its frame and its
+    /// look, with no charts, so nothing in it is ground, wall or tile.
+    #[must_use]
+    pub fn scenery(id: RoomId, host: Host) -> Self {
+        Self {
+            id,
+            host: Some(host),
+            net: &NO_SPACE,
+            frame: frame(id),
+            charts: Vec::new(),
+        }
+    }
+
+    /// Whether this is scenery rather than a space: no charts at all.
+    #[must_use]
+    pub const fn is_scenery(&self) -> bool {
+        self.net.charts.is_empty()
     }
 
     /// The box round every chart, in the world.
@@ -530,16 +549,45 @@ pub fn preset(rooms: &Rooms, name: &str) -> Option<(Vec3, f32, f32)> {
 /// walk envelope. Runs before anything that reads either.
 pub fn survey(shell: Res<Shell>, mut plan: ResMut<Plan>, mut envelope: ResMut<Envelope>) {
     let rooms = shell.bridge.sim.rooms();
-    let signature = Some([rooms.host(PORT), rooms.host(STARBOARD)]);
+    let view = scenery(&shell.bridge.sim);
+    let at = |slot: RoomId| {
+        rooms
+            .host(slot)
+            .or_else(|| view.filter(|&(id, _)| id == slot).map(|(_, host)| host))
+    };
+    let signature = Some([at(PORT), at(STARBOARD)]);
     if signature == plan.signature {
         return;
     }
     plan.signature = signature;
     plan.rooms = (0..space_trucking::sim::MAX_ROOMS as RoomId)
         .filter_map(|id| Placed::of(rooms, id))
+        .chain(view.map(|(id, host)| Placed::scenery(id, host)))
         .collect();
     *envelope = Envelope::of(&plan.rooms);
 }
+
+/// **A place that brings no space, seen from the airlock.** Docked where
+/// the host has no net (the comet: `Host::net` is `None`, so the sim
+/// docks nothing and the airlock stands open), the host's look still
+/// stands outside the slot its role docks at, so the open door looks
+/// out on the place and not on nothing. Nothing in it is a chart: it is
+/// scenery, seen and never walked into.
+#[must_use]
+pub fn scenery(sim: &Sim) -> Option<(RoomId, Host)> {
+    let ShipState::Docked(poi) = sim.ship().state else {
+        return None;
+    };
+    let host = Host::at(poi)?;
+    if host.net().is_some() {
+        return None;
+    }
+    let slot = Rooms::slot_for(host.role());
+    sim.rooms().host(slot).is_none().then_some((slot, host))
+}
+
+/// The net of a place with no space: nothing to stand on, mark or touch.
+static NO_SPACE: Net = Net::new(&[], &[], &[]);
 
 /// What has been built, so a change rebuilds exactly once.
 #[derive(Resource, Default)]

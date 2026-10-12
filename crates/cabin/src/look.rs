@@ -11,11 +11,11 @@
 use bevy::prelude::*;
 
 use space_trucking::sim::Cue;
-use space_trucking::sim::room::{Host, RoomId};
+use space_trucking::sim::room::{Host, PORT, RoomId, STARBOARD};
 
 use crate::prop::Prop;
 use crate::rig::{Dimmable, Skin};
-use crate::room::{InRoom, Placed};
+use crate::room::{InRoom, Placed, Plan};
 use crate::{Phase, Shell};
 
 /// One light a space burns, in its own frame.
@@ -194,23 +194,6 @@ impl Look {
         );
         out
     }
-
-    /// The look of a place nobody has dressed yet: the derived shell, the
-    /// default fixtures, and one work light under the deckhead.
-    pub const NEUTRAL: Self = Self {
-        hides_shell: false,
-        hides_fixtures: false,
-        lamps: &[Lamp::new(
-            Vec3::new(0.0, 2.2, -2.2),
-            Color::srgb(0.95, 0.9, 0.8),
-            90_000.0,
-            8.0,
-        )],
-        props: &[],
-        switches: &[],
-        flashes: &[],
-        windows: &[],
-    };
 }
 
 /// **The look of a space**: the ship's for `None`, the host's own
@@ -256,7 +239,7 @@ pub struct LookPlugin;
 impl Plugin for LookPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Presses>()
-            .add_systems(Update, react.in_set(Phase::View));
+            .add_systems(Update, (react, open_airlocks).in_set(Phase::View));
     }
 }
 
@@ -376,6 +359,39 @@ pub fn spawn(
             ))
             .id();
         crate::prop::spawn_props(commands, group, flash.kick);
+    }
+}
+
+/// **The ship's airlock leaf**, by its node name in the kit's scene
+/// (`sm_bld_airlock_01`): the door is a child object shut over a real
+/// opening in the frame.
+const AIRLOCK_LEAF: &str = "SM_Bld_Airlock_01_Door_01";
+
+/// **An airlock with something at it stands open.** While a slot holds a
+/// space or a place's scenery (`room::Plan`), the leaf of the airlock on
+/// that flank is hidden, so the door you walk through is a door you can
+/// see through — onto the room alongside, or the comet's cut face. With
+/// nothing there it is drawn shut over the void. Port is the hull's −x
+/// flank, starboard its +x.
+#[allow(clippy::needless_pass_by_value)] // a system: its arguments are its queries
+fn open_airlocks(plan: Res<Plan>, mut leaves: Query<(&Name, &GlobalTransform, &mut Visibility)>) {
+    for (name, at, mut visibility) in &mut leaves {
+        if name.as_str() != AIRLOCK_LEAF {
+            continue;
+        }
+        let slot = if at.translation().x < 0.0 {
+            PORT
+        } else {
+            STARBOARD
+        };
+        let want = if plan.get(slot).is_some() {
+            Visibility::Hidden
+        } else {
+            Visibility::Inherited
+        };
+        if *visibility != want {
+            *visibility = want;
+        }
     }
 }
 

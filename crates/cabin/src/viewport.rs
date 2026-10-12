@@ -1316,7 +1316,9 @@ fn hull_outside(
         commands.entity(entity).despawn();
     }
     let kit = HullKit::new(&mut meshes, &mut materials);
-    for placed in &plan.rooms {
+    // Scenery (the comet's cut face) is the place itself, not a room
+    // bolted to the hull: it has no shell to wrap.
+    for placed in plan.rooms.iter().filter(|placed| !placed.is_scenery()) {
         shell_of(&mut commands, &kit, placed);
     }
 }

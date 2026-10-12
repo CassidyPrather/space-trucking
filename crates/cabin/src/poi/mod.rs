@@ -1,11 +1,13 @@
 //! The hosts' looks: one module per place (docs/HOSTS.md). Each host's
-//! net is in `space_trucking::sim::hosts`; its look is here. A host nobody
-//! has dressed wears [`Look::NEUTRAL`].
+//! net is in `space_trucking::sim::hosts`; its look is here. A host that
+//! brings no space (the comet) still has a look: it stands outside the open
+//! airlock as scenery (`crate::room::scenery`).
 
 use space_trucking::sim::room::Host;
 
 use crate::look::Look;
 
+mod comet;
 mod earth;
 mod guild;
 mod hermitage;
@@ -41,6 +43,6 @@ pub fn look(host: Host) -> &'static Look {
         Host::Wreck => wreck::look(),
         Host::Parlor => parlor::look(),
         Host::Pump => pump::look(),
-        Host::Comet => &Look::NEUTRAL,
+        Host::Comet => comet::look(),
     }
 }

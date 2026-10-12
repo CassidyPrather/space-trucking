@@ -85,7 +85,10 @@ pub const fn ware(kind: Kind) -> Ware {
                         "cargo_ration_bricks_8",
                         "cargo_ration_bricks_9",
                         "cargo_ration_bricks_10",
-                        "cargo_ration_bricks_11",
+                        // A ration pack. The vending machine's insert that
+                        // stood here was its tiers of cans with no shelves
+                        // under them: on a shelf it hung in the air.
+                        "cargo_ration_bricks_3",
                     ],
                 ),
             ],

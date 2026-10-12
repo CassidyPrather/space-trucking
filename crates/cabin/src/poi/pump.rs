@@ -13,10 +13,14 @@
 //!   green-white a cheap strip fitting throws — one of them dead. The bin
 //!   bay by the airlock, where rubbish goes in as a trade. The air line,
 //!   the tyres, the ice chest. A ribbon of window high on the port wall,
-//!   with the road going by outside it.
-//! - **The shop**, behind glass: two walls of fridges humming, the snack
-//!   racks, the slush machine, and the booth window with its bell and
-//!   its tray and nobody behind it. A lit vending machine outside.
+//!   with the road going by outside it. Against the shop's glass, the
+//!   oil bench: the cans for sale on its lid, a can of every grade under
+//!   it for a legend.
+//! - **The shop**, behind glass: two walls of fridges humming, the
+//!   gondola down the middle with the goods for sale on top at hand
+//!   height and a snack rack for its endcap, aisles all round it from the
+//!   door, the slush machine, and the booth window with its bell and its
+//!   tray and nobody behind it. A lit vending machine outside.
 //! - **The restroom**, round the side, its light off until you try it.
 //! - **The office**, up the outside stair, whose lamp has never once been
 //!   switched off: a desk facing the forecourt, a chair pushed back, the
@@ -61,6 +65,11 @@ const OFFICE_ROOF: f32 = 6.0;
 const SHOP_X: f32 = 2.5;
 const LOO_X: f32 = 5.0;
 const LOO_Z: f32 = -20.0;
+/// The gondola's middle, and the oil bench's.
+const GONDOLA_X: f32 = -5.0;
+const GONDOLA_Z: f32 = -18.75;
+const BENCH_X: f32 = -6.24;
+const BENCH_Z: f32 = -14.66;
 /// The island's middle.
 const ISLAND_X: f32 = -2.5;
 const ISLAND_Z: f32 = -8.125;
@@ -275,8 +284,8 @@ fn walls(out: &mut Vec<Prop>) {
     panel(out, "pump_wall_narrow", Vec3::new(6.25, 0.0, FACE), Vec3::X);
     out.push(p("pump_loo_sign", 6.9, 2.35, FACE + 0.62).yaw(FACE_POS_X));
     out.push(p("pump_loo_man", 7.1, 1.4, FACE + 0.02).scale(1.8));
-    // The gas can over the display of oil at the shop's door.
-    out.push(p("pump_icon_can", -5.0, 2.65, FACE + 0.1).scale(2.0));
+    // The gas can over the oil bench, on the glass.
+    out.push(p("pump_icon_can", BENCH_X, 2.65, FACE + 0.1).scale(2.0));
     // The shop's starboard wall (the stair's port side), the restroom's
     // port wall and its back.
     for z0 in [FACE, -17.5, -20.0] {
@@ -338,10 +347,7 @@ fn forecourt(out: &mut Vec<Prop>) {
     out.push(p("pump_tyres", -HX + 0.6, 0.0, -4.5).yaw(1.1));
     // The ice chest under the ribbon window.
     out.push(p("pump_freezer", -HX + 0.8, 0.0, -9.5).yaw(FACE_POS_X));
-    // Oil, by the display at the shop's door.
-    for (k, x) in [-7.1, -6.9, -6.7].iter().enumerate() {
-        out.push(p("pump_oilcan", *x, 0.0, -13.2 + k as f32 * 0.05).yaw(k as f32));
-    }
+    oil_bench(out);
     // Cones, where somebody left them.
     out.push(p("pump_cone", -4.6, 0.0, -2.6));
     out.push(p("pump_cone", 4.2, 0.0, -12.8));
@@ -516,6 +522,7 @@ fn bin_bay(out: &mut Vec<Prop>) {
 // ---- The shop ----
 
 fn shop(out: &mut Vec<Prop>) {
+    gondola(out);
     // Two walls of fridges along the back, humming.
     out.push(p("pump_fridges", -5.0, 0.0, D + 0.55));
     out.push(p("pump_fridges", -0.35, 0.0, D + 0.55));
@@ -526,17 +533,8 @@ fn shop(out: &mut Vec<Prop>) {
     // nobody has ever won.
     out.push(p("pump_claw", 1.55, 0.0, -15.95).yaw(FACE_NEG_Z));
     out.push(p("pump_claw_prizes", 1.55, 0.0, -15.95).yaw(FACE_NEG_Z));
-    // The snack racks, back to back, down the middle.
-    for x in [-5.6, -4.2, -2.8] {
-        out.push(p("pump_rack", x, 0.0, -18.2));
-        out.push(p("pump_rack", x, 0.0, -18.75).yaw(FACE_NEG_Z));
-    }
-    // The ice-cream chest along the port wall.
-    out.push(p("pump_freezer", -HX + 0.78, 0.0, -18.85).yaw(FACE_POS_X));
-    // Snacks stacked on the racks' tops.
-    for (k, x) in [-5.9, -5.3, -4.5, -3.9, -3.1].iter().enumerate() {
-        out.push(p("cargo_ration_bricks_3", *x, 1.03, -18.45).yaw(k as f32 * 0.3));
-    }
+    // An impulse rack at the till's end, facing the door.
+    out.push(p("pump_rack", -2.35, 0.0, -16.75).yaw(FACE_POS_X));
     // The counter behind the booth window: the till, the slush machine,
     // and the stool nobody sits on.
     out.push(p("pump_checkout", -3.6, 0.0, -16.1).yaw(FACE_NEG_Z));
@@ -549,6 +547,40 @@ fn shop(out: &mut Vec<Prop>) {
             out.push(p("pump_tube", x, LOFT - 0.02, z));
         }
     }
+}
+
+/// The gondola down the shop's middle (the net's `GONDOLA` deck, x
+/// −6.25..−3.75, z −18.125..−19.375): two long display counters back to
+/// back, their lids the shelf the goods stand on, and a sloped snack
+/// rack for an endcap at the door's end, low enough to see over. The
+/// counters stand a centimetre apart, so their backs are not one plane.
+fn gondola(out: &mut Vec<Prop>) {
+    let (x, z) = (GONDOLA_X, GONDOLA_Z);
+    out.push(p("pump_gondola", x, 0.0, z + 0.354));
+    out.push(p("pump_gondola", x, 0.0, z - 0.354).yaw(FACE_NEG_Z));
+    out.push(p("pump_rack", x + 1.51, 0.0, z).yaw(FACE_POS_X));
+}
+
+/// The oil bench outside the shop's glass (the net's `BENCH` deck, x
+/// −7.5..−5, z −14.375..−15): a low rack, a can to a bay on its lid, and
+/// under it, one small can of each grade in the cargo's own colourways
+/// (`wares`) — red petrol, ochre diesel, blue kerosene, olive lube — so
+/// the colours are a legend for the cans on top.
+fn oil_bench(out: &mut Vec<Prop>) {
+    out.push(p("pump_low_rack", BENCH_X, 0.0, BENCH_Z).stretch(Vec3::new(2.48 / 2.9, 1.0, 1.0)));
+    let grades: [Option<&'static str>; 4] = [
+        None,
+        Some("construction_green"),
+        Some("construction_orange"),
+        Some("construction_grey"),
+    ];
+    for (k, skin) in grades.into_iter().enumerate() {
+        let can = p("jup_jerrycan", -7.1875 + k as f32 * 0.625, 0.07, BENCH_Z).scale(0.6);
+        out.push(skin.map_or(can, |skin| can.skin(skin)));
+    }
+    // Spare oil, stacked at the bench's end against the wall.
+    out.push(p("pump_oilcan", -7.3, 0.0, -13.95).yaw(0.3));
+    out.push(p("pump_oilcan", -7.25, 0.0, -13.6).yaw(1.2));
 }
 
 /// The door to the back, on the shop's port wall (the bell's flash, which
@@ -839,12 +871,28 @@ mod tests {
             near(at, 0.0, -12.5),
             "stopped short round the island at {at}"
         );
+        // In at the door, round the gondola's endcap, down the back aisle
+        // along the fridges, up the port aisle and back along the front.
         let at = walk(
             &env,
             (0.0, 0.6),
-            &[(0.0, -2.0), (-1.25, -13.5), (-1.25, -16.5), (-3.5, -20.0)],
+            &[
+                (0.0, -2.0),
+                (-1.25, -13.5),
+                (-1.25, -16.5),
+                (-2.2, -20.2),
+                (-6.9, -20.2),
+                (-6.9, -17.3),
+                (-2.2, -17.3),
+            ],
         );
-        assert!(near(at, -3.5, -20.0), "stopped short in the shop at {at}");
+        assert!(near(at, -2.2, -17.3), "stopped short in the shop at {at}");
+        // The gondola and the oil bench are solid: walking at them stops
+        // a body's breadth short.
+        let at = walk(&env, (-5.0, -17.3), &[(-5.0, -20.2)]);
+        assert!(at.z > -18.0, "walked through the gondola to {at}");
+        let at = walk(&env, (-6.2, -13.0), &[(-6.2, -15.0)]);
+        assert!(at.z > -14.3, "walked through the oil bench to {at}");
         let at = walk(
             &env,
             (0.0, 0.6),

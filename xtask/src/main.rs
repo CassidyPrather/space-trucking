@@ -42,6 +42,7 @@ mod json;
 mod manifest;
 mod package;
 mod preview;
+mod prune;
 mod sha256;
 mod shrink;
 mod store;
@@ -83,6 +84,8 @@ cargo xtask art <command>
                    (the cabin's own list) and every fabric/ binding, their textures
                    at the size they are drawn, and an index of only those — to <dir>
                    (default art/cache/bundle), and say how large it is
+  prune [--apply]  say what in the cache the index no longer names — old conversions, their
+                   textures and staging — and with --apply remove it (run resolve first)
   adopt <mesh>...  add a catalogued mesh to the manifest as a prop: looks it up in art/dex
                    (by id or name, `pack/id` where two packs share one), declares its pack
                    if need be, and appends an [asset.*] to art/manifest.d/<fragment>.toml
@@ -141,6 +144,7 @@ fn main() {
         ["art", "bounds"] => bounds(),
         ["art", "bundle", rest @ ..] => read_manifest()
             .and_then(|manifest| bundle::run(&repo(), &manifest, &Cache::open(&repo()), rest)),
+        ["art", "prune", rest @ ..] => prune::run(&repo(), &Cache::open(&repo()), rest),
         ["art", "adopt", rest @ ..] if !rest.is_empty() => adopt::run(rest),
         ["package", rest @ ..] => read_manifest()
             .and_then(|manifest| package::run(&repo(), &manifest, &Cache::open(&repo()), rest)),

@@ -907,7 +907,7 @@ fn unusable_path(value: &str) -> Option<String> {
     None
 }
 
-/// **Which namespaces a `dresses` line may name.** Three today, and the
+/// **Which namespaces a `dresses` line may name.** Two today, and the
 /// list is here rather than the check being "anything with a slash in
 /// it", because this file's whole personality is that a typo is a
 /// refusal: `carg/brine_pearls` is a binding that would silently never
@@ -919,15 +919,10 @@ fn unusable_path(value: &str) -> Option<String> {
 /// line beside it ([`room_trouble`]), because the shell is the one thing
 /// every room has and the one thing a room's colour is read off.
 ///
-/// `fitting` is a station's own furniture, described the same way cargo
-/// is (`poi::Fitting`). Its name is the station's spelling and then the
-/// object's — `fitting/guild_shopfront` — because a binding is
-/// `<namespace>/<name>` with no third part to put the station in, and
-/// fifteen stations would otherwise race for the word `counter`. What
-/// makes an object is `poi::Fitting::part_of`: a bought module stands in
-/// for a whole GROUP of fittings, because a station's shopfront is five
-/// bars and a rail and nobody sells a bar.
-const NAMESPACES: [&str; 3] = ["cargo", "fabric", "fitting"];
+/// There was a third, `fitting`, for a station's furniture by object
+/// name. Stations place props by asset id now (`poi::*`), so nothing
+/// reads a `fitting/` binding and one is refused rather than carried.
+const NAMESPACES: [&str; 2] = ["cargo", "fabric"];
 
 /// The namespace whose bindings a `room` line may qualify.
 const ROOMED: &str = "fabric";
@@ -978,7 +973,7 @@ fn check_binding(
 /// Why a `glass` line cannot be used, or `None` if it can.
 ///
 /// [`leaf_trouble`]'s twin on the other side of the namespace line: a
-/// lamp is cargo, so a `glass` line beside a fabric or fitting binding,
+/// lamp is cargo, so a `glass` line beside a fabric binding,
 /// or beside no binding, could never apply. Whether the node is in the
 /// mesh is the cabin's question, answered on stderr the way a missing
 /// leaf is.

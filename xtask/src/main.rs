@@ -80,7 +80,7 @@ cargo xtask art <command>
   bounds           rewrite art/bounds.toml from the cache's index (resolve does this too)
   bundle [--out <dir>]
                    write what a shipped build carries — the meshes art/placed.txt names
-                   (the cabin's own list) and every fabric/fitting binding, their textures
+                   (the cabin's own list) and every fabric/ binding, their textures
                    at the size they are drawn, and an index of only those — to <dir>
                    (default art/cache/bundle), and say how large it is
   adopt <mesh>...  add a catalogued mesh to the manifest as a prop: looks it up in art/dex

@@ -202,22 +202,6 @@ pub fn room_snake(kind: RoomKind) -> String {
     snake_case(&format!("{kind:?}"))
 }
 
-/// **Which station object a `dresses` name means**, or `None` where no
-/// station names one.
-///
-/// Searched rather than parsed on the underscore, because a host's
-/// spelling and an object's are both lowercase words joined by
-/// underscores and `venus_mirror_frame` could be split two ways. What
-/// the stations actually declare is the list, so it is the list that
-/// answers.
-#[must_use]
-pub const fn piece_named(name: &str) -> Option<(space_trucking::sim::room::Host, &'static str)> {
-    // Station furniture is props now, bound by id; no station declares
-    // a piece by name any more.
-    let _ = name;
-    None
-}
-
 /// **One purchased body, as declared**: which kind it dresses, and the
 /// four numbers that put it in that kind's box.
 #[derive(Clone, Debug, PartialEq)]
@@ -264,13 +248,6 @@ pub struct Dressings {
     /// is the table with no `room` line — every room — and slot `1 + n`
     /// is room kind `n`'s own, which wins where it exists.
     by_fabric: [[Option<Dressing>; FABRIC_COUNT]; ROOM_SLOTS],
-    /// **A station's own objects**, by the name a manifest spells them
-    /// by ([`piece_binding`]).
-    ///
-    /// A `Vec` where the shell's is an array, because a piece is named
-    /// by a string a station chose rather than by an index. The lookup
-    /// is a scan and it is done once per room built.
-    by_piece: Vec<(String, Dressing)>,
     /// Bindings that named a body this game does not have, kept rather
     /// than dropped so a guard can be about them. At runtime they are
     /// simply not drawn.
@@ -301,21 +278,6 @@ impl Dressings {
             .or_else(|| self.by_fabric[room_slot(None)][role.index()].as_ref())
     }
 
-    /// **What one of a station's own objects is dressed in**, by the
-    /// name a manifest spells it by ([`piece_binding`]).
-    ///
-    /// There is no room slot here and there is no fallback: an object
-    /// belongs to one station, and a module bought for the Guild's chute
-    /// is not a module for anybody else's.
-    #[must_use]
-    #[allow(dead_code)]
-    pub fn of_piece(&self, name: &str) -> Option<&Dressing> {
-        self.by_piece
-            .iter()
-            .find(|(spelled, _)| spelled == name)
-            .map(|(_, dressing)| dressing)
-    }
-
     /// Whether anything at all is dressed. The answer is no in every
     /// build this repository can make on its own, and the sweep leans on
     /// that: a manifest with no `dresses` line in it changes nothing.
@@ -326,7 +288,6 @@ impl Dressings {
         self.by_fabric
             .iter()
             .any(|slot| slot.iter().any(Option::is_some))
-            || !self.by_piece.is_empty()
     }
 
     /// Read a manifest or an index — they are one dialect, and which
@@ -376,15 +337,6 @@ impl Dressings {
                     None
                 };
                 out.by_fabric[room_slot(room)][role.index()] = Some(dressing);
-            } else if let Some(name) = binding.strip_prefix("fitting/") {
-                // The name is checked against what the stations actually
-                // declare, so a `part_of` nobody wrote is a stranger
-                // rather than a table that silently never applies.
-                if piece_named(name).is_none() {
-                    out.strangers.push(binding.to_owned());
-                    continue;
-                }
-                out.by_piece.push((name.to_owned(), dressing));
             } else {
                 // A namespace this build has no bodies for. The resolver
                 // refuses one it has never heard of; one it knows and
@@ -657,9 +609,6 @@ mod loading {
         /// The shell's, by room slot and role — `Dressings::by_fabric`
         /// with the loaded scene beside each declaration.
         fabric: [[Option<Bought>; FABRIC_COUNT]; ROOM_SLOTS],
-        /// A station's own objects, by the name a manifest spells them
-        /// by — `Dressings::by_piece` with the loaded scene beside each.
-        pieces: Vec<(String, Bought)>,
     }
 
     impl Dressed {
@@ -670,13 +619,7 @@ mod loading {
                 .iter()
                 .flatten()
                 .flatten()
-                .chain(self.pieces.iter().map(|(_, bought)| bought))
                 .map(|(scene, _)| scene)
-        }
-
-        /// **Put one station object's scene and numbers in.**
-        pub fn furnish(&mut self, name: String, scene: Handle<WorldAsset>, dressing: Dressing) {
-            self.pieces.push((name, (scene, dressing)));
         }
 
         /// **Put one shell role's scene and numbers in**, for one room
@@ -824,13 +767,6 @@ mod loading {
     #[allow(dead_code)]
     pub struct Clad(pub Fabric);
 
-    /// **A purchased piece of a station's furniture, as it stands in
-    /// the world**, by the name a manifest spells it by: the
-    /// counterpart of [`Clad`] for `fitting/`.
-    #[derive(Component, Clone, Debug)]
-    #[allow(dead_code)]
-    pub struct Fitted(pub String);
-
     /// **A bought door frame standing in a mated doorway**, with the name
     /// of the node in its scene that is the leaf. Put beside [`Clad`] on
     /// the root of a `fabric/doorway` module whose declaration carries a
@@ -924,22 +860,6 @@ mod loading {
                     dressing.clone(),
                 );
             }
-        }
-        // The stations' own furniture. One flat list, because a piece
-        // is named by a station and not indexed by the sim.
-        for (name, dressing) in &read.by_piece {
-            let Some(glb) = &dressing.glb else {
-                eprintln!(
-                    "art: `{}` dresses fitting/{name} and names no converted file —                      drawing the whitebox",
-                    dressing.id
-                );
-                continue;
-            };
-            dressed.furnish(
-                name.clone(),
-                assets.load(format!("{glb}#Scene0")),
-                dressing.clone(),
-            );
         }
         // The numbers, kept where something with no asset server can
         // read them.

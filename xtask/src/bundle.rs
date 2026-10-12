@@ -22,8 +22,8 @@
 //! `art/placed.txt` equal to it (and fail when the cabin's source spells
 //! a declared id that walk never reaches). This reads that file, because
 //! this package has no Bevy in its graph and cannot call the cabin.
-//! Every asset bound to the shell or a station's furniture (`dresses =
-//! "fabric/.."`, `"fitting/.."`) is carried too, whether or not code
+//! Every asset bound to the shell (`dresses =
+//! "fabric/.."`) is carried too, whether or not code
 //! names it, because the cabin loads those at boot by their binding.
 
 use std::collections::BTreeSet;

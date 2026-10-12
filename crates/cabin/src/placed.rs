@@ -100,7 +100,7 @@ pub fn render() -> String {
     let mut out = String::from(
         "# Every asset id the cabin can place, and every colourway it can put on\n\
          # one: `crate::placed::every`. Not edited by hand. `cargo xtask art\n\
-         # bundle` carries these (and every fabric/ and fitting/ binding); the\n\
+         # bundle` carries these (and every fabric/ binding); the\n\
          # cabin's tests fail when this file and the code disagree, and\n\
          # `ART_PLACED_WRITE=1 cargo test -p cabin placed` writes it again.\n",
     );

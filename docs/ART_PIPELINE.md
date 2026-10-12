@@ -1117,97 +1117,15 @@ meaning. The other half is the cabin's reader, which names on stderr any
 binding the game has no body for — a *stranger* — and leaves that body
 undressed.
 
-### The `fitting` namespace: a station's own furniture
+### The retired `fitting` namespace
 
-Cargo is dressed one mesh per kind and the shell one mesh per role. A
-station's furniture is dressed one mesh per **object**, and an object is
-a *group* of `poi::Fitting`s:
-
-```toml
-[asset.cell_grille]
-pack = "police_station"
-source = "SourceFiles/FBX/SM_Bld_Wall_Cell_02.fbx"
-texture = "SourceFiles/Textures/Alts/PolygonPoliceStation_Texture_01_A.png"
-dresses = "fitting/guild_shopfront"
-```
-
-**A `Fitting` is a primitive and an object is several of them.** The
-Guild's shopfront is five brass bars and the rail they hang from; its
-chute is a drum, a collar and a throat; its plaque is a frame and the
-enamel in it. Nobody sells a bar. So the thing a binding names is the
-OBJECT, and what says which fittings are pieces of one is
-`poi::Fitting::part_of` — every fitting in one station's
-`Character::decor` sharing a name there is one object, and a bought
-module stands in for the whole group at once. The whitebox draws exactly
-the pieces no module stands in for (`room::furnish`), so a station whose
-chute is bought and whose plaque is not keeps its cut plaque.
-
-**It is deliberately not `Fitting::called`.** That name is a *seat's*
-address and the two answer different questions: the plaque's enamel is
-seated `On("plaque frame")` and is `part_of("plaque")` — one name for
-what holds it up, one for what it is part of. Fused into a single field
-the enamel would be seated on its own group, and nothing holds itself up.
-
-**The name is the station's spelling and then the object's** —
-`fitting/guild_shopfront`, from `art::piece_binding` — because a binding
-is `<namespace>/<name>` with no third part to put the station in, and
-fifteen stations would otherwise race for the word `counter`. The
-station half is derived from `Host`'s own `Debug`, for the reason the
-cargo half is derived from `Kind`'s: a second table is a table that falls
-out of step. `art::piece_named` answers a name by searching what the
-stations actually declare, so a `part_of` nobody wrote is a stranger
-rather than a table that silently never applies.
-
-**The frame is the object's own box** (`poi::piece_box`): the union of
-its pieces' `Fitting::span`s — the bodies, not the frames they are drawn
-in, for the reason `span` exists — in the room's own fractions, carried
-into the world by `room::fit`. So the four numbers mean exactly what they
-mean in a berth and in a run of wall, and because the frame is derived
-from the whitebox object itself, `scale = 1 / measured_half` with
-`fill = [1, 1, 1]` is usually right here: the bought body should occupy
-the space the cut one occupied. That is the number `resolve` prints when
-it refuses.
-
-There is no `room` line and no fallback: an object belongs to one
-station, and a module bought for the Guild's chute is not a module for
-anybody else's.
-
-#### What is deliberately not dressed, and why
-
-**Anything whose reading is its light.** A Synty atlas carries no
-emissive, so a bought body cannot glow ("Light is not a drawing", below),
-and a cargo lamp survives being bought only because `build_kind` keeps
-the parts that *light* and drops the parts that *draw*. A station's lit
-decor has no such split — it is one `Coat::phosphor` slab and nothing
-else — so buying it would put a dark prop exactly where the room's whole
-meaning was. Left cut, everywhere: the Guild's seizure beacon and the
-violet throat of its chute, Venus's picture light, Earth's dying grow
-strip, Jupiter's pilot slit and furnace port, the Umbra's leaking tins,
-Neptune's rim lamps, the Parlor's cove and its seven.
-
-**The Wanderer, entirely.** Its pillars hold nothing up, its fourth
-collar has nothing under it, and its free-standing panel is "the only
-surface in the game with no visible way it was made". A purchased body
-arrives with a way it was made written all over it, so buying one would
-answer the question the room exists to ask. It names no objects at all,
-which is how a station says so.
-
-**And a pick whose mesh fights the object's box.** The frame is the
-whitebox object's own proportions and `scale` is per-axis, so a mesh
-whose aspect is a long way off gets stretched into something else: a
-sagging casino cord is long along its own `z` and Venus's rope line is
-long along the room's `x`, which per-axis fitting turns into a squashed
-disc. Two picks were dropped for this rather than shipped bent —
-`venus_rope` and `mars_counter` — and both stay named objects with no
-table, which is exactly what an object nobody has picked a mesh for looks
-like. The cure when it matters is a `rotation`, and a quarter turn there
-makes `scale` depend on the room's own aspect rather than only the
-mesh's, which is a thing to work out in Blender and not in a text
-editor.
-
-Two constraints ride on every pick and both come from the art direction:
-**no hazard striping**, which is `Consume`'s alone, and **no legible
-text**, which the zero-text law forbids anywhere a player can see it.
+There used to be a third namespace, `fitting/<station>_<object>`, that
+dressed a group of the old room graph's `poi::Fitting` primitives with one
+bought module. Stations place props by asset id now (`poi::*`, listed in
+`art/placed.txt`), so nothing read those bindings. The resolver refuses a
+`fitting/` line, and the assets that only existed to dress one are gone
+from the manifest; the few still placed by id (`cell_grille`,
+`hangar_strip`, the hose coils, `rope_post_port`) stay, unbound.
 
 ### The fabric namespace: walls, deck, deckhead and doorways
 
@@ -1851,7 +1769,7 @@ hold it to the code:
 
 `space-trucking --assets` prints the same list.
 
-Every `fabric/` and `fitting/` binding is carried as well, whatever its
+Every `fabric/` binding is carried as well, whatever its
 id, because the cabin loads those at boot by binding rather than by id.
 
 **The meshes are slimmed on the way out** (`glb::slim`), lossless for

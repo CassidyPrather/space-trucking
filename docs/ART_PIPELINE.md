@@ -509,6 +509,12 @@ every colourway of its pack, rendered side by side in Blender, October
   Construction skins are named after the site huts (`construction_orange`
   is `_02`), so on a drum `construction_orange` is blue, and
   `construction_green` is ochre.
+- **The Casino skins are named after the chips**, and only the chips
+  wear those colours: on the sofa `casino_rose` is taupe and
+  `casino_gold` petrol blue (dark green under the parlor's rose fill).
+  Name a look for the colour it shows (`cargo_couch_4+gold` wears
+  `casino_gilt`), and before naming one, sample the mesh's swatches in
+  both atlases or shoot `--props wares` — the skin's name is no guide.
 
 The skins declared from that sweep are in `art/manifest.d/skins.toml`,
 each with a note on what it does to the bodies that wear it. `cargo run

@@ -821,7 +821,9 @@ asset wreck_table
 asset wreck_tray
 asset wreck_tray_food
 asset wreck_trolley
+skin casino_gilt
 skin casino_gold
+skin casino_pale
 skin casino_rose
 skin casino_violet
 skin construction_green

@@ -359,11 +359,7 @@ pub const fn ware(kind: Kind) -> Ware {
                 ),
                 (
                     Origin::Casino,
-                    &[
-                        "cargo_couch_4",
-                        "cargo_couch_4+casino_rose",
-                        "cargo_couch_4+casino_gold",
-                    ],
+                    &["cargo_couch_4", "cargo_couch_4+rose", "cargo_couch_4+gold"],
                 ),
             ],
         ),
@@ -380,11 +376,7 @@ pub const fn ware(kind: Kind) -> Ware {
             ],
             &[(
                 Origin::Casino,
-                &[
-                    "cargo_chair_4",
-                    "cargo_chair_4+casino_violet",
-                    "cargo_chair_4+casino_gold",
-                ],
+                &["cargo_chair_4", "cargo_chair_4+gold", "cargo_chair_4+red"],
             )],
         ),
         Kind::Table => made(
@@ -404,10 +396,7 @@ pub const fn ware(kind: Kind) -> Ware {
                         "cargo_table_3+horror_blue",
                     ],
                 ),
-                (
-                    Origin::Casino,
-                    &["cargo_table_4", "cargo_table_4+casino_gold"],
-                ),
+                (Origin::Casino, &["cargo_table_4", "cargo_table_4+mahogany"]),
             ],
         ),
         Kind::Cabinet => plain(&[
@@ -483,8 +472,8 @@ pub const fn ware(kind: Kind) -> Ware {
             "cargo_chandelier_1",
             "cargo_chandelier_2",
             "cargo_chandelier_3",
-            "cargo_chandelier_1+casino_rose",
-            "cargo_chandelier_1+casino_violet",
+            "cargo_chandelier_1+copper",
+            "cargo_chandelier_1+steel",
         ]),
         Kind::Painting => made(
             &[
@@ -628,8 +617,8 @@ pub const fn ware(kind: Kind) -> Ware {
         Kind::SlotMachine => plain(&[
             "parlor_bandit",
             "cargo_slot_machine_3",
-            "parlor_bandit+casino_rose",
-            "cargo_slot_machine_3+casino_violet",
+            "parlor_bandit+gilt",
+            "cargo_slot_machine_3+sage",
         ]),
         Kind::TrashBag => plain(&[
             "cargo_trash_bag_1",
@@ -897,41 +886,49 @@ pub const GUISES: &[(&str, Guise)] = &[
         Guise::of("cargo_casino_chip_2").skin("casino_gold"),
     ),
     // The casino's furniture and Venus's crystal, in the casino's other
-    // schemes: variety, no meaning.
+    // schemes: variety, no meaning. Each is named for the colour it
+    // shows, which is seldom the chip a skin is named for: the casino
+    // schemes move every swatch their own way (skins.toml). The couches
+    // are the house's two hues: gilt leather, and the palest leather
+    // under the chips' rose (the pack has no rose leather; the rose
+    // skin's is taupe and the gold skin's petrol blue, which the
+    // parlor's rose fill turned dark green).
     (
-        "cargo_couch_4+casino_rose",
-        Guise::of("cargo_couch_4").skin("casino_rose"),
+        "cargo_couch_4+rose",
+        Guise::of("cargo_couch_4")
+            .skin("casino_pale")
+            .tint(palette::kind_color(Kind::CasinoChip)),
     ),
     (
-        "cargo_couch_4+casino_gold",
-        Guise::of("cargo_couch_4").skin("casino_gold"),
+        "cargo_couch_4+gold",
+        Guise::of("cargo_couch_4").skin("casino_gilt"),
     ),
     (
-        "cargo_chair_4+casino_violet",
+        "cargo_chair_4+gold",
         Guise::of("cargo_chair_4").skin("casino_violet"),
     ),
     (
-        "cargo_chair_4+casino_gold",
+        "cargo_chair_4+red",
         Guise::of("cargo_chair_4").skin("casino_gold"),
     ),
     (
-        "parlor_bandit+casino_rose",
+        "parlor_bandit+gilt",
         Guise::of("parlor_bandit").skin("casino_rose"),
     ),
     (
-        "cargo_slot_machine_3+casino_violet",
+        "cargo_slot_machine_3+sage",
         Guise::of("cargo_slot_machine_3").skin("casino_violet"),
     ),
     (
-        "cargo_table_4+casino_gold",
+        "cargo_table_4+mahogany",
         Guise::of("cargo_table_4").skin("casino_gold"),
     ),
     (
-        "cargo_chandelier_1+casino_rose",
+        "cargo_chandelier_1+copper",
         Guise::of("cargo_chandelier_1").skin("casino_rose"),
     ),
     (
-        "cargo_chandelier_1+casino_violet",
+        "cargo_chandelier_1+steel",
         Guise::of("cargo_chandelier_1").skin("casino_violet"),
     ),
     // Reagents and reactor cells: the beaker's liquid and the cell's

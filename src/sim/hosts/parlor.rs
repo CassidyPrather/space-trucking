@@ -99,7 +99,10 @@ fn build() -> Net {
 
     // ---- The walls ----
     // The mouth wall, from the cage's bars to starboard, the airlock's
-    // doorway in it: cell x is X = −8 + x.
+    // doorway in it (X −1.25..1.25) and the stage curtains tied back
+    // either side of it (to ±2.5): no wall there to hang a thing on, or
+    // a painting stocked beside the door hung behind the drapes. Cell x
+    // is X = −8 + x.
     let mouth = b.wall(
         Dir::NegZ,
         [c(-8), 0, 0],
@@ -107,8 +110,8 @@ fn build() -> Net {
         H,
         8,
         &[Gap {
-            along: 6,
-            w: 4,
+            along: 4,
+            w: 8,
             h: H,
         }],
     );
@@ -222,10 +225,10 @@ fn build() -> Net {
 
     // ---- Hardware ----
     // The house lights' breaker, on the mouth wall to starboard of the
-    // door.
+    // door, just past the curtain (X 2.5..3.125).
     b.fixture(
         mouth[1],
-        Rect::new(2, 2, 1, 1),
+        Rect::new(0, 2, 1, 1),
         Verb::Toggle(verbs::HOUSE_LIGHTS),
     );
     // The cashier's bell, on the counter.

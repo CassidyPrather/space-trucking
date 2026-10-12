@@ -295,9 +295,18 @@ fn walls(out: &mut Vec<Prop>) {
 // ---- The foyer ----
 
 fn foyer(out: &mut Vec<Prop>) {
-    // The stage curtains the airlock comes in through, tied back.
-    out.push(p("parlor_curtain", -3.85, 0.0, -0.25).scale(0.5));
-    out.push(p("parlor_curtain", 1.3, 0.0, -0.25).scale(0.5));
+    // The stage curtains the airlock comes in through, tied back: one
+    // either side of the door, each from the jamb to ±2.5, where the
+    // net leaves the mouth wall out so nothing is stocked behind them.
+    // The drape runs from its origin to +X, 1.28 m at half size; 0.96
+    // of that fits the 1.25 m between the jamb and the wall.
+    let drape = |x| {
+        p("parlor_curtain", x, 0.0, -0.25)
+            .scale(0.5)
+            .stretch(Vec3::new(0.96, 1.0, 1.0))
+    };
+    out.push(drape(-2.465));
+    out.push(drape(1.282));
     // The velvet rope, from the door to the pit's steps.
     for (x, z) in [(-1.6, -1.2), (-1.6, -3.4), (1.6, -1.2), (1.6, -3.4)] {
         out.push(p("rope_post_port", x, 0.0, z));

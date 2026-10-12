@@ -87,6 +87,12 @@ to = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_04_C.png"
 # carry lettering: the bandit and lotto drum read theirs off `games_01`,
 # so only they of the slot machines wear these). Named after the chips:
 # `_01` red (as bought), `_02` rose, `_03` violet, `_04` gold.
+#
+# The names hold for the chips and nothing else: every swatch moves its
+# own way. The sofa's leather is charcoal as bought, taupe on `_02`, tan
+# on `_03` and petrol blue on `_04` — so a "gold" couch in `casino_gold`
+# was a blue one, and under the parlor's rose fill it read dark green.
+# A look is named for what it shows (`crate::wares`), never for the skin.
 
 [skin.casino_rose]
 pack = "casino"
@@ -102,6 +108,20 @@ to = "SourceFiles/Textures/Alts/PolygonCasino_Texture_03_A.png"
 pack = "casino"
 from = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
 to = "SourceFiles/Textures/Alts/PolygonCasino_Texture_04_A.png"
+
+# The `_B` letter lightens the leather: `_01_B` pale grey, `_03_B` gilt
+# (#c68e3e, the only gold leather in the pack). The couches' gold and
+# rose: gilt as it is, and the pale leather under the chips' rose.
+
+[skin.casino_gilt]
+pack = "casino"
+from = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+to = "SourceFiles/Textures/Alts/PolygonCasino_Texture_03_B.png"
+
+[skin.casino_pale]
+pack = "casino"
+from = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
+to = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_B.png"
 
 # POLYGON Office: the number re-covers the upholstery. `_03` oxblood
 # and navy leather, `_04` tan and brown (and an ochre on the red chair).

@@ -51,6 +51,19 @@ Regular POIs dock at the **port airlock**; event encounters at the
 docked space has no pose to compute: it is authored with its own mouth at
 its origin, and the presentation stands it at the airlock it docks to.
 
+An airlock with something at it **stands open**: the presentation hides
+the airlock's door leaf while its slot holds a space, so the door you
+walk through is a door you can see through (`look::open_airlocks`).
+
+One host docks and **brings no space**: the comet (`Host::net` is `None`).
+Docking there harvests ice straight into the hold and attaches nothing,
+so no slot is filled and the sim has nothing to walk into. The
+presentation still stands the comet's look at the port mouth as
+**scenery** (`room::scenery`: its frame and its props, no charts), so the
+open port airlock looks out on a cut ice face a few metres off rather
+than on nothing. Scenery has no floor past the sill, no tiles and no
+fixtures; it is seen, never entered.
+
 A space is described by a **`Net`** (`src/sim/room.rs`) — static data,
 the same shape for the ship and every host:
 

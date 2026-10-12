@@ -320,7 +320,7 @@ Uranus 6, Neptune 3, Guild 4, Saturn 11, Hermitage 1.
 | **Guild** | AuthChip, Firearm, AmmoCrate, **Contraband** (seizes the crates) | CircuitBoards, Specimen 5; FineWine, CometIce, MetalIngots, ChemicalDrum, Computer, Monitor 4 | Guns, keycards and a fence's cases. Pays poorly and asks nothing. |
 | **Saturn** | WaterDrum, Monitor, ShipPart, LabGlassware, LabCabinet, Couch (benches), Table (desks), Bed, CeilingLamp, WallLamp, Poster (Sci-Fi Horror); a ruin fragment one visit in three, every visit with contraband aboard | ScrapAlloy, Contraband 6; RationBricks 5; GrainSack, ReactorCell, ToolCabinet, GildedIdol, Medicine, **BrokenPanel, EWaste** 4 | Everything off a dead research ship, refurbished. Buys your rubbish, and the Guild's cases. |
 | **Hermitage** | PottedPlant (gift stock only, as today) | Couch 6; Bed, Painting, Rug 5; CheeseWheel, Chair, Table, Cabinet, WallShelf, CometIce, LuminousPaint 4 | Comfort for one lit window. Grows plants for people who gave first. |
-| **Comet** | (no room) It spawns CometIce, sometimes a MysteriousCrate (as today), a Specimen one harvest in eight ⚑ and a ruin fragment (SuspiciousCrate) one in four | — | "Sometimes there is something else in the ice." |
+| **Comet** | (no room: the open port airlock looks out on a cut ice face, seen and never entered) It spawns CometIce, sometimes a MysteriousCrate (as today), a Specimen one harvest in eight ⚑ and a ruin fragment (SuspiciousCrate) one in four | — | "Sometimes there is something else in the ice." |
 | **???** | (no room) It trades three MysteriousCrates for one VeryMysteriousCrate (as today) | — | |
 
 ### 4.3 Event places

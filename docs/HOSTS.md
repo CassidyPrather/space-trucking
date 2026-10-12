@@ -37,6 +37,19 @@ Do not edit anything else. If you need a change outside your files — a
 new verb, a sim rule, a shared helper — **say so in your report**, with
 the reason; do not make it.
 
+## A host with no space: the comet
+
+The comet owns no net (`Host::net` is `None`): docking there chips ice
+into the hold and attaches nothing, and it trades nothing. It owns a
+look all the same, `crates/cabin/src/poi/comet.rs` with its meshes in
+`art/manifest.d/comet.toml`, which the presentation stands at the port
+mouth as **scenery** (`room::scenery`): a cut face in bright ice inside a
+black crust, a few metres out past the sill, lit hard, with a work light,
+an ice screw and a line somebody else left. It is seen through the open
+airlock and never walked into, so it keeps a scenery's two laws (tested
+in that file): nothing of it reaches back past the mouth, and nothing
+stands in the doorway.
+
 ## The frame
 
 - A host's **mouth** is its origin: the point on its floor where the

@@ -195,6 +195,14 @@ pub mod stamp {
 // silently repaints somebody's architecture for reasons that have
 // nothing to do with it.
 
+/// **The comet's crust**: the black rind a comet wears everywhere the sun
+/// has not just cracked it open — one of the darkest things in the solar
+/// system round one of the brightest interiors (`poi::comet`). A material,
+/// not a cargo hue: the ice inside it is `kind_color(CometIce)`'s, and
+/// this is what it was cut out of. Warm-black rather than blue-black, so
+/// it reads as dirt and not as shadow.
+pub const SOOT: Color = hex(0x1c1814);
+
 /// Identity hue per POI index, for the tank's readings and enamel badges.
 #[must_use]
 pub const fn poi_color(id: u8) -> Color {

@@ -284,6 +284,15 @@ asset cargo_water_drum_3
 asset cargo_water_drum_4
 asset cell_grille
 asset chip_stack
+asset comet_crust
+asset comet_crust_cliff
+asset comet_ice_block
+asset comet_ice_face
+asset comet_ice_screw
+asset comet_light_head
+asset comet_light_stand
+asset comet_line
+asset comet_lump
 asset crate_ribbed
 asset crate_small
 asset crystal_shard

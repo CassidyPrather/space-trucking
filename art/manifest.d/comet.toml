@@ -1,0 +1,74 @@
+# A manifest fragment: `[asset.*]` tables in art/manifest.toml's dialect, one
+# id namespace with it, and no packs (those stay in the main file).
+#
+# The comet's cut face (crates/cabin/src/poi/comet.rs): bright ice inside a
+# black crust, and the three things somebody else left on it. The alpine
+# rocks wear the pack's own ice sheet, which is near enough one colour
+# that any UV lands on ice; the crust wears the pack's atlas, tinted soot
+# in the look.
+
+# A long, low cliff of columnar faces with a flat top: the cut, in ice.
+[asset.comet_ice_face]
+pack = "alpine"
+source = "SourceFiles/FBX/Environment/SM_Env_Rock_Cliff_01.fbx"
+texture = "SourceFiles/Textures/Ice_Texture_01.png"
+sha256 = "efd31f592ef79e7b8cdd1dba35ed978eb9bae47d5244ec8f95e3c4e2a6c2846b"
+
+# A squat column of rock, flat-topped, sheer-sided: in ice, a block cut out
+# of the face (and, small and tipped over, the chips knocked off it). Not
+# the alpine boulders: their prefabs wear the atlas whatever is declared.
+[asset.comet_ice_block]
+pack = "alpine"
+source = "SourceFiles/FBX/Environment/SM_Env_Rock_Cliff_03.fbx"
+texture = "SourceFiles/Textures/Ice_Texture_01.png"
+sha256 = "6312d5141e956cf247c07de24f8e3891d6b1d641a4d08160182300cef52561b5"
+
+# A broad rough rock mound: the crust, underfoot and over the cut.
+[asset.comet_crust]
+pack = "alpine"
+source = "SourceFiles/FBX/Environment/SM_Env_Rock_Rough_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonNatureBiomesS2_AlpineMountain_Texture_01_B.png"
+sha256 = "cb2b4fb197066cc3afc78d837d97566e8018b91f1f96a119789ded594d9f3efc"
+
+# A broad faceted rock with a jagged top: the crust either side of the cut.
+[asset.comet_crust_cliff]
+pack = "alpine"
+source = "SourceFiles/FBX/Environment/SM_Env_Rock_Cliff_05.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonNatureBiomesS2_AlpineMountain_Texture_01_B.png"
+sha256 = "321cc5e9afdc060c8091e107ea6b9fae08161fc103a486062b167ad154cca337"
+
+# A small faceted rock: the dark lump frozen into one block.
+[asset.comet_lump]
+pack = "adventure"
+source = "SourceFiles/FBX/SM_Env_Rock_014.fbx"
+texture = "SourceFiles/PolyAdventureTexture_01.png"
+sha256 = "21878f913cabc08a1ab6e3e7c4b0e8a90204594f0c7f1cd3ac043425f4015984"
+
+# A tripod work-light stand, yellow mast and three splayed legs.
+[asset.comet_light_stand]
+pack = "construction"
+source = "SourceFiles/FBX/SM_Prop_Light_Portable_01.fbx"
+texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
+sha256 = "1fbda24f35fd8496487ad47cb066e21c80d41c829c53aaf8e4c0ab7db87383ef"
+
+# The work light's head: a low rectangular fixture with a pale lens.
+[asset.comet_light_head]
+pack = "construction"
+source = "SourceFiles/FBX/SM_Prop_Light_Portable_Lights_01.fbx"
+texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
+sha256 = "aeab61416b56cac83f5608fd14d7e4b3cb0bf60dfc24690ccb1e5f0a385ae27a"
+
+# An ice auger, T-grip and helical bit: the ice screw somebody drove in.
+[asset.comet_ice_screw]
+pack = "alpine"
+source = "SourceFiles/FBX/Props/SM_Prop_Ice_Auger_01.fbx"
+texture = "SourceFiles/Textures/Alts/PolygonNatureBiomesS2_AlpineMountain_Texture_01_B.png"
+sha256 = "2c6f46ba12ec93659fc46e398358416cadc3b89fa84b4cbbf4ab4729bb22fc60"
+
+# A slender cable with a small hook at its end: the line strung off the
+# screw, laid along the face.
+[asset.comet_line]
+pack = "construction"
+source = "SourceFiles/FBX/SM_Bld_Crane_Hook_Wire_01.fbx"
+texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
+sha256 = "e7cbc02ffd77ad63eac8726101fe800b75944edbe5f2b79f161102c23f379725"

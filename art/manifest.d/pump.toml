@@ -379,3 +379,17 @@ source = "SourceFiles/FBX/Props/SM_Prop_Claw_Machine_01_Insert_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonCyberCity_Texture_01_A.png"
 emissive = "SourceFiles/Textures/Emissive/PolygonCyberCity_01_A_Emissive.png"
 sha256 = "968de2b464cc102df0c4b9fc14bff7edfa180523e848840d1572497a70ec02ad"
+
+# A long, low, open-fronted wooden counter with three deep shelves, finished in a matte …
+[asset.pump_gondola]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Prop_Market_Food_Display_03.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Texture_01_A.png"
+sha256 = "fb5e9e7700a4d9b88dc853ec95ea4220e47cb0e81a9d674f8513dad066b519f1"
+
+# A long, low, open-fronted wooden shelf unit with a flat top and a single lower shelf, …
+[asset.pump_low_rack]
+pack = "shops"
+source = "SourceFiles/FBX/SM_Prop_Market_Freezer_Shelf_01.fbx"
+texture = "SourceFiles/Textures/PolygonShops_Texture_01_A.png"
+sha256 = "438374fa6f361ff7141feaf18b28d2c499a35a2c453b45d19445ba9c6ef9bd13"

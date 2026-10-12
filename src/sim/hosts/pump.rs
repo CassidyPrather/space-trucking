@@ -15,18 +15,20 @@
 //! stands on the bin bay to the vending shelf at
 //! [`barter::PUMP_VALUE`](crate::sim::barter::PUMP_VALUE) — a bag of
 //! rubbish or a stack of boxes for a snack, no questions asked. The shelf
-//! stocks snacks and drums of oil (`Sim::call_room`'s gas-station arm).
+//! stocks snacks and drums of oil (`Sim::call_room`'s gas-station arm):
+//! on top of the shop's gondola, at hand height, and on the oil bench
+//! outside its glass, both raised decks a body walks round, not over.
 //!
 //! On the 2.5 m module (four cells); the mouth is the origin, the depth
 //! runs to −Z, x is −12..12 cells across.
 //!
 //! ```text
 //!   z −36 ┌──────────────────┬──────┬──────┐  the office is a storey up,
-//!         │  fridges (stock) │ stair│ rest │  over the shop, the stair
-//!         │                  │  ▲   │ room │  head and the restroom
-//!         │   the shop       │  ▲   │      │
+//!         │  fridges         │ stair│ rest │  over the shop, the stair
+//!         │ ┌▒▒▒▒┬┐ gondola  │  ▲   │ room │  head and the restroom
+//!         │ └▒▒▒▒┴┘ (stock)  │  ▲   │      │  (▒ its top, ┬┴ the endcap)
 //!   z −24 ├──booth──door─────┤  ▲   ├─door─┤
-//!         │ display (stock)              │
+//!         │▒▒▒▒ oil bench (stock)        │
 //!   z −18 │    ┌─┐                       │
 //!         │    │▓│ the pump island       │  the canopy over it, 5 m up
 //!         │    │▓│                       │
@@ -53,6 +55,14 @@ pub const ROOF: i32 = c(12);
 
 /// A storey's wall chart, cells.
 const H: u8 = 4;
+
+/// The top of the shop's gondola, fine units: 1.084 m, a hair over the
+/// display counters' lids (1.083 m) it is drawn as.
+pub const GONDOLA: i32 = 444;
+
+/// The top of the oil bench outside the shop, fine units: 0.52 m, a hair
+/// over its rack's lid (0.518 m).
+pub const BENCH: i32 = 213;
 
 /// Toggle bits and press numbers, shared with the look.
 pub mod verbs {
@@ -108,15 +118,30 @@ fn build() -> Net {
     let canopy = 7; // the forecourt's reach: up to the canopy, 4.4 m
     let storey = 4; // a room's reach: up to its ceiling, 3 m
 
+    // ---- The shop's goods, laid first so the sheet offers them first ----
+    // The gondola down the shop's middle, X −10..−6, Z −29..−31: two
+    // display counters back to back, their lids the shelf. Cell (x, y)
+    // is X = −10 + x, Z = −29 − y. The snack rack for its endcap
+    // (X −6..−5) is sloped: no deck there.
+    let gondola = staging(&mut b, Chart::floor([c(-10), GONDOLA, c(-31)], 4, 2, 3));
+    // The oil bench outside, against the shop's glass from the port wall
+    // to the booth window, X −12..−8, Z −23..−24. Cell x is X = −12 + x.
+    let bench = staging(&mut b, Chart::floor([c(-12), BENCH, c(-24)], 4, 1, 6));
+
     // ---- The forecourt, round the pump island (x −6..−2, z −8..−18) ----
     // By the mouth, wall to wall: cell (x, y) is X = −12 + x, Z = −y.
     let apron = staging(&mut b, Chart::floor([c(-12), 0, c(-8)], 24, 8, canopy));
     // Either side of the island.
     staging(&mut b, Chart::floor([c(-12), 0, c(-18)], 6, 10, canopy));
     staging(&mut b, Chart::floor([c(-2), 0, c(-18)], 14, 10, canopy));
-    // Past it, along the shop's front: cell (x, y) is X = −12 + x,
-    // Z = −18 − y.
-    let front = staging(&mut b, Chart::floor([c(-12), 0, c(-24)], 24, 6, canopy));
+    // Past it, along the shop's front, and the strip under its glass
+    // starboard of the oil bench.
+    staging(&mut b, Chart::floor([c(-12), 0, c(-23)], 24, 5, canopy));
+    staging(&mut b, Chart::floor([c(-8), 0, c(-24)], 20, 1, canopy));
+    // The bench's front and its starboard end, knee high: a body walks
+    // up to it, not through it.
+    staging(&mut b, Chart::wall(Dir::PosZ, [c(-12), 0, c(-23)], 4, 1, 4));
+    staging(&mut b, Chart::wall(Dir::PosX, [c(-8), 0, c(-24)], 1, 1, 4));
     // The hangar's roof.
     staging(&mut b, Chart::ceiling([c(-12), ROOF, c(-24)], 24, 24, 12));
 
@@ -195,8 +220,17 @@ fn build() -> Net {
     );
 
     // ---- The shop: X −12..4, Z −24..−36, under a 3 m ceiling ----
-    // Cell (x, y) is X = −12 + x, Z = −24 − y.
-    let shop = staging(&mut b, Chart::floor([c(-12), 0, c(-36)], 16, 12, storey));
+    // Its floor round the gondola's foot (X −10..−5, Z −29..−31): the
+    // front aisle, the back aisle along the fridges, and the two ends.
+    staging(&mut b, Chart::floor([c(-12), 0, c(-29)], 16, 5, storey));
+    staging(&mut b, Chart::floor([c(-12), 0, c(-36)], 16, 5, storey));
+    staging(&mut b, Chart::floor([c(-12), 0, c(-31)], 2, 2, storey));
+    staging(&mut b, Chart::floor([c(-5), 0, c(-31)], 9, 2, storey));
+    // The gondola's sides and ends, endcap and all, knee high.
+    staging(&mut b, Chart::wall(Dir::PosZ, [c(-10), 0, c(-29)], 5, 1, 4));
+    staging(&mut b, Chart::wall(Dir::NegZ, [c(-10), 0, c(-31)], 5, 1, 4));
+    staging(&mut b, Chart::wall(Dir::NegX, [c(-10), 0, c(-31)], 2, 1, 2));
+    staging(&mut b, Chart::wall(Dir::PosX, [c(-5), 0, c(-31)], 2, 1, 4));
     staging(
         &mut b,
         Chart::ceiling([c(-12), LOFT, c(-36)], 16, 12, storey),
@@ -284,11 +318,11 @@ fn build() -> Net {
     );
 
     // ---- Trade ----
-    // The display by the shop's door, under its first window: snacks
-    // and oil on the forecourt, X −11..−5, Z −22..−24.
-    b.paint(front, Rect::new(1, 4, 6, 2), Tile::Stock);
-    // Inside, the strip in front of the fridges: X −11..−1, Z −32..−34.
-    b.paint(shop, Rect::new(1, 8, 10, 2), Tile::Stock);
+    // The gondola's whole top, both faces: snacks and cans at hand
+    // height under the shop's lights. Then the oil bench outside the
+    // glass, one can to a bay.
+    b.paint(gondola, Rect::new(0, 0, 4, 2), Tile::Stock);
+    b.paint(bench, Rect::new(0, 0, 4, 1), Tile::Stock);
     // The bin bay, to starboard of the mouth: X 6..11, Z −2..−6.
     b.paint(apron, Rect::new(18, 2, 5, 4), Tile::Offer);
 
@@ -306,11 +340,12 @@ fn build() -> Net {
     // The sign's breaker, on the mouth wall to port of the door.
     b.fixture(mouth[0], Rect::new(8, 2, 1, 1), Verb::Toggle(verbs::SIGN));
     // The shop's face. Port of the door (cell x is X = −3 − x): the
-    // booth window's bell and its shutter's crank (X −8..−4).
+    // booth window's bell and its shutter's crank (X −8..−4), the crank
+    // at the window's port jamb, clear of the oil bench.
     // Starboard of it (cell x is X = 4 − x): the vending machine's
     // coin plate (X 1..4).
     b.fixture(face[0], Rect::new(1, 2, 1, 1), Verb::Press(verbs::BELL));
-    b.fixture(face[0], Rect::new(5, 2, 1, 1), Verb::Toggle(verbs::SHUTTER));
+    b.fixture(face[0], Rect::new(4, 2, 1, 1), Verb::Toggle(verbs::SHUTTER));
     b.fixture(face[2], Rect::new(3, 2, 1, 1), Verb::Press(verbs::VEND));
     // The restroom's light, inside its door.
     b.fixture(loo, Rect::new(5, 2, 1, 1), Verb::Toggle(verbs::RESTROOM));

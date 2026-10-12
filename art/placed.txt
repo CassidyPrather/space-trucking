@@ -198,7 +198,6 @@ asset cargo_produce_crate_2
 asset cargo_produce_crate_3
 asset cargo_produce_crate_4
 asset cargo_ration_bricks_10
-asset cargo_ration_bricks_11
 asset cargo_ration_bricks_3
 asset cargo_ration_bricks_4
 asset cargo_ration_bricks_5
@@ -513,6 +512,7 @@ asset pump_floor_loo
 asset pump_freezer
 asset pump_fridges
 asset pump_fusebox
+asset pump_gondola
 asset pump_ground
 asset pump_icon_arrow
 asset pump_icon_can
@@ -524,6 +524,7 @@ asset pump_litter
 asset pump_litter_can
 asset pump_loo_man
 asset pump_loo_sign
+asset pump_low_rack
 asset pump_mullion
 asset pump_oilcan
 asset pump_panel

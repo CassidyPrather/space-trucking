@@ -16,7 +16,7 @@
 
 use super::cargo::{Category, KIND_COUNT, Kind, Loc, MAIL_AT_ADDRESS, Piece, Tag};
 use super::map::{GUILD, HERMITAGE, NEPTUNE, POI_COUNT, PoiId, SATURN};
-use super::room::{RoomId, Rooms, Tile};
+use super::room::{ChartId, RoomId, Rooms, Tile};
 use super::splitmix;
 
 /// One station visit's trading state.
@@ -509,12 +509,14 @@ pub fn tiles_of(rooms: &Rooms, room: RoomId, class: Tile) -> Vec<(u8, u8)> {
 /// **A room's stock tiles in the order `kind` is shelved on them.**
 ///
 /// A host may keep several shelves (Saturn's jewellery wall and its
-/// furniture yard), one to a chart, and each piece looks at them by
-/// size. A bulky piece — two cells or more on both sides of its plan, a
-/// couch, a bed, a table — tries the roomiest shelf first; anything
-/// smaller the snuggest, so the small goods keep off the yard a couch
-/// needs. Within a shelf the order is [`tiles_of`]'s, and with one shelf
-/// it is exactly that.
+/// furniture yard, the pump's gondola and oil bench), one to a chart.
+/// A shelf that leans to `kind`'s category (`Chart::lean`) comes first
+/// and one leaning to another category last. Between those, each piece
+/// looks at them by size: a bulky piece — two cells or more on both
+/// sides of its plan, a couch, a bed, a table — tries the roomiest shelf
+/// first; anything smaller the snuggest, so the small goods keep off the
+/// yard a couch needs. Within a shelf the order is [`tiles_of`]'s, and
+/// with one shelf it is exactly that.
 #[must_use]
 pub fn stock_tiles(rooms: &Rooms, room: RoomId, kind: Kind) -> Vec<(u8, u8)> {
     let mut tiles = tiles_of(rooms, room, Tile::Stock);
@@ -524,12 +526,18 @@ pub fn stock_tiles(rooms: &Rooms, room: RoomId, kind: Kind) -> Vec<(u8, u8)> {
     let chart = |&(x, y): &(u8, u8)| net.locate(x, y).map(|(id, _, _)| id);
     let shelves: Vec<_> = tiles.iter().map(chart).collect();
     let size = |id| shelves.iter().filter(|&&other| other == id).count();
+    let lean = |id: Option<ChartId>| match id.and_then(|id| net.charts[usize::from(id)].lean) {
+        Some(category) if category == kind.category() => 0u8,
+        Some(_) => 2,
+        None => 1,
+    };
     let (across, deep, _) = kind.extent();
     let bulky = across.min(deep) >= 2;
     // A stable sort: the shelf decides, the row-major order breaks ties.
     tiles.sort_by_cached_key(|tile| {
-        let n = size(chart(tile));
-        if bulky { usize::MAX - n } else { n }
+        let id = chart(tile);
+        let n = size(id);
+        (lean(id), if bulky { usize::MAX - n } else { n })
     });
     tiles
 }
@@ -561,6 +569,31 @@ mod tests {
         assert!(all.iter().all(|&tile| size(chart(tile)) >= size(drum)));
         assert_ne!(couch, drum);
         assert_eq!(stock_tiles(&rooms, room, Kind::Bed).len(), all.len());
+    }
+
+    /// The pump's two shelves lean to their own goods: the cans to the
+    /// oil bench though the gondola is roomier, the snacks to the
+    /// gondola though the bench is snugger, and each overflows to the
+    /// other.
+    #[test]
+    fn a_leaning_shelf_takes_its_own_goods_first() {
+        let mut rooms = Rooms::new();
+        let room = rooms.dock(Host::Pump).expect("the pump docks");
+        let net = rooms.net(room).expect("the pump has a space");
+        let lean = |tile: (u8, u8)| {
+            net.locate(tile.0, tile.1)
+                .and_then(|(id, _, _)| net.charts[usize::from(id)].lean)
+        };
+        let all = tiles_of(&rooms, room, Tile::Stock);
+        for (kind, category) in [
+            (Kind::OilDrum, Category::Fuel),
+            (Kind::RationBricks, Category::Food),
+        ] {
+            let order = stock_tiles(&rooms, room, kind);
+            assert_eq!(lean(order[0]), Some(category), "{kind:?}");
+            assert_eq!(order.len(), all.len());
+            assert_ne!(lean(order[order.len() - 1]), Some(category), "{kind:?}");
+        }
     }
 
     /// A ship with the Guild's market docked, and that slot.

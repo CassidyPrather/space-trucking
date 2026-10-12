@@ -41,6 +41,7 @@
 use std::sync::OnceLock;
 
 use super::{Build, Gap, c};
+use crate::sim::cargo::Category;
 use crate::sim::room::{Chart, Dir, Net, Rect, Tile, Verb};
 
 /// The office's deck, and the shop's ceiling, fine units: one storey,
@@ -123,10 +124,18 @@ fn build() -> Net {
     // display counters back to back, their lids the shelf. Cell (x, y)
     // is X = −10 + x, Z = −29 − y. The snack rack for its endcap
     // (X −6..−5) is sloped: no deck there.
-    let gondola = staging(&mut b, Chart::floor([c(-10), GONDOLA, c(-31)], 4, 2, 3));
+    let gondola = staging(
+        &mut b,
+        Chart::floor([c(-10), GONDOLA, c(-31)], 4, 2, 3).leaning(Category::Food),
+    );
+    // Each leans to its own goods (`Chart::lean`): the snacks to the
+    // gondola, the cans to the bench, whichever is the smaller.
     // The oil bench outside, against the shop's glass from the port wall
     // to the booth window, X −12..−8, Z −23..−24. Cell x is X = −12 + x.
-    let bench = staging(&mut b, Chart::floor([c(-12), BENCH, c(-24)], 4, 1, 6));
+    let bench = staging(
+        &mut b,
+        Chart::floor([c(-12), BENCH, c(-24)], 4, 1, 6).leaning(Category::Fuel),
+    );
 
     // ---- The forecourt, round the pump island (x −6..−2, z −8..−18) ----
     // By the mouth, wall to wall: cell (x, y) is X = −12 + x, Z = −y.

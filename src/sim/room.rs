@@ -21,7 +21,7 @@
 use std::sync::OnceLock;
 
 use super::Vec2;
-use super::cargo::{FINE, Turn};
+use super::cargo::{Category, FINE, Turn};
 
 pub use super::hosts::{HOSTS, Host, Role};
 
@@ -201,6 +201,11 @@ pub struct Chart {
     /// The class every cell has that no paint claims.
     pub base: Tile,
     pub paint: &'static [Paint],
+    /// The goods this chart's stock is for, where a host keeps more than
+    /// one shelf and they are not interchangeable: a kind of this
+    /// category is shelved here before anywhere else, and anything else
+    /// here last (`barter::stock_tiles`). `None` takes whatever fits.
+    pub lean: Option<Category>,
 }
 
 impl Chart {
@@ -218,6 +223,7 @@ impl Chart {
             reach,
             base: Tile::Plain,
             paint: &[],
+            lean: None,
         }
     }
 
@@ -235,6 +241,7 @@ impl Chart {
             reach,
             base: Tile::Plain,
             paint: &[],
+            lean: None,
         }
     }
 
@@ -266,6 +273,7 @@ impl Chart {
             reach,
             base: Tile::Plain,
             paint: &[],
+            lean: None,
         }
     }
 
@@ -273,6 +281,13 @@ impl Chart {
     #[must_use]
     pub const fn based(mut self, tile: Tile) -> Self {
         self.base = tile;
+        self
+    }
+
+    /// This chart's stock kept for goods of `category` first.
+    #[must_use]
+    pub const fn leaning(mut self, category: Category) -> Self {
+        self.lean = Some(category);
         self
     }
 

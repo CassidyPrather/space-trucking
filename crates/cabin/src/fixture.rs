@@ -108,6 +108,23 @@ pub fn exports(origin: space_trucking::sim::cargo::Origin) -> Vec<space_trucking
         .collect()
 }
 
+/// The tiles of `class` in `room` in the order `kind` takes them: a
+/// shelf's own order for the kind (`barter::stock_tiles`), the bulky
+/// pieces to the roomiest shelf and the small to the snuggest.
+fn shelf_order(
+    rooms: &space_trucking::sim::room::Rooms,
+    room: space_trucking::sim::RoomId,
+    class: space_trucking::sim::room::Tile,
+    kind: space_trucking::sim::Kind,
+) -> Vec<(u8, u8)> {
+    use space_trucking::sim::barter;
+    if class == space_trucking::sim::room::Tile::Stock {
+        barter::stock_tiles(rooms, room, kind)
+    } else {
+        barter::tiles_of(rooms, room, class)
+    }
+}
+
 /// **Every look of `kinds` on `room`'s shelf** (`--stock`): `save` with
 /// the room's own goods cleared off its `Stock` tiles (its ordinary deck,
 /// for a room with no shelf â€” the parlor) and, in their place, one piece
@@ -141,7 +158,6 @@ pub fn stocked(
     } else {
         Tile::Stock
     };
-    let tiles = barter::tiles_of(rooms, room, class);
     let in_room = |piece: &Piece| piece.loc.spot().room == room;
     let cleared: Vec<u32> = sim
         .pieces()
@@ -178,6 +194,7 @@ pub fn stocked(
         (0..pool.len()).map(move |roll| (kind, roll))
     });
     for (kind, roll) in looks.skip(skip) {
+        let tiles = shelf_order(rooms, room, class, kind);
         let berth = tiles.iter().find_map(|&(x, y)| {
             let (fx, fy, turn) = cargo::anchored(net, kind, cargo::fine(x), cargo::fine(y))?;
             let berth = Spot {

@@ -1622,7 +1622,6 @@ impl Sim {
         // cannot hold is not granted at all — a room never hands over
         // what it has nowhere to set down, and the arithmetic prices
         // exactly what crossed.
-        let stock_tiles = barter::tiles_of(&self.rooms, room, Tile::Stock);
         let mut taken_value = 0_u32;
         let mut granted = Vec::new();
         for id in &taken {
@@ -1675,7 +1674,7 @@ impl Sim {
                 doomed.push(id);
                 continue;
             }
-            let tiles: Vec<((u8, u8), Loc)> = stock_tiles
+            let tiles: Vec<((u8, u8), Loc)> = barter::stock_tiles(&self.rooms, room, kind)
                 .iter()
                 .copied()
                 .filter(|cell| !used.contains(cell))
@@ -1888,7 +1887,11 @@ impl Sim {
         // Every tile the way the game stands a body there, and only then
         // every tile a quarter turn on, so a couch lies along a narrow
         // shelf only when it will not stand across one.
-        let tiles = barter::tiles_of(&self.rooms, room, class);
+        let tiles = if class == Tile::Stock {
+            barter::stock_tiles(&self.rooms, room, kind)
+        } else {
+            barter::tiles_of(&self.rooms, room, class)
+        };
         let upright = tiles
             .iter()
             .filter_map(|&(x, y)| self.cell_spot(room, kind, x, y));

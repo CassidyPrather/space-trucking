@@ -18,6 +18,12 @@
 //!        −12    −8       0         8   12
 //! ```
 //!
+//! Off the starboard hull, through a doorway at z −28..−24, the
+//! **furniture yard**: a one-storey bay, x 12..32 and z −32..−16, whose
+//! two lots are stock sized for couches and beds. A piece is shelved by
+//! its bulk (`barter::stock_tiles`), so the yard gets the furniture and
+//! the jewellery wall keeps the small goods.
+//!
 //! The pit (x −8..0, z −12..−24) has no floor chart: it is a hole the
 //! scrap heaps sit in, a metre and a half under the deck, and the crane
 //! magnet works over it; behind it the crusher stands on ground that is
@@ -67,10 +73,24 @@ fn build() -> Net {
         &mut b,
         Chart::wall(Dir::PosX, [c(-12), 0, c(-32)], 32, H, REACH),
     );
-    let jewels = staging(
-        &mut b,
-        Chart::wall(Dir::NegX, [c(12), 0, c(-32)], 32, H, REACH),
+    // The starboard hull is the jewellery wall, with the yard's doorway
+    // cut through it near the back (z −28..−24).
+    let starboard = b.wall(
+        Dir::NegX,
+        [c(12), 0, c(-32)],
+        32,
+        H,
+        REACH,
+        &[Gap {
+            along: 4,
+            w: 4,
+            h: H,
+        }],
     );
+    for &id in &starboard {
+        b.base(id, Tile::Staging);
+    }
+    let jewels = starboard[1];
     // The back wall, under the balcony.
     let counter = staging(
         &mut b,
@@ -107,14 +127,54 @@ fn build() -> Net {
         Chart::wall(Dir::PosX, [c(-12), up, c(-32)], 20, H, REACH),
     );
 
+    // ---- The furniture yard ----
+    // A bay off the starboard side, through the doorway: x 12..32, z
+    // −32..−16, a storey high under its own deckhead. Its floor's first
+    // cell is at its port, mouthward corner, by the hall.
+    let yard = staging(&mut b, Chart::floor([c(12), 0, c(-32)], 20, 16, REACH));
+    staging(
+        &mut b,
+        Chart::wall(Dir::NegX, [c(32), 0, c(-32)], 16, H, REACH),
+    );
+    staging(
+        &mut b,
+        Chart::wall(Dir::PosZ, [c(12), 0, c(-32)], 20, H, REACH),
+    );
+    staging(
+        &mut b,
+        Chart::wall(Dir::NegZ, [c(12), 0, c(-16)], 20, H, REACH),
+    );
+    // The hall's hull, seen from the yard, round the doorway.
+    let inner = b.wall(
+        Dir::PosX,
+        [c(12), 0, c(-32)],
+        16,
+        H,
+        REACH,
+        &[Gap {
+            along: 4,
+            w: 4,
+            h: H,
+        }],
+    );
+    for &id in &inner {
+        b.base(id, Tile::Staging);
+    }
+
     // ---- The market ----
     // The jewellery wall: hung goods along the starboard hull (its first
     // cell is at the mouth), the deck along its foot, and the gallery's
     // deckhead over both (its first row is at the back).
-    b.paint(jewels, Rect::new(3, 0, 22, 2), Tile::Stock);
+    b.paint(jewels, Rect::new(3, 0, 21, 2), Tile::Stock);
     b.paint(front, Rect::new(17, 3, 3, 9), Tile::Stock);
-    b.paint(back, Rect::new(9, 0, 3, 13), Tile::Stock);
+    b.paint(back, Rect::new(9, 0, 3, 12), Tile::Stock);
     b.paint(gallery, Rect::new(1, 3, 3, 22), Tile::Stock);
+    // The yard's two lots, either side of a cross aisle that runs in
+    // from the doorway; an aisle along the hall's hull links them, and a
+    // strip along the yard's front and back walls is the yard's own junk.
+    // The bulky goods come here first (`barter::stock_tiles`).
+    b.paint(yard, Rect::new(3, 2, 15, 5), Tile::Stock);
+    b.paint(yard, Rect::new(3, 9, 15, 5), Tile::Stock);
     // The weighbridge, in the back hall beside the pit.
     b.paint(back, Rect::new(1, 8, 6, 6), Tile::Offer);
     // The tally hopper, on the back wall facing the weighbridge (the

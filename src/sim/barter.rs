@@ -506,6 +506,34 @@ pub fn tiles_of(rooms: &Rooms, room: RoomId, class: Tile) -> Vec<(u8, u8)> {
         .collect()
 }
 
+/// **A room's stock tiles in the order `kind` is shelved on them.**
+///
+/// A host may keep several shelves (Saturn's jewellery wall and its
+/// furniture yard), one to a chart, and each piece looks at them by
+/// size. A bulky piece — two cells or more on both sides of its plan, a
+/// couch, a bed, a table — tries the roomiest shelf first; anything
+/// smaller the snuggest, so the small goods keep off the yard a couch
+/// needs. Within a shelf the order is [`tiles_of`]'s, and with one shelf
+/// it is exactly that.
+#[must_use]
+pub fn stock_tiles(rooms: &Rooms, room: RoomId, kind: Kind) -> Vec<(u8, u8)> {
+    let mut tiles = tiles_of(rooms, room, Tile::Stock);
+    let Some(net) = rooms.net(room) else {
+        return tiles;
+    };
+    let chart = |&(x, y): &(u8, u8)| net.locate(x, y).map(|(id, _, _)| id);
+    let shelves: Vec<_> = tiles.iter().map(chart).collect();
+    let size = |id| shelves.iter().filter(|&&other| other == id).count();
+    let (across, deep, _) = kind.extent();
+    let bulky = across.min(deep) >= 2;
+    // A stable sort: the shelf decides, the row-major order breaks ties.
+    tiles.sort_by_cached_key(|tile| {
+        let n = size(chart(tile));
+        if bulky { usize::MAX - n } else { n }
+    });
+    tiles
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -516,6 +544,24 @@ mod tests {
 
     /// Venus, the first row: wine, gilt, rugs and the crates.
     const VENUS: PoiId = 0;
+
+    /// Saturn keeps two kinds of shelf: its furniture yard takes the
+    /// bulky goods first, and the snuggest shelf the small ones.
+    #[test]
+    fn bulky_goods_go_to_the_roomiest_shelf() {
+        let mut rooms = Rooms::new();
+        let room = rooms.dock(Host::Saturn).expect("Saturn trades");
+        let net = rooms.net(room).expect("Saturn has a space");
+        let chart = |(x, y): (u8, u8)| net.locate(x, y).map(|(id, _, _)| id);
+        let all = tiles_of(&rooms, room, Tile::Stock);
+        let size = |id| all.iter().filter(|&&tile| chart(tile) == id).count();
+        let first = |kind| chart(stock_tiles(&rooms, room, kind)[0]);
+        let (couch, drum) = (first(Kind::Couch), first(Kind::WaterDrum));
+        assert!(all.iter().all(|&tile| size(chart(tile)) <= size(couch)));
+        assert!(all.iter().all(|&tile| size(chart(tile)) >= size(drum)));
+        assert_ne!(couch, drum);
+        assert_eq!(stock_tiles(&rooms, room, Kind::Bed).len(), all.len());
+    }
 
     /// A ship with the Guild's market docked, and that slot.
     fn stall() -> (Rooms, RoomId) {

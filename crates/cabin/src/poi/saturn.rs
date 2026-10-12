@@ -29,6 +29,11 @@
 //!   hall, a gong to summon nobody, and behind it the great window onto
 //!   the ring, with storm shutters a crew can roll down.
 //! - **The repo siren** by the doorway washes the whole hall red.
+//! - **The furniture yard** opens off the back of the jewellery aisle: a
+//!   one-storey bay under work floods where the benches, desks and cots
+//!   stripped from the hulks' crew decks stand in two lots — the shelf is
+//!   too narrow for a couch, so the yard is where the bulky goods go
+//!   (`barter::stock_tiles`).
 
 use std::f32::consts::{FRAC_1_SQRT_2, FRAC_PI_2};
 
@@ -64,6 +69,12 @@ const UP: f32 = 3.0;
 const ROOF: f32 = 9.0;
 /// The kit's module.
 const M: f32 = 2.5;
+/// The furniture yard off the starboard hull: its far wall, its front
+/// wall, and the doorway into it from the hall (z −17.5..−15).
+const YX1: f32 = 20.0;
+const YZ0: f32 = -10.0;
+const DOOR_Z0: f32 = -17.5;
+const DOOR_Z1: f32 = -15.0;
 /// Half a kit wall plate's thickness: its centre line stands this far
 /// behind its chart.
 const HALF: f32 = 0.11;
@@ -179,6 +190,7 @@ const fn props() -> Buf {
     balcony(&mut b);
     stalls(&mut b);
     trophies(&mut b);
+    yard(&mut b);
     b
 }
 
@@ -223,7 +235,13 @@ const fn fabric(b: &mut Buf) {
     // The hull, ground storey.
     b.run(p(WALL, X0, 0.0, Z1 - HALF), v(M, 0.0, 0.0), 6); // back
     b.run(p(WALL, X0 - HALF, 0.0, Z1).yaw(ALONG_Z), v(0.0, 0.0, M), 8); // port
-    b.run(p(WALL, X1 + HALF, 0.0, Z1).yaw(ALONG_Z), v(0.0, 0.0, M), 8); // starboard
+    // Starboard, round the yard's doorway (its second module).
+    b.put(p(WALL, X1 + HALF, 0.0, Z1).yaw(ALONG_Z));
+    b.run(
+        p(WALL, X1 + HALF, 0.0, DOOR_Z1).yaw(ALONG_Z),
+        v(0.0, 0.0, M),
+        6,
+    );
     // The mouth wall, round the doorway (x −1.25..1.25); the ship's own
     // airlock frames the hole.
     b.run(p(WALL, X0, 0.0, HALF), v(M, 0.0, 0.0), 2);
@@ -387,8 +405,6 @@ const fn jewels(b: &mut Buf) {
         );
         j += 1;
     }
-    // At the aisle's far end, a cart of what came in this morning.
-    b.put(p("sat_prop_cart_filled_01", 6.6, 0.0, -17.8));
 }
 
 // ---- The counter ----
@@ -460,6 +476,56 @@ const fn trophies(b: &mut Buf) {
     b.put(p(NOSE, 0.5, 6.6, -0.6).yaw(std::f32::consts::PI + 0.15));
 }
 
+// ---- The furniture yard ----
+
+const FLOOD: &str = "guild_flood_pair";
+const NET: &str = "neptune_net";
+
+/// **The furniture yard**: a one-storey bay off the starboard hull,
+/// through a doorway at the back of the jewellery aisle, where the yard
+/// sets out what it stripped from the hulks' crew decks — benches, desks,
+/// cots — in two lots either side of a cross aisle (the stock paint).
+/// Work floods on the walls, light panels under the deckhead, cargo
+/// netting slung on the far wall, and the yard's own unsold junk stacked
+/// along its front and back walls.
+const fn yard(b: &mut Buf) {
+    // The plate: deck, deckhead, and the three walls of its own.
+    b.grid(p(FLOOR, X1, 0.0, Z1), 5, 4);
+    b.grid(p(CEILING, X1, UP - 0.12, Z1), 5, 4);
+    b.run(p(WALL, YX1 + HALF, 0.0, Z1).yaw(ALONG_Z), v(0.0, 0.0, M), 4);
+    b.run(p(WALL, X1, 0.0, Z1 - HALF), v(M, 0.0, 0.0), 5);
+    b.run(p(WALL, X1, 0.0, YZ0 + HALF), v(M, 0.0, 0.0), 5);
+    // The doorway's jambs: two girders stood up in the cut hull.
+    b.put(p(POST, X1, 0.0, DOOR_Z0).scale(1.06));
+    b.put(p(POST, X1, 0.0, DOOR_Z1).scale(1.06));
+    // Light panels under the deckhead, over both lots.
+    let mut i = 0;
+    while i < 3 {
+        let x = 11.0 + 3.5 * i as f32;
+        b.put(p("sat_prop_light_panel_02", x, UP - 0.26, -12.8));
+        b.put(p("sat_prop_light_panel_02", x, UP - 0.26, -17.2));
+        i += 1;
+    }
+    // Work floods, high on the back and front walls.
+    b.put(p(FLOOD, 11.0, 2.45, Z1 + 0.15).yaw(FRAC_PI_2));
+    b.put(p(FLOOD, 17.0, 2.45, Z1 + 0.15).yaw(FRAC_PI_2));
+    b.put(p(FLOOD, 11.0, 2.45, YZ0 - 0.15).yaw(FRAC_PI_2));
+    b.put(p(FLOOD, 17.0, 2.45, YZ0 - 0.15).yaw(FRAC_PI_2));
+    // Cargo netting slung down the far wall.
+    b.put(p(NET, YX1 - 0.9, 0.25, Z1 + 0.2).tilt(LAID).scale(0.95));
+    b.put(p(NET, YX1 - 0.9, 0.25, -14.95).tilt(LAID).scale(0.95));
+    // Along the back wall: stripped mess benches stacked two high, and a
+    // rusted cot stood on its end.
+    b.put(p("cargo_couch_8", 12.0, 0.0, -19.4));
+    b.put(p("cargo_couch_8", 12.1, 1.05, -19.4).yaw(0.06));
+    b.put(p("cargo_bed_1", 16.4, 1.35, -19.85).tilt(STOOD));
+    // Along the front wall: crates and a cage of what is not sorted yet,
+    // and the cart of what came in this morning, at the aisle's end.
+    b.put(p("sm_prop_cargo_01", 11.0, 0.0, -10.6).yaw(0.1));
+    b.put(p("sm_prop_cage_01", 17.6, 0.0, -10.65));
+    b.put(p("sat_prop_cart_filled_01", 8.3, 0.0, -11.4));
+}
+
 // ---- Light ----
 
 const SODIUM: Color = Color::srgb(1.0, 0.72, 0.38);
@@ -470,7 +536,7 @@ const GOLD: Color = Color::srgb(1.0, 0.8, 0.35);
 const SIREN: Color = Color::srgb(1.0, 0.08, 0.05);
 const ARC: Color = Color::srgb(0.55, 0.75, 1.0);
 
-static LAMPS: [Lamp; 15] = [
+static LAMPS: [Lamp; 19] = [
     // The mouth.
     Lamp::new(v(0.0, 2.6, -2.0), WORK, 350_000.0, 11.0),
     // The work light over the weighbridge, slung under the beam, and the
@@ -497,6 +563,11 @@ static LAMPS: [Lamp; 15] = [
     // Rust: a sodium wash high in the hulks' ribs, either side.
     Lamp::new(v(-4.0, 7.0, -6.0), SODIUM, 600_000.0, 16.0),
     Lamp::new(v(5.0, 7.0, -16.0), EMBER, 400_000.0, 14.0),
+    // The furniture yard's floods, over both lots.
+    Lamp::new(v(11.0, 2.4, -12.8), WORK, 450_000.0, 10.0),
+    Lamp::new(v(17.0, 2.4, -12.8), SODIUM, 350_000.0, 9.0),
+    Lamp::new(v(11.0, 2.4, -17.2), SODIUM, 350_000.0, 9.0),
+    Lamp::new(v(17.0, 2.4, -17.2), WORK, 450_000.0, 10.0),
 ];
 
 // ---- The toys ----
@@ -627,3 +698,69 @@ const fn windows() -> [Window; 33] {
 }
 
 static WINDOWS: [Window; 33] = windows();
+
+#[cfg(test)]
+mod tests {
+    use bevy::prelude::Vec3;
+    use space_trucking::sim::room::{Host, PORT, Rooms, SHIP};
+
+    use crate::rig::EYE_HEIGHT;
+    use crate::room::{Envelope, Placed, charts, frame};
+
+    /// The ship, and Saturn at its port airlock, as the body walks them.
+    fn envelope() -> Envelope {
+        let net = Host::Saturn.net().expect("Saturn brings a space");
+        let saturn = Placed {
+            id: PORT,
+            host: Some(Host::Saturn),
+            net,
+            frame: frame(PORT),
+            charts: charts(PORT, net),
+        };
+        let ship = Placed::of(&Rooms::new(), SHIP).expect("the ship");
+        Envelope::of(&[ship, saturn])
+    }
+
+    /// Walk the body through `legs` (plan points in Saturn's frame), a
+    /// small step at a time; answers where it got to, in Saturn's frame.
+    fn walk(env: &Envelope, from: (f32, f32), legs: &[(f32, f32)]) -> Vec3 {
+        let f = frame(PORT);
+        let mut eye = f.transform_point(Vec3::new(from.0, EYE_HEIGHT, from.1));
+        for &(x, z) in legs {
+            for _ in 0..3000 {
+                let mut d = f.transform_point(Vec3::new(x, 0.0, z)) - eye;
+                d.y = 0.0;
+                if d.length() < 0.05 {
+                    break;
+                }
+                eye = env.step(eye, eye + d.normalize() * 0.02, EYE_HEIGHT);
+            }
+        }
+        f.to_matrix().inverse().transform_point3(eye)
+    }
+
+    fn near(at: Vec3, x: f32, z: f32) -> bool {
+        (at.x - x).abs() < 0.2 && (at.z - z).abs() < 0.2
+    }
+
+    /// From the airlock down the jewellery aisle, through the doorway
+    /// into the furniture yard and across its cross aisle; and the hull
+    /// either side of the doorway still stops a body.
+    #[test]
+    fn the_yard_is_walkable_from_the_mouth() {
+        let env = envelope();
+        let into = [(0.0, -1.0), (4.0, -8.0), (6.5, -16.25), (8.5, -16.25)];
+        let at = walk(&env, (0.0, 0.6), &into);
+        assert!(near(at, 8.5, -16.25), "stopped short of the yard at {at}");
+        let mut across = into.to_vec();
+        across.extend([(8.5, -15.0), (19.0, -15.0)]);
+        let at = walk(&env, (0.0, 0.6), &across);
+        assert!(
+            near(at, 19.0, -15.0),
+            "stopped short of the far wall at {at}"
+        );
+        assert!(at.y < EYE_HEIGHT + 0.1, "the yard is on the deck: {at}");
+        let at = walk(&env, (0.0, 0.6), &[(0.0, -1.0), (6.5, -8.0), (9.0, -8.0)]);
+        assert!(at.x < 7.6, "walked through the starboard hull to {at}");
+    }
+}

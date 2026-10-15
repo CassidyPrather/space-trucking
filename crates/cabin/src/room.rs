@@ -47,7 +47,7 @@ pub const WALL_T: f32 = 0.08;
 
 /// How far a body reaches up, from its feet: what a wall must clear for
 /// the body to pass under it.
-const HEAD: f32 = 1.72;
+pub const HEAD: f32 = 1.72;
 
 /// How high a sill a body steps over without noticing.
 const SHIN: f32 = 0.25;

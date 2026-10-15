@@ -99,7 +99,12 @@ ground, wall charts are what it bumps into, and a step of more than
 doorway is simply a gap in the wall charts.
 A body stands on whichever ground is nearest its feet, so a ramp laid
 over a floor chart can be walked down but never up: cut the floor chart
-round the ramp's footprint.
+round the ramp's footprint. The look still draws a deck there (the kit's
+stairs are open treads, and a look that tiles its decks off the floor
+charts leaves a hole under every stair), and draws the flight over the
+ramp the way it climbs: foot on the floor at the ramp's low edge, head
+at the landing. `crates/cabin/src/stairs.rs` checks every stair in every
+host for all of it.
 
 ### The laws (tested in `src/sim/hosts/mod.rs` over every host)
 

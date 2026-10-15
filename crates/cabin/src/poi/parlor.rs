@@ -471,7 +471,8 @@ fn port_bank() -> Vec<Prop> {
 }
 
 fn rims(out: &mut Vec<Prop>) {
-    out.extend(port_bank());
+    // The port bank itself is the lever's kick, and stands with it (it
+    // stood here as well: every machine twice, one of each pair jolting).
     for &(z, _, _) in &PORT_BANK {
         out.push(p("parlor_stool", -8.3, 0.0, z).yaw(-FRAC_PI_2));
     }
@@ -502,7 +503,8 @@ fn stage(out: &mut Vec<Prop>) {
     out.push(p("parlor_wheel", 0.0, 0.0, -20.6).scale(1.3));
     // Its crest: a pair of dice in rose neon over the top of it.
     out.push(
-        p("parlor_dice_sign", 0.0, 2.0, -19.75)
+        // (Fixed to the wheel's face, 0.06 m further back than it stood.)
+        p("parlor_dice_sign", 0.0, 2.0, -19.81)
             .yaw(FRAC_PI_2)
             .scale(0.6),
     );
@@ -534,7 +536,9 @@ fn balcony(out: &mut Vec<Prop>) {
     out.push(p("parlor_sofa", 7.0, LOFT, -20.0).yaw(-FRAC_PI_2));
     out.push(p("parlor_sofa", 6.0, LOFT, -22.4));
     out.push(p("cargo_table_4", 6.3, LOFT, -20.5));
-    out.push(p("parlor_bucket", 6.3, LOFT + 0.44, -20.5));
+    // An ice bucket on the low table: as bought it is 0.57 m high and
+    // 0.66 across, a barrel on a coffee table.
+    out.push(p("parlor_bucket", 6.3, LOFT + 0.44, -20.5).scale(0.5));
     // The high rollers' own table, and the manager's chair at the rail,
     // looking down on the felt.
     out.push(p("parlor_poker", 7.5, LOFT, -11.8).scale(0.8));
@@ -554,7 +558,15 @@ fn neon(out: &mut Vec<Prop>) {
         out.push(p("parlor_neon_zap", x, 4.5, -0.1).yaw(PI).scale(1.6));
     }
     // The marquee over the door.
-    out.push(p("parlor_marquee", 0.0, 2.55, -0.15).scale(0.5));
+    // On the mouth's plate (its back is 0.11 m behind its origin), and
+    // drawn out a little to span the doorway jamb to jamb: at its own
+    // length it stopped seven centimetres short of either side, on
+    // nothing.
+    out.push(
+        p("parlor_marquee", 0.0, 2.55, -0.11)
+            .scale(0.5)
+            .stretch(Vec3::new(1.07, 1.0, 1.0)),
+    );
     // The port wall, over the slots: a flamingo, a palm, the dice.
     out.push(
         p("parlor_neon_heart", -HX + 0.06, 4.6, -8.6)

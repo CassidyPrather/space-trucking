@@ -373,9 +373,12 @@ const fn vestibule(kit: &mut Kit) {
     kit.put(Prop::new("plant_vase", p(3.2, 0.0, -0.6)).yaw(1.3));
     kit.put(Prop::new("guild_crate_wide", p(-3.1, 0.0, -0.7)).yaw(LOOK_PX + 0.1));
     kit.put(Prop::new("guild_crate_wide", p(-3.1, 0.61, -0.75)).yaw(LOOK_PX - 0.08));
-    // The work light.
+    // The work light, on the lobby's deckhead. (A strip lamp is its own
+    // whole box, no chain or flex: every one of them hung a hand's
+    // breadth under its deckhead, held by nothing, until they were set
+    // up against it.)
     kit.put(
-        Prop::new("hangar_strip", p(0.0, 2.88, -2.5))
+        Prop::new("hangar_strip", p(0.0, 2.99, -2.5))
             .tilt(UPSIDE_DOWN)
             .scale(2.0),
     );
@@ -403,27 +406,30 @@ const fn hall(kit: &mut Kit) {
     ];
     let mut i = 0;
     while i < pendants.len() {
-        let at = p(pendants[i].0, 2.0 * UP - 0.12, pendants[i].1);
+        let at = p(pendants[i].0, 2.0 * UP, pendants[i].1);
         kit.put(Prop::new("hangar_strip", at).tilt(UPSIDE_DOWN).scale(2.0));
         i += 1;
     }
-    // The pipe runs along the deckhead, port side, toward the hangar.
+    // The pipe runs along the deckhead, port side, toward the hangar: its
+    // top, 0.4 m over its origin at this size, on the deckhead (at 0.6
+    // it ran a hand's breadth under it on nothing).
     let mut k = 0;
     while k < 3 {
         let z = -20.0 + k as f32 * 5.0;
         kit.put(
-            Prop::new("sm_prop_pipe_large_bundle_01", p(-6.6, 2.0 * UP - 0.6, z))
+            Prop::new("sm_prop_pipe_large_bundle_01", p(-6.6, 2.0 * UP - 0.4, z))
                 .yaw(FACE_POS_X)
                 .scale(0.8),
         );
         k += 1;
     }
-    // The departures board over the way in: screens that never agree.
+    // The departures board over the way in: screens that never agree,
+    // their backs (0.065 m behind their origins) on the lobby's gable.
     let mut r = 0;
     while r < 2 {
         let mut c = 0;
         while c < 6 {
-            let at = p(-1.4 + c as f32 * 0.56, 4.2 + r as f32 * 0.64, -5.12);
+            let at = p(-1.4 + c as f32 * 0.56, 4.2 + r as f32 * 0.64, -5.07);
             kit.put(Prop::new("guild_wall_screen", at).yaw(LOOK_NZ));
             c += 1;
         }
@@ -456,7 +462,7 @@ const fn armoury(kit: &mut Kit) {
     );
     // Its lamp, inside, and the warning light on its roof.
     kit.put(
-        Prop::new("hangar_strip", p(-6.2, UP - 0.12, -12.5))
+        Prop::new("hangar_strip", p(-6.2, UP, -12.5))
             .tilt(UPSIDE_DOWN)
             .scale(1.5),
     );
@@ -527,7 +533,7 @@ const fn counter(kit: &mut Kit) {
     // The strip lights under the gallery.
     let mut k = 0;
     while k < 3 {
-        let at = p(4.6, UP - 0.06, -8.0 - k as f32 * 5.0);
+        let at = p(4.6, UP - 0.01, -8.0 - k as f32 * 5.0);
         kit.put(Prop::new("hangar_strip", at).tilt(UPSIDE_DOWN).scale(2.0));
         k += 1;
     }
@@ -549,9 +555,11 @@ const fn gallery(kit: &mut Kit) {
         let z = desks[i];
         kit.put(Prop::new("sm_prop_desk_small_01", p(5.0, deck, z)).yaw(LOOK_NX));
         kit.put(Prop::new("sm_bld_bridge_chair_01", p(6.1, deck, z + 0.2)).yaw(LOOK_NX + 0.25));
-        let screen = p(4.85, deck + 0.82 + 0.29, z - 0.5);
+        // On the desk's top (0.805 m), the screen's foot 0.287 m under
+        // its origin.
+        let screen = p(4.85, deck + 0.805 + 0.287, z - 0.5);
         kit.put(Prop::new("guild_wall_screen", screen).yaw(LOOK_PX + 0.15));
-        kit.put(Prop::new("guild_ammo_crate", p(5.0, deck + 0.82, z + 0.6)).yaw(0.3 * i as f32));
+        kit.put(Prop::new("guild_ammo_crate", p(5.0, deck + 0.805, z + 0.6)).yaw(0.3 * i as f32));
         i += 1;
     }
     // The cabinets along the starboard wall, and the contract boards.
@@ -562,7 +570,8 @@ const fn gallery(kit: &mut Kit) {
     while r < 2 {
         let mut c = 0;
         while c < 3 {
-            let at = p(7.4, deck + 1.55 + r as f32 * 0.62, -13.2 - c as f32 * 0.55);
+            // Their backs (0.065 m behind the origin) on the hull plate.
+            let at = p(7.43, deck + 1.55 + r as f32 * 0.62, -13.2 - c as f32 * 0.55);
             kit.put(Prop::new("guild_wall_screen", at).yaw(LOOK_NX));
             c += 1;
         }
@@ -840,7 +849,7 @@ const fn hangar(kit: &mut Kit) {
     // the size of a person, a lamp over it, and a gangway to it from
     // nowhere you can reach.
     kit.put(Prop::new("sm_bld_base_wall_door_01", p(-9.5 + M, PIT, SHUT_Z + 0.1)).yaw(FACE_POS_Z));
-    kit.put(Prop::new("guild_beacon", p(-9.5 + M * 0.5, PIT + 3.15, SHUT_Z + 0.1)).tilt(FACE_OUT));
+    kit.put(Prop::new("guild_beacon", p(-9.5 + M * 0.5, PIT + 3.114, SHUT_Z + 0.1)).tilt(FACE_OUT));
     kit.rail(p(-12.0, PIT, SHUT_Z + 2.6), FACE_NEG_Z, 3);
 
     // What waits on the drop's floor to be taken in.
@@ -1095,8 +1104,9 @@ static SWITCHES: [Switch; 3] = [
     Switch {
         bit: BLINDS,
         on: &[
-            Prop::new(HALF, p(7.5 - 0.22, UP + 0.8, -10.0)).yaw(FACE_NEG_X),
-            Prop::new(HALF, p(7.5 - 0.22, UP + 0.8, -15.0)).yaw(FACE_NEG_X),
+            // Against the window walls' inner faces (7.41 m).
+            Prop::new(HALF, p(7.5 - 0.2, UP + 0.8, -10.0)).yaw(FACE_NEG_X),
+            Prop::new(HALF, p(7.5 - 0.2, UP + 0.8, -15.0)).yaw(FACE_NEG_X),
         ],
         off: &[],
         lamps: &[],
@@ -1148,7 +1158,8 @@ static FLASHES: [Flash; 4] = [
             120_000.0,
             4.0,
         )),
-        kick: &[Prop::new("guild_capsule", p(7.05, UP + 0.05, -5.6)).scale(0.5)],
+        // Stood on the deck plate (its top a centimetre over the deck).
+        kick: &[Prop::new("guild_capsule", p(7.05, UP + 0.01, -5.6)).scale(0.5)],
         travel: Vec3::new(0.0, 2.6, 0.0),
         secs: 0.9,
     },

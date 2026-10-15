@@ -262,12 +262,15 @@ fn pool(out: &mut Vec<Prop>) {
     for (x, z, yaw) in [(-1.6, -11.0, 0.3), (1.4, -14.1, 1.9), (1.8, -10.8, 4.0)] {
         out.push(p("neptune_buoy", x, WATER + 0.3, z).yaw(yaw).scale(0.6));
     }
-    // Strip lights round the shaft, under the lip, shining into it.
+    // Strip lights round the shaft, under the lip, shining into it. A
+    // strip's back is its origin (its own +Y turned to face the way it
+    // shines), so each stands on the shaft's wall; set 0.12 m in, they
+    // hung that far off it on nothing.
     for (at, facing) in [
-        (Vec3::new(0.0, -0.5, POOL_Z0 - 0.12), Vec3::NEG_Z),
-        (Vec3::new(0.0, -0.5, POOL_Z1 + 0.12), Vec3::Z),
-        (Vec3::new(-POOL_X + 0.12, -0.5, POOL_MID), Vec3::X),
-        (Vec3::new(POOL_X - 0.12, -0.5, POOL_MID), Vec3::NEG_X),
+        (Vec3::new(0.0, -0.5, POOL_Z0), Vec3::NEG_Z),
+        (Vec3::new(0.0, -0.5, POOL_Z1), Vec3::Z),
+        (Vec3::new(-POOL_X, -0.5, POOL_MID), Vec3::X),
+        (Vec3::new(POOL_X, -0.5, POOL_MID), Vec3::NEG_X),
     ] {
         out.push(strip("neptune_strip_cyan", at, facing).scale(2.0));
     }
@@ -334,14 +337,17 @@ fn deck(out: &mut Vec<Prop>) {
         out.push(p("neptune_rope_rail", x, DECK, -15.31).scale(0.9));
         out.push(p("neptune_rope_rail", x, DECK, -17.7).scale(0.9));
     }
-    // The winch: a ship's wheel on its A-frame, the drum behind it.
+    // The winch: a ship's wheel on its A-frame, the drum behind it. (The
+    // drum is the press's, which jolts it, and stands with the press: it
+    // stood here as well, two drums in one place.)
     out.push(p("neptune_wheel", 0.0, DECK, -22.6).yaw(FRAC_PI_2));
-    out.push(p("neptune_winch", 1.8, DECK + 0.1, -23.8).scale(2.2));
     // The foghorn, at the port end of the deck, aimed down the hall.
     out.push(p("neptune_horn", -5.4, DECK, -22.8).scale(0.55));
     // Coils, a bucket, a stool.
     out.push(p("hose_coil_saturn", 3.8, DECK, -23.6));
-    out.push(p("neptune_bucket", 2.9, DECK, -20.0));
+    // At the size the press's bucket is: as bought it is a tub, 0.59 m
+    // across.
+    out.push(p("neptune_bucket", 2.9, DECK, -20.0).scale(0.7));
     out.push(p("neptune_barrel", -2.8, DECK, -24.0));
     out.push(p("neptune_barrel", -3.7, DECK, -24.2).yaw(1.0));
 }
@@ -355,7 +361,9 @@ fn booth(out: &mut Vec<Prop>) {
         out.push(p("neptune_desk", 5.55, 0.0, z).yaw(FRAC_PI_2).scale(1.2));
     }
     out.push(p("neptune_scrolls", 5.6, 1.02, -7.6).yaw(0.4));
-    out.push(p("neptune_lantern", 6.3, 2.15, -5.4).scale(0.16));
+    // Hung under the near stall's awning, at its eave: it hung in the
+    // gap between two awnings, from nothing.
+    out.push(p("neptune_lantern", 6.3, 2.15, -5.0).scale(0.16));
     out.push(p("cargo_metal_ingots_1", 5.6, 1.02, -4.6).scale(0.6));
     out.push(p("neptune_barrel", 7.0, 0.0, -2.4));
     out.push(p("neptune_barrel", 6.9, 0.0, -9.1).yaw(0.5));
@@ -380,9 +388,11 @@ fn racks(out: &mut Vec<Prop>) {
         let z = (k as f32).mul_add(-1.25, -1.875);
         out.push(p("neptune_strip_white", -6.1, 0.0, z));
     }
-    // Dive suits on hooks by the door.
-    for z in [-0.7, -1.3] {
-        out.push(p("sm_prop_space_suit_01", -3.6, 0.35, z).yaw(0.0));
+    // Dive suits on hooks by the door, their backs (0.12 m behind their
+    // origins) on the mouth's plate. They hung one behind the other in
+    // the open floor, two-thirds of a metre off any wall.
+    for x in [-3.6, -4.3] {
+        out.push(p("sm_prop_space_suit_01", x, 0.35, -0.125).yaw(PI));
     }
     // Stock past the racks' ends: ingot pallets and slab piles.
     out.push(p("sm_prop_pallet_01", -6.5, 0.0, -11.3));
@@ -394,7 +404,7 @@ fn racks(out: &mut Vec<Prop>) {
             .scale(0.8),
     );
     // A hand cart of salt left where it stopped.
-    out.push(p("sm_prop_cart_01", -3.6, 0.0, -6.8).yaw(0.5));
+    out.push(p("sm_prop_cart_01", -3.6, 0.029, -6.8).yaw(0.5));
     out.push(p("cargo_salt_2", -3.5, 0.45, -6.6).yaw(0.5));
     out.push(p("cargo_salt_1", -3.3, 0.66, -7.3).yaw(0.2));
     // Crates by the door, starboard.
@@ -426,7 +436,9 @@ fn nets(out: &mut Vec<Prop>) {
     out.push(p("neptune_barrel", -6.8, 0.0, -17.8));
     out.push(p("neptune_barrel", -5.9, 0.0, -18.2).yaw(0.7));
     out.push(p("neptune_barrel", -6.4, 1.04, -18.0).yaw(1.2));
-    for (k, z) in [-12.0_f32, -12.6, -13.2, -13.8].into_iter().enumerate() {
+    // The rest of the string: its first two fish are the press's kick,
+    // and stand with it (they hung here as well, twice over).
+    for (k, z) in [(2_usize, -13.2_f32), (3, -13.8)] {
         let asset = if k % 2 == 0 {
             "neptune_fish_a"
         } else {
@@ -439,12 +451,14 @@ fn nets(out: &mut Vec<Prop>) {
 fn cellar(out: &mut Vec<Prop>) {
     // The smelter, starboard under the deck, and its moulds.
     out.push(
-        p("neptune_smelter", 4.8, 0.0, -22.6)
+        // (Its foot is 0.1 m under its origin at this size, and the
+        // mould's 0.04: both stood on the floor, not through it.)
+        p("neptune_smelter", 4.8, 0.1, -22.6)
             .yaw(-FRAC_PI_2)
             .scale(0.55),
     );
     out.push(
-        p("neptune_mould", 2.3, 0.0, -21.5)
+        p("neptune_mould", 2.3, 0.038, -21.5)
             .yaw(FRAC_PI_2)
             .scale(0.35),
     );
@@ -525,11 +539,17 @@ fn rigging(out: &mut Vec<Prop>) {
             if y > 5.0 && k == 2 {
                 continue;
             }
-            out.push(strip("neptune_strip_cyan", Vec3::new(-HX + 0.12, y, z), Vec3::X).scale(2.2));
+            // Nor the low row where the winch deck runs into the hull: a
+            // strip there stood half through its plate.
+            if y < 5.0 && z < DECK_Z {
+                continue;
+            }
+            // On the hull plate, as the shaft's are on its wall.
+            out.push(strip("neptune_strip_cyan", Vec3::new(-HX, y, z), Vec3::X).scale(2.2));
             out.push(
                 strip(
                     "neptune_strip_cyan",
-                    Vec3::new(HX - 0.12, y, z),
+                    Vec3::new(HX, y, z),
                     Vec3::NEG_X,
                 )
                 .scale(2.2),
@@ -671,7 +691,9 @@ fn flashes() -> Vec<Flash> {
         Flash {
             n: WINCH,
             lamp: Some(Lamp::new(Vec3::new(0.0, 5.0, -21.0), pale, 200_000.0, 8.0)),
-            kick: leak(vec![p("neptune_winch", 1.8, DECK + 0.1, -23.8).scale(2.2)]),
+            // On the grating: its foot is 0.29 m under its origin at
+            // this size (set 0.1 m up, it stood through the deck).
+            kick: leak(vec![p("neptune_winch", 1.8, DECK + 0.292, -23.8).scale(2.2)]),
             travel: Vec3::new(0.0, 0.3, 0.0),
             secs: 1.2,
         },

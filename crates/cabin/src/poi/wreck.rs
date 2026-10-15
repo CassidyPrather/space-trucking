@@ -164,6 +164,9 @@ const PLUSH: &str = "plush_crab";
 
 // The derelict's own.
 const POD: &str = "wreck_cryopod";
+/// How far a pod stood on end reaches under its origin: what it is set
+/// up by to stand on the hold's deck rather than in it.
+const POD_FOOT: f32 = 0.046;
 const POD_OPEN: &str = "wreck_cryopod_broken";
 const POD_RAIL: &str = "wreck_cryo_rail";
 const TABLE: &str = "wreck_table";
@@ -388,7 +391,7 @@ fn lock(k: &mut Kit) {
     // hook at its end, and a coil of slack on the deck.
     k.put(p(ANCHOR, 2.5, 2.05, -0.95).yaw(LOOK_NEG_X));
     k.put(p(CHAIN, 2.4, 2.0, -0.95).scale(0.88));
-    k.put(p(HOOK, 2.4, 0.03, -0.95).yaw(LOOK_NEG_X + 0.5));
+    k.put(p(HOOK, 2.4, 0.053, -0.95).yaw(LOOK_NEG_X + 0.5));
     k.put(p(EXTINGUISHER, 2.5, 0.55, -2.1).yaw(LOOK_NEG_X));
     // The inner door, x −1.25..1.25 at z −2.5: its top leaf stuck a hand
     // above head height.
@@ -404,7 +407,7 @@ fn lock(k: &mut Kit) {
 fn galley(k: &mut Kit) {
     k.put(p(COUNTER, X0 + 0.6, 0.0, -5.6).yaw(LOOK_POS_X));
     k.put(p(STOVE, X0 + 0.4, COUNTER_TOP, -6.3).yaw(LOOK_POS_X));
-    k.put(p(MICROWAVE, X0 + 0.3, COUNTER_TOP, -4.85).yaw(LOOK_POS_X));
+    // (The microwave is the press's kick, and stands with it.)
     k.put(p(DRINKS, X0 + 0.3, COUNTER_TOP, -5.55).yaw(LOOK_POS_X));
     k.put(p(LOCKER, X0 + 0.02, 0.0, -3.1).yaw(LOOK_POS_X));
     k.put(p(BIN, X0 + 0.3, 0.0, -7.2).yaw(1.0));
@@ -508,7 +511,9 @@ fn collapse(k: &mut Kit) {
             .tilt(Quat::from_rotation_z(0.35)),
     );
     k.put(
-        p(DEBRIS, -3.5, down() + 0.1, -12.0)
+        // Tipped up on one edge, which is 0.42 m under its origin at this
+        // tilt: that edge on the deck, not buried in it.
+        p(DEBRIS, -3.5, down() + 0.52, -12.0)
             .yaw(-0.5)
             .tilt(Quat::from_rotation_x(0.4)),
     );
@@ -536,7 +541,8 @@ fn collapse(k: &mut Kit) {
     );
     k.put(p(CABLE_LONG, -4.0, -1.0, -9.8));
     k.put(p(CABLE_LONG, -6.8, -0.6, -10.6).tilt(Quat::from_rotation_z(0.15)));
-    k.put(p(CABLE_LOOP, -3.0, -1.4, -8.0).yaw(FRAC_PI_2));
+    // Its slack on the hold's deck, not through it.
+    k.put(p(CABLE_LOOP, -3.0, -1.32, -8.0).yaw(FRAC_PI_2));
     // A locker, slid to the brink and on its side.
     k.put(
         p(LOCKER, -1.2, 0.43, -9.6)
@@ -555,7 +561,8 @@ fn back_bulkhead(k: &mut Kit) {
     k.put(p(GREEBLE, -2.6, 0.0, ZB + 0.12).scale(0.8));
     k.put(p(JUNCTION, 0.95, 1.5, ZB));
     k.put(p(JUNCTION, -2.25, 1.5, ZB));
-    k.put(p(BULB, -1.55, 2.35, ZB + 0.15).tilt(Quat::from_rotation_x(FRAC_PI_2)));
+    // Its cage's back is its origin: on the bulkhead.
+    k.put(p(BULB, -1.55, 2.35, ZB).tilt(Quat::from_rotation_x(FRAC_PI_2)));
     // The failing panel: one corner still on its bracket, the other end
     // hanging on its cable.
     k.put(p(CABLE_LOOP, 0.6, 2.2, -9.6).yaw(0.2));
@@ -607,7 +614,8 @@ fn hold(k: &mut Kit) {
     k.put(p(CRATE, 3.6, y, -3.4).yaw(FACE_NEG_X));
     k.put(p(CRATE_SMALL, 3.9, y, -4.7).yaw(-0.4));
     k.put(
-        p(TROLLEY, -1.2, y, -6.5)
+        // On its side, its flank 0.316 m under its origin: on the deck.
+        p(TROLLEY, -1.2, y + 0.316, -6.5)
             .yaw(1.9)
             .tilt(Quat::from_rotation_z(-FRAC_PI_2)),
     );
@@ -615,9 +623,11 @@ fn hold(k: &mut Kit) {
     k.put(p(REACTOR, X1 + 2.52, y, -7.5).yaw(FRAC_PI_2));
     // Cargo chains hanging slack from the deckhead.
     k.put(p(CHAIN, -3.3, -0.15, -4.9));
-    k.put(p(CHAIN, 0.2, -0.15, -5.1).scale(0.8));
-    // The main along the aft wall, and pipe down the port hull.
-    k.put(p(BUNDLE, -2.5, y + 2.3, ZB + 0.6).scale(0.5));
+    // (The shorter one's top is nearer its origin: set up to the plate.)
+    k.put(p(CHAIN, 0.2, -0.13, -5.1).scale(0.8));
+    // The main along the aft wall, its back on the plate (0.29 m behind
+    // its origin at this size; at 0.6 it stood a foot off it on nothing).
+    k.put(p(BUNDLE, -2.5, y + 2.3, ZB + 0.29).scale(0.5));
 }
 
 /// **The cryo bay** along the hold's port hull, under the collapse: four
@@ -631,8 +641,9 @@ fn pods(k: &mut Kit) {
         if i == 1 {
             continue;
         }
+        // Stood on end, a pod's foot is 0.046 m under its origin.
         k.put(
-            Prop::new(asset, v(X0 + 0.3, y, z))
+            Prop::new(asset, v(X0 + 0.3, y + POD_FOOT, z))
                 .yaw(FACE_POS_X)
                 .tilt(stand),
         );
@@ -649,15 +660,23 @@ fn pods(k: &mut Kit) {
 /// open, and at its end the pressure door jammed a hand's width apart,
 /// with the flight recorder in front of it (the toggle, x 4.4..5).
 fn corridor(k: &mut Kit) {
+    // A strip runs 0.12 m from its origin toward the port plate (x 2.5):
+    // set so it meets it (at 2.65 they hung three centimetres off it).
     for z in [-14.0, -17.5, -21.0] {
-        k.put(p(BAR_LIGHT, 2.65, 2.85, z).yaw(FACE_POS_X));
+        k.put(p(BAR_LIGHT, 2.62, 2.85, z).yaw(FACE_POS_X));
     }
     k.run(p(PIPE, 2.75, 2.5, ZB).yaw(0.0), v(0.0, 0.0, -2.5), 4);
-    k.put(p(CABLE_DROOP, 3.0, 1.9, -15.0).yaw(FACE_POS_X));
+    // A loop of cable down from the deckhead: its ends are its top, so
+    // they are pinned at the deckhead (at 1.9 m the loop hung at chest
+    // height with both ends in the air).
+    k.put(p(CABLE_DROOP, 3.0, ROOF, -15.0).yaw(FACE_POS_X));
     k.put(p(CABLES, 4.2, 0.0, -19.5).yaw(1.3));
     // A suit, sat down against the wall where its wearer stopped.
     k.put(
-        p(SUIT, 2.7, 0.35, -20.4)
+        // (Leant back at this tilt, the suit is 0.75 m deep: set out from
+        // the plate so its shoulders meet it, not a third of a metre
+        // through it into the void.)
+        p(SUIT, 3.07, 0.35, -20.4)
             .yaw(LOOK_POS_X + 0.3)
             .tilt(Quat::from_rotation_x(-0.25)),
     );
@@ -669,16 +688,32 @@ fn corridor(k: &mut Kit) {
     k.put(p(DOOR_R, 3.84, 0.0, CORRIDOR_END - 0.17).scale(0.95));
     // The flight recorder, dragged here on its cable, and its dock.
     k.put(
-        p(RECORDER, 4.3, 0.0, CORRIDOR_END + 0.7)
+        // The cell is boxed about its middle: half its height up, so it
+        // lies on the deck rather than half through it.
+        p(RECORDER, 4.3, 0.294, CORRIDOR_END + 0.7)
             .yaw(0.3)
             .scale(0.6),
     );
-    k.put(p(DECK, 4.7, 1.0, CORRIDOR_END + 0.08));
+    // The dock on the door's frame (whose face is 0.01 m short of the
+    // door's line), its back 0.024 m behind its origin.
+    k.put(p(DECK, 4.7, 1.0, CORRIDOR_END + 0.015));
     k.put(
         p(CABLE_DROOP, 4.4, 0.0, CORRIDOR_END + 0.3)
             .yaw(FACE_NEG_Z)
             .scale(0.35),
     );
+}
+
+/// **Where the gravity failed**: the corridor past the jammed door, as a
+/// box in the derelict's frame, deck to deckhead. What is put here hangs
+/// where it drifted, held by nothing, on purpose; `crate::rest` lets it.
+#[cfg(test)]
+#[must_use]
+pub fn weightless() -> (Vec3, Vec3) {
+    (
+        v(2.5, 0.0, CORRIDOR_END - 2.0 * M),
+        v(5.0, ROOF, CORRIDOR_END - 0.2),
+    )
 }
 
 /// **Past your light**: through the jammed door the corridor goes on,
@@ -838,7 +873,7 @@ fn switches() -> Vec<Switch> {
         // Toggle BLACKBOX: the recorder plays.
         Switch {
             bit: BLACKBOX,
-            on: leak(vec![p(BAR_LIGHT, CX, 2.2, CORRIDOR_END + 0.05)]),
+            on: leak(vec![p(BAR_LIGHT, CX, 2.2, CORRIDOR_END - 0.01)]),
             off: leak(vec![]),
             lamps: leak(vec![
                 Lamp::new(v(4.3, 1.4, CORRIDOR_END + 0.6), PLAYBACK, 160_000.0, 6.0),
@@ -856,7 +891,7 @@ fn flashes() -> Vec<Flash> {
             n: CRYO,
             lamp: Some(Lamp::new(v(-6.6, y + 1.4, -10.6), RIME, 700_000.0, 9.0)),
             kick: leak(vec![
-                Prop::new(POD, v(X0 + 0.3, y, -10.6))
+                Prop::new(POD, v(X0 + 0.3, y + POD_FOOT, -10.6))
                     .yaw(FACE_POS_X)
                     .tilt(Quat::from_rotation_x(-FRAC_PI_2)),
             ]),

@@ -279,7 +279,9 @@ const fn market(k: &mut Kit) {
     k.add(p("sm_prop_box_carrot_01", -5.7, 0.0, -10.1).yaw(FRAC_PI_2));
     k.add(p("sm_prop_cabbage_01_l", -4.6, 0.0, -10.6));
     k.add(p("sm_prop_cabbage_01_l", -4.3, 0.0, -10.2).yaw(1.1));
-    k.add(p("sm_prop_wheelbarrow_metal_01", -4.0, 0.0, -11.5).yaw(2.6));
+    // (The barrow's wheel is 0.176 m under its origin: stood on the
+    // boards, not sunk through them.)
+    k.add(p("sm_prop_wheelbarrow_metal_01", -4.0, 0.176, -11.5).yaw(2.6));
     // The co-op's sign: a tomato the size of a door. No words needed.
     k.add(p("sm_prop_sign_tomato_01", -6.46, 4.4, -6.25));
 }
@@ -295,9 +297,13 @@ const fn desk(k: &mut Kit) {
     k.add(p("sm_prop_crate_01", 0.6, 0.71, -10.1).yaw(0.3).scale(0.4));
     k.add(p("sm_prop_chair_folding_01", 0.2, 0.0, -11.1).yaw(PI));
     k.add(p("sm_prop_chair_folding_01", -1.0, 0.0, -11.0).yaw(PI - 0.3));
-    // The republic's flag behind the committee.
-    k.add(p("sm_prop_banner_03_e", -1.9, 3.6, -10.9));
-    k.add(p("sm_prop_banner_03_e", 1.9, 3.6, -10.9));
+    // The republic's flag behind the committee, hung from the lintel of
+    // the greenhouse's doorway (its underside at 3.12 m, its face at the
+    // far wall's line): a banner's cloth is 0.03 m under its origin and
+    // 0.09 m in front of it. They hung a metre and a half in front of the
+    // doorway, from nothing, reading as hung from it only from the desk.
+    k.add(p("sm_prop_banner_03_e", -1.9, 3.09, -HD - 0.093));
+    k.add(p("sm_prop_banner_03_e", 1.9, 3.09, -HD - 0.093));
 }
 
 // ---- The militia loft, over the pens ----
@@ -328,12 +334,10 @@ const fn loft(k: &mut Kit) {
     k.add(p("sm_prop_tool_bucket_01", 4.7, TABLE_TOP, -9.0));
     // The watch post at the far end: a crate stand with the rooster on
     // it, and the scarecrow on sentry in a militia's idea of a uniform.
+    // (The rooster is the klaxon's kick, which stands it on the crate: it
+    // stood here too, a second bird inside the first that stayed put
+    // when the klaxon made the other jump.)
     k.add(p("sm_prop_crate_01", 5.75, LOFT, -12.0));
-    k.add(
-        p("sm_prop_weathervane_01", 5.75, LOFT + 0.82, -12.0)
-            .yaw(-0.8)
-            .scale(0.8),
-    );
     k.add(
         p("sm_prop_scarecrow_01", 4.2, LOFT + 0.67, -12.0)
             .yaw(-0.5)
@@ -360,9 +364,11 @@ const fn pens(k: &mut Kit) {
             .yaw(FRAC_PI_2)
             .scale(0.8),
     );
-    k.add(p("sm_prop_chicken_coop_01", 5.1, 0.19, -11.2).scale(0.95));
+    // Its back to the far plate, not half a metre through it and out
+    // past the greenhouse glass.
+    k.add(p("sm_prop_chicken_coop_01", 5.1, 0.19, -10.64).scale(0.95));
     k.add(p("sm_prop_tool_pitchfork_01", 3.9, 1.5, -11.9).yaw(0.3));
-    k.add(p("sm_prop_wheelbarrow_metal_01", 3.2, 0.0, -11.6).yaw(-2.4));
+    k.add(p("sm_prop_wheelbarrow_metal_01", 3.2, 0.176, -11.6).yaw(-2.4));
 }
 
 // ---- The greenhouse ----
@@ -450,7 +456,9 @@ const fn irrigation(k: &mut Kit) {
 const fn banners(k: &mut Kit) {
     // The long banner across the far wall over the greenhouse: red cloth,
     // a gold sun.
-    k.add(p("sm_prop_banner_04", 0.0, 4.3, -HD + 0.2));
+    // Its cloth is 0.05 m behind its origin: hung on the plate, not a
+    // hand's breadth off it.
+    k.add(p("sm_prop_banner_04", 0.0, 4.3, -HD + 0.06));
     // Tall banners down the starboard plate, above the loft.
     k.add(p("sm_prop_banner_03_e", HX - 0.2, 5.6, -3.0).yaw(-FRAC_PI_2));
     // Pennants strung across the hall.

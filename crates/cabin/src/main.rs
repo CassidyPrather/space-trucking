@@ -192,9 +192,15 @@ fn cabin_preset(name: &str, rig: &mut rig::CameraRig) {
         // Outside, off whatever is docked: the camera sees the void layer.
         "berth" => rig.drydock = true,
         // Outside, in dry dock: the one view that is not from aboard. It
-        // stands off the port bow, high enough to read the whole ship.
+        // stands off the bow and well above it, high enough to read the
+        // whole ship. Not off either beam: a host berths at the port mouth
+        // and an event at the starboard one, and each runs tens of metres
+        // out from it, so an eye off the port bow stood on the roof of
+        // whatever was docked (every run starts at the Guild) and saw no
+        // ship at all. Over the bow, the ship is in the middle and what is
+        // berthed stands off to either side.
         "drydock" => {
-            let eye = Vec3::new(-14.0, 9.0, -16.0);
+            let eye = Vec3::new(5.0, 14.0, -24.0);
             let at = Vec3::new(0.0, 2.0, -1.0);
             let d = at - eye;
             rig.pos = eye;

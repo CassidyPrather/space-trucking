@@ -56,6 +56,16 @@ const FOV: f32 = 0.9;
 /// stood on.
 pub const EYE_HEIGHT: f32 = 1.5;
 
+/// A body's eye height sitting down: the pilot in the helm's chair
+/// (`crate::helm::seated_eye`). The lowest a focus pose may put the eye
+/// over the deck, less a lean ([`pose_is_aboard`]).
+pub const SEATED_EYE: f32 = 1.3;
+
+/// How far the eye may drop below [`SEATED_EYE`] or rise past
+/// [`EYE_HEIGHT`] in a focus pose: a lean in, a stretch up — a body
+/// bending to an instrument, never a camera on a boom.
+const LEAN_IN: f32 = 0.15;
+
 // The room grid made the whole floor walkable ground — cargo stands
 // among the walker now, not beyond a strip — so the envelope spans the
 // room up to body clearance at the walls. The clamp is collision
@@ -332,11 +342,18 @@ pub fn focus_pose(
 /// exactly like an instrument that was carried off: there is no focus,
 /// and [`pose`] walks back to roam.
 ///
+/// **And at a body's height over that ground**, seated to standing give
+/// or take a lean ([`SEATED_EYE`], [`EYE_HEIGHT`], [`LEAN_IN`]). Being
+/// over *some* floor in plan was the whole law once, and it passed the
+/// old chart table's pose: fitted along glass that lay nearly flat, the
+/// eye parked two and a half metres over the bridge deck, hovering above
+/// the table — over ground, and nowhere a person could put their head.
+///
 /// The law is stated here rather than assumed by [`focus_pose`]'s
 /// arithmetic, because arithmetic is what put the camera in the wall.
 #[must_use]
 pub fn pose_is_aboard(envelope: &crate::room::Envelope, eye: Vec3) -> bool {
-    envelope.over_ground(eye)
+    envelope.bears(eye, (SEATED_EYE - LEAN_IN)..=(EYE_HEIGHT + LEAN_IN))
 }
 
 /// Every live surface as a plain pair, for the pose maths — the

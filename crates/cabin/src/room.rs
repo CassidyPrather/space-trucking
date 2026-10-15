@@ -451,11 +451,15 @@ impl Envelope {
             .map(|(_, ground)| ground.room)
     }
 
-    /// Whether `p` stands over some ground in plan, at whatever height —
-    /// the camera's law for a focus pose, which is not a stance.
+    /// Whether an eye at `p` stands over some ground at a height in
+    /// `heights` above it — the camera's law for a focus pose, which may
+    /// sit or lean where a stance would stand (`rig::pose_is_aboard`).
     #[must_use]
-    pub fn over_ground(&self, p: Vec3) -> bool {
-        self.ground.iter().any(|ground| ground.holds(p.xz()))
+    pub fn bears(&self, p: Vec3, heights: std::ops::RangeInclusive<f32>) -> bool {
+        self.ground
+            .iter()
+            .filter(|ground| ground.holds(p.xz()))
+            .any(|ground| heights.contains(&(p.y - ground.height(p.xz()))))
     }
 
     /// Whether the eye at `p` stands somewhere a body could.
@@ -518,11 +522,12 @@ pub fn preset(rooms: &Rooms, name: &str) -> Option<(Vec3, f32, f32)> {
             c(-3.5, 0.0, -7.0) + eye + Vec3::Y * up,
             c(1.5, -0.5, -14.0) + Vec3::Y * up,
         )),
-        // Over the bridge rail, aft of the chart table: the chart, the
-        // lever and the ETA gauge in one frame.
+        // Walking up to the helm from the stair head: on the bridge deck
+        // aft and to starboard of the pilot's chair, the chart, the lever
+        // and the ETA gauge on the desk ahead in one frame.
         "helm" => Some(look(
-            c(0.8, 0.4, -4.8) + eye + Vec3::Y * up,
-            c(1.0, 1.6, -8.5) + Vec3::Y * up,
+            c(2.4, 0.0, -7.6) + eye + Vec3::Y * up,
+            c(0.0, 1.6, -11.8) + Vec3::Y * up,
         )),
         "overlook" => Some(look(
             c(2.0, 0.0, -7.0) + eye + Vec3::Y * up,

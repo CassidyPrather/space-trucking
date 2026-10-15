@@ -204,10 +204,16 @@ fn glazing(mid: Vec3, inward: Vec3) -> &'static str {
 }
 
 /// **The helm**, forward on the bridge: the flight desk in the nose, its
-/// wings, the pilot's chair, the chart table the helm's CRT is laid in
-/// (`crate::helm`), a reactor bank on the port shoulder and the radio on
-/// its pedestal to starboard. The kit's supercomputer ("NERVNET") and
-/// workbench ("SYNCOMM") stood there once and went for their lettering.
+/// wings, the pilot's chair square to it (the instruments on the desk
+/// are `crate::helm`'s), a reactor bank on the port shoulder and the
+/// radio on its pedestal to starboard. The kit's supercomputer
+/// ("NERVNET") and workbench ("SYNCOMM") stood there once and went for
+/// their lettering.
+///
+/// A chart table stood aft of the chair once, with the chart's CRT laid
+/// in it facing the rail; it went when the chart moved onto the desk,
+/// and took the only thing between the chair and the well with it. The
+/// deck aft of the chair is the helm's standing room now.
 fn helm(out: &mut Vec<Prop>) {
     let deck = up();
     // The flight desk: the kit's two corner consoles, which meet at their
@@ -219,8 +225,10 @@ fn helm(out: &mut Vec<Prop>) {
     let console = Vec3::new(0.0, 0.27f32.mul_add(size, deck), -7.1);
     out.push(Prop::new("sm_prop_cockpit_l_01", console).scale(size));
     out.push(Prop::new("sm_prop_cockpit_r_01", console).scale(size));
-    out.push(Prop::new("sm_bld_bridge_chair_01", Vec3::new(0.0, deck, -6.3)).yaw(PI));
-    out.push(Prop::new("sm_prop_maptable_01", Vec3::new(0.0, deck, -5.0)).scale(0.62));
+    // The chair, swivelled a little to starboard — toward the stair head,
+    // the way a body comes up to the bridge — so its back does not stand
+    // square between the deck and the chart.
+    out.push(Prop::new("sm_bld_bridge_chair_01", crate::helm::seat()).yaw(PI - 0.35));
     let s = 0.6;
     out.push(
         Prop::new(

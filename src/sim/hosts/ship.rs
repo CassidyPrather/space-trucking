@@ -130,8 +130,16 @@ fn build() -> Net {
 
     // ---- Upper deck ----
     // The bridge, forward, open aft over the well.
-    b.chart(Chart::floor([c(-8), up, c(-10)], 16, 4, 4));
-    b.chart(Chart::floor([c(-4), up, c(-14)], 8, 4, 4));
+    let bridge = b.chart(Chart::floor([c(-8), up, c(-10)], 16, 4, 4));
+    let nose = b.chart(Chart::floor([c(-4), up, c(-14)], 8, 4, 4));
+    // The helm's footing: the flight desk fills the nose between its
+    // wings, and the pilot's chair stands square to it with its back
+    // over the bridge's fore row. Nothing berths there — the yard's
+    // rubbish included, which used to stand ruined armchairs in the
+    // pilot's legroom and crates half inside the desk. A floor chart's
+    // first row is its aft edge.
+    b.paint(nose, Rect::new(1, 0, 6, 4), Tile::Fixture);
+    b.paint(bridge, Rect::new(7, 3, 2, 1), Tile::Fixture);
     b.chart(Chart::ceiling([c(-8), 2 * up, c(-10)], 16, 4, 4));
     b.chart(Chart::ceiling([c(-4), 2 * up, c(-14)], 8, 4, 4));
     b.chart(Chart::wall(Dir::PosZ, [c(-4), up, c(-14)], 8, H, 8));

@@ -133,6 +133,12 @@ fn floors(out: &mut Vec<Prop>) {
         tile(out, "parlor_carpet_green", -HX, 0.0, z0);
     }
     tile(out, "parlor_carpet_green", BALC_X, 0.0, BALC_Z);
+    // Under the balcony stair, whose treads are a folded plate the eye
+    // sees under from the rim: no chart runs there (a body over it
+    // stands on the stair), but bare, it was a hole the stair stood in.
+    for z0 in [-10.0, -7.5] {
+        tile(out, "parlor_carpet_green", BALC_X + M, 0.0, z0);
+    }
     for x0 in [5.0, 7.5] {
         for z0 in [-12.5, -15.0, -17.5, -20.0, -22.5] {
             tile(out, "parlor_carpet_green", x0, 0.0, z0);
@@ -376,9 +382,16 @@ fn cage(out: &mut Vec<Prop>) {
 // ---- The pit ----
 
 fn pit(out: &mut Vec<Prop>) {
-    // Its steps, down from the foyer.
+    // Its steps, down from the foyer. The casino's flight is cut for a
+    // 1.5 m drop and the pit is 1.25 m, so it is drawn down to fit: stood
+    // whole on a floor a quarter metre under the pit's, its first tread
+    // was sunk in the felt and its second a stub riser off it.
     for x0 in [0.0, 2.5] {
-        out.push(p("parlor_steps", x0, -1.5, PIT_Z0).yaw(PI));
+        out.push(
+            p("parlor_steps", x0, PIT, PIT_Z0)
+                .yaw(PI)
+                .stretch(Vec3::new(1.0, -PIT / 1.5, 1.0)),
+        );
     }
     // The tables round the felt.
     out.push(p("parlor_roulette", -5.3, PIT, -9.4).yaw(FRAC_PI_2));

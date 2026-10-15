@@ -40,6 +40,8 @@ mod prop;
 mod rig;
 mod room;
 mod ship;
+#[cfg(test)]
+mod stairs;
 mod stamps;
 mod surface;
 mod viewport;

@@ -41,7 +41,7 @@ use space_trucking::sim::room::{Chart, Host, Plane};
 
 use crate::look::{Flash, Lamp, Look, Switch, Window};
 use crate::prop::Prop;
-use crate::room::chart_frame;
+use crate::room::{chart_frame, metres};
 
 /// Earth's look, built once.
 pub fn look() -> &'static Look {
@@ -164,6 +164,16 @@ fn fabric(out: &mut Vec<Prop>, windows: &mut Vec<Window>) {
             Plane::Wall => wall(out, windows, chart),
             Plane::Ceiling => {}
         }
+    }
+    // The carpet under the stair, which no chart covers (a body over it
+    // stands on the stair, not the deck) but the eye sees through the
+    // kit stair's open treads: left bare, it is a hole the stair's foot
+    // runs down into.
+    for walk in net.walks.iter().filter(|walk| walk.rise.is_some()) {
+        let a = Vec3::from_array(walk.lo.map(|n| metres(i64::from(n))));
+        let b = Vec3::from_array(walk.hi.map(|n| metres(i64::from(n))));
+        let (lo, hi) = (a.min(b), a.max(b));
+        tiles(out, CARPET, (lo.x, lo.y + 0.004, lo.z), (hi.x, hi.z));
     }
     // The hall's roof, and the intake's.
     tiles(out, PANEL, (X0, ROOF, Z_BACK), (X1, Z_NEAR));

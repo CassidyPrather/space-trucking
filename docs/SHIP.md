@@ -169,6 +169,19 @@ one volume (a mezzanine over the hold, a catwalk, a ladder well) rather
 than stacked boxes. The helm forward, the furnace aft, an airlock on
 each flank, and every room born full of rubbish.
 
+**The helm is a seat.** The pilot's chair stands in the nose square to
+the flight desk, and the instruments are on that desk: the chart's CRT
+on its front lip, the launch lever on its starboard wing at the right
+hand, the destination preview and the ETA gauge standing on its top
+either side of the chart, the octagon windows beyond. Each focus pose
+is fitted from where a body in the chair has its eyes
+(`helm::seated_eye`) — the chart's *is* the seated eye, the lever's a
+lean toward it — and `rig::pose_is_aboard` refuses any pose that is not
+over walkable deck at a seated-to-standing eye height, so a camera can
+never again park hovering over a table. The bridge deck between the
+chair and the rail over the well is open floor: the room you walk up
+to the helm through.
+
 **The windows are wall modules.** The fabric tiler picks, per 2.5 m
 module, plate or glass (`glazing` in `crates/cabin/src/ship.rs`), so the
 whitebox and the hull keep one outline and a window is never a part bolted

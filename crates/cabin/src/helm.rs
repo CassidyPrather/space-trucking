@@ -4,12 +4,26 @@
 //! The chart and the launch lever stopped being cargo. The sim never
 //! noticed: they were always two logical rects (`layout::MAP_PANEL`,
 //! `layout::LAUNCH_LEVER`), and all that changed is what the cabin binds
-//! them to — a CRT laid in the chart table and a lever on its pedestal,
-//! here, rather than whichever piece of cargo carried them. The CRT's
-//! paint is `crate::crt`'s, as it always was; the destination preview
-//! hangs beside the chart, passive glass that reads without being
-//! worked, and the ETA gauge hangs over the chart's other end, reading
-//! the leg.
+//! them to — a CRT on the flight desk's lip and a lever on its starboard
+//! wing, here, rather than whichever piece of cargo carried them. The
+//! CRT's paint is `crate::crt`'s, as it always was; the destination
+//! preview stands on the desk to port of the chart, passive glass that
+//! reads without being worked, and the ETA gauge stands to starboard,
+//! reading the leg.
+//!
+//! **It is a seat, not a table.** The helm used to be a chart table in
+//! the middle of the bridge with its glass leaning aft, the lever and
+//! the readings floating round it, and the pilot's chair behind it
+//! facing a flight desk that did nothing. The table stood with its aft
+//! edge two hand-spans off the rail over the well, so the only place to
+//! stand and read the chart was against that rail with your back to a
+//! storey of air — and the focus pose, fitted along the glass's normal,
+//! parked the eye two and a half metres up, floating over the table
+//! where no body could be. Now the instruments are on the desk the chair
+//! was already facing, and every focus pose is fitted to land where a
+//! pilot sitting in it would have their eyes ([`seated_eye`]), or where
+//! they would lean to for the lever: the windows ahead, the deck behind,
+//! and the whole bridge between the chair and the rail free to walk.
 //!
 //! All of it runs on the ship's power: in the blackout the tubes go to
 //! dead glass, and the gauge's face, marks, needle and lamps and the
@@ -22,25 +36,63 @@ use space_trucking::sim::ShipState;
 use space_trucking::sim::layout::{self, Rect};
 
 use crate::fx::{Mains, Powered};
-use crate::rig::BAY_CELL;
 use crate::surface::{SimSurface, Station};
 use crate::{Phase, glow, palette};
 
-/// The chart table's middle on the bridge deck, in the ship's frame.
-fn table() -> Vec3 {
+/// A point on the bridge, in metres of the ship's frame with `y` off the
+/// bridge deck: the helm is measured against the flight desk standing in
+/// the nose (`crate::ship`'s `helm`), whose sloped front lip runs from
+/// z −7.3 (0.83 m up) to z −7.6 (1.0 m), with its flat top behind.
+fn bridge(x: f32, y: f32, z: f32) -> Vec3 {
     let up = crate::room::metres(i64::from(space_trucking::sim::hosts::ship::STOREY));
-    Vec3::new(0.0, up, -8.0 * BAY_CELL)
+    Vec3::new(x, up + y, z)
 }
 
-/// How far the chart glass leans back toward whoever stands aft of it.
-const LEAN: f32 = 0.42;
+/// **The pilot's chair**, on the bridge deck square to the flight desk:
+/// its front a knee's length off the desk's lip, its back two metres of
+/// open deck short of the rail. `crate::ship` stands the chair here.
+#[must_use]
+pub fn seat() -> Vec3 {
+    bridge(0.0, 0.0, -6.6)
+}
+
+/// Where a pilot sitting in [`seat`] has their eyes: the height a body
+/// on that chair's cushion looks from, a hand forward of its middle.
+/// The chart's focus pose is fitted to land here.
+#[must_use]
+pub fn seated_eye() -> Vec3 {
+    seat() + Vec3::new(0.0, crate::rig::SEATED_EYE, -0.04)
+}
+
+/// How far the chart glass leans back from upright: a monitor tipped
+/// to meet an eye a little above it.
+const LEAN: f32 = 0.35;
 
 /// The chart glass's width in metres; its height follows the map's own
-/// aspect, so a POI is round on the glass.
-const CHART_W: f32 = 1.5;
+/// aspect, so a POI is round on the glass. The focus fit frames the
+/// glass whatever its size, so this decides only how far off the eye
+/// sits — and at this size, that is the distance from the lip of the
+/// desk back to the chair.
+const CHART_W: f32 = 0.7;
+
+/// The chart glass's middle: standing off the desk's front lip, its
+/// foot just under the lip's edge the way a monitor on a desk-edge arm
+/// hangs, so nothing of the desk pokes through the glass.
+const CHART_AT: (f32, f32, f32) = (0.0, 1.05, -7.36);
 
 /// The launch lever's track, in metres across.
 const LEVER_W: f32 = 0.5;
+
+/// The lever's middle: on the desk's starboard wing, by the pilot's
+/// right hand.
+const LEVER_AT: (f32, f32, f32) = (0.95, 1.08, -7.2);
+
+/// How far the lever's panel leans back from upright.
+const LEVER_LEAN: f32 = 0.52;
+
+/// The height off the deck the lever's plinth stands on: just under the
+/// top of the desk's starboard wing, so its foot is buried in the desk.
+const LEVER_FOOT: f32 = 0.88;
 
 /// The lever's panel: a margin round `layout::LAUNCH_LEVER`, the same
 /// region the gesture layer reads a pull in.
@@ -59,30 +111,30 @@ pub struct HelmPlugin;
 
 impl Plugin for HelmPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, (spawn, read).chain().in_set(Phase::View));
+        app.add_systems(Startup, stations)
+            .add_systems(Update, (spawn, read).chain().in_set(Phase::View));
     }
 }
 
 /// A quad's two half-axes for a panel `w × h` leaning back by `lean`
-/// radians from upright, facing +Z (aft).
-fn panel(w: f32, h: f32, lean: f32) -> (Vec3, Vec3) {
+/// radians from upright, facing +Z (aft) turned `yaw` radians about the
+/// vertical.
+fn panel(w: f32, h: f32, lean: f32, yaw: f32) -> (Vec3, Vec3) {
+    let turn = Quat::from_rotation_y(yaw);
     let down = Vec3::new(0.0, -lean.cos(), lean.sin());
-    (Vec3::X * (w * 0.5), down * (h * 0.5))
+    (turn * Vec3::X * (w * 0.5), turn * down * (h * 0.5))
 }
 
-/// **The chart's glass**: a CRT laid in the table, leaning toward the
-/// stern so a body standing aft of the table reads it — the surface the
-/// sim's `MAP_PANEL` is worked through.
+/// **The chart's glass**: a CRT on the flight desk's lip, square to the
+/// chair and tipped back to the seated eye — the surface the sim's
+/// `MAP_PANEL` is worked through.
 #[must_use]
 pub fn chart_face() -> SimSurface {
     let aspect = layout::MAP_PANEL.h / layout::MAP_PANEL.w;
-    let (half_u, half_v) = panel(
-        CHART_W,
-        CHART_W * aspect,
-        std::f32::consts::FRAC_PI_2 - LEAN,
-    );
+    let (half_u, half_v) = panel(CHART_W, CHART_W * aspect, LEAN, 0.0);
+    let (x, y, z) = CHART_AT;
     SimSurface {
-        center: table() + Vec3::Y * 1.0,
+        center: bridge(x, y, z),
         half_u,
         half_v,
         rect: layout::MAP_PANEL,
@@ -91,13 +143,17 @@ pub fn chart_face() -> SimSurface {
     }
 }
 
-/// **The launch lever's panel**, on the chart's starboard hand.
+/// **The launch lever's panel**, on the desk's starboard wing, turned in
+/// to face the chair: the pull runs along the wing, toward the pilot.
 #[must_use]
 pub fn lever_face() -> SimSurface {
     let aspect = LEVER_PANEL.h / LEVER_PANEL.w;
-    let (half_u, half_v) = panel(LEVER_W, LEVER_W * aspect, std::f32::consts::FRAC_PI_4);
+    let (x, y, z) = LEVER_AT;
+    let center = bridge(x, y, z);
+    let to = seated_eye() - center;
+    let (half_u, half_v) = panel(LEVER_W, LEVER_W * aspect, LEVER_LEAN, to.x.atan2(to.z));
     SimSurface {
-        center: table() + Vec3::new(CHART_W.mul_add(0.5, 0.5), 1.05, 0.1),
+        center,
         half_u,
         half_v,
         rect: LEVER_PANEL,
@@ -107,14 +163,26 @@ pub fn lever_face() -> SimSurface {
 }
 
 /// The helm's worked surfaces, as the input path sees them — what the
-/// screenless cabin in `main`'s session tests bolts to its bridge.
+/// screenless cabin in `main`'s session tests bolts to its bridge, and
+/// what the focus poses are checked against.
 #[cfg(test)]
 #[must_use]
 pub fn faces() -> [(Station, SimSurface); 2] {
     [(Station::Map, chart_face()), (Station::Lever, lever_face())]
 }
 
-/// Stand the helm up once the CRT's textures exist.
+/// **The worked faces stand from the first frame.** They are geometry,
+/// not glass: the input path and the focus poses read them, and neither
+/// waits on a texture. A `--view tank` boot parks on the chart before
+/// the CRT's screens exist, and a chart whose face only arrived with its
+/// glass was, for that first frame, an instrument carried off — the
+/// camera let go of the focus and walked back to the hold.
+fn stations(mut commands: Commands) {
+    commands.spawn((Station::Map, chart_face(), Helm));
+    commands.spawn((Station::Lever, lever_face(), Helm));
+}
+
+/// Stand the helm's furniture up once the CRT's textures exist.
 fn spawn(
     mut commands: Commands,
     screens: Option<Res<crate::crt::Screens>>,
@@ -154,9 +222,9 @@ fn spawn(
             .with_scale(Vec3::new(w + 0.12, h + 0.12, 0.06)),
         Helm,
     ));
-    commands.spawn((Station::Map, chart, Helm));
-    // The destination preview: passive glass over the chart's port end.
-    let preview_at = centre + Vec3::new((-CHART_W).mul_add(0.5, -0.35), 0.35, -0.15);
+    // The destination preview: passive glass in a housing standing on the
+    // desk top to port of the chart, clear of the lip the chart hangs from.
+    let preview_at = bridge(-0.75, 1.31, -7.6);
     let preview = crate::crt::tube_glass(&mut materials, &screens.preview);
     commands.spawn((
         Mesh3d(skin.cube.clone()),
@@ -164,11 +232,17 @@ fn spawn(
         Transform::from_translation(preview_at).with_scale(Vec3::new(0.5, 0.5, 0.02)),
         Helm,
     ));
-    // The launch lever, on the chart's starboard hand.
+    commands.spawn((
+        Mesh3d(skin.cube.clone()),
+        MeshMaterial3d(skin.plate_shade.clone()),
+        Transform::from_translation(preview_at - Vec3::Z * 0.04)
+            .with_scale(Vec3::new(0.58, 0.56, 0.06)),
+        Helm,
+    ));
+    // The launch lever, on the desk's starboard wing.
     let lever = lever_face();
     let (half_u, half_v) = (lever.half_u, lever.half_v);
     let normal = half_v.cross(half_u).normalize();
-    commands.spawn((Station::Lever, lever, Helm));
     let rot = Quat::from_mat3(&Mat3::from_cols(
         half_u.normalize(),
         -half_v.normalize(),
@@ -186,6 +260,23 @@ fn spawn(
             )),
         Helm,
     ));
+    // Its plinth: a block from the wing's top up to the plate's low edge,
+    // so the plate is bolted to the desk rather than hung over it, and
+    // nothing of the block stands between the plate and the chair.
+    let foot = bridge(0.0, LEVER_FOOT, 0.0).y;
+    let sill = lever.center.y - half_v.y.abs() - 0.03;
+    commands.spawn((
+        Mesh3d(skin.cube.clone()),
+        MeshMaterial3d(skin.plate_shade.clone()),
+        Transform::from_translation(Vec3::new(
+            lever.center.x,
+            foot.midpoint(sill),
+            lever.center.z,
+        ))
+        .with_rotation(Quat::from_rotation_y((-half_u.z).atan2(half_u.x)))
+        .with_scale(Vec3::new(half_u.length() * 1.7, sill - foot, 0.16)),
+        Helm,
+    ));
     let knob = glow::phosphor(&mut materials, palette::AMBER, 1.5);
     commands.spawn((
         Mesh3d(skin.cube.clone()),
@@ -196,21 +287,23 @@ fn spawn(
             .with_scale(Vec3::new(0.08, 0.08, 0.08)),
         Helm,
     ));
-    gauge(&mut commands, &skin, &mut materials, centre + GAUGE_AT);
+    let hub = bridge(GAUGE_AT.0, GAUGE_AT.1, GAUGE_AT.2);
+    gauge(&mut commands, &skin, &mut materials, hub);
 }
 
 // ---- The ETA gauge ----
 //
 // The instrument that used to ride a brass drum of cargo (the retired
-// `EtaGauge` kind), bolted to the table now, over the chart's starboard
-// end where the preview stands over its port one. Not a word and not a
+// `EtaGauge` kind), bolted to the flight desk now, to starboard of the
+// chart where the preview stands to port of it. Not a word and not a
 // number: a needle draining across a graduated dial toward an arrival
 // mark that wakes as the leg closes, and under the dial a bar of lamps
 // filling with the leg sailed. Each of the three answers "how long", and
 // all three read [`remaining`].
 
-/// Where the gauge's hub stands, from the chart glass's middle.
-const GAUGE_AT: Vec3 = Vec3::new(1.1, 0.5, -0.2);
+/// Where the gauge's hub stands on the bridge ([`bridge`]): on the desk
+/// top to starboard of the chart, its sill clear of the desk.
+const GAUGE_AT: (f32, f32, f32) = (0.8, 1.5, -7.6);
 
 /// The dial's face, metres square.
 const DIAL: f32 = 0.46;
@@ -433,6 +526,67 @@ mod tests {
     use space_trucking::sim::{Ship, ShipState};
 
     use super::*;
+
+    /// **Every helm focus is taken from the chair.** The pilot sits to
+    /// read the chart and leans to the lever; neither pose may stand
+    /// anywhere a body could not put its head (`rig::pose_is_aboard`:
+    /// over the bridge deck, at seated to standing height), and neither
+    /// may ask the pilot to get up — the chart's eye is the seated eye
+    /// itself, the lever's a lean from it. Each face looks at the chair,
+    /// and the deck aft of the chair is open floor to stand on.
+    ///
+    /// The old chart table broke three of these at once: its fitted eye
+    /// hung 2.4 m over the deck, above the table, and the only floor in
+    /// front of its glass was a strip against the rail over the well.
+    #[test]
+    fn every_focus_is_taken_from_the_chair() {
+        use crate::rig::{EYE_HEIGHT, Focus, REACH, focus_pose, pose_is_aboard};
+        use space_trucking::sim::room::{Rooms, SHIP};
+        let plan: Vec<_> = crate::room::Placed::of(&Rooms::new(), SHIP)
+            .into_iter()
+            .collect();
+        let envelope = crate::room::Envelope::of(&plan);
+        let eye = seated_eye();
+        assert!(
+            pose_is_aboard(&envelope, eye),
+            "the seated eye {eye} is not over the bridge deck"
+        );
+        let faces = faces();
+        for (station, face) in faces {
+            let focus = Focus::of(station).expect("every helm face is focused");
+            let (at, _) = focus_pose(focus, &faces, eye).expect("the helm owns its faces");
+            assert!(
+                pose_is_aboard(&envelope, at),
+                "{focus:?} parks the eye at {at}, where no body could put its head"
+            );
+            assert!(
+                at.distance(eye) < 0.9,
+                "{focus:?} parks the eye at {at}: the pilot would have to leave the chair"
+            );
+            assert!(
+                at.distance(face.center) < REACH,
+                "{focus:?}'s face is out of arm's reach of its own pose"
+            );
+            let toward = (eye - face.center).normalize();
+            assert!(
+                face.normal().dot(toward) > 0.75,
+                "{focus:?}'s face does not look at the chair"
+            );
+        }
+        let (chart, _) = focus_pose(Focus::Tank, &faces, eye).expect("the chart");
+        assert!(
+            chart.distance(eye) < 0.1,
+            "the chart is read from {chart}, not from the chair's eye {eye}"
+        );
+        // Standing room: a body stands behind the chair, a step aft.
+        for aft in [0.6, 1.2, 1.8] {
+            let stand = seat() + Vec3::new(0.0, EYE_HEIGHT, aft);
+            assert!(
+                envelope.holds(stand),
+                "no deck to stand on {aft} m aft of the chair"
+            );
+        }
+    }
 
     fn ship(state: ShipState, selected: Option<u8>) -> Ship {
         let mut ship = *space_trucking::sim::Sim::new(1).ship();

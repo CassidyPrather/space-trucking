@@ -646,7 +646,6 @@ asset sm_prop_lever_01
 asset sm_prop_light_03
 asset sm_prop_light_04
 asset sm_prop_locker_01
-asset sm_prop_maptable_01
 asset sm_prop_market_stall_02
 asset sm_prop_pallet_01
 asset sm_prop_pipe_large_bundle_01

@@ -712,6 +712,25 @@ struct Pane {
 }
 
 impl Pane {
+    /// The pane a `SkyPane` entity's live pose stands, or `None` for a
+    /// window sold — scaled to nothing, which is not a hole.
+    fn of(pose: &GlobalTransform, glass: Handle<StandardMaterial>) -> Option<Self> {
+        // The glass is a unit cube the rig scaled to its size, so the
+        // transform's own axes ARE its extents.
+        let axes = pose.affine().matrix3;
+        let half_u = Vec3::from(axes.x_axis) * 0.5;
+        let half_v = Vec3::from(axes.y_axis) * 0.5;
+        let u = half_u.try_normalize()?;
+        let v = half_v.try_normalize()?;
+        Some(Self {
+            glass,
+            centre: pose.translation(),
+            half_u,
+            half_v,
+            facing: u.cross(v),
+        })
+    }
+
     /// The quad's four world corners, for measuring a wall's glass.
     fn corners(&self) -> [Vec3; 4] {
         [
@@ -779,25 +798,42 @@ fn plane_axes(facing: Vec3) -> (Vec3, Vec3) {
 /// of the near plane, and the wall's render therefore CONTAINS each
 /// pane's render exactly. `(u, v)` are the plane's own axes and
 /// `(lo, hi)` the wall rectangle's bounds in them; the result takes a
-/// pane-local `uv` (Bevy's rectangle: `u` along local +X, `v` DOWN from
-/// local +Y) to the same point in the sky's image (`u` along the
+/// pane-local `uv` to the same point in the sky's image (`u` along the
 /// aperture's +u, `v` down from its +v, because a render target's first
 /// row is the top of the frame).
+///
+/// **The pane-local `uv` is the cube's, not a rectangle's.** The glass
+/// is the skin's unit cube (`look::Window::pose`), and the face turned to
+/// the crew is its +Z face, which Bevy paints `u` along local +X and `v`
+/// UP from local −Y. A `Rectangle` runs its `v` the other way, down from
+/// +Y. The first portal glass was a rectangle and this map was written
+/// for it; the glass became a cube and the map did not follow, so every
+/// pane aboard showed its sky mirrored top to bottom. A mirrored portal
+/// is not a still picture: the eye's height and depth both move the
+/// mirror line's reflection, so the stars slid up, down and apart as the
+/// crew walked, a different way in every window. The test that pins
+/// this (`a_star_holds_still_through_every_pane_from_every_eye`) reads
+/// the cube's real coordinates off the mesh, so the next change of glass
+/// fails there rather than in a playtest.
 fn sub_uv(pane: &Pane, u: Vec3, v: Vec3, lo: Vec2, hi: Vec2) -> Affine2 {
     let span = (hi - lo).max(Vec2::splat(f32::EPSILON));
     let (cu, cv) = (pane.centre.dot(u), pane.centre.dot(v));
     let (uu, uv) = (pane.half_u.dot(u), pane.half_u.dot(v));
     let (vu, vv) = (pane.half_v.dot(u), pane.half_v.dot(v));
-    // x(a, b) = (cu + (2a-1)·uu + (1-2b)·vu - lo.x) / span.x
-    // y(a, b) = (hi.y - cv - (2a-1)·uv - (1-2b)·vv) / span.y
+    // The face's point (a, b) stands at centre + (2a-1)·half_u +
+    // (2b-1)·half_v, which in the wall's plane is
+    //   x(a, b) = cu + (2a-1)·uu + (2b-1)·vu
+    //   y(a, b) = cv + (2a-1)·uv + (2b-1)·vv
+    // and the sky's image reads (x - lo.x) / span.x across and
+    // (hi.y - y) / span.y down.
     Affine2::from_mat2_translation(
         Mat2::from_cols(
             Vec2::new(2.0 * uu / span.x, -2.0 * uv / span.y),
-            Vec2::new(-2.0 * vu / span.x, 2.0 * vv / span.y),
+            Vec2::new(2.0 * vu / span.x, -2.0 * vv / span.y),
         ),
         Vec2::new(
-            (cu - uu + vu - lo.x) / span.x,
-            (hi.y - cv + uv - vv) / span.y,
+            (cu - uu - vu - lo.x) / span.x,
+            (hi.y - cv + uv + vv) / span.y,
         ),
     )
 }
@@ -809,7 +845,8 @@ struct SkyPlan {
     aperture: Aperture,
     rot: Quat,
     size: UVec2,
-    panes: Vec<(Handle<StandardMaterial>, Affine2)>,
+    /// Each pane served, with the remap that picks its rectangle out.
+    panes: Vec<(Pane, Affine2)>,
 }
 
 /// Gather the standing panes into skies: one per wall, nearest wall first,
@@ -892,7 +929,7 @@ fn plan_skies(panes: Vec<(u64, Pane)>, eye: Vec3, how: Grouping) -> (Vec<SkyPlan
             ),
             panes: wall
                 .iter()
-                .map(|(_, pane)| (pane.glass.clone(), sub_uv(pane, u, v, lo, hi)))
+                .map(|(_, pane)| (pane.clone(), sub_uv(pane, u, v, lo, hi)))
                 .collect(),
         });
     }
@@ -2114,42 +2151,26 @@ fn aim_skies(
 
     let mut standing: Vec<(u64, Pane)> = Vec::new();
     for (entity, pose, glass) in &glass {
-        // The pane's own frame: the glass is a unit rectangle the rig
-        // scaled to its size, so the transform's own axes ARE its extents.
-        let axes = pose.affine().matrix3;
-        let half_u = Vec3::from(axes.x_axis) * 0.5;
-        let half_v = Vec3::from(axes.y_axis) * 0.5;
-        let centre = pose.translation();
         // A window sold, scaled to nothing, is not a hole.
-        let (Some(u), Some(v)) = (half_u.try_normalize(), half_v.try_normalize()) else {
+        let Some(pane) = Pane::of(pose, glass.0.clone()) else {
             unlit(&mut materials, &glass.0);
             continue;
         };
-        let facing = u.cross(v);
         // A window has a front, and the eye must be in front of it — and
         // it must be somewhere the eye could actually look. A sphere
         // around the glass is the conservative test: it never hides a
         // pane that is really on screen, and it catches every pane on
         // the wall behind the crew's back, which is where the saving is.
-        let showing = (at - centre).dot(facing) > 1e-3
+        let showing = (at - pane.centre).dot(pane.facing) > 1e-3
             && seen.intersects_sphere(
                 &Bounds {
-                    center: centre.into(),
-                    radius: (half_u + half_v).length(),
+                    center: pane.centre.into(),
+                    radius: (pane.half_u + pane.half_v).length(),
                 },
                 true,
             );
         if showing {
-            standing.push((
-                entity.to_bits(),
-                Pane {
-                    glass: glass.0.clone(),
-                    centre,
-                    half_u,
-                    half_v,
-                    facing,
-                },
-            ));
+            standing.push((entity.to_bits(), pane));
         } else {
             unlit(&mut materials, &glass.0);
         }
@@ -2180,8 +2201,8 @@ fn aim_skies(
             // which is a slot this loop has already declined to serve.
             drop(images.insert(&skies.images[sky.0], void_target(plan.size)));
         }
-        for (glass, uv) in &plan.panes {
-            lit(&mut materials, glass, &skies.images[sky.0], *uv);
+        for (pane, uv) in &plan.panes {
+            lit(&mut materials, &pane.glass, &skies.images[sky.0], *uv);
         }
     }
 
@@ -2476,7 +2497,248 @@ mod tests {
         assert!(clock.heat() <= 0.0, "the flood must end inside the law");
     }
 
-    // ------------------------------------------------- one wall, one sky --
+    // ------------------------------------------------ the stars hold still --
+
+    /// Where a point of the void lands in a sky's own image, as the
+    /// texture coordinate a pane samples it at: `u` across from the left,
+    /// `v` down from the top, because a render target's first row is the
+    /// top of its frame.
+    fn image_uv(plan: &SkyPlan, eye: Vec3, at: Vec3) -> Vec2 {
+        let view = plan.rot.inverse() * (at - eye);
+        let clip = plan.aperture.get_clip_from_view() * view.extend(1.0);
+        let ndc = clip.truncate() / clip.w;
+        (Vec2::new(ndc.x, -ndc.y) + 1.0) * 0.5
+    }
+
+    /// The glass's own face, as the skin's unit cube draws it: the map
+    /// from a texture coordinate on its +Z face (the one turned to the
+    /// crew) to the point of the cube that coordinate is painted on, on
+    /// the glass's middle plane. Read off Bevy's own mesh, not
+    /// remembered, because which way a primitive's UVs run is exactly the
+    /// fact that went wrong once.
+    fn glass_face() -> impl Fn(Vec2) -> Vec3 {
+        use bevy::mesh::VertexAttributeValues as Values;
+        let mesh = Mesh::from(Cuboid::new(1.0, 1.0, 1.0));
+        let (
+            Some(Values::Float32x3(at)),
+            Some(Values::Float32x3(normal)),
+            Some(Values::Float32x2(uv)),
+        ) = (
+            mesh.attribute(Mesh::ATTRIBUTE_POSITION),
+            mesh.attribute(Mesh::ATTRIBUTE_NORMAL),
+            mesh.attribute(Mesh::ATTRIBUTE_UV_0),
+        )
+        else {
+            panic!("a cuboid has positions, normals and uvs");
+        };
+        let face: Vec<(Vec3, Vec2)> = at
+            .iter()
+            .zip(normal)
+            .zip(uv)
+            .filter(|((_, n), _)| Vec3::from(**n).z > 0.5)
+            .map(|((p, _), t)| (Vec3::from(*p), Vec2::from(*t)))
+            .collect();
+        let (p0, t0) = face[0];
+        let &(p1, t1) = face
+            .iter()
+            .find(|(_, t)| (t.y - t0.y).abs() < 1e-6 && (t.x - t0.x).abs() > 0.5)
+            .expect("a face has an edge along u");
+        let &(p2, t2) = face
+            .iter()
+            .find(|(_, t)| (t.x - t0.x).abs() < 1e-6 && (t.y - t0.y).abs() > 0.5)
+            .expect("a face has an edge along v");
+        move |t: Vec2| {
+            let p = p0
+                + (p1 - p0) * ((t.x - t0.x) / (t1.x - t0.x))
+                + (p2 - p0) * ((t.y - t0.y) / (t2.y - t0.y));
+            Vec3::new(p.x, p.y, 0.0)
+        }
+    }
+
+    /// Every pane a crew could stand among, hung exactly where
+    /// `look::spawn` hangs it: the ship's own glass, and for each host
+    /// the ship's glass beside that host's, berthed in its own slot —
+    /// which is every set of windows that is ever lit at once.
+    fn boards() -> Vec<(String, Vec<(GlobalTransform, Pane)>)> {
+        use space_trucking::sim::hosts::HOSTS;
+        use space_trucking::sim::room::Rooms;
+        let hang = |look: &crate::look::Look, frame: &Transform| {
+            look.panes()
+                .iter()
+                .filter_map(|window| {
+                    let pose = GlobalTransform::from(window.pose(frame));
+                    Pane::of(&pose, Handle::default()).map(|pane| (pose, pane))
+                })
+                .collect::<Vec<_>>()
+        };
+        let ship = hang(
+            crate::look::of(None),
+            &crate::room::frame(space_trucking::sim::SHIP),
+        );
+        let mut boards = vec![("ship".to_owned(), ship.clone())];
+        for host in HOSTS {
+            let frame = crate::room::frame(Rooms::slot_for(host.role()));
+            let own = hang(crate::look::of(Some(host)), &frame);
+            if !own.is_empty() {
+                boards.push((
+                    format!("{host:?}"),
+                    ship.iter().cloned().chain(own).collect(),
+                ));
+            }
+        }
+        boards
+    }
+
+    /// **The stars hold still.** A star is at infinity, so from wherever
+    /// the crew stands, the point of the glass it is painted on must lie
+    /// on the line from the eye toward it: walk, crouch, press your nose
+    /// to the pane, and it stays put in the world while the window frame
+    /// slides across it. Turning the head cannot move it either, because
+    /// the head is not in this sum at all.
+    ///
+    /// Checked end to end, on the real thing: every pane of every space,
+    /// hung by the function that hangs it, gathered into skies by the
+    /// grouping law from dozens of eyes (square on, to either side, high,
+    /// low, a hand's breadth off the glass, across the room), every pane
+    /// each plan serves, at points across its face. For each, the ray
+    /// from the eye through that point of the glass is followed out to the
+    /// deep field's shell, projected through the sky's own aperture into
+    /// its image, and compared with what the pane's own remap reads at
+    /// that point of its face — through the cube's real texture
+    /// coordinates, read off the mesh. Any of the ways a portal goes
+    /// wrong (a flipped or mirrored face, two walls taken for one, a pane
+    /// borrowing a sky aimed through some other hole, a frustum cut at the
+    /// wrong place) puts a star somewhere the ray does not go, and shows
+    /// up here as a texel count.
+    #[test]
+    fn a_star_holds_still_through_every_pane_from_every_eye() {
+        let face = glass_face();
+        let samples = [
+            Vec2::new(0.5, 0.5),
+            Vec2::new(0.1, 0.12),
+            Vec2::new(0.9, 0.2),
+            Vec2::new(0.15, 0.88),
+            Vec2::new(0.8, 0.95),
+        ];
+        let mut faults: Vec<String> = Vec::new();
+        let mut checked = 0_usize;
+        for (name, board) in boards() {
+            assert!(!board.is_empty(), "{name} hangs no glass at all");
+            for (_, target) in &board {
+                let across = Vec3::Y.cross(target.facing).normalize_or(Vec3::X);
+                let up = target.facing.cross(across);
+                for depth in [0.25, 1.1, 3.4] {
+                    for side in [-1.3, 0.0, 0.9] {
+                        for rise in [-0.7, 0.0, 0.6] {
+                            let eye =
+                                target.centre + target.facing * depth + across * side + up * rise;
+                            let standing: Vec<(u64, Pane)> = board
+                                .iter()
+                                .enumerate()
+                                .filter(|(_, (_, pane))| {
+                                    (eye - pane.centre).dot(pane.facing) > 1e-3
+                                })
+                                .map(|(i, (_, pane))| (i as u64, pane.clone()))
+                                .collect();
+                            let (plans, _) = plan_skies(standing, eye, Grouping::Wall);
+                            for plan in &plans {
+                                for (pane, uv) in &plan.panes {
+                                    let (pose, _) = board
+                                        .iter()
+                                        .find(|(_, p)| p.centre == pane.centre)
+                                        .expect("a served pane is a hung pane");
+                                    for &at in &samples {
+                                        let glass = pose.transform_point(face(at));
+                                        let toward = (glass - eye).normalize();
+                                        let star = eye + toward * STAR_SHELL;
+                                        let want = image_uv(plan, eye, star);
+                                        let got = uv.transform_point2(at);
+                                        checked += 1;
+                                        // A texel of the coarsest sky.
+                                        if (got - want).abs().max_element() > 1.0 / 256.0 {
+                                            faults.push(format!(
+                                                "{name}: pane at {:.2} facing {:.2}, eye {eye:.2}, \
+                                                 face {at}: drawn at {got:.3}, belongs at {want:.3}",
+                                                pane.centre, pane.facing
+                                            ));
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(checked > 100_000, "the check must actually look: {checked}");
+        let shown = faults.len().min(12);
+        assert!(
+            faults.is_empty(),
+            "{} of {checked} star sightings land off their ray, e.g.:\n{}",
+            faults.len(),
+            faults[..shown].join("\n")
+        );
+    }
+
+    /// **Every pane faces its own crew.** A window has a front, and the
+    /// sky is only drawn for an eye standing before it; glass hung facing
+    /// out of its space is a window nobody aboard can ever see out of —
+    /// black from every eye, which reads as "the stars are broken" just as
+    /// surely as stars that swim. The floor the crew walks (the middle
+    /// of the space's charts) must be in front of every pane glazed into
+    /// it — a wall's window and the hermitage's crack at the back of its
+    /// grotto alike, the latter standing well past the charts it looks
+    /// back over.
+    #[test]
+    fn every_pane_looks_into_its_own_space() {
+        use space_trucking::sim::hosts::HOSTS;
+        use space_trucking::sim::room::Rooms;
+        let sim = Sim::new(7);
+        let ship = crate::room::Placed::of(sim.rooms(), space_trucking::sim::SHIP)
+            .expect("the ship is a space");
+        let hosts = HOSTS.into_iter().filter_map(|host| {
+            let net = host.net()?;
+            let id = Rooms::slot_for(host.role());
+            Some(crate::room::Placed {
+                id,
+                host: Some(host),
+                net,
+                frame: crate::room::frame(id),
+                charts: crate::room::charts(id, net),
+            })
+        });
+        let mut faults = Vec::new();
+        for placed in std::iter::once(ship).chain(hosts) {
+            let (lo, hi) = placed.bounds();
+            for window in crate::look::of(placed.host).panes() {
+                let pose = window.pose(&placed.frame);
+                let facing = pose.rotation * Vec3::Z;
+                // Hung the way it was declared, by a true rotation: a
+                // skylight or a well's floor (facing straight up) is a
+                // pane too, and once came out of a degenerate frame tilted
+                // and shrunk.
+                let declared = placed.frame.rotation * window.facing.normalize();
+                if !pose.rotation.is_normalized() || facing.dot(declared) < 0.999 {
+                    faults.push(format!(
+                        "{:?}: pane at {:.2} declared facing {declared:.2}, hung facing {facing:.2}",
+                        placed.host, pose.translation,
+                    ));
+                }
+                let floor = (lo + hi) * 0.5;
+                if (floor - pose.translation).dot(facing) <= 0.0 {
+                    faults.push(format!(
+                        "{:?}: pane at {:.2} turns its back on {lo:.2}..{hi:.2}",
+                        placed.host, pose.translation,
+                    ));
+                }
+            }
+        }
+        assert!(
+            faults.is_empty(),
+            "glass facing the void:\n{}",
+            faults.join("\n")
+        );
+    }
 
     // ------------------------------------------------------ the hulls --
 

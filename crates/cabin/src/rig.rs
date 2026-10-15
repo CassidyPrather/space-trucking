@@ -71,7 +71,13 @@ pub const EYE_HEIGHT: f32 = 1.5;
 // with the front wall, so this reaches the front row with the same
 // clearance the aft row gets, and `walk_envelope_covers_the_floor` now
 // asserts the whole deck is standable rather than merely near.
-const WALK_SPEED: f32 = 1.3;
+const WALK_SPEED: f32 = 2.1;
+
+/// Holding `Shift` while walking: a brisk trot for crossing the bigger
+/// hosts, where a cabin-sized pace made every errand a slog. `Shift`
+/// is already the lift and quick-move's modifier with the wheel and the
+/// click (`keys::GAME`); with `WASD` down it can only mean hurry.
+const RUN_SPEED: f32 = 4.2;
 
 /// Eye height while passing a doorway, and how fast the body bends into
 /// it. The stoop is a whole cell of clearance under the lintel, and it
@@ -764,7 +770,12 @@ pub fn steer(
                 // only. A step that leaves the union slides along it, so
                 // walking into a jamb glances off instead of stopping —
                 // and walking THROUGH one carries you into the next room.
-                let want = rig.pos + step.normalize() * WALK_SPEED * time.delta_secs();
+                let pace = if keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]) {
+                    RUN_SPEED
+                } else {
+                    WALK_SPEED
+                };
+                let want = rig.pos + step.normalize() * pace * time.delta_secs();
                 // The floor the body stands on decides the eye's height;
                 // the step keeps the plan and the height together, and
                 // the eye eases toward it below so a stair is a climb.

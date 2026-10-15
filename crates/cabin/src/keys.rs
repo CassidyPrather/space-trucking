@@ -119,7 +119,8 @@ pub enum Refused {
 ///   a carry key on it would do one of those as well.
 /// - `W`, `A`, `S`, `D` walk, and a carry is walked.
 /// - `Space`, `F` and `M` are pause, warp and mute, live in every mode.
-/// - `Shift` and `Ctrl` are read with the wheel and the click — the lift,
+/// - `Shift` runs while walking, and `Shift` and `Ctrl` are read with the
+///   wheel and the click — the lift,
 ///   the fine turn, quick-move — so a step bound to one would fire under
 ///   every one of those gestures.
 /// - `Alt` and `Super` are the system's: window switching, the OS menu.

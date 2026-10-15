@@ -40,7 +40,7 @@ a sandbox that never touches your real save. Sweep the whole
 attachment surface in one sitting; the fixture's own test keeps its
 board legal as rules grow.
 
-Controls: mouse looks and `WASD` walks; with empty hands, aim at a
+Controls: mouse looks and `WASD` walks (hold `Shift` to run); with empty hands, aim at a
 station and click (or press `E`) to focus it — the camera glides to a
 fitted viewpoint and the cursor frees for the usual clicking and
 dragging.

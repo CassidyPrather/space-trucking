@@ -319,11 +319,15 @@ fn deck(out: &mut Vec<Prop>) {
         )
         .scale(s),
     );
-    // The pier, out over the pool, with its rope rails.
+    // The pier, out over the pool, with its rope rails. Drawn a twentieth
+    // longer than the mesh, so its planks reach the walk's own end
+    // (z −13.75): at life size they stopped twenty centimetres short,
+    // and a body walked out onto air.
     out.push(
         p("neptune_pier", 0.0, DECK + 0.02, DECK_Z + 0.1)
             .yaw(PI)
-            .scale(0.62),
+            .scale(0.62)
+            .stretch(Vec3::new(1.0, 1.0, 1.05)),
     );
     for x in [-0.7, 0.7] {
         // Butted end to end (each is 2.39 m), not one post over another.

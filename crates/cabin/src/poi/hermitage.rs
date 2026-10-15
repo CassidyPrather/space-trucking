@@ -462,6 +462,14 @@ fn ledge(k: &mut Kit) {
             k.put(p(PLANKS, x, UP - 0.03 - drop, z));
         }
     }
+    // The terrace under the planks. The two rows of boards are ragged at
+    // their edges and gapped between them, and with nothing beneath they
+    // showed a black seam down the ledge's whole length and a black
+    // chink between every board; a deck just under them (stretched to
+    // the ledge's 3.75 m) gives the gaps a floor to show instead.
+    for j in 0..3 {
+        k.put(p(FLOOR, X0, UP - 0.1, Z1 + 2.5 * j as f32).stretch(Vec3::new(1.5, 1.0, 1.0)));
+    }
     // The rail along its edge.
     for z in [-10.4, -13.8, -17.1] {
         k.put(p(POST, LEDGE_X - 0.2, UP, z).scale(0.2));

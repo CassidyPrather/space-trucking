@@ -336,6 +336,22 @@ fn airlocks(out: &mut Vec<Prop>) {
     out.push(Prop::new("sm_bld_airlock_01", Vec3::new(-5.0, 0.0, -1.5)).yaw(yaw_onto(Vec3::Z)));
     // Starboard: at x = 5 m, z −3.75..−1.25, faced the other way.
     out.push(Prop::new("sm_bld_airlock_01", Vec3::new(5.0, 0.0, -1.0)).yaw(yaw_onto(Vec3::NEG_Z)));
+    // **The sills.** Between the hull (x = ±5 m) and the mouth a docked
+    // space stands at (±5.625 m) is a cell of threshold the sim walks
+    // (the net's two flat walks) and nothing tiles: the deck stops at the
+    // hull and every host's floor starts at its mouth. The airlock's own
+    // frame covers the inboard two-thirds of it, so from aboard nothing
+    // shows; from inside a host, looking back at the door, the last
+    // twenty centimetres were a black slot into the void under every
+    // docked doorway. A half deck tile, squeezed to the cell and turned
+    // across the opening, floors it.
+    let sill = |at: Vec3, along: Vec3| {
+        Prop::new("sm_bld_base_floor_half_01", at)
+            .stretch(Vec3::new(1.0, 1.0, 0.5))
+            .yaw(yaw_onto(along))
+    };
+    out.push(sill(Vec3::new(-5.625, 0.0, 1.25), Vec3::NEG_Z));
+    out.push(sill(Vec3::new(5.0, 0.0, -1.25), Vec3::NEG_Z));
     for z in [1.77, 2.43] {
         out.push(Prop::new("sm_prop_space_suit_01", Vec3::new(-4.85, 0.3, z)).yaw(FRAC_PI_2));
     }

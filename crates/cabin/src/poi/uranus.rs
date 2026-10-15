@@ -60,6 +60,8 @@ const WELL_Z1: f32 = -17.5;
 /// The side gallery's inner edge, and where both galleries begin.
 const SIDE_X: f32 = 5.0;
 const BACK_Z: f32 = -20.0;
+/// A small plate's stretch to one cell deep (2.5 m to 0.625 m).
+const QUARTER_Z: Vec3 = Vec3::new(1.0, 1.0, 0.25);
 /// The structural kit's module, and half a wall's thickness.
 const M: f32 = 2.5;
 const WALL_HALF: f32 = 0.11;
@@ -138,6 +140,10 @@ fn deck(out: &mut Vec<Prop>) {
     for z0 in [-11.875, -14.375, -16.875, -19.375] {
         out.push(p("uranus_plate_small", SIDE_X, LOFT, z0));
     }
+    // The side gallery's deck runs a cell past its last whole plate, to
+    // the back gallery's edge at z −20: a quarter plate floors it, or the
+    // corner where the two galleries meet is a slot down into the hall.
+    out.push(p("uranus_plate_small", SIDE_X, LOFT, BACK_Z).stretch(QUARTER_Z));
     // The roof, and the galleries' undersides: the same plate, face
     // down (turned over, its origin is its +Z edge).
     let over = Quat::from_rotation_x(PI);
@@ -150,6 +156,11 @@ fn deck(out: &mut Vec<Prop>) {
     for z1 in [-9.375, -11.875, -14.375, -16.875] {
         out.push(p("uranus_plate_small", SIDE_X, LOFT - 0.26, z1).tilt(over));
     }
+    out.push(
+        p("uranus_plate_small", SIDE_X, LOFT - 0.26, -19.375)
+            .tilt(over)
+            .stretch(QUARTER_Z),
+    );
 }
 
 /// One wall panel at `at` (its bottom corner), running along `along`.

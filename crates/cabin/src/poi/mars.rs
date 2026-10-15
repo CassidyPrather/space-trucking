@@ -45,6 +45,9 @@ const HD: f32 = 12.5;
 const ROOF: f32 = 6.0;
 /// The loft's deck.
 const LOFT: f32 = 3.0;
+/// The mess table's top on the loft (`sm_prop_table_02` stands 0.71 m):
+/// where the pots stand. They stood at 1.06 m, a hand's span over it.
+const TABLE_TOP: f32 = LOFT + 0.71;
 /// The greenhouse: its half-width, its far end, its roof.
 const GX: f32 = 3.75;
 const GD: f32 = 20.0;
@@ -322,7 +325,7 @@ const fn loft(k: &mut Kit) {
     k.add(p("sm_prop_grill_01", 4.3, LOFT, -11.0));
     k.add(p("sm_prop_gramophone_01", 5.55, LOFT, -6.6).yaw(PI + 0.4));
     k.add(p("sm_prop_chair_folding_01", 4.2, LOFT, -7.4).yaw(0.6));
-    k.add(p("sm_prop_tool_bucket_01", 4.7, LOFT + 1.06, -9.0));
+    k.add(p("sm_prop_tool_bucket_01", 4.7, TABLE_TOP, -9.0));
     // The watch post at the far end: a crate stand with the rooster on
     // it, and the scarecrow on sentry in a militia's idea of a uniform.
     k.add(p("sm_prop_crate_01", 5.75, LOFT, -12.0));
@@ -580,7 +583,7 @@ const FLASHES: [Flash; 3] = [
     Flash {
         n: 1,
         lamp: Some(Lamp::new(v(4.8, 4.2, -9.2), CANDLE, 180_000.0, 6.0)),
-        kick: &[p("sm_prop_tool_bucket_01", 5.3, LOFT + 1.06, -9.6).yaw(0.7)],
+        kick: &[p("sm_prop_tool_bucket_01", 5.3, TABLE_TOP, -9.6).yaw(0.7)],
         travel: v(0.0, 0.25, 0.0),
         secs: 0.8,
     },

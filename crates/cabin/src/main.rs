@@ -27,6 +27,8 @@ mod gesture;
 mod glow;
 mod guise;
 mod helm;
+#[cfg(test)]
+mod holes;
 mod keys;
 mod look;
 mod menu;
@@ -36,6 +38,8 @@ mod pieces;
 mod placed;
 mod poi;
 mod prop;
+#[cfg(test)]
+mod rest;
 mod rig;
 mod room;
 mod ship;

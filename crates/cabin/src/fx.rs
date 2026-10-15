@@ -32,6 +32,14 @@ const OMEN_LUMENS: f32 = 90_000.0;
 const JUMP_LUMENS: f32 = 900_000.0;
 const JUMP_LEN: f32 = 0.45;
 
+/// How far the omen's light carries round the eye, metres: the room the
+/// crew is standing in, wherever in the ship that is.
+const OMEN_RANGE: f32 = 8.0;
+
+/// Where the omen's source hangs relative to the eye: overhead, so it
+/// washes the room round the crew rather than glaring out of the eye.
+const OMEN_ABOVE: Vec3 = Vec3::new(0.0, 0.9, 0.0);
+
 /// The eerie light that answers the omen, dark until the hum swells.
 #[derive(Component)]
 pub struct OmenLight;
@@ -190,20 +198,6 @@ fn power(
     }
 }
 
-/// One drifting dust mote: hull air made visible where the light pools.
-#[derive(Component)]
-struct Mote {
-    base: Vec3,
-    phase: f32,
-}
-
-/// The one material every mote shares — the air changes mood as one.
-#[derive(Resource)]
-struct MoteMat(Handle<StandardMaterial>);
-
-/// Motes per light pool; a few more wander free.
-const MOTES: u64 = 44;
-
 pub struct FxPlugin;
 
 impl Plugin for FxPlugin {
@@ -214,90 +208,30 @@ impl Plugin for FxPlugin {
             .add_systems(Update, mains.in_set(Phase::Advance).after(crate::advance))
             .add_systems(
                 Update,
-                (wire, power, dim_cabin, omen_swell, drift_motes)
+                (wire, power, dim_cabin, omen_swell)
                     .chain()
                     .in_set(Phase::View),
             );
     }
 }
 
-fn spawn(
-    mut commands: Commands,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-) {
+fn spawn(mut commands: Commands) {
+    // Hung where the eye is and moved with it (`omen_swell`): the omen is
+    // something felt in whatever part of the ship the crew stands in, not
+    // a lamp in the middle of the old cabin. A fixed source at the ship's
+    // heart, at a cabin's range, left the bridge, the mezzanine and the
+    // far end of the hold untouched by the swell and the flash alike.
     commands.spawn((
         PointLight {
             color: palette::EERIE,
             intensity: 0.0,
-            range: 6.0,
+            range: OMEN_RANGE,
             shadow_maps_enabled: false,
             ..default()
         },
         Transform::from_xyz(0.0, 1.7, 0.1),
         OmenLight,
     ));
-
-    // The particulate: tiny catch-the-light flecks clustered under the
-    // cabin's light pools (denser air where light lives), a few adrift.
-    // Deterministic like all decoration — the same air every boot.
-    let fleck = meshes.add(Cuboid::new(0.006, 0.006, 0.006));
-    let mat = materials.add(StandardMaterial {
-        base_color: palette::SHADOW,
-        emissive: palette::GLINT.to_linear() * 0.6,
-        perceptual_roughness: 1.0,
-        ..default()
-    });
-    let pools = [
-        (Vec3::new(0.25, 1.6, 0.35), 0.8), // under the warm overhead
-        (Vec3::new(-1.2, 1.4, -0.2), 0.5), // the tank's phosphor spill
-        (Vec3::new(0.0, 1.3, 0.6), 1.2),   // free air mid-cabin
-    ];
-    for i in 0..MOTES {
-        let h = space_trucking::sim::splitmix(0x0D05_7A1E, i);
-        let (pool, spread) = pools[(h % 3) as usize];
-        let offset = Vec3::new(
-            (((h >> 8) & 0xFF) as f32 / 255.0 - 0.5) * 2.0 * spread,
-            (((h >> 16) & 0xFF) as f32 / 255.0 - 0.5) * 1.4 * spread,
-            (((h >> 24) & 0xFF) as f32 / 255.0 - 0.5) * 2.0 * spread,
-        );
-        commands.spawn((
-            Mesh3d(fleck.clone()),
-            MeshMaterial3d(mat.clone()),
-            Transform::from_translation(pool + offset),
-            Mote {
-                base: pool + offset,
-                phase: ((h >> 32) & 0xFFFF) as f32 / 65535.0 * std::f32::consts::TAU,
-            },
-        ));
-    }
-    commands.insert_resource(MoteMat(mat));
-}
-
-/// The air drifts — slow, unhurried, the pace of a parked freighter —
-/// and takes the omen's color the way the lights do: violet creeps in,
-/// brightness follows the console light level.
-fn drift_motes(
-    time: Res<Time>,
-    shell: Res<Shell>,
-    mote_mat: Res<MoteMat>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    mut motes: Query<(&Mote, &mut Transform)>,
-) {
-    let t = time.elapsed_secs();
-    for (mote, mut transform) in &mut motes {
-        transform.translation = mote.base
-            + Vec3::new(
-                t.mul_add(0.11, mote.phase).sin() * 0.09,
-                mote.phase.mul_add(2.0, t * 0.07).sin() * 0.06,
-                mote.phase.mul_add(3.0, t * 0.09).cos() * 0.09,
-            );
-    }
-    let sim = &shell.bridge.sim;
-    if let Some(mut mat) = materials.get_mut(&mote_mat.0) {
-        let tone = palette::mix(palette::GLINT, palette::EERIE_BRIGHT, sim.omen());
-        mat.emissive = tone.to_linear() * (0.6 * sim.light().max(0.35));
-    }
 }
 
 /// Electric cabin lights obey the mains — the blackout takes them to
@@ -309,13 +243,17 @@ fn dim_cabin(mains: Res<Mains>, mut lights: Query<(&mut PointLight, &Dimmable, H
     }
 }
 
-/// The violet source swells with the omen and spikes on the jump.
+/// The violet source swells with the omen and spikes on the jump, over
+/// the crew's head wherever in the ship they stand.
 fn omen_swell(
     time: Res<Time>,
     shell: Res<Shell>,
     mut flash: ResMut<JumpFlash>,
-    mut light: Single<&mut PointLight, With<OmenLight>>,
+    eye: Single<&Transform, (With<crate::rig::CabinCamera>, Without<OmenLight>)>,
+    light: Single<(&mut PointLight, &mut Transform), With<OmenLight>>,
 ) {
+    let (mut light, mut at) = light.into_inner();
+    at.translation = eye.translation + OMEN_ABOVE;
     if shell
         .bridge
         .sim

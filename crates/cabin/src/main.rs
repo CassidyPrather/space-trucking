@@ -13,6 +13,7 @@
 // per-function is noise.
 #![allow(clippy::needless_pass_by_value)]
 
+mod air;
 mod airlock;
 mod art;
 mod audio;
@@ -517,6 +518,7 @@ fn main() {
         .insert_resource(keys::Bindings::boot())
         .insert_resource(grouping)
         .add_plugins((
+            air::AirPlugin,
             airlock::AirlockPlugin,
             audio::AudioPlugin,
             crt::CrtPlugin,

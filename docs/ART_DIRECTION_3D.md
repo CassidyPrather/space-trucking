@@ -368,7 +368,11 @@ palette instrument*:
   far corners, and deterministic dust motes drift where the light pools
   — denser under the lamps, violet-tinged when the omen swells,
   dimming with the room. Particulate is decoration: slow, seeded,
-  the same air every boot.
+  the same air every boot. Both belong to the space the eye stands in
+  (`crate::air`): the fog is sized so every space's far end greys
+  alike, closet or hangar, and leans toward the hue of that place's
+  own lamps; the motes hang in a box of air round the eye, so they are
+  wherever the player is, and only inside the spaces.
 - **The omen dims the actual lights.** `sim.light()` scales every
   `Dimmable` source; a violet `EERIE` source swells with `sim.omen()`;
   the jump is a sub-half-second `EERIE_BRIGHT` flash. Screens and lamps

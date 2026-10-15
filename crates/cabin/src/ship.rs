@@ -93,6 +93,17 @@ fn fabric(out: &mut Vec<Prop>) {
             Plane::Wall => tile_wall(out, chart, &frame),
         }
     }
+    // The deck under the stair. No chart runs there — a body over it
+    // stands on the stair, and a floor chart under a ramp is ground the
+    // body would walk along instead of up (docs/HOSTS.md) — but the
+    // kit's stair is stringers and open treads, and the eye looks
+    // through them to whatever is drawn below. Left undrawn, it is a
+    // hole in the deck the stair's foot runs down into.
+    for walk in net.walks.iter().filter(|walk| walk.rise.is_some()) {
+        let a = Vec3::from_array(walk.lo.map(|n| metres(i64::from(n))));
+        let b = Vec3::from_array(walk.hi.map(|n| metres(i64::from(n))));
+        tile_rect(out, a.min(b), a.max(b), true);
+    }
 }
 
 /// **How a run of `length` metres is tiled**: whole modules from its
@@ -113,7 +124,11 @@ fn spans(length: f32) -> Vec<(f32, bool)> {
 fn tile_flat(out: &mut Vec<Prop>, chart: &Chart, frame: &Transform, floor: bool) {
     let (corner, across, down) = chart_frame(frame, chart);
     let far = corner + across + down;
-    let (lo, hi) = (corner.min(far), corner.max(far));
+    tile_rect(out, corner.min(far), corner.max(far), floor);
+}
+
+/// Tile the level rectangle `lo..hi` (at `lo.y`) as a deck or a deckhead.
+fn tile_rect(out: &mut Vec<Prop>, lo: Vec3, hi: Vec3, floor: bool) {
     let (full, half) = if floor {
         ("sm_bld_base_floor_combined_01", "sm_bld_base_floor_half_01")
     } else {

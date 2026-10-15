@@ -126,6 +126,11 @@ fn deck(out: &mut Vec<Prop>) {
     // The well's floor.
     out.push(p("uranus_plate_b", -HX, PIT, -12.5));
     out.push(p("uranus_plate_b", -HX, PIT, WELL_Z1));
+    // And under its steps: open frames, which the eye looks through to
+    // whatever is below them. Bare, it was a hole they stood over.
+    for x0 in [-HX, -5.0] {
+        out.push(p("uranus_plate_small", x0, PIT, WELL_Z0));
+    }
     // The galleries.
     for x0 in [-HX, -2.5, 2.5] {
         out.push(p("uranus_plate_c", x0, LOFT, -D));
@@ -235,6 +240,23 @@ fn walls(out: &mut Vec<Prop>) {
             -Vec3::X,
         );
     }
+    // Beside the steps, and behind them under the porch's edge: their
+    // risers are open, and the eye looks through them to the well's
+    // near wall, which bare was the void under the porch.
+    panel(
+        out,
+        "uranus_wall_half",
+        Vec3::new(WELL_X + WALL_HALF, PIT - 0.26, WELL_Z0),
+        Vec3::Z,
+    );
+    for x0 in [-HX, -5.0] {
+        panel(
+            out,
+            "uranus_wall_half",
+            Vec3::new(x0, PIT - 0.26, WELL_Z0 + M + WALL_HALF),
+            Vec3::X,
+        );
+    }
 }
 
 // ---- The frost porch, inside the airlock ----
@@ -280,15 +302,21 @@ fn porch(out: &mut Vec<Prop>) {
 // ---- The cold well ----
 
 fn well(out: &mut Vec<Prop>) {
-    // Its steps, down from the porch, four flights across.
+    // Its steps, down from the porch, four flights across. A flight
+    // climbs along its own −Z, so each is turned about to climb out of
+    // the well toward the mouth, its head on the porch's edge: stood the
+    // other way, the treads ran down into the porch's deck at the very
+    // edge the body walks off it, and rose to deck height over the
+    // well's floor.
     for k in 0..4 {
         out.push(
             p(
                 "uranus_plate_stairs",
                 -6.875 + k as f32 * 1.25,
                 PIT,
-                WELL_Z0,
+                WELL_Z0 + M,
             )
+            .yaw(PI)
             .scale(1.04),
         );
     }
@@ -351,9 +379,23 @@ fn tank_farm(out: &mut Vec<Prop>) {
 // ---- The galleries ----
 
 fn galleries(out: &mut Vec<Prop>) {
-    // The stair up the starboard wall.
-    let s = 1.08;
-    out.push(p("sm_bld_walkway_stairs_01", SIDE_X, LOFT - 0.29 * s, -9.3).scale(s));
+    // The stair up the starboard wall: the kit stair at the scale every
+    // other host stands it at, its rise the 3 m storey, and drawn out
+    // along its run to the seven cells it climbs, lip on the gallery's
+    // edge and foot at the porch's. Scaled up whole to reach instead, its
+    // stringers ran 14 cm down through the porch's deck.
+    let s = 1.031;
+    let run = 4.375 + 0.31;
+    out.push(
+        p(
+            "sm_bld_walkway_stairs_01",
+            SIDE_X,
+            LOFT - 0.29 * s,
+            -9.375 - 0.31,
+        )
+        .scale(s)
+        .stretch(Vec3::new(1.0, 1.0, run / (3.944 * s))),
+    );
     // Rails along the galleries' edges.
     for z0 in [-14.4, -19.0] {
         out.push(p("uranus_barrier", SIDE_X - 0.05, LOFT, z0).yaw(-FRAC_PI_2));

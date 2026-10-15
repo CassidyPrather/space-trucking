@@ -138,6 +138,32 @@ impl Window {
             facing: pose.rotation * Vec3::NEG_Z,
         })
     }
+
+    /// **Where this pane's glass hangs in the world**, for a space whose
+    /// frame is `frame`: a unit cube (the skin's) scaled to the pane and
+    /// a centimetre thick, its local +Z turned to `facing` and its +Y as
+    /// near upright as that allows, so the cube's front face is the glass
+    /// the crew looks at.
+    ///
+    /// One function because two readers depend on it agreeing to the
+    /// last bit: [`spawn`] hangs the glass with it, and the exterior's
+    /// own check (`crate::viewport`'s tests) stands every pane of every
+    /// space exactly here and asks whether the stars behind it hold
+    /// still. The frame is built orthonormal from `facing` rather than
+    /// assuming it is level. A pane looking straight up (Jupiter's well
+    /// floor) has no "across" from `Y × facing` at all, and the frame
+    /// that used to be built from that zero column was not a rotation:
+    /// it hung the glass tilted forty degrees and shrunk. Such a pane
+    /// runs across along +X instead and its +Y toward −Z.
+    #[must_use]
+    pub fn pose(&self, frame: &Transform) -> Transform {
+        let facing = (frame.rotation * self.facing).normalize();
+        let across = Vec3::Y.cross(facing).normalize_or(Vec3::X);
+        let up = facing.cross(across);
+        Transform::from_translation(frame.transform_point(self.at))
+            .with_rotation(Quat::from_mat3(&Mat3::from_cols(across, up, facing)))
+            .with_scale(Vec3::new(self.w, self.h, 0.01))
+    }
 }
 
 /// A space's whole look.
@@ -265,15 +291,10 @@ pub fn spawn(
 ) {
     let room = placed.id;
     for window in &look.panes() {
-        let facing = placed.frame.rotation * window.facing.normalize();
-        let across = Vec3::Y.cross(facing).normalize_or_zero();
-        let rot = Quat::from_mat3(&Mat3::from_cols(across, Vec3::Y, facing));
         commands.spawn((
             Mesh3d(skin.cube.clone()),
             MeshMaterial3d(crate::viewport::pane_glass(materials)),
-            Transform::from_translation(placed.frame.transform_point(window.at))
-                .with_rotation(rot)
-                .with_scale(Vec3::new(window.w, window.h, 0.01)),
+            window.pose(&placed.frame),
             crate::viewport::SkyPane,
             tag,
         ));

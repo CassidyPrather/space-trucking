@@ -551,10 +551,15 @@ pub fn spawn(
             .insert(RenderLayers::from_layers(&[0, crate::viewport::VOID_LAYER]));
     } else {
         // A breath of particulate: gentle depth haze in hull tones. The
-        // far corners of the cabin soften; panels up close stay crisp.
+        // far corners of a space soften; panels up close stay crisp. How
+        // thick it is and what it greys to belong to the space the eye
+        // stands in, so `crate::air` sets both every frame; this is only
+        // the air the camera opens on.
         commands.entity(camera).insert(DistanceFog {
-            color: palette::HULL.with_alpha(0.85),
-            falloff: FogFalloff::Exponential { density: 0.16 },
+            color: crate::air::Air::DEFAULT.color.with_alpha(0.85),
+            falloff: FogFalloff::Exponential {
+                density: crate::air::Air::DEFAULT.density,
+            },
             ..default()
         });
     }

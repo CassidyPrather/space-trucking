@@ -272,6 +272,9 @@ const STARLIGHT: f32 = 22_000.0;
 pub struct Skies {
     images: [Handle<Image>; MAX_SKIES],
     sizes: [UVec2; MAX_SKIES],
+    /// The wall each sky served last frame, which it keeps serving while
+    /// that wall is still in sight ([`deal`]).
+    served: [Option<Wall>; MAX_SKIES],
     /// The jump's violet, shared by every flood in the pool: one flash,
     /// however many windows it comes through.
     flood: Handle<StandardMaterial>,
@@ -461,7 +464,7 @@ type GlassQuery<'w, 's> = Query<
     's,
     (
         Entity,
-        &'static GlobalTransform,
+        Ref<'static, GlobalTransform>,
         &'static MeshMaterial3d<StandardMaterial>,
     ),
     With<SkyPane>,
@@ -531,7 +534,15 @@ impl Plugin for ViewportPlugin {
             .add_systems(PostStartup, spawn_void)
             .add_systems(
                 Update,
-                (hull_outside, drive_void, mind_the_hull).in_set(Phase::View),
+                // The hull is minded in the frame it is grown: a dock
+                // grows the outside again (`hull_outside`), and its new
+                // plates stood drawn — the one round the eye included —
+                // until `mind_the_hull` next looked, so on the frame of
+                // every arrival and cast-off every window aboard looked
+                // out at the inside of the ship's own plate and went flat
+                // grey. Chained, the plates are spawned before the hiding
+                // runs.
+                ((hull_outside, mind_the_hull).chain(), drive_void).in_set(Phase::View),
             )
             // **The skies are aimed before the frame's transforms are
             // propagated**, so a sky camera renders from the pose it was
@@ -858,10 +869,43 @@ fn sub_uv(pane: &Pane, u: Vec3, v: Vec3, lo: Vec2, hi: Vec2) -> Affine2 {
     )
 }
 
+/// **Which sky draws which wall**: for each slot of the pool, the index
+/// of the plan it draws this frame, if any.
+///
+/// A sky keeps the wall it drew last frame for as long as that wall is
+/// still being drawn, and only the walls new to the frame take the skies
+/// left free. The pool used to be dealt out afresh every frame, nearest
+/// wall first, so a wall coming into sight or going out of it as the
+/// crew turned their head shifted every wall behind it in the order onto
+/// another sky — each re-aimed, most re-cut to another size — and for
+/// that frame a window showed what its new sky had drawn the frame
+/// before, which was somebody else's wall: a planet gone from the glass,
+/// the stream crossing it the wrong way, for a frame at a time.
+fn deal(served: &[Option<Wall>; MAX_SKIES], plans: &[SkyPlan]) -> [Option<usize>; MAX_SKIES] {
+    let mut dealt = [None; MAX_SKIES];
+    let mut placed = vec![false; plans.len()];
+    for (slot, wall) in served.iter().enumerate() {
+        if let Some(i) = wall.and_then(|wall| plans.iter().position(|plan| plan.wall == wall)) {
+            dealt[slot] = Some(i);
+            placed[i] = true;
+        }
+    }
+    let taken = dealt;
+    let mut free = (0..MAX_SKIES).filter(move |&slot| taken[slot].is_none());
+    for (i, _) in plans.iter().enumerate().filter(|&(i, _)| !placed[i]) {
+        if let Some(slot) = free.next() {
+            dealt[slot] = Some(i);
+        }
+    }
+    dealt
+}
+
 /// One wall's sky: the aperture the outside is drawn through, the camera
 /// pose that goes with it, the target's texel count, and the panes that
 /// will read their own rectangles back out of it.
 struct SkyPlan {
+    /// The wall it is drawn for.
+    wall: Wall,
     aperture: Aperture,
     rot: Quat,
     size: UVec2,
@@ -938,6 +982,7 @@ fn plan_skies(panes: Vec<(u64, Pane)>, eye: Vec3, how: Grouping) -> (Vec<SkyPlan
             continue;
         };
         plans.push(SkyPlan {
+            wall: wall[0].0,
             aperture,
             rot,
             // Cut to the GLASS, not to the frustum: the void keeps one
@@ -1003,6 +1048,7 @@ fn spawn_void(
     commands.insert_resource(Skies {
         images: targets.clone(),
         sizes: [size; MAX_SKIES],
+        served: [None; MAX_SKIES],
         flood: flood.clone(),
         lit: 0,
     });
@@ -2156,7 +2202,7 @@ fn parade_pose(sim: &Sim, t: f32, i: u8, transform: &mut Transform) -> bool {
 ///    the affine remap ([`sub_uv`]) that picks its rectangle out of it.
 ///    A pane with no sky takes black: no window, no aperture, no camera,
 ///    no view, and the hull is solid.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)] // the whole contract, in order (above)
 fn aim_skies(
     mut skies: ResMut<Skies>,
     how: Res<Grouping>,
@@ -2182,10 +2228,19 @@ fn aim_skies(
     let at = eye.translation;
     let seen: Frustum = lens.compute_frustum(&GlobalTransform::from(*eye));
 
-    let mut standing: Vec<(u64, Pane)> = Vec::new();
+    let mut facing_eye: Vec<(u64, Wall, Pane)> = Vec::new();
+    let mut in_sight: Vec<Wall> = Vec::new();
     for (entity, pose, glass) in &glass {
+        // Glass hung this frame has no world pose yet — the skies are
+        // aimed before the propagation that gives it one — and a pane
+        // read at the origin would take a sky from the real ones. It is
+        // dark for its first frame, as a pane past the pool is.
+        if pose.is_added() {
+            unlit(&mut materials, &glass.0);
+            continue;
+        }
         // A window sold, scaled to nothing, is not a hole.
-        let Some(pane) = Pane::of(pose, glass.0.clone()) else {
+        let Some(pane) = Pane::of(&pose, glass.0.clone()) else {
             unlit(&mut materials, &glass.0);
             continue;
         };
@@ -2194,18 +2249,37 @@ fn aim_skies(
         // around the glass is the conservative test: it never hides a
         // pane that is really on screen, and it catches every pane on
         // the wall behind the crew's back, which is where the saving is.
-        let showing = (at - pane.centre).dot(pane.facing) > 1e-3
-            && seen.intersects_sphere(
-                &Bounds {
-                    center: pane.centre.into(),
-                    radius: (pane.half_u + pane.half_v).length(),
-                },
-                true,
-            );
-        if showing {
-            standing.push((entity.to_bits(), pane));
-        } else {
+        if (at - pane.centre).dot(pane.facing) <= 1e-3 {
             unlit(&mut materials, &glass.0);
+            continue;
+        }
+        let showing = seen.intersects_sphere(
+            &Bounds {
+                center: pane.centre.into(),
+                radius: (pane.half_u + pane.half_v).length(),
+            },
+            true,
+        );
+        let id = entity.to_bits();
+        let wall = Wall::of(&pane, matches!(*how, Grouping::Pane).then_some(id));
+        if showing && !in_sight.contains(&wall) {
+            in_sight.push(wall);
+        }
+        facing_eye.push((id, wall, pane));
+    }
+    // **A wall in sight is drawn whole.** Every pane of it the eye stands
+    // in front of goes into its sky, on screen or not, so the rectangle
+    // the sky is cut to is the wall's glass and not the part of it the
+    // frame happens to hold. Cut to the panes on screen, the sky re-cut
+    // its target to another size whenever a pane of the wall slid in or
+    // out at the edge of the frame as the crew turned, and the glass
+    // showed the old target's picture for that frame.
+    let mut standing: Vec<(u64, Pane)> = Vec::new();
+    for (id, wall, pane) in facing_eye {
+        if in_sight.contains(&wall) {
+            standing.push((id, pane));
+        } else {
+            unlit(&mut materials, &pane.glass);
         }
     }
 
@@ -2214,9 +2288,12 @@ fn aim_skies(
         unlit(&mut materials, &pane.glass);
     }
     skies.lit = plans.len();
+    let dealt = deal(&skies.served, &plans);
+    let was = skies.served;
+    skies.served = dealt.map(|i| i.map(|i| plans[i].wall));
 
     for (sky, mut camera, mut projection, mut transform) in &mut cameras {
-        let Some(plan) = plans.get(sky.0) else {
+        let Some(plan) = dealt[sky.0].map(|i| &plans[i]) else {
             camera.is_active = false;
             continue;
         };
@@ -2234,8 +2311,20 @@ fn aim_skies(
             // which is a slot this loop has already declined to serve.
             drop(images.insert(&skies.images[sky.0], void_target(plan.size)));
         }
+        // **A sky dealt a new wall is not worn on its first frame.** What
+        // its glass would show is what the sky drew last frame, through
+        // the wall it drew then — the camera has only just been turned,
+        // and its target, if the new wall is another size, only just
+        // re-cut — so the glass of a wall coming into sight is hung dark
+        // for that one frame, as a pane past the pool is, rather than
+        // flashing another window's view.
+        let fresh = was[sky.0] != Some(plan.wall);
         for (pane, uv) in &plan.panes {
-            lit(&mut materials, &pane.glass, &skies.images[sky.0], *uv);
+            if fresh {
+                unlit(&mut materials, &pane.glass);
+            } else {
+                lit(&mut materials, &pane.glass, &skies.images[sky.0], *uv);
+            }
         }
     }
 
@@ -2244,7 +2333,7 @@ fn aim_skies(
     // between them that lights up, not the glass.
     let heat = clock.heat();
     for (sky, mut quad, mut vis) in &mut floods {
-        let Some(plan) = plans.get(sky.0) else {
+        let Some(plan) = dealt[sky.0].map(|i| &plans[i]) else {
             vis.set_if_neq(Visibility::Hidden);
             continue;
         };
@@ -2586,6 +2675,56 @@ mod tests {
                 + (p2 - p0) * ((t.y - t0.y) / (t2.y - t0.y));
             Vec3::new(p.x, p.y, 0.0)
         }
+    }
+
+    /// **A wall keeps its sky while it stays in sight.** Dealt once from
+    /// the hold, then again with the nearest wall gone from the frame —
+    /// as it is when the crew turns their head away from it — every other
+    /// wall is drawn by the sky that drew it before, and when the wall
+    /// comes back it takes a sky left free without moving anybody else.
+    #[test]
+    fn a_wall_keeps_its_sky_while_it_stays_in_sight() {
+        let (_, board) = boards().into_iter().next().expect("the ship's glass");
+        let eye = Vec3::new(0.0, crate::rig::EYE_HEIGHT, 3.0);
+        let standing = |skip: Option<Wall>| -> Vec<(u64, Pane)> {
+            board
+                .iter()
+                .enumerate()
+                .filter(|(_, (_, pane))| (eye - pane.centre).dot(pane.facing) > 1e-3)
+                .filter(|(_, (_, pane))| Some(Wall::of(pane, None)) != skip)
+                .map(|(i, (_, pane))| (i as u64, pane.clone()))
+                .collect()
+        };
+        let walls = |plans: &[SkyPlan], dealt: [Option<usize>; MAX_SKIES]| {
+            dealt.map(|i| i.map(|i| plans[i].wall))
+        };
+        let (first, _) = plan_skies(standing(None), eye, Grouping::Wall);
+        assert!(first.len() >= 3, "the hold sees too little glass to test");
+        let before = walls(&first, deal(&[None; MAX_SKIES], &first));
+        let gone = first[0].wall;
+        let (second, _) = plan_skies(standing(Some(gone)), eye, Grouping::Wall);
+        let during = walls(&second, deal(&before, &second));
+        for (slot, (was, now)) in before.iter().zip(&during).enumerate() {
+            if *was != Some(gone)
+                && was.is_some_and(|wall| second.iter().any(|plan| plan.wall == wall))
+            {
+                assert_eq!(was, now, "sky {slot} changed walls when another left");
+            }
+        }
+        let (third, _) = plan_skies(standing(None), eye, Grouping::Wall);
+        let after = walls(&third, deal(&during, &third));
+        // The pool is the pool: a wall nearer than the farthest one drawn
+        // takes that one's place when the pool is full, and the far wall
+        // goes dark. Every wall still drawn is drawn by its own sky.
+        for (slot, (was, now)) in during.iter().zip(&after).enumerate() {
+            if was.is_some_and(|wall| third.iter().any(|plan| plan.wall == wall)) {
+                assert_eq!(was, now, "sky {slot} changed walls when another came back");
+            }
+        }
+        assert!(
+            after.contains(&Some(gone)),
+            "the wall that came back has no sky"
+        );
     }
 
     /// Every pane a crew could stand among, hung exactly where

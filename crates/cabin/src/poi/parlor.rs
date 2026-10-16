@@ -70,6 +70,8 @@ const BALC_X: f32 = 5.0;
 const BALC_Z: f32 = -10.0;
 /// The structural kit's module, and half a wall's thickness.
 const M: f32 = 2.5;
+/// A wall panel's height (`parlor_wall`, `parlor_plush`).
+const PANEL_H: f32 = 3.006;
 const WALL_HALF: f32 = 0.11;
 
 /// The parlor's look, built once.
@@ -248,6 +250,15 @@ fn walls(out: &mut Vec<Prop>) {
         let x0 = HX - i as f32 * M;
         panel(out, low, Vec3::new(x0, 0.0, -D - WALL_HALF), -Vec3::X);
         panel(out, high, Vec3::new(x0, 3.0, -D - WALL_HALF), -Vec3::X);
+    }
+    // The paper runs up to the roof. A panel is 3 m tall, so the upper
+    // course stopped at 6 m and the roof's tiles hang from 6.26: a slot
+    // of the void a hand deep ran round the whole hall under the roof,
+    // and the sky showed through it over the door. Each upper panel is
+    // drawn tall enough to meet the roof.
+    let to_roof = (ROOF + 0.02 - 3.0) / PANEL_H;
+    for prop in out.iter_mut().filter(|prop| prop.asset == high) {
+        prop.stretch.y *= to_roof;
     }
     // The pit's walls, rose plush, sunk so their tops are the deck.
     let sunk = -3.0;

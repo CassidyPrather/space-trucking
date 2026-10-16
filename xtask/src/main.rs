@@ -827,6 +827,7 @@ fn index_all(
     // next is the trawl this tool exists to stop.
     let mut resolved = Vec::new();
     let mut broken: Vec<String> = Vec::new();
+    let mut unpainted: Vec<String> = Vec::new();
     let mut unmeasured: Vec<&str> = Vec::new();
     for (asset, one) in sourced {
         let measured = read_bounds(cache, &one.converted);
@@ -837,9 +838,23 @@ fn index_all(
         } else if asset.dresses.is_some() {
             unmeasured.push(asset.id.as_str());
         }
+        // **Every surface it draws is painted** (`glb::surface_faults`):
+        // read off the very file the game loads, after the textures were
+        // shared out and shrunk, because every grey crate this pipeline
+        // shipped was a conversion that succeeded.
+        let drawn = shrink::drawn_glb(edge, &one.converted);
+        let faults = glb::surface_faults(&cache.root.join(&drawn));
+        if !faults.is_empty() {
+            unpainted.push(format!(
+                "{} would not draw as its pack painted it ({}):\n  {}",
+                asset.id,
+                drawn,
+                faults.join("\n  ")
+            ));
+        }
         resolved.push(Resolved {
             id: asset.id.clone(),
-            glb: shrink::drawn_glb(edge, &one.converted),
+            glb: drawn,
             sha256: one.digest.clone(),
             dresses: asset.dresses.clone(),
             room: asset.room.clone(),
@@ -862,10 +877,16 @@ fn index_all(
             unmeasured.join(", ")
         );
     }
+    for trouble in broken.iter().chain(&unpainted) {
+        println!("\n{trouble}");
+    }
+    if !unpainted.is_empty() && broken.is_empty() {
+        return Err(format!(
+            "{} would draw a surface its pack did not paint",
+            count(unpainted.len(), "asset"),
+        ));
+    }
     if !broken.is_empty() {
-        for trouble in &broken {
-            println!("\n{trouble}");
-        }
         return Err(format!(
             "{} {} the size the manifest says {} is",
             count(broken.len(), "asset"),

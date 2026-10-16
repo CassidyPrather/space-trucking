@@ -13,6 +13,19 @@
 //! a sliver of either. A prop's box is the mesh's extremes, so a turned
 //! chair's box is bigger than the chair: a hit is a lead to shoot, and
 //! the law holds the listing to the boxes that cover most of a plate.
+//!
+//! **And every plate is screwed to something.** The chart is where the
+//! sim says the switch is; on a wall the bought wall stands behind it,
+//! but on a chart the net stands in mid-floor — an island's nose, a
+//! counter's face — what stands behind it is whatever prop the look put
+//! there, and when that stops short the plate hangs in the air: from
+//! behind, a flat tan card on nothing. The pump's four island and shop
+//! plates did (the tube switch a quarter metre off the island's nose,
+//! the counter's and the handshake's 0.8 m off the pumps' flanks, the
+//! vending machine's coin plate between two glazing rails). So the
+//! plate's middle must have a prop's box, or a pane of the look's glass,
+//! within [`BACK`] behind it; a plate on a host's mouth wall has the
+//! ship's own flank there.
 
 use bevy::prelude::*;
 use space_trucking::sim::hosts::HOSTS;
@@ -123,6 +136,58 @@ fn plates() -> Vec<(Plate, Vec<&'static Prop>)> {
 }
 
 // ---- In reach: nothing in front of a plate ----
+
+// ---- Screwed to something: a body behind every plate ----
+
+/// How far behind its chart a plate may look for what holds it, metres:
+/// a kit wall's body stands on the box face, a few centimetres back.
+const BACK: f32 = 0.12;
+
+/// A line per fixture plate with nothing behind its middle.
+fn hanging_plates() -> Vec<String> {
+    let mut out = Vec::new();
+    for (plate, props) in plates() {
+        // A plate on the mouth wall, facing in: the ship's flank, its hull
+        // and its airlock frame, stand on the far side of every mouth.
+        if plate.mid.z.abs() < 0.01 && plate.inward.z < -0.99 {
+            continue;
+        }
+        let behind = plate.slab(-BACK, 0.0);
+        // What a plate can be screwed to: a prop's box, or a pane of the
+        // look's glass (a switch on a greenhouse's glass is on something).
+        let panes = crate::poi::look(plate.host).panes();
+        let boxes = props
+            .iter()
+            .filter_map(|prop| prop.extent())
+            .chain(panes.iter().map(|pane| {
+                let along = pane.facing.cross(Vec3::Y).normalize_or_zero();
+                let half = (along * pane.w * 0.5).abs()
+                    + Vec3::Y * pane.h * 0.5
+                    + (pane.facing.normalize_or_zero() * 0.03).abs();
+                (pane.at - half, pane.at + half)
+            }));
+        let middle = |(lo, hi): (Vec3, Vec3)| {
+            (1..=12).any(|i| {
+                let p = plate.mid - plate.inward * (BACK * i as f32 / 12.0);
+                p.cmpge(lo.max(behind.0) - 0.005).all() && p.cmple(hi.min(behind.1) + 0.005).all()
+            })
+        };
+        if !boxes.into_iter().any(middle) {
+            out.push(format!(
+                "{:?}: the {} plate at {:.2} (facing {:.0}) has nothing behind it",
+                plate.host, plate.verb, plate.mid, plate.inward
+            ));
+        }
+    }
+    out
+}
+
+/// **No fixture plate hangs on nothing.**
+#[test]
+fn every_plate_is_screwed_to_something() {
+    let found = hanging_plates();
+    assert!(found.is_empty(), "{}", found.join("\n"));
+}
 
 /// A line per fixture plate a prop's box covers: sunk into the plate's
 /// hardware, or standing in the reach in front of it.

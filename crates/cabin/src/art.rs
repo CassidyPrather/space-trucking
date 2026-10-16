@@ -521,6 +521,35 @@ pub fn index_skins(text: &str) -> Result<Vec<(String, SkinPaths)>, String> {
         .collect())
 }
 
+/// **How rough a bought surface is drawn**, as Bevy's perceptual
+/// roughness.
+///
+/// Not the pack's number, because no converted file carries the pack's
+/// number: Synty set a material's smoothness in Unity, on the `.mat`,
+/// and the FBX names none, so every material Blender exports comes out
+/// at its Principled BSDF's default of 0.5 — a satin finish on every
+/// crate, deck plate and padded wall in the game. Under a hall's work
+/// lamps of half a million lumens that sheen is a broad pale smear on
+/// the deck wherever the floor mirrors a lamp toward the eye, which is
+/// the middle of the hall from its mouth: the pale smudge in the middle
+/// of Saturn, Jupiter and the Guild. The packs are painted flat — every
+/// face one swatch — and lit as such in Unity, and the cabin's own
+/// whitebox is 0.85 to 1.0 throughout; 0.9 keeps a trace of a highlight
+/// along an edge and loses the smear.
+///
+/// See-through materials keep theirs: glass is meant to shine.
+pub const BOUGHT_ROUGHNESS: f32 = 0.9;
+
+/// Whether a bought material of this alpha mode is drawn matte
+/// ([`BOUGHT_ROUGHNESS`]): every one but glass.
+#[must_use]
+pub const fn matte(alpha: AlphaMode) -> bool {
+    !matches!(
+        alpha,
+        AlphaMode::Blend | AlphaMode::Premultiplied | AlphaMode::Add | AlphaMode::Multiply
+    )
+}
+
 // ------------------------------------------------------- the loading half --
 
 #[cfg(not(feature = "whitebox"))]
@@ -757,7 +786,38 @@ mod loading {
     pub fn shelf_plugin(app: &mut App) {
         app.init_resource::<Cache>()
             .init_resource::<Shelf>()
-            .add_systems(Startup, stock_shelf);
+            .add_systems(Startup, stock_shelf)
+            .add_systems(PostUpdate, matte.after(bevy::asset::AssetEventSystems));
+    }
+
+    /// **Every bought surface arrives matte**: [`super::BOUGHT_ROUGHNESS`]
+    /// put on each opaque material a converted file brings, the frame it
+    /// arrives, so the render world never extracts the sheen it came
+    /// with. See the constant for why.
+    #[allow(clippy::needless_pass_by_value)] // a system: its arguments are its queries
+    fn matte(
+        mut arrivals: MessageReader<AssetEvent<StandardMaterial>>,
+        assets: Res<AssetServer>,
+        mut materials: ResMut<Assets<StandardMaterial>>,
+    ) {
+        for arrival in arrivals.read() {
+            let AssetEvent::Added { id } = arrival else {
+                continue;
+            };
+            let bought = assets.get_path(*id).is_some_and(|path| {
+                path.path()
+                    .extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("glb"))
+            });
+            if !bought {
+                continue;
+            }
+            if let Some(mut material) = materials.get_mut(*id)
+                && super::matte(material.alpha_mode)
+            {
+                material.perceptual_roughness = super::BOUGHT_ROUGHNESS;
+            }
+        }
     }
 
     /// **A purchased panel of a room's shell, as it stands in the

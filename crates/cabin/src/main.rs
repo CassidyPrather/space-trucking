@@ -23,6 +23,8 @@ mod coat;
 mod console;
 mod crt;
 mod drive;
+#[cfg(test)]
+mod fittings;
 mod fixture;
 #[cfg(test)]
 mod footing;

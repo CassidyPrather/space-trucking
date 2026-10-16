@@ -22,7 +22,10 @@ mod canvas;
 mod coat;
 mod console;
 mod crt;
+mod drive;
 mod fixture;
+#[cfg(test)]
+mod footing;
 mod fx;
 mod gesture;
 mod glow;
@@ -42,6 +45,8 @@ mod plates;
 mod poi;
 mod prop;
 #[cfg(test)]
+mod reach;
+#[cfg(test)]
 mod rest;
 mod rig;
 mod room;
@@ -53,6 +58,8 @@ mod surface;
 mod viewport;
 #[cfg(test)]
 mod void;
+#[cfg(test)]
+mod walls;
 mod wares;
 mod wear;
 #[cfg(test)]
@@ -122,14 +129,30 @@ const FRAME_STEP: Duration = Duration::from_nanos(16_666_667);
 /// by nothing else.
 fn pin_clock(app: &mut App) {
     app.world_mut().resource_mut::<Time<Virtual>>().pause();
-    app.add_systems(First, step_clock.after(TimeSystems));
+    app.init_resource::<Step>()
+        .add_systems(First, step_clock.after(TimeSystems));
+}
+
+/// The pinned clock's step: [`FRAME_STEP`], unless `--hz` asked for
+/// another frame rate. One frame is then no longer one tick of the sim —
+/// which is the point of asking: a driven run (`crate::drive`) shot at
+/// thirty frames a second and again at a hundred and forty-four must
+/// tell the same story, and wherever the two disagree something counts
+/// frames where it should count seconds.
+#[derive(Resource)]
+struct Step(Duration);
+
+impl Default for Step {
+    fn default() -> Self {
+        Self(FRAME_STEP)
+    }
 }
 
 /// One frame of the pinned clock. The generic `Time` every view reads is
 /// a copy of the game clock, so it is stepped in the same breath — Bevy
 /// took its copy while the clock was still paused.
-fn step_clock(mut game: ResMut<Time<Virtual>>, mut time: ResMut<Time>) {
-    game.advance_by(FRAME_STEP);
+fn step_clock(step: Res<Step>, mut game: ResMut<Time<Virtual>>, mut time: ResMut<Time>) {
+    game.advance_by(step.0);
     *time = game.as_generic();
 }
 
@@ -143,6 +166,40 @@ struct ShotMode {
     path: String,
     frames: u32,
     fired: bool,
+    /// `--seq`: the seconds after the settle to fire at, each to its own
+    /// file (`crate::drive`). Empty is the one shot, at the settle.
+    seq: Vec<f32>,
+    /// How many of `seq` have fired.
+    taken: usize,
+}
+
+impl ShotMode {
+    const fn new(path: String, seq: Vec<f32>) -> Self {
+        Self {
+            path,
+            frames: 0,
+            fired: false,
+            seq,
+            taken: 0,
+        }
+    }
+
+    /// Where the shot fired at `at` seconds lands: the path itself for a
+    /// single shot, and the path with the milliseconds before its
+    /// extension for one of a sequence.
+    fn path_at(&self, at: f32) -> String {
+        if self.seq.is_empty() {
+            return self.path.clone();
+        }
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let ms = (at * 1000.0).round() as u32;
+        let path = std::path::Path::new(&self.path);
+        let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("shot");
+        let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("png");
+        path.with_file_name(format!("{stem}-{ms:05}.{ext}"))
+            .display()
+            .to_string()
+    }
 }
 
 /// Frames burned before the shutter: long enough for a glide to finish
@@ -323,7 +380,12 @@ fn main() {
     // `--underway`: a world that has already cast off, so the transit sky
     // — star streaks, the destination growing off the bow — can be looked
     // at without waiting out a leg. Sandboxed exactly like `--fixture`.
+    // `--underway 0.995` sets out that far through the leg instead of
+    // three quarters, for watching an arrival land.
     let underway = args.iter().any(|arg| arg == "--underway");
+    let along = flag_value("--underway")
+        .and_then(|f| f.parse::<f32>().ok())
+        .unwrap_or(0.75);
     // `--docked n`: the fixture board, moored at POI `n` instead of the
     // Guild. Every run starts at the Guild, so this is the only way to
     // *look* at the other eleven stations' rooms — which is exactly what
@@ -447,7 +509,7 @@ fn main() {
         met.as_deref().map_or_else(
             || {
                 if underway {
-                    Bridge::boot_fixture(&cast_off(7, 0.75))
+                    Bridge::boot_fixture(&cast_off(7, along))
                 } else if let Some(poi) = docked {
                     Bridge::boot_fixture(&tally(shelve(
                         dress(throw_into(&fixture::docked_at(poi), PORT)),
@@ -579,14 +641,36 @@ fn main() {
     art::plugin(&mut app);
     if judged {
         pin_clock(&mut app);
+        // `--hz n`: the pinned clock steps at `n` frames a second instead
+        // of the sim's own sixty (`Step`).
+        if let Some(hz) = flag_value("--hz").and_then(|n| n.parse::<f64>().ok())
+            && hz > 0.0
+        {
+            app.insert_resource(Step(Duration::from_secs_f64(1.0 / hz)));
+        }
     }
     if let Some(path) = shot {
-        app.insert_resource(ShotMode {
-            path,
-            frames: 0,
-            fired: false,
-        })
-        .add_systems(Update, shoot.in_set(Phase::View));
+        // `--seq`, `--drive` and `--trace`: a sequence of shots, keys
+        // pressed on the pinned clock, and the camera written down frame
+        // by frame — the tools for what a still frame hides
+        // (`crate::drive`).
+        let seq = flag_value("--seq")
+            .map(|times| {
+                times
+                    .split(',')
+                    .filter_map(|t| t.trim().parse::<f32>().ok())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let script = flag_value("--drive").map(|spec| {
+            drive::Script::parse(&spec).unwrap_or_else(|why| {
+                eprintln!("--drive: {why}");
+                std::process::exit(2);
+            })
+        });
+        drive::plugin(&mut app, script, args.iter().any(|arg| arg == "--trace"));
+        app.insert_resource(ShotMode::new(path, seq))
+            .add_systems(Update, shoot.in_set(Phase::View));
     }
     if let Some(want) = flag_value("--gauge").and_then(|n| n.parse::<u32>().ok()) {
         app.insert_resource(Gauge {
@@ -618,16 +702,29 @@ fn show_props(name: &str, shot: Option<String>) {
     prop::stage(&mut app, props);
     if let Some(path) = shot {
         pin_clock(&mut app);
-        app.insert_resource(ShotMode {
-            path,
-            frames: 0,
-            fired: false,
-        })
-        .add_systems(Update, shoot);
+        app.init_resource::<drive::Since>()
+            .insert_resource(ShotMode::new(path, Vec::new()))
+            .add_systems(Update, shoot);
     }
     if let AppExit::Error(code) = app.run() {
         std::process::exit(i32::from(code.get()));
     }
+}
+
+/// The window's size: 1280 by 720, or `--size WxH` for a dev run that
+/// has to see how the picture, the menu and the crosshair stand up at
+/// another shape of screen.
+fn window_size() -> (u32, u32) {
+    let args: Vec<String> = std::env::args().collect();
+    args.iter()
+        .position(|arg| arg == "--size")
+        .and_then(|at| args.get(at + 1))
+        .and_then(|size| {
+            let (w, h) = size.split_once('x')?;
+            Some((w.parse().ok()?, h.parse().ok()?))
+        })
+        .filter(|&(w, h): &(u32, u32)| w > 0 && h > 0)
+        .unwrap_or((1280, 720))
 }
 
 /// **The engine, as every window of this game is configured**: the
@@ -638,7 +735,7 @@ fn engine(judged: bool) -> impl PluginGroup {
             primary_window: Some(Window {
                 // The one place the game says its own name.
                 title: "space trucking".into(),
-                resolution: (1280, 720).into(),
+                resolution: window_size().into(),
                 present_mode: PresentMode::AutoVsync,
                 ..default()
             }),
@@ -713,6 +810,8 @@ fn gauge(
 fn shoot(
     mut commands: Commands,
     mut mode: ResMut<ShotMode>,
+    time: Res<Time>,
+    mut since: ResMut<drive::Since>,
     capturing: Query<(), With<bevy::render::view::screenshot::Capturing>>,
     mut exit: MessageWriter<AppExit>,
     images: Res<Assets<Image>>,
@@ -754,7 +853,34 @@ fn shoot(
     };
     #[cfg(feature = "whitebox")]
     let settled = true;
-    if !mode.fired && mode.frames > SHOT_SETTLE && settled {
+    // The settle ends once, and everything a driven run does is counted
+    // from that moment (`crate::drive`).
+    if since.0.is_none() && mode.frames > SHOT_SETTLE && settled {
+        since.0 = Some(time.elapsed_secs());
+    }
+    let Some(now) = since.of(&time) else {
+        return;
+    };
+    // The shutter's next instant: the settle for a single shot, the next
+    // of `--seq` for a sequence.
+    let due = if mode.seq.is_empty() {
+        (!mode.fired).then_some(0.0)
+    } else {
+        mode.seq.get(mode.taken).copied().filter(|&at| now >= at)
+    };
+    if let Some(at) = due {
+        mode.taken += 1;
+        let last = mode.seq.is_empty() || mode.taken >= mode.seq.len();
+        let path = mode.path_at(at);
+        commands
+            .spawn(bevy::render::view::screenshot::Screenshot::primary_window())
+            .observe(bevy::render::view::screenshot::save_to_disk(path));
+        if !last {
+            return;
+        }
+        // From here on the last shot is in flight: count the frames it
+        // takes to land from here.
+        mode.frames = SHOT_SETTLE + 1;
         mode.fired = true;
         // What the frame holds in textures, said once: the number a
         // change to the art's VRAM is judged by (docs/ART_PIPELINE.md,
@@ -777,11 +903,6 @@ fn shoot(
             "shot: {count} images, {large} of them 2048 or larger, {} MiB as RGBA8",
             texels * 4 / (1024 * 1024)
         );
-        commands
-            .spawn(bevy::render::view::screenshot::Screenshot::primary_window())
-            .observe(bevy::render::view::screenshot::save_to_disk(
-                mode.path.clone(),
-            ));
     } else if mode.fired && mode.frames > SHOT_SETTLE + 5 && capturing.is_empty() {
         exit.write(AppExit::Success);
     }
@@ -1812,8 +1933,12 @@ mod session {
             let ShipState::Docked(here) = self.sim().ship().state else {
                 return Err("the leg never ended".into());
             };
+            // Up beside the pilot's chair, at its starboard shoulder: the
+            // chair is in the way of anything nearer (a body walks round
+            // the ship's furniture, `crate::ship::solids`), and from here
+            // the chart is in arm's reach over the armrest.
             let map = crate::helm::chart_face();
-            let stand = map.center + map.normal() * 0.75;
+            let stand = crate::helm::seat() + Vec3::new(0.9, 0.0, 0.6);
             let goal = self
                 .app
                 .world()

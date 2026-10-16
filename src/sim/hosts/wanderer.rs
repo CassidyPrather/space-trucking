@@ -141,5 +141,6 @@ fn build() -> Net {
         [c(-10) + 594, LANDING, -1487],
         Some(Dir::NegZ),
     );
+    b.footing(super::footing::WANDERER);
     b.finish()
 }

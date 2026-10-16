@@ -54,6 +54,8 @@ const HALF: f32 = 7.5;
 const DEEP: f32 = 20.0;
 /// Where the mezzanine's edge is.
 const EDGE: f32 = -15.0;
+/// How far the gilt cornice's foot hangs under its origin.
+const SILL: f32 = 0.233;
 
 /// Venus's look.
 pub const fn look() -> &'static Look {
@@ -255,9 +257,11 @@ const fn clerestory(o: &mut Out) {
     }
     // Their sill, under the glass: the storey below tops out at the
     // lounge's floor and the panes start a hand's width over it, which
-    // left a black strip along the foot of every pane.
-    run(o, "venus_cornice", v(-HALF, MEZZ, -DEEP), ALONG_X, 2);
-    run(o, "venus_cornice", v(2.5, MEZZ, -DEEP), ALONG_X, 2);
+    // left a black strip along the foot of every pane. The cornice's
+    // own foot is 0.23 m under its origin, so it is set that far up to
+    // stand on the lounge's floor rather than through it.
+    run(o, "venus_cornice", v(-HALF, MEZZ + SILL, -DEEP), ALONG_X, 2);
+    run(o, "venus_cornice", v(2.5, MEZZ + SILL, -DEEP), ALONG_X, 2);
 }
 
 /// The windows' panes, set into the clerestory bays and the lounge's
@@ -414,14 +418,16 @@ const fn hall(o: &mut Out) {
             .yaw(0.9)
             .scale(0.7),
     );
-    // Mirrors and sconces down both flanks.
+    // Mirrors and sconces down both flanks. A mirror's back is 0.03 m
+    // behind its origin, so this hangs it on the flock; at 0.09 it stood
+    // six centimetres proud of the wall on nothing.
     let mut i = 0;
     while i < 3 {
         let z = -1.9 - i as f32 * 2.9;
         if i != 1 {
-            o.push(Prop::new("venus_mirror", v(-HALF + 0.09, -0.6, z)).yaw(PI));
+            o.push(Prop::new("venus_mirror", v(-HALF + 0.03, -0.6, z)).yaw(PI));
         }
-        o.push(Prop::new("venus_mirror", v(HALF - 0.09, -0.6, z)));
+        o.push(Prop::new("venus_mirror", v(HALF - 0.03, -0.6, z)));
         o.push(Prop::new("venus_sconce", v(-HALF, 2.4, z - 1.45)).yaw(FRAC_PI_2));
         o.push(Prop::new("venus_sconce", v(HALF, 2.4, z - 1.45)).yaw(-FRAC_PI_2));
         i += 1;

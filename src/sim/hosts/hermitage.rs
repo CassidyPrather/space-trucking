@@ -210,5 +210,6 @@ fn build() -> Net {
     // The stair cut in the rock up the port wall, rising away from the
     // mouth to the ledge at z −16.
     b.walk([c(-12), 0, c(-16)], [c(-8), UP, c(-8)], Some(Dir::NegZ));
+    b.footing(super::footing::HERMITAGE);
     b.finish()
 }

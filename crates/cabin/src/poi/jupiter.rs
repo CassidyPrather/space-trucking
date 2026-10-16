@@ -155,6 +155,9 @@ const TROLLEY: &str = "jup_trolley";
 const GAUGES: &str = "sm_prop_greeble_pipe_01";
 const PUMP: &str = "jup_pump";
 const JERRYCAN: &str = "jup_jerrycan";
+/// The jerrycan's size: as bought it stands 0.62 m, half again a real
+/// one; at this it is the twenty-litre can (0.47 m).
+const JERRY_SIZE: f32 = 0.75;
 const STOOL: &str = "jup_stool";
 const GUIDE: &str = "jup_guide";
 const BOTTLE: &str = "cargo_oxygen_tank_2";
@@ -394,10 +397,18 @@ fn gallery(k: &mut Kit) {
     let s = 1.031;
     k.put(p("sm_bld_walkway_stairs_01", X0, UP - 0.29 * s, -7.81).scale(s));
 
-    // Bulb strings under the gallery's edge.
-    k.run(p(BULBS, -4.2, under - 0.05, -16.2), v(M * 1.6, 0.0, 0.0), 3);
+    // Bulb strings under the gallery's edge: the string's top is 0.03 m
+    // over its origin, so this hangs it level with the gallery's
+    // underside, and along the girder's face (z −17.21), which it is
+    // strung from. (It hung a metre out in front of the edge, held by
+    // nothing.)
     k.run(
-        p(BULBS, -5.2, under - 0.05, -15.5).yaw(FACE_NEG_X),
+        p(BULBS, -4.2, under - 0.03, -17.135),
+        v(M * 1.6, 0.0, 0.0),
+        3,
+    );
+    k.run(
+        p(BULBS, -5.2, under - 0.03, -15.5).yaw(FACE_NEG_X),
         v(0.0, 0.0, 4.0),
         2,
     );
@@ -495,7 +506,9 @@ fn rack(k: &mut Kit) {
     }
     for i in 0..12 {
         let z = -1.5 - 1.3 * i as f32;
-        k.put(p(if i % 3 == 0 { SQUAT } else { BOTTLE }, 6.9, UP + 0.07, z).yaw(i as f32));
+        // On the rack's deck, whose plate is laid at `UP + 0.02` and
+        // stands a centimetre over that.
+        k.put(p(if i % 3 == 0 { SQUAT } else { BOTTLE }, 6.9, UP + 0.03, z).yaw(i as f32));
     }
     // Pipe along the hull over the shelf.
     k.run(
@@ -534,15 +547,18 @@ fn mouth(k: &mut Kit) {
     k.put(p(GREEBLE, -1.95, 0.0, -0.12).scale(0.62));
     k.put(p("sm_prop_extinguisher_02", -2.75, 1.0, -0.1).yaw(PI));
     // The intake over the door, and the main across the wall under it.
-    k.put(p(INTAKE, 0.0, 4.3, -0.55).yaw(PI).scale(0.85));
+    // Its back on the mouth's bulkhead (it is 0.45 m deep either side of
+    // its origin at this size).
+    k.put(p(INTAKE, 0.0, 4.3, -0.45).yaw(PI).scale(0.85));
     k.run(
         p(ORANGE, X0 + 0.2, 2.8, -0.4).yaw(FACE_NEG_X).scale(0.8),
         v(2.0, 0.0, 0.0),
         8,
     );
-    // Floods over the door, aimed into the hall.
-    k.put(p(FLOOD, -3.0, 6.2, -0.3).yaw(FRAC_PI_2));
-    k.put(p(FLOOD, 3.0, 6.2, -0.3).yaw(FRAC_PI_2));
+    // Floods over the door, aimed into the hall, their bar (0.09 m behind
+    // the origin) bolted to the bulkhead.
+    k.put(p(FLOOD, -3.0, 6.2, -0.09).yaw(FRAC_PI_2));
+    k.put(p(FLOOD, 3.0, 6.2, -0.09).yaw(FRAC_PI_2));
 }
 
 // ---- The back floor ----
@@ -576,8 +592,9 @@ fn roof(k: &mut Kit) {
     k.run(p(BUNDLE, X0, ROOF - 0.6, -15.5), v(5.0, 0.0, 0.0), 3);
     // Floods along the flanks, aimed down.
     for z in [-5.0, -11.0, -17.0] {
-        k.put(p(FLOOD, X0 + 0.3, 7.8, z).yaw(0.0));
-        k.put(p(FLOOD, X1 - 0.3, 7.8, z).yaw(PI));
+        // Bolted to the hull plate by the bar behind them.
+        k.put(p(FLOOD, X0 + 0.09, 7.8, z).yaw(0.0));
+        k.put(p(FLOOD, X1 - 0.09, 7.8, z).yaw(PI));
     }
 }
 
@@ -593,13 +610,18 @@ fn clutter(k: &mut Kit) {
     k.put(p(GAUGES, 5.0, 0.0, 0.0).yaw(PI));
     // The dispensing pump, beside the cradle at the parapet's end.
     k.put(p(PUMP, 3.4, 0.0, -7.1).yaw(PI));
-    k.put(p(JERRYCAN, 3.0, 0.0, -6.5).yaw(0.4));
+    k.put(p(JERRYCAN, 3.0, 0.0, -6.5).yaw(0.4).scale(JERRY_SIZE));
     // A trolley with a bottle on it, left by the empties.
-    k.put(p(TROLLEY, -3.3, 0.0, -2.0).yaw(2.6));
+    // Its wheels are 0.15 m under its origin: on the deck, not through it.
+    k.put(p(TROLLEY, -3.3, 0.151, -2.0).yaw(2.6));
     k.put(p(BOTTLE, -3.3, 0.12, -2.25).yaw(0.3));
     // Jerrycans by the compressor.
-    k.put(p(JERRYCAN, -6.9, 0.0, -8.1).yaw(FRAC_PI_2));
-    k.put(p(JERRYCAN, -6.4, 0.0, -8.0).yaw(1.2));
+    k.put(
+        p(JERRYCAN, -6.9, 0.0, -8.1)
+            .yaw(FRAC_PI_2)
+            .scale(JERRY_SIZE),
+    );
+    k.put(p(JERRYCAN, -6.4, 0.0, -8.0).yaw(1.2).scale(JERRY_SIZE));
     // Stools at the dispatchers' desk and the filler.
     k.put(p(STOOL, 1.0, UP, -17.9));
     k.put(p(STOOL, 2.3, UP, -18.0));
@@ -717,7 +739,9 @@ fn flashes() -> Vec<Flash> {
         Flash {
             n: BLOWDOWN,
             lamp: Some(Lamp::new(v(0.4, 1.8, -18.8), STEAM, 600_000.0, 12.0)),
-            kick: leak(vec![p(WHEEL, 0.3, 1.55, Z1 + 0.3).scale(1.6)]),
+            // On the back wall, over the valve's plate: the wheel is
+            // 0.12 m deep behind its origin at this size.
+            kick: leak(vec![p(WHEEL, 0.3, 1.55, Z1 + 0.12).scale(1.6)]),
             travel: v(0.0, 0.0, 0.5),
             secs: 0.8,
         },
@@ -725,8 +749,11 @@ fn flashes() -> Vec<Flash> {
         Flash {
             n: FILLER,
             lamp: Some(Lamp::new(v(-6.6, UP + 1.8, -15.9), GAUGE, 150_000.0, 6.0)),
-            kick: leak(vec![p(BOTTLE, X0 + 0.5, UP + 0.9, -15.9)]),
-            travel: v(0.0, -0.9, 0.0),
+            // Stood on the gallery's plate, it jumps out of the filler
+            // and drops back; it hung at the top of the jump, 0.9 m over
+            // the deck, the rest of the time.
+            kick: leak(vec![p(BOTTLE, X0 + 0.5, UP + 0.01, -15.9)]),
+            travel: v(0.0, 0.9, 0.0),
             secs: 0.7,
         },
     ]

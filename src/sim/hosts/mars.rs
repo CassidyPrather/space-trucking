@@ -172,5 +172,6 @@ fn build() -> Net {
     // plate stood half sunk in the greenhouse's corner post.
     b.fixture(far[0], Rect::new(1, 6, 1, 1), Verb::Press(2));
 
+    b.footing(super::footing::MARS);
     b.finish()
 }

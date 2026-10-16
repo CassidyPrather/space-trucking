@@ -290,8 +290,9 @@ fn porch(out: &mut Vec<Prop>) {
     for x in [-4.9, -4.1, 4.1, 4.9] {
         out.push(p("uranus_suit", x, 2.05, -0.12).yaw(PI));
     }
-    // The snowman, to starboard of the door, in his own drift.
-    out.push(p("uranus_snowman", 3.6, 0.0, -1.4).yaw(-0.5));
+    // The snowman's drift, to starboard of the door. (The snowman is the
+    // doorbell's kick, which stands him in it; he stood here as well,
+    // and the bell made one of the two hop.)
     out.push(p("uranus_ice_slab", 3.7, 0.02, -1.5).scale(1.2));
     // Sleds stood against the port wall, skis racked over them.
     out.push(
@@ -306,7 +307,7 @@ fn porch(out: &mut Vec<Prop>) {
     );
     for k in 0..4 {
         out.push(
-            p("uranus_skis", -HX + 0.1, 1.9, -3.0 - k as f32 * 0.22)
+            p("uranus_skis", -HX + 0.075, 1.9, -3.0 - k as f32 * 0.22)
                 .tilt(Quat::from_rotation_x(FRAC_PI_2)),
         );
     }
@@ -365,7 +366,15 @@ fn hall(out: &mut Vec<Prop>) {
         out.push(p("uranus_barrier_post", x - 0.18, 0.0, z - 0.18));
     }
     // The weighing hook, down from the roof over it.
-    out.push(p("sat_bld_crane_hook_wire_01", 0.6, 2.4, -12.5));
+    // The wire is 6.85 m as modelled: drawn up to the roof and no
+    // further (it ran on 1.75 m out through the roof into the night).
+    out.push(
+        p("sat_bld_crane_hook_wire_01", 0.6, 2.4, -12.5).stretch(Vec3::new(
+            1.0,
+            (ROOF - 2.4) / 6.85,
+            1.0,
+        )),
+    );
     // Behind the well, what the works has dug and boiled: salt in sacks,
     // gems in their rock, a drum of the paint that glows.
     for (k, (x, z)) in [(-7.0, -18.0), (-6.5, -18.1), (-6.75, -18.6), (-7.1, -19.3)]
@@ -420,12 +429,16 @@ fn galleries(out: &mut Vec<Prop>) {
         .scale(s)
         .stretch(Vec3::new(1.0, 1.0, run / (3.944 * s))),
     );
-    // Rails along the galleries' edges.
+    // Rails along the galleries' edges. A barrier's body runs 0.03 to
+    // 0.45 m to its own +Z of its origin, which these turn toward the
+    // well: set just inside the edge, each stands on its gallery, 0.02 m
+    // in. (Set 0.05 m out, every one stood off the edge three metres up
+    // with nothing under it.)
     for z0 in [-14.4, -19.0] {
-        out.push(p("uranus_barrier", SIDE_X - 0.05, LOFT, z0).yaw(-FRAC_PI_2));
+        out.push(p("uranus_barrier", SIDE_X + 0.47, LOFT, z0).yaw(-FRAC_PI_2));
     }
     for x0 in [-7.3, -2.6, 2.1] {
-        out.push(p("uranus_barrier", x0, LOFT, BACK_Z + 0.05));
+        out.push(p("uranus_barrier", x0, LOFT, BACK_Z - 0.47));
     }
     // The big tank in the gallery's starboard corner.
     out.push(p("uranus_tank", 5.6, LOFT, -22.9).scale(0.9));
@@ -436,7 +449,8 @@ fn galleries(out: &mut Vec<Prop>) {
     out.push(p("bench_padded", -1.6, LOFT, -23.0).yaw(PI));
     out.push(p("bench_padded", -4.6, LOFT, -23.0).yaw(PI));
     // The frost horn, in the port corner.
-    out.push(p("sm_prop_vent_01", -HX + 0.3, LOFT + 2.0, -21.6).yaw(FRAC_PI_2));
+    // On the hull plate.
+    out.push(p("sm_prop_vent_01", -HX + 0.21, LOFT + 2.0, -21.6).yaw(FRAC_PI_2));
 }
 
 // ---- Under the back gallery: the counter and the canning line ----
@@ -528,9 +542,7 @@ fn fittings(out: &mut Vec<Prop>) {
 }
 
 fn pendant_sideways(z: f32) -> Prop {
-    p("pendant_shade", HX - 0.05, 5.6, z)
-        .tilt(tipped())
-        .scale(1.5)
+    p("pendant_shade", HX, 5.6, z).tilt(tipped()).scale(1.5)
 }
 
 const fn pendant_hanging(z: f32) -> Prop {

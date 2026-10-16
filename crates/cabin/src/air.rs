@@ -310,7 +310,7 @@ fn drift_motes(
     let Ok(eye) = camera.single().map(|camera| camera.translation) else {
         return;
     };
-    let t = time.elapsed_secs();
+    let t = crate::glow::seconds(&time);
     let rooms: Vec<(Vec3, Vec3)> = plan
         .rooms
         .iter()

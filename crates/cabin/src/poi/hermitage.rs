@@ -344,6 +344,26 @@ fn tunnel(k: &mut Kit) {
         k.put(p(POST, x, 0.0, -0.2).scale(0.5));
     }
     k.put(p(BEAM, -1.5, 2.42, -0.2).yaw(FRAC_PI_2).scale(0.6));
+    // Boards stood up between the frame and the rock, either side of the
+    // airlock. The tunnel is wider than the doorway, and the rock stops
+    // at its own walls: looking back out of the tunnel, the strip of
+    // mouth either side of the frame was the ship's own hull, seen from
+    // outside, a dark pane in it and a slot of the void at its foot.
+    // Two to a side, the outer one lapped over the inner (one plane each,
+    // or their overlap fights).
+    let stood = Quat::from_rotation_x(-FRAC_PI_2);
+    for (x, z) in [
+        (-1.69, -0.16),
+        (-1.435, -0.06),
+        (1.435, -0.06),
+        (1.69, -0.16),
+    ] {
+        k.put(
+            p(PLANK, x, 0.0, z)
+                .tilt(stood)
+                .stretch(v(1.0, 1.0, TUN_ROOF / 5.0)),
+        );
+    }
     // A lantern on its chain, off to the side.
     k.put(p(CHAIN, -1.2, TUN_ROOF + 0.1, -2.6).scale(0.3));
     k.put(p(LANTERN, -1.2, 1.55, -2.6));
@@ -620,9 +640,12 @@ fn shelves(k: &mut Kit) {
     for i in 0..9 {
         let z = -7.0 - 1.15 * i as f32;
         k.put(p(PLANK, 5.5, 3.12, z).yaw(FRAC_PI_2).scale(0.42));
+        // Tied under the plank, its top at the plank's underside (3.10):
+        // the rope's top is 0.30 m over its origin, the bunch's 0.63. Hung
+        // half a metre off the plank, they hung from nothing.
         let hang = if i % 2 == 0 { GARLIC } else { HERBS };
-        let drop = if i % 2 == 0 { 2.75 } else { 2.55 };
-        k.put(p(hang, 6.0 + 0.3 * (i % 3) as f32, drop, z - 0.5).yaw(i as f32));
+        let drop = if i % 2 == 0 { 2.8 } else { 2.47 };
+        k.put(p(hang, 6.0 + 0.3 * (i % 3) as f32, drop, z).yaw(i as f32));
     }
     // The boards the stock wall is: planks stood on edge against the
     // rock over the painted rows (y 1.25..2.5, z −6.25..−16.25), their
@@ -647,10 +670,14 @@ fn shelves(k: &mut Kit) {
         }
     }
     // The watering can's bucket, under its pull.
-    k.put(p(BUCKET, 6.9, 0.0, -5.4).yaw(0.6));
-    // A bush in a basket between the two stretches of floor stock.
-    k.put(p(BASKET, 6.9, 0.0, -10.0));
-    k.put(p(BUSH, 6.9, 0.35, -10.0).scale(0.6));
+    // The pack's bucket is a tub as bought (0.55 m across, 0.46 high);
+    // at 0.6 it is a pail.
+    k.put(p(BUCKET, 6.9, 0.0, -5.4).yaw(0.6).scale(0.6));
+    // A bush in a basket between the two stretches of floor stock, clear
+    // of the stalagmite (at z −9.9, which grew up through the basket
+    // where they once stood in one place).
+    k.put(p(BASKET, 6.9, 0.0, -10.8));
+    k.put(p(BUSH, 6.9, 0.35, -10.8).scale(0.6));
     k.put(p(FLOWER, 5.9, 0.0, -10.3).scale(0.8));
 }
 

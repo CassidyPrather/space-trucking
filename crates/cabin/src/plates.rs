@@ -16,7 +16,7 @@
 
 use bevy::prelude::*;
 use space_trucking::sim::hosts::HOSTS;
-use space_trucking::sim::room::Verb;
+use space_trucking::sim::room::{Host, Verb};
 
 use crate::prop::Prop;
 use crate::rig::BAY_CELL;
@@ -45,33 +45,41 @@ fn covered(a: (Vec3, Vec3), b: (Vec3, Vec3)) -> f32 {
     (sides[0].1 / sides[0].0) * (sides[1].1 / sides[1].0)
 }
 
-/// The two boxes of one fixture: its hardware, and the air in front of it.
-fn boxes(corner: Vec3, u: Vec3, v: Vec3, at: [f32; 4]) -> [(Vec3, Vec3); 2] {
-    let (uh, vh) = (u.normalize(), v.normalize());
-    let inward = u.cross(v).normalize();
-    let mid = corner
-        + uh * (at[2].mul_add(0.5, at[0]) * BAY_CELL)
-        + vh * (at[3].mul_add(0.5, at[1]) * BAY_CELL);
-    let (hu, hv) = (uh * at[2] * BAY_CELL * 0.4, vh * at[3] * BAY_CELL * 0.4);
-    let slab = |near: f32, far: f32| {
+/// **One fixture's default hardware**, in its host's own frame: the
+/// middle of its rect on the chart, the chart's inward normal, the
+/// plate's two half extents across the chart (the hardware's 80% of the
+/// rect, as `room::fixtures` draws it), and what to call it in a report.
+/// Every law in this file reads plates through [`plates`].
+struct Plate {
+    host: Host,
+    verb: String,
+    mid: Vec3,
+    inward: Vec3,
+    hu: Vec3,
+    hv: Vec3,
+}
+
+impl Plate {
+    /// The box from `near` to `far` out from the chart, over the plate.
+    fn slab(&self, near: f32, far: f32) -> (Vec3, Vec3) {
         let (mut lo, mut hi) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
         for s in [-1.0, 1.0] {
             for t in [-1.0, 1.0] {
                 for d in [near, far] {
-                    let p = mid + hu * s + hv * t + inward * d;
+                    let p = self.mid + self.hu * s + self.hv * t + self.inward * d;
                     lo = lo.min(p);
                     hi = hi.max(p);
                 }
             }
         }
         (lo, hi)
-    };
-    [slab(0.01, HARDWARE), slab(HARDWARE, REACH)]
+    }
 }
 
-/// A line per fixture plate a prop's box covers, in every host that keeps
-/// the default hardware.
-fn found() -> Vec<String> {
+/// Every plate of every host that keeps the default hardware, each with
+/// the props that stand by it in any state (the standing props, and
+/// every switch's `on` and `off` sets).
+fn plates() -> Vec<(Plate, Vec<&'static Prop>)> {
     let mut out = Vec::new();
     for host in HOSTS {
         let look = crate::poi::look(host);
@@ -81,7 +89,7 @@ fn found() -> Vec<String> {
         if look.hides_fixtures {
             continue;
         }
-        let props: Vec<&Prop> = look
+        let props: Vec<&'static Prop> = look
             .props
             .iter()
             .chain(look.switches.iter().flat_map(|s| s.on.iter().chain(s.off)))
@@ -89,36 +97,58 @@ fn found() -> Vec<String> {
         for fixture in net.fixtures {
             let chart = net.chart(fixture.chart);
             let (corner, u, v) = chart_frame(&Transform::IDENTITY, chart);
-            let at = [
-                f32::from(fixture.at.x),
-                f32::from(fixture.at.y),
-                f32::from(fixture.at.w),
-                f32::from(fixture.at.h),
-            ];
+            let (uh, vh) = (u.normalize(), v.normalize());
+            let cell = |n: u8| f32::from(n) * BAY_CELL;
+            let rect = fixture.at;
             let verb = match fixture.verb {
                 Verb::Handshake => "handshake".to_owned(),
                 Verb::Toggle(n) => format!("toggle {n}"),
                 Verb::Press(n) => format!("press {n}"),
                 Verb::Latch => "latch".to_owned(),
             };
-            for (place, b) in ["sunk in", "hidden behind"]
-                .iter()
-                .zip(boxes(corner, u, v, at))
-            {
-                for prop in &props {
-                    let Some(p) = prop.extent() else {
-                        continue;
-                    };
-                    let share = covered(b, p);
-                    if share > HIDES {
-                        out.push(format!(
-                            "{host:?}: the {verb} plate at {:.2} is {place} {} @ {:.2} ({:.0}% of it)",
-                            (b.0 + b.1) * 0.5,
-                            prop.asset,
-                            prop.at,
-                            share * 100.0
-                        ));
-                    }
+            let plate = Plate {
+                host,
+                verb,
+                mid: corner
+                    + uh * cell(rect.w).mul_add(0.5, cell(rect.x))
+                    + vh * cell(rect.h).mul_add(0.5, cell(rect.y)),
+                inward: u.cross(v).normalize(),
+                hu: uh * cell(rect.w) * 0.4,
+                hv: vh * cell(rect.h) * 0.4,
+            };
+            out.push((plate, props.clone()));
+        }
+    }
+    out
+}
+
+// ---- In reach: nothing in front of a plate ----
+
+/// A line per fixture plate a prop's box covers: sunk into the plate's
+/// hardware, or standing in the reach in front of it.
+fn covered_plates() -> Vec<String> {
+    let mut out = Vec::new();
+    for (plate, props) in plates() {
+        let places = [
+            ("sunk in", plate.slab(0.01, HARDWARE)),
+            ("hidden behind", plate.slab(HARDWARE, REACH)),
+        ];
+        for (place, b) in places {
+            for prop in &props {
+                let Some(p) = prop.extent() else {
+                    continue;
+                };
+                let share = covered(b, p);
+                if share > HIDES {
+                    out.push(format!(
+                        "{:?}: the {} plate at {:.2} is {place} {} @ {:.2} ({:.0}% of it)",
+                        plate.host,
+                        plate.verb,
+                        (b.0 + b.1) * 0.5,
+                        prop.asset,
+                        prop.at,
+                        share * 100.0
+                    ));
                 }
             }
         }
@@ -140,6 +170,7 @@ const KNOWN: &[(&str, &str)] = &[
     ("Hermitage", "hermitage_cave_wall_01"),
     ("Hermitage", "hermitage_cave_wall_02"),
     ("Hermitage", "hermitage_rock_013"),
+    ("Hermitage", "hermitage_plank_01"),
     ("Wreck", "wreck_cryopod_broken"),
     ("Parlor", "sm_prop_pot_plants_01"),
     ("Pump", "pump_booth"),
@@ -155,11 +186,11 @@ fn known(line: &str, (host, asset): (&str, &str)) -> bool {
     line.starts_with(&format!("{host}:")) && line.contains(&format!(" {asset} @"))
 }
 
-/// The dev listing: `cargo test -p cabin plates -- --ignored --nocapture`.
+/// The dev listing: `cargo test -p cabin plates::listing -- --ignored --nocapture`.
 #[test]
 #[ignore = "a listing to read with shots"]
 fn listing() {
-    for line in found() {
+    for line in covered_plates() {
         println!("{line}");
     }
 }
@@ -167,7 +198,7 @@ fn listing() {
 /// **No fixture's plate is buried in or walled off by a prop.**
 #[test]
 fn every_plate_is_in_reach() {
-    let found = found();
+    let found = covered_plates();
     let new: Vec<&str> = found
         .iter()
         .map(String::as_str)

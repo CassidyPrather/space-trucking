@@ -498,7 +498,7 @@ impl Plugin for OutlinePlugin {
             .insert_resource(inks)
             .init_resource::<Ghosts>()
             .add_systems(Startup, spawn)
-            .add_systems(Update, paint.in_set(Phase::View));
+            .add_systems(Update, (paint.in_set(Phase::View), fit));
     }
 }
 
@@ -531,6 +531,7 @@ fn spawn(
         },
         crunch: screen.crunch.clone(),
     });
+    commands.insert_resource(Composite(ink.clone()));
     let layer = RenderLayers::layer(COMPOSITE_LAYER);
     commands.spawn((
         Mesh3d(meshes.add(Rectangle::new(1.0, 1.0))),
@@ -559,6 +560,67 @@ fn spawn(
         Transform::from_xyz(0.0, 0.0, 1.0).looking_at(Vec3::ZERO, Vec3::Y),
         layer,
     ));
+}
+
+/// The composite's own ink, kept so that a resized crunch can be handed
+/// back to it ([`fit`]).
+#[derive(Resource)]
+struct Composite(Handle<OutlineInk>);
+
+/// **The crunch takes the window's shape.** It used to be 480×270 at
+/// every size of window, stretched over whatever the window was: a 4:3
+/// screen squashed the whole cabin a quarter narrower than it is, an
+/// ultrawide pulled it a third wider, and every round porthole became an
+/// egg. Now the crunch keeps the 16:9 frame the game is composed in and
+/// grows to the window round it (`rig::crunch_size`): a wider window
+/// sees more to either side and a squarer one more above and below, at
+/// the same texel size the design frame has, and the camera's vertical
+/// field of view opens by exactly as much as that takes (`rig::fov_for`).
+/// So the 16:9 picture every focus is fitted to (`rig::focus_pose`) is
+/// always whole on the screen, whatever its shape.
+fn fit(
+    window: Single<&Window, With<bevy::window::PrimaryWindow>>,
+    screen: Res<Screen>,
+    composite: Option<Res<Composite>>,
+    mut images: ResMut<Assets<Image>>,
+    mut inks: ResMut<Assets<OutlineInk>>,
+    mut projection: Query<&mut Projection, With<crate::rig::CabinCamera>>,
+) {
+    let size = window.size();
+    if size.x < 1.0 || size.y < 1.0 {
+        // Minimised: nothing to fit, and no shape to fit it to.
+        return;
+    }
+    let want = crate::rig::crunch_size(size);
+    let Some(now) = images.get(&screen.crunch).map(Image::size) else {
+        return;
+    };
+    if now != want {
+        let extent = bevy::render::render_resource::Extent3d {
+            width: want.x,
+            height: want.y,
+            depth_or_array_layers: 1,
+        };
+        for handle in [&screen.crunch, &screen.shown] {
+            if let Some(mut image) = images.get_mut(handle) {
+                image.resize(extent);
+            }
+        }
+        // The composite reads the crunch through its own bind group, which
+        // is cut against the texture it was given: touched, it is cut
+        // again against the new one.
+        if let Some(composite) = composite {
+            let _ = inks.get_mut(&composite.0);
+        }
+    }
+    let fov = crate::rig::fov_for(want);
+    for mut projection in &mut projection {
+        if let Projection::Perspective(perspective) = &mut *projection
+            && (perspective.fov - fov).abs() > 1e-6
+        {
+            perspective.fov = fov;
+        }
+    }
 }
 
 /// How bright the ghost's line stands against the void it is drawn on.

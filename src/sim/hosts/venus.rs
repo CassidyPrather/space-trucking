@@ -176,5 +176,6 @@ fn build() -> Net {
         Rect::new(2, 1, 1, 1),
         Verb::Toggle(verbs::DRAPES),
     );
+    b.footing(super::footing::VENUS);
     b.finish()
 }

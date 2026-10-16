@@ -16,6 +16,7 @@ use super::room::{Chart, ChartId, Dir, Fixture, Net, Paint, Rect, Tile, Verb, Wa
 // numbers rather than copy them; `net()` stays reached through `Host::net`.
 #[allow(clippy::must_use_candidate)]
 pub mod earth;
+pub mod footing;
 #[allow(clippy::must_use_candidate)]
 pub mod guild;
 #[allow(clippy::must_use_candidate)]
@@ -227,6 +228,39 @@ impl Build {
         let mut paint = chart.paint.to_vec();
         paint.push(Paint { at, tile });
         chart.paint = Box::leak(paint.into_boxed_slice());
+    }
+
+    /// **Refuse the deck under the furniture**: paint every `(chart,
+    /// rect)` of `footing` [`Tile::Fixture`], over whatever it had.
+    ///
+    /// A space's furniture is its look's, not its net's — a counter, a
+    /// bench, a bunk is a prop the cabin places — and the deck under it
+    /// is still deck, so until a net said otherwise the yard stood its
+    /// rubbish in the flight desk and the lockers, and a trade's answer
+    /// at Venus or Jupiter was set down on a first deck cell some
+    /// furniture already filled. Every space's footing is derived from its look's props
+    /// and their measured boxes and written down in [`footing`] by the
+    /// cabin (`crates/cabin/src/footing.rs`), whose law fails the
+    /// moment a prop moves and the table does not. Each net lays its own
+    /// table last, so nothing painted after it can put a berth back
+    /// under a prop.
+    pub fn footing(&mut self, footing: footing::Footing) {
+        for (id, chart) in self.charts.iter_mut().enumerate() {
+            let mut paint = chart.paint.to_vec();
+            let before = paint.len();
+            paint.extend(
+                footing
+                    .iter()
+                    .filter(|&&(on, _)| usize::from(on) == id)
+                    .map(|&(_, at)| Paint {
+                        at,
+                        tile: Tile::Fixture,
+                    }),
+            );
+            if paint.len() > before {
+                chart.paint = Box::leak(paint.into_boxed_slice());
+            }
+        }
     }
 
     /// Set chart `id`'s base class.

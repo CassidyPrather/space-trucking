@@ -36,7 +36,7 @@
 // Layout arithmetic reads as `start + i * step`; fused forms would hide it.
 #![allow(clippy::suboptimal_flops)]
 
-use std::f32::consts::{FRAC_PI_2, PI};
+use std::f32::consts::PI;
 use std::sync::OnceLock;
 
 use bevy::prelude::{Quat, Vec3};
@@ -218,12 +218,18 @@ fn left_behind(out: &mut Vec<Prop>) {
             .scale(0.8)
             .tilt(Quat::from_rotation_x(1.2)),
     );
-    // The line, from the screw's eye along the face to the light, with a
-    // little lift to it where it is made off.
+    // The line, from the screw's eye along the face to the light's head,
+    // where its hook is made off. The wire runs 6.85 m up its own +Y, so
+    // it is laid along the span and stretched to it. (It ran level along
+    // the face from the screw and stopped in the air a metre short of the
+    // light, and above it.)
+    let eye = Vec3::new(-2.6, 2.0, FOOT + 0.38);
+    let made_off = Vec3::new(2.6, 1.2, -3.55);
+    let span = made_off - eye;
     out.push(
-        p(LINE, -2.35, 1.95, FOOT + 0.35)
-            .stretch(Vec3::new(0.3, 0.76, 0.3))
-            .tilt(Quat::from_rotation_z(-FRAC_PI_2 + 0.08)),
+        Prop::new(LINE, eye)
+            .stretch(Vec3::new(0.3, span.length() / 6.85, 0.3))
+            .tilt(Quat::from_rotation_arc(Vec3::Y, span.normalize())),
     );
 }
 

@@ -78,14 +78,19 @@ the same shape for the ship and every host:
   the door. Nothing assumes a box.
 - **Paint.** Each chart's base tile class, with rect overrides: the
   furnace hopper is `Consume`, a station's shelf `Stock`, its counter
-  `Offer`, a fixture's footprint `Fixture`. One declaration that the
-  rules and the paint both read, exactly as before.
+  `Offer`, a fixture's footprint `Fixture`, and the deck under the
+  look's furniture `Fixture` too (its **footing**, derived from the
+  props by the cabin and written to `src/sim/hosts/footing.rs`; see
+  docs/HOSTS.md). One declaration that the rules and the paint both
+  read, exactly as before.
 - **Fixtures.** Click-functional hardware set into a chart: a cell rect
   and a **verb**. See *Interactive hardware* below.
 - **Walks.** Where a body may stand that is not a chart: the treads of a
   stair, the sill of a doorway, the deck under the helm. The sim ignores
   them; the presentation unions them with the floor charts to get where
-  the camera may walk.
+  the camera may walk, and walls that off from the ship's own bolted-down
+  furniture (the boiler, the flight desk and chair, the bunks and
+  lockers: `crate::ship::solids`), so a body walks round them.
 
 The **sheet**: cargo positions are still fine units on a 2D net, because
 everything the arbiter does — footprints, turns, lift, volatile spacing —

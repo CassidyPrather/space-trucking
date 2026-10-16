@@ -46,9 +46,45 @@ use crate::surface::{SimSurface, Station};
 pub const CRUNCH_W: u32 = 480;
 pub const CRUNCH_H: u32 = 270;
 
-/// Vertical field of view, radians. Focus-distance math depends on it,
-/// so it is pinned here rather than left to the projection default.
+/// Vertical field of view, radians, of the 16:9 design frame. Focus-distance
+/// math depends on it, so it is pinned here rather than left to the
+/// projection default. A window squarer than 16:9 opens it ([`fov_for`]).
 const FOV: f32 = 0.9;
+
+/// **The crunch's size for a window of `window` pixels**: the 16:9
+/// design frame, [`CRUNCH_W`] by [`CRUNCH_H`], grown on whichever axis
+/// the window has more of — wider for an ultrawide, taller for a 4:3 —
+/// at the same texel size. Never stretched, never cropped: the design
+/// frame is always whole inside it (`crate::outline`'s `fit`).
+#[must_use]
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // a window's pixels
+pub fn crunch_size(window: Vec2) -> UVec2 {
+    let design = CRUNCH_W as f32 / CRUNCH_H as f32;
+    let aspect = window.x / window.y;
+    if !aspect.is_finite() || aspect <= 0.0 {
+        return UVec2::new(CRUNCH_W, CRUNCH_H);
+    }
+    if aspect >= design {
+        UVec2::new((CRUNCH_H as f32 * aspect).round() as u32, CRUNCH_H)
+    } else {
+        UVec2::new(CRUNCH_W, (CRUNCH_W as f32 / aspect).round() as u32)
+    }
+}
+
+/// The vertical field of view that shows a crunch of `size` texels at the
+/// design frame's texel size: [`FOV`] where the crunch is the design
+/// frame's height, opened to keep the design frame's width where the
+/// crunch is taller.
+#[must_use]
+pub fn fov_for(size: UVec2) -> f32 {
+    let design = CRUNCH_W as f32 / CRUNCH_H as f32;
+    let aspect = size.x as f32 / size.y.max(1) as f32;
+    if aspect >= design {
+        FOV
+    } else {
+        2.0 * ((FOV * 0.5).tan() * design / aspect).atan()
+    }
+}
 
 /// Roaming eye height and walk envelope (an AABB the camera may occupy;
 /// clear of every slab by construction, asserted by test). The envelope
@@ -81,18 +117,20 @@ const LEAN_IN: f32 = 0.15;
 // with the front wall, so this reaches the front row with the same
 // clearance the aft row gets, and `walk_envelope_covers_the_floor` now
 // asserts the whole deck is standable rather than merely near.
-const WALK_SPEED: f32 = 2.1;
+pub const WALK_SPEED: f32 = 2.1;
 
 /// Holding `Shift` while walking: a brisk trot for crossing the bigger
 /// hosts, where a cabin-sized pace made every errand a slog. `Shift`
 /// is already the lift and quick-move's modifier with the wheel and the
 /// click (`keys::GAME`); with `WASD` down it can only mean hurry.
-const RUN_SPEED: f32 = 4.2;
+pub const RUN_SPEED: f32 = 4.2;
 
-/// Eye height while passing a doorway, and how fast the body bends into
-/// it. The stoop is a whole cell of clearance under the lintel, and it
-/// finishes inside the half-second law like every other camera move.
-const CLIMB_RATE: f32 = 3.4;
+/// How fast the eye eases onto a floor it has stepped onto, in metres a
+/// second ([`stride`]): a sill or a kerb, the step between two floors. A
+/// ramp never asks it for anything — the eye rides a ramp exactly — and
+/// neither does a doorway: the stoop retired with the hatches it was cut
+/// for, and every doorway now clears a standing head.
+pub const CLIMB_RATE: f32 = 3.4;
 const LOOK_SPEED: f32 = 0.0026;
 pub const PITCH_LIMIT: f32 = 1.35;
 
@@ -729,6 +767,7 @@ pub fn steer(
     menu: Res<crate::menu::Menu>,
     mut rig: ResMut<CameraRig>,
     camera: Single<&Transform, With<CabinCamera>>,
+    mut climbing: Local<bool>,
 ) {
     // While the menu stands it owns the keyboard and the cursor: no look,
     // no walk, no glide, and no click reclaiming the pointer out from
@@ -786,27 +825,18 @@ pub fn steer(
                     step += dir;
                 }
             }
-            if step != Vec3::ZERO {
-                // The envelope is the ship's, not the cabin's: per-room
-                // boxes joined at every mated doorway, hull collision
-                // only. A step that leaves the union slides along it, so
-                // walking into a jamb glances off instead of stopping —
-                // and walking THROUGH one carries you into the next room.
-                let pace = if keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]) {
-                    RUN_SPEED
-                } else {
-                    WALK_SPEED
-                };
-                let want = rig.pos + step.normalize() * pace * time.delta_secs();
-                // The floor the body stands on decides the eye's height;
-                // the step keeps the plan and the height together, and
-                // the eye eases toward it below so a stair is a climb.
-                let next = envelope.step(rig.pos, want, EYE_HEIGHT);
-                let target = next.y;
-                rig.pos.x = next.x;
-                rig.pos.z = next.z;
-                let bend = CLIMB_RATE * time.delta_secs();
-                rig.pos.y += (target - rig.pos.y).clamp(-bend, bend);
+            let pace = if keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]) {
+                RUN_SPEED
+            } else {
+                WALK_SPEED
+            };
+            // A body standing still only finishes a climb its walk began:
+            // a dev camera parked at some other height (`--eye`) is not a
+            // body halfway up a step, and is left where it was put.
+            if step != Vec3::ZERO || *climbing {
+                let (pos, left) = stride(&envelope, rig.pos, step, pace, time.delta_secs());
+                rig.pos = pos;
+                *climbing = left.abs() > 1e-4;
             }
             // Focus what the crosshair rests on, with an empty hand.
             // Because this runs before `advance`, the click that starts
@@ -858,6 +888,68 @@ pub fn steer(
         }
         Mode::ToRoam { .. } => {}
     }
+}
+
+/// **One frame of the body's walk**: from eye position `pos`, heading
+/// `toward` (in plan; zero when no key is down) at `pace` for `dt`
+/// seconds, where the eye ends up.
+///
+/// The envelope is the ship's, not the cabin's: per-room boxes joined at
+/// every mated doorway, hull collision only. A step that leaves the union
+/// slides along it, so walking into a jamb glances off instead of
+/// stopping — and walking THROUGH one carries you into the next room.
+///
+/// The floor the body stands on decides the eye's height. A ramp carries
+/// the eye with it exactly, and the eye eases at [`CLIMB_RATE`] over
+/// whatever is left — the step from one floor onto another — so a sill
+/// is a step rather than a cut.
+///
+/// **A ramp is ridden, not eased.** The ease used to take the whole of
+/// the climb, at one rate for every slope: the ship's stair rises 0.8 m a
+/// metre, which at a run is 3.36 m/s of climb against an ease of 3.4, and
+/// the wreck's ladder rises 2.4, which even at a walk left the eye 0.4 m
+/// down inside the rungs — within a hair of the 0.45 m past which the
+/// body no longer counts as standing on the ladder at all and the walk
+/// stops dead (`crate::room::STEP`) — and then bobbed it up at the top.
+///
+/// **The ease runs whether or not the body is moving.** It used to run
+/// only under a held key, so a player who let go of `W` a moment after a
+/// step up froze the eye wherever the ease
+/// had got to — a head sunk into the step it was climbing, held there
+/// until the next keypress, and measured against the floor by every law
+/// that asks where the body stands ([`crate::room::Envelope::holds`]).
+/// Standing still, the eye finishes the climb it started.
+///
+/// Returns the new eye position and how far it still has to climb (down
+/// is negative) to stand at its height over its floor.
+#[must_use]
+pub fn stride(
+    envelope: &crate::room::Envelope,
+    pos: Vec3,
+    toward: Vec3,
+    pace: f32,
+    dt: f32,
+) -> (Vec3, f32) {
+    let next = if toward == Vec3::ZERO {
+        envelope
+            .ground_at(pos, pos.y - EYE_HEIGHT)
+            .map_or(pos, |(floor, _)| pos.with_y(floor + EYE_HEIGHT))
+    } else {
+        let want = pos + toward.normalize() * pace * dt;
+        envelope.step(pos, want, EYE_HEIGHT)
+    };
+    // The floor the body stood on carries the eye with it: up a ramp the
+    // eye rides the ramp exactly, however steep, and only what is left —
+    // a sill, a kerb, the step off one floor onto another — is eased.
+    let carried = envelope
+        .ground_at(pos, pos.y - EYE_HEIGHT)
+        .map_or(0.0, |(_, ground)| {
+            ground.height(next.xz()) - ground.height(pos.xz())
+        });
+    let eye = pos.y + carried;
+    let bend = CLIMB_RATE * dt;
+    let eye = eye + (next.y - eye).clamp(-bend, bend);
+    (next.with_y(eye), next.y - eye)
 }
 
 /// Advance glides and write the camera transform for the current mode.
@@ -1010,6 +1102,41 @@ mod tests {
                 focus_pose(focus, &[], BOOT_EYE).is_none(),
                 "{focus:?} found a pose on a hull that owns no panels"
             );
+        }
+    }
+
+    /// **Every shape of window sees the whole design frame, unstretched.**
+    /// The crunch keeps the window's own shape (so a texel is square on
+    /// the screen), keeps the design frame's texel size on the axis it
+    /// matches, and the field of view it is drawn with takes in at least
+    /// the design frame's in both directions — the frame every focus is
+    /// fitted to.
+    #[test]
+    fn every_window_sees_the_design_frame_whole() {
+        let design_h = FOV;
+        let design_w = 2.0 * ((FOV * 0.5).tan() * CRUNCH_W as f32 / CRUNCH_H as f32).atan();
+        for (w, h) in [
+            (1280.0, 720.0),
+            (1920.0, 1080.0),
+            (2560.0, 1440.0),
+            (1024.0, 768.0),
+            (3440.0, 1440.0),
+            (800.0, 600.0),
+            (640.0, 480.0),
+            (720.0, 1280.0),
+        ] {
+            let size = crunch_size(Vec2::new(w, h));
+            let aspect = size.x as f32 / size.y as f32;
+            assert!(
+                (aspect - w / h).abs() / (w / h) < 0.005,
+                "{w}x{h}: a {size} crunch is stretched to fit"
+            );
+            assert!(size.x >= CRUNCH_W && size.y >= CRUNCH_H, "{w}x{h}: {size}");
+            assert!(size.x == CRUNCH_W || size.y == CRUNCH_H, "{w}x{h}: {size}");
+            let vfov = fov_for(size);
+            let hfov = 2.0 * ((vfov * 0.5).tan() * aspect).atan();
+            assert!(vfov >= design_h - 1e-5, "{w}x{h}: sees {vfov} high");
+            assert!(hfov >= design_w - 1e-3, "{w}x{h}: sees {hfov} wide");
         }
     }
 

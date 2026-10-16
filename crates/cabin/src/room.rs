@@ -995,7 +995,7 @@ fn fixture_fx(
             _ => {}
         }
     }
-    let t = time.elapsed_secs();
+    let t = crate::glow::seconds(&time);
     for lamp in &lamps {
         let Some(mut mat) = materials.get_mut(&lamp.mat) else {
             continue;

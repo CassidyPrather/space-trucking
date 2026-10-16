@@ -526,12 +526,16 @@ pub fn track_pointer(
         };
         // The camera renders into the crunch target, so its viewport
         // speaks crunch pixels; rescale the window cursor into that space.
+        // The crunch takes the window's shape (`crate::outline`'s `fit`),
+        // so its size is read off the camera rather than the constants.
         let size = window.size();
         if size.x <= 0.0 || size.y <= 0.0 {
             return;
         }
-        let scaled =
-            cursor / size * Vec2::new(crate::rig::CRUNCH_W as f32, crate::rig::CRUNCH_H as f32);
+        let Some(crunch) = camera.logical_viewport_size() else {
+            return;
+        };
+        let scaled = cursor / size * crunch;
         let Ok(ray) = camera.viewport_to_world(camera_tf, scaled) else {
             return;
         };

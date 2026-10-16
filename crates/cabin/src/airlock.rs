@@ -224,7 +224,7 @@ fn sync(
         .pieces()
         .iter()
         .any(|piece| cargo::berth_tile(sim.rooms(), piece.kind, piece.loc) == Some(Tile::Consume));
-    let t = time.elapsed_secs();
+    let t = crate::glow::seconds(&time);
     for beacon in &beacons {
         if let Some(mut mat) = materials.get_mut(&beacon.mat) {
             if fx.cycle > 0.0 {

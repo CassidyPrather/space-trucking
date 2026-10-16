@@ -240,17 +240,24 @@ const fn clerestory(o: &mut Out) {
         6,
     );
     run(o, "venus_cornice", v(HALF, ROOF - 0.17, EDGE), ALONG_Z, 6);
-    // The lounge's back glass, either side of the portrait.
+    // The lounge's back glass, either side of the portrait: a column at
+    // every module but the middle of the portrait's bay. (The loop
+    // stopped a module short once, so the column between the two
+    // starboard panes was never stood, and a slot the height of the
+    // glass looked out past the drapes into nothing.)
     let mut k = 0;
-    while k < 5 {
-        // Not in the middle of the portrait's bay.
+    while k <= 6 {
         if k != 3 {
             let x = -HALF + k as f32 * M;
             o.push(Prop::new("venus_column", v(x, MEZZ, -DEEP)));
         }
         k += 1;
     }
-    o.push(Prop::new("venus_column", v(HALF, MEZZ, -DEEP)));
+    // Their sill, under the glass: the storey below tops out at the
+    // lounge's floor and the panes start a hand's width over it, which
+    // left a black strip along the foot of every pane.
+    run(o, "venus_cornice", v(-HALF, MEZZ, -DEEP), ALONG_X, 2);
+    run(o, "venus_cornice", v(2.5, MEZZ, -DEEP), ALONG_X, 2);
 }
 
 /// The windows' panes, set into the clerestory bays and the lounge's

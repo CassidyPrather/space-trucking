@@ -351,8 +351,12 @@ fn booth(out: &mut Vec<Prop>) {
     for z in [-3.9, -7.3] {
         out.push(p("neptune_awning", 6.35, 0.0, z).yaw(FRAC_PI_2));
     }
+    // The counter's front stands on the chart's face (x 5), where the
+    // scale's and the deal's plates are hung: half a desk further out,
+    // both plates' knobs were inside the counter and only their lamps
+    // showed through its top.
     for z in [-3.75, -6.25, -8.0] {
-        out.push(p("neptune_desk", 5.55, 0.0, z).yaw(FRAC_PI_2).scale(1.2));
+        out.push(p("neptune_desk", 5.88, 0.0, z).yaw(FRAC_PI_2).scale(1.2));
     }
     out.push(p("neptune_scrolls", 5.6, 1.02, -7.6).yaw(0.4));
     out.push(p("neptune_lantern", 6.3, 2.15, -5.4).scale(0.16));
@@ -700,26 +704,33 @@ fn flashes() -> Vec<Flash> {
     ]
 }
 
+/// A pane's height: the upper storey's 5 m bay, and a few centimetres
+/// over at the head and the foot, behind the wall and the roof. A pane
+/// cut to the bay exactly stood 5 cm out from the wall line while the
+/// roof slab stopped on it, so looking up the glass there was a sliver
+/// of nothing between the pane's head and the roof's edge.
+const PANE_H: f32 = 5.1;
+
 fn windows() -> Vec<Window> {
     vec![
         // The great window over the winch deck.
         Window {
             at: Vec3::new(0.0, 7.5, FAR + 0.05),
             w: 5.0,
-            h: 5.0,
+            h: PANE_H,
             facing: Vec3::Z,
         },
         // The flank bays over the pool.
         Window {
             at: Vec3::new(-HX - 0.05, 7.5, POOL_MID),
             w: 5.0,
-            h: 5.0,
+            h: PANE_H,
             facing: Vec3::X,
         },
         Window {
             at: Vec3::new(HX + 0.05, 7.5, POOL_MID),
             w: 5.0,
-            h: 5.0,
+            h: PANE_H,
             facing: Vec3::NEG_X,
         },
     ]

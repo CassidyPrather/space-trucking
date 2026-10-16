@@ -356,10 +356,14 @@ fn well(k: &mut Kit) {
 
     // The meter valve, beside its plate on the parapet (x 0.6..1.25):
     // a riser with a gas-orange wheel, and the meter's gauge board.
-    k.put(p(VALVE, 1.55, 0.0, WELL_NEAR + 0.2).yaw(PI));
+    // Its wheel turned toward the plate, so the riser stands a hand clear
+    // of it: at x 1.55 the wheel's rim lay over the plate's edge.
+    k.put(p(VALVE, 1.75, 0.0, WELL_NEAR + 0.2).yaw(PI));
     k.put(p(GREEBLE, 2.2, 0.0, WELL_NEAR + 0.12).yaw(PI).scale(0.5));
-    // The car's lever-stand, beside its plate (x −1.9..−1.25).
-    k.put(p(WHEEL, -0.95, 1.1, WELL_NEAR + 0.1).scale(1.3));
+    // The car's lever-stand, beside its plate (x −1.9..−1.25). It once
+    // stood at x −0.95, square on the plate, and hid the knob that sends
+    // the car down behind its own spokes.
+    k.put(p(WHEEL, -1.6, 1.1, WELL_NEAR + 0.1).scale(1.3));
 }
 
 // ---- The gallery ----

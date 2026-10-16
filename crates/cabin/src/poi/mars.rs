@@ -378,16 +378,20 @@ const fn greenhouse(k: &mut Kit) {
     }
     k.add(p("sm_bld_bunker_beam_wood_01", -1.25, 0.0, -GD));
     k.add(p("sm_bld_bunker_beam_wood_01", 1.25, 0.0, -GD));
-    // Hydroponic racks along the port glass.
-    k.add(p("sm_prop_hydroponic_planter_02", -3.0, 0.0, -14.1));
-    k.add(p("sm_prop_hydroponic_planter_02", -3.0, 0.0, -16.7));
-    // A row of crops along the starboard glass, in the dirt.
-    k.add(p("sm_prop_plant_corn_01_l", 3.0, 0.0, -13.4));
-    k.add(p("sm_prop_plant_corn_01_l", 3.1, 0.0, -14.3).yaw(2.0));
-    k.add(p("sm_prop_plant_bush_01_pepper", 3.0, 0.0, -15.3));
-    k.add(p("sm_prop_plant_bush_02_tomato", 3.1, 0.0, -16.1).yaw(1.0));
-    k.add(p("sm_prop_sunflower_01", 3.0, 0.0, -16.9));
-    k.add(p("sm_prop_plant_corn_01_l", 3.0, 0.0, -17.7).yaw(0.6));
+    // Hydroponic racks along the port glass, and a row of crops along
+    // the starboard glass, in the dirt. Both start a pace in from the
+    // way in: the grow lights' and the sprinklers' switches are on the
+    // glass either side of it (z −13.2..−13.7), and a rack or a stalk of
+    // corn stood square in front of each. The racks are a tenth smaller,
+    // so the two of them still end short of the benches' stock.
+    k.add(p("sm_prop_hydroponic_planter_02", -3.0, 0.0, -14.8).scale(0.9));
+    k.add(p("sm_prop_hydroponic_planter_02", -3.0, 0.0, -16.98).scale(0.9));
+    k.add(p("sm_prop_plant_corn_01_l", 3.0, 0.0, -14.2));
+    k.add(p("sm_prop_plant_corn_01_l", 3.1, 0.0, -14.95).yaw(2.0));
+    k.add(p("sm_prop_plant_bush_01_pepper", 3.0, 0.0, -15.7));
+    k.add(p("sm_prop_plant_bush_02_tomato", 3.1, 0.0, -16.4).yaw(1.0));
+    k.add(p("sm_prop_sunflower_01", 3.0, 0.0, -17.1));
+    k.add(p("sm_prop_plant_corn_01_l", 3.0, 0.0, -17.8).yaw(0.6));
     k.add(
         p("sm_prop_hay_bale_square_01", 3.0, 0.47, -18.9)
             .yaw(FRAC_PI_2)
@@ -592,7 +596,7 @@ const FLASHES: [Flash; 3] = [
     Flash {
         n: 2,
         lamp: Some(Lamp::new(v(-3.0, 1.2, -13.0), WATER, 200_000.0, 7.0)),
-        kick: &[p("sm_prop_pipe_valve_01", -4.1, 0.0, -12.1).yaw(PI)],
+        kick: &[p("sm_prop_pipe_valve_01", -4.7, 0.0, -12.1).yaw(PI)],
         travel: v(0.0, -0.18, 0.0),
         secs: 1.2,
     },
@@ -601,23 +605,27 @@ const FLASHES: [Flash; 3] = [
 // ---- Windows ----
 
 const WINDOWS: [Window; 5] = [
-    // The greenhouse: three walls of glass.
+    // The greenhouse: three walls of glass, from the dirt to the roof.
+    // Nothing else stands in those walls but the posts, so a pane that
+    // stopped short of either (it was 2.7 m tall, 0.3 m over the dirt
+    // and 0.1 m under the corrugated roof) left a slot at the foot and
+    // the head of every wall that looked straight out into the void.
     Window {
-        at: v(-GX - 0.02, 1.65, -16.25),
+        at: v(-GX - 0.02, GH * 0.5, -16.25),
         w: 7.4,
-        h: 2.7,
+        h: GH,
         facing: v(1.0, 0.0, 0.0),
     },
     Window {
-        at: v(GX + 0.02, 1.65, -16.25),
+        at: v(GX + 0.02, GH * 0.5, -16.25),
         w: 7.4,
-        h: 2.7,
+        h: GH,
         facing: v(-1.0, 0.0, 0.0),
     },
     Window {
-        at: v(0.0, 1.65, -GD - 0.02),
+        at: v(0.0, GH * 0.5, -GD - 0.02),
         w: 7.4,
-        h: 2.7,
+        h: GH,
         facing: v(0.0, 0.0, 1.0),
     },
     // The port clerestory, either side of the tomato.

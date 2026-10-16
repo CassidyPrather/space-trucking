@@ -37,6 +37,8 @@ mod outline;
 mod palette;
 mod pieces;
 mod placed;
+#[cfg(test)]
+mod plates;
 mod poi;
 mod prop;
 #[cfg(test)]
@@ -49,6 +51,8 @@ mod stairs;
 mod stamps;
 mod surface;
 mod viewport;
+#[cfg(test)]
+mod void;
 mod wares;
 mod wear;
 #[cfg(test)]

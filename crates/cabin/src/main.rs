@@ -49,6 +49,8 @@ mod rig;
 mod room;
 mod ship;
 #[cfg(test)]
+mod spill;
+#[cfg(test)]
 mod stairs;
 mod stamps;
 mod surface;

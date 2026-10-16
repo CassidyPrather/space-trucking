@@ -536,7 +536,6 @@ mod loading {
     use super::{ROOM_KINDS, RoomKind};
 
     use super::{Dressing, Dressings, FABRIC_COUNT, Fabric, ROOM_SLOTS, room_slot};
-    use crate::Phase;
 
     /// **Where the resolved art is**, first of:
     ///
@@ -800,7 +799,7 @@ mod loading {
             .init_resource::<Dressed>()
             .init_resource::<Dressings>()
             .add_systems(Startup, load_index)
-            .add_systems(Update, open_doors.in_set(Phase::View));
+            .add_systems(PostUpdate, open_doors.in_set(crate::look::Landed));
     }
 
     pub(super) fn load_index(

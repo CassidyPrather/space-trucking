@@ -357,8 +357,14 @@ impl Plugin for PropPlugin {
             PostUpdate,
             dress.before(bevy::transform::TransformSystems::Propagate),
         );
+        // After the frame's scenes have landed (`crate::look::Landed`).
         #[cfg(not(feature = "whitebox"))]
-        app.add_systems(Update, unglaze);
+        app.configure_sets(
+            PostUpdate,
+            crate::look::Landed
+                .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
+        )
+        .add_systems(PostUpdate, unglaze.in_set(crate::look::Landed));
     }
 }
 

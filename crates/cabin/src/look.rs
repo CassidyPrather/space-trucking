@@ -265,9 +265,31 @@ pub struct LookPlugin;
 impl Plugin for LookPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Presses>()
-            .add_systems(Update, (react, open_airlocks).in_set(Phase::View));
+            .configure_sets(
+                PostUpdate,
+                Landed.before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
+            )
+            .add_systems(Update, react.in_set(Phase::View))
+            .add_systems(PostUpdate, open_airlocks.in_set(Landed));
     }
 }
+
+/// **What hides a node of a bought scene hides it on the frame it lands.**
+///
+/// A scene's nodes come into the world in [`SpawnScene`], which runs
+/// after `Update` and before `PostUpdate`, so a system in `Update` that
+/// looks for a node by name to hide it — a kit window's own glass
+/// (`crate::prop`'s `unglaze`), a doorway's leaf (`crate::art`'s
+/// `open_doors`), an airlock's leaf ([`open_airlocks`]) — finds it a
+/// frame after it was first drawn, and that frame draws it: the glass
+/// opaque over the view, the door shut across a doorway that is open.
+/// Every scene that lands does it once — every airlock as a station
+/// comes alongside — so they all run here instead, after the scenes
+/// land and before what is hidden is worked out for the frame.
+///
+/// [`SpawnScene`]: bevy::app::SpawnScene
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Landed;
 
 fn point_light(lamp: &Lamp, intensity: f32) -> PointLight {
     PointLight {

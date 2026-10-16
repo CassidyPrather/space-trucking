@@ -317,6 +317,10 @@ fn shop_front(out: &mut Vec<Prop>) {
     for x in [-7.5, -6.25, -5.0, -2.5, -1.875, -0.625, 0.0, 1.25, 2.5] {
         mullion(out, x, 0.0, z);
     }
+    // The vending machine's coin plate is on the glass to port of the
+    // machine, between two rails; a bar of its own carries it, or it
+    // hangs on nothing (`crate::plates`).
+    mullion(out, 0.3125, 0.0, z);
     // A cup and a slush in the windows, facing out.
     out.push(p("pump_icon_cup", -6.25, 1.75, z + 0.05).scale(2.5));
     out.push(p("pump_icon_slush", 1.25, 1.75, z + 0.05).scale(2.5));
@@ -459,6 +463,27 @@ fn canopy(out: &mut Vec<Prop>) {
     let (z0, z1) = (CANOPY_Z0, CANOPY_Z0 - 12.5);
     for z in [-5.9, -10.4] {
         out.push(p("pump_post", ISLAND_X + 0.165, 0.0, z - 0.165).scale(1.5));
+    }
+    // The island's switches stand on columns. The net hangs them on the
+    // island's walls — the tube's on its nose (z −5, x −2.5..−1.875, two
+    // cells up), the counter's and the handshake's on its starboard face
+    // (x −1.25) beside each pump — and the island's own curb stops short
+    // of every one of them, so each plate hung in the air: from the
+    // airlock's side a flat tan card on nothing, from the lane a sign
+    // standing out beside the pump. A stub of the canopy's own post,
+    // broadened to the plate's width and cut off just over it, stands
+    // behind each (`crate::plates`).
+    out.push(
+        p("pump_post", -2.1875 + 0.277, 0.0, -5.0 - 0.326)
+            .scale(1.5)
+            .stretch(Vec3::new(1.7, 0.418, 1.0)),
+    );
+    for z in [-6.5625, -9.6875] {
+        out.push(
+            p("pump_post", -1.25, 0.0, z - 0.277)
+                .scale(1.5)
+                .stretch(Vec3::new(1.0, 0.297, 1.7)),
+        );
     }
     for i in 0..3 {
         let x = x0 + i as f32 * M;

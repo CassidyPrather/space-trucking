@@ -33,10 +33,14 @@ mod holes;
 mod keys;
 mod look;
 mod menu;
+#[cfg(test)]
+mod mirror;
 mod outline;
 mod palette;
 mod pieces;
 mod placed;
+#[cfg(test)]
+mod plates;
 mod poi;
 mod prop;
 #[cfg(test)]

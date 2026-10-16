@@ -450,9 +450,9 @@ type FloodQuery<'w, 's> = Query<
     With<Flood>,
 >;
 
-/// The crew's own eye: where it stands, and what it can see from there.
+/// The crew's own eye: its pose this frame, and the lens it sees through.
 type EyeQuery<'w, 's> =
-    Query<'w, 's, (&'static GlobalTransform, &'static Frustum), (With<CabinCamera>, Without<Sky>)>;
+    Query<'w, 's, (&'static Transform, &'static Projection), (With<CabinCamera>, Without<Sky>)>;
 
 /// Every pane standing this frame: its live pose and the glass material
 /// the sky is dressed onto.
@@ -533,16 +533,28 @@ impl Plugin for ViewportPlugin {
                 Update,
                 (hull_outside, drive_void, mind_the_hull).in_set(Phase::View),
             )
-            // The aperture is the piece rig's own pose, and a rig's world
-            // pose is only true once the propagation has run — so the aim
-            // waits for it rather than reading a frame-old window. The
-            // eye's own frustum is settled by then too, which is what the
-            // "a pane nobody is looking at costs nothing" rule reads.
+            // **The skies are aimed before the frame's transforms are
+            // propagated**, so a sky camera renders from the pose it was
+            // given this frame, with the frustum that pose has. The aim
+            // used to wait for the propagation instead, to read the eye's
+            // settled world pose and frustum, and what it wrote then only
+            // reached a camera's world pose (and its culling) the frame
+            // after: whenever the pool was dealt out again — a wall of
+            // glass coming into view as the crew turned their head, a
+            // station's windows arriving at a dock — a sky rendered one
+            // frame looking where its last wall had been, through the
+            // aperture and onto the glass of its new one, and the window
+            // showed somebody else's piece of sky, or black, for a frame.
+            // The eye is read off its own `Transform` instead, which the
+            // rig has already written (`rig::pose`; it has no parent), and
+            // its frustum worked out here from its projection. The glass
+            // is bolted to the hull and does not move, so its world pose
+            // from the propagation before is its pose now.
             .add_systems(
                 PostUpdate,
                 aim_skies
-                    .after(TransformSystems::Propagate)
-                    .after(bevy::camera::visibility::VisibilitySystems::UpdateFrusta),
+                    .after(bevy::camera::CameraUpdateSystems)
+                    .before(TransformSystems::Propagate),
             );
     }
 }
@@ -2156,7 +2168,7 @@ fn aim_skies(
     mut cameras: SkyQuery,
     mut floods: FloodQuery,
 ) {
-    let Ok((eye, seen)) = eye.single() else {
+    let Ok((eye, lens)) = eye.single() else {
         // No eye aboard: nothing to be a hole for.
         skies.lit = 0;
         for (_, mut camera, _, _) in &mut cameras {
@@ -2167,7 +2179,8 @@ fn aim_skies(
         }
         return;
     };
-    let at = eye.translation();
+    let at = eye.translation;
+    let seen: Frustum = lens.compute_frustum(&GlobalTransform::from(*eye));
 
     let mut standing: Vec<(u64, Pane)> = Vec::new();
     for (entity, pose, glass) in &glass {

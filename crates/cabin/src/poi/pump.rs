@@ -452,7 +452,20 @@ fn island(out: &mut Vec<Prop>) {
     // The sign, hung from the canopy's nose toward the airlock: a pump,
     // big and wordless.
     out.push(p("pump_icon_pump", ISLAND_X, SIGN_Y, SIGN_Z).scale(3.6));
-    out.push(p("pump_post", ISLAND_X + 0.11, SIGN_Y + 0.6, SIGN_Z).scale(0.33));
+    // Hung by two stout hangers from its top corners to the canopy's
+    // underside: one thin post off its middle read as a sign floating.
+    for dx in [-0.5, 0.5] {
+        out.push(
+            p(
+                "pump_post",
+                ISLAND_X + dx + 0.06,
+                SIGN_Y + 0.65,
+                SIGN_Z - 0.06,
+            )
+            .scale(0.55)
+            .stretch(Vec3::new(1.0, 0.15, 1.0)),
+        );
+    }
     out.push(p("pump_bin", ISLAND_X, 0.1, ISLAND_Z));
     // A hose somebody did not put away, perished on the deck at the
     // island's tail.

@@ -22,6 +22,7 @@ mod canvas;
 mod coat;
 mod console;
 mod crt;
+mod doorlight;
 mod drive;
 mod fixture;
 #[cfg(test)]

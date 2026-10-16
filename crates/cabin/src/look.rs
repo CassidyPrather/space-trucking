@@ -37,30 +37,7 @@ impl Lamp {
             range,
         }
     }
-
-    /// **How far a host's lamp reaches**: its `range`, cut where it would
-    /// carry more than [`MOUTH_SPILL`] past the host's mouth.
-    ///
-    /// There are no shadow maps (`docs/ART_DIRECTION_3D.md`, "A light is
-    /// sized to the room that owns it"), so a lamp's range is the only
-    /// wall it has, and the ship stands on the far side of every host's
-    /// mouth. A hall's work lamp hung two metres in with the reach to
-    /// light the hall's far end lit the ship's hold as far again through
-    /// its flank: the pump's canopy tubes put more light on the hold's
-    /// deck than the ship's own ceiling lamp, and the lights-out economy
-    /// (docs/BAY.md: lamps are cargo, darkness is a legal state) was paid
-    /// for by whoever was docked. Cut at the mouth, a lamp near the door
-    /// still lights the doorway and the sill, and dies a step inside.
-    #[must_use]
-    pub fn reach(&self) -> f32 {
-        self.range.min(MOUTH_SPILL - self.at.z).max(0.0)
-    }
 }
-
-/// **How far past its mouth a host's light may carry**, metres: through
-/// the open airlock to its sill and a step beyond (the ship's hull stands
-/// 0.625 m inside the mouth), and no farther ([`Lamp::reach`]).
-pub const MOUTH_SPILL: f32 = 1.25;
 
 /// **What one toggle does to the look**: bit `bit` of the space's switch
 /// word (`Verb::Toggle(bit)`). While it is thrown the `on` props stand and
@@ -292,20 +269,75 @@ impl Plugin for LookPlugin {
     }
 }
 
-/// A look's lamp as Bevy draws it. A host's lamp is held to its own side
-/// of its mouth ([`Lamp::reach`]); the ship's are cargo, and sized there.
-fn point_light(lamp: &Lamp, intensity: f32, hosted: bool) -> PointLight {
-    PointLight {
-        color: lamp.color,
-        intensity,
-        range: if hosted { lamp.reach() } else { lamp.range },
-        shadow_maps_enabled: false,
-        ..default()
+/// **A look's lamp as Bevy draws it**, at `intensity`, into `placed`'s
+/// frame. The ship's lamps are cargo, and sized there; a host's is held
+/// to its own side of the mouth, cut or aimed, whichever keeps more of
+/// its light at `work` (`crate::doorlight`).
+fn light(
+    commands: &mut Commands,
+    lamp: &Lamp,
+    intensity: f32,
+    placed: &Placed,
+    work: &[Vec3],
+    with: impl Bundle + Clone,
+) {
+    let at = Transform::from_translation(placed.frame.transform_point(lamp.at));
+    let fit = if placed.host.is_some() {
+        crate::doorlight::fit(lamp, work)
+    } else {
+        crate::doorlight::all_round(lamp)
+    };
+    match fit.aim {
+        None => {
+            commands.spawn((
+                PointLight {
+                    color: lamp.color,
+                    intensity,
+                    range: fit.range,
+                    shadow_maps_enabled: false,
+                    ..default()
+                },
+                at,
+                with,
+            ));
+        }
+        Some(aim) => {
+            // Its two halves: the lamp's own light into the host, and
+            // behind the rim the same light cut at the sill.
+            for (aim, range) in [(aim, fit.range), (-aim, fit.back)] {
+                commands.spawn((
+                    SpotLight {
+                        color: lamp.color,
+                        intensity,
+                        range,
+                        outer_angle: crate::doorlight::SPOT_OUTER,
+                        inner_angle: crate::doorlight::SPOT_INNER,
+                        shadow_maps_enabled: false,
+                        ..default()
+                    },
+                    at.looking_to(placed.frame.rotation * aim, Vec3::Y),
+                    with.clone(),
+                ));
+            }
+        }
     }
+}
+
+/// Where the crew works in `placed`, if it is a host
+/// (`doorlight::places`): what its lamps are fitted to keep lit.
+fn at_work(placed: &Placed) -> Vec<Vec3> {
+    if placed.host.is_none() {
+        return Vec::new();
+    }
+    crate::doorlight::places(placed.net)
+        .into_iter()
+        .map(|(_, p)| p)
+        .collect()
 }
 
 /// Spawn a look's lamps, props, switches and flashes into `placed`'s
 /// frame.
+#[allow(clippy::too_many_lines)] // one look, laid out in the order it stands
 pub fn spawn(
     commands: &mut Commands,
     materials: &mut Assets<StandardMaterial>,
@@ -315,7 +347,7 @@ pub fn spawn(
     tag: InRoom,
 ) {
     let room = placed.id;
-    let hosted = placed.host.is_some();
+    let work = at_work(placed);
     for window in &look.panes() {
         commands.spawn((
             Mesh3d(skin.cube.clone()),
@@ -326,14 +358,19 @@ pub fn spawn(
         ));
     }
     for lamp in look.lamps {
-        commands.spawn((
-            point_light(lamp, lamp.lumens, hosted),
-            Transform::from_translation(placed.frame.transform_point(lamp.at)),
-            Dimmable {
-                intensity: lamp.lumens,
-            },
-            tag,
-        ));
+        light(
+            commands,
+            lamp,
+            lamp.lumens,
+            placed,
+            &work,
+            (
+                Dimmable {
+                    intensity: lamp.lumens,
+                },
+                tag,
+            ),
+        );
     }
     let anchor = commands
         .spawn((placed.frame, Visibility::default(), tag))
@@ -366,17 +403,22 @@ pub fn spawn(
             crate::prop::spawn_props(commands, group, props);
         }
         for lamp in switch.lamps {
-            commands.spawn((
-                point_light(lamp, 0.0, hosted),
-                Transform::from_translation(placed.frame.transform_point(lamp.at)),
-                Dimmable { intensity: 0.0 },
-                SwitchedLamp {
-                    room,
-                    bit: switch.bit,
-                    lumens: lamp.lumens,
-                },
-                tag,
-            ));
+            light(
+                commands,
+                lamp,
+                0.0,
+                placed,
+                &work,
+                (
+                    Dimmable { intensity: 0.0 },
+                    SwitchedLamp {
+                        room,
+                        bit: switch.bit,
+                        lumens: lamp.lumens,
+                    },
+                    tag,
+                ),
+            );
         }
     }
     for flash in look.flashes {
@@ -389,13 +431,14 @@ pub fn spawn(
             secs: flash.secs.max(0.05),
         };
         if let Some(lamp) = flash.lamp {
-            commands.spawn((
-                point_light(&lamp, 0.0, hosted),
-                Transform::from_translation(placed.frame.transform_point(lamp.at)),
-                Dimmable { intensity: 0.0 },
-                marker,
-                tag,
-            ));
+            light(
+                commands,
+                &lamp,
+                0.0,
+                placed,
+                &work,
+                (Dimmable { intensity: 0.0 }, marker, tag),
+            );
         }
         let group = commands
             .spawn((

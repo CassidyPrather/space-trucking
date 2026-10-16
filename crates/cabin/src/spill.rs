@@ -6,38 +6,58 @@
 //! corner from the middle reaches as far again the other way — out of
 //! the mouth, through the ship's flank, and across the hold.
 //!
-//! So a host's lamp is drawn with its reach cut a step past the mouth
-//! (`look::Lamp::reach`), and the law here holds every lamp of every
-//! look to it — the standing ones, each switch's, each press's. Beside
-//! it are two listings: the lamps the cut shortens hardest (hung too
-//! near the door for what they light), and the light each still puts on
-//! the ship's floors and walls, docked either side, by the same falloff
-//! Bevy draws with; and a third, of fittings with no lamp and lamps with
-//! no fitting.
+//! So a host's lamp that would reach the ship is cut at the mouth or
+//! burns as a spot leaning into the host, whichever keeps more of its
+//! light where the crew works (`doorlight::fit`), and two laws hold every lamp of
+//! every look to it — the standing ones, each switch's, each press's —
+//! by the same falloff and cone Bevy draws with:
+//!
+//! - **the ship is dark**: no host lamp, docked either side, puts light
+//!   on any floor, wall or deckhead of the ship deeper than
+//!   `doorlight::MOUTH_SPILL` past the mouth;
+//! - **the host is not**: at every place the crew works in a host — the
+//!   offer and stock paint, every fixture, the floor just inside the
+//!   mouth — the light is what the same lamps burning all round put
+//!   there, within [`KEEP`], bar the few in [`KNOWN`].
+//!
+//! Beside them are three listings: what the places on each host's mouth
+//! wall keep, the light each lamp still puts on the ship, and fittings
+//! with no lamp and lamps with no fitting.
 
 use std::fmt::Write as _;
 
 use bevy::prelude::*;
 use space_trucking::sim::hosts::HOSTS;
-use space_trucking::sim::room::{Host, Net, PORT, RoomId, STARBOARD};
+use space_trucking::sim::room::Host;
 
+use crate::doorlight::{Fit, all_round, fit, lux, on_the_mouth, places, ship_points};
 use crate::look::{Lamp, Look};
-use crate::room::{chart_frame, frame};
 
-/// Bevy's point-light falloff (`getDistanceAttenuation` in
-/// `bevy_pbr`'s `lighting.wgsl`): inverse square, windowed to nothing at
-/// `range`. Times the lamp's candela, this is lux at `d`.
-fn falloff(d: f32, range: f32) -> f32 {
-    let d2 = d * d;
-    let factor = d2 / (range * range);
-    let smooth = factor.mul_add(-factor, 1.0).clamp(0.0, 1.0);
-    smooth * smooth / d2.max(1e-4)
-}
+/// How much of its light a place in a host must keep with its lamps held
+/// out of the ship: all but a seventh, a step the eye takes for the
+/// same lamp. The arrival deck and Jupiter's counter keep more than nine
+/// tenths; what loses more is in [`KNOWN`].
+const KEEP: f32 = 0.85;
 
-/// Lux a lamp of `lumens` puts on a point `d` metres off.
-fn lux(lumens: f32, d: f32, range: f32) -> f32 {
-    lumens / (4.0 * std::f32::consts::PI) * falloff(d, range)
-}
+/// **Places that cannot keep their light**, by host and name, each
+/// still found (so a fix strikes it from here). Each stands in front of
+/// a lamp toward the door, at an angle from it that also falls on the
+/// ship through the open door, so only that lamp's half cut at the sill
+/// reaches it — or on the soft seam where an aimed lamp's two halves
+/// meet. The cure is re-hanging that lamp, in the host's own module.
+const KNOWN: &[(&str, &str)] = &[
+    // The lamp at (−6.6, 4.8, −9), deep behind the desk's handshake.
+    ("Venus", "the Handshake fixture"),
+    // The mouth lamp at (0, 2.6, −2.5), behind the plate at the door.
+    ("Guild", "the Press(0) fixture"),
+    // The hall's middle lamp at (1.5, 4, −7), behind the switch at the
+    // jewellery wall's mouth end.
+    ("Saturn", "the Toggle(0) fixture"),
+    // The racks by the lock: in front of the lamp at (−2, 2.7, −5), and
+    // beside the one over the table at (0.1, 2.1, −8.8), on its seam.
+    ("Wreck", "Stock on chart 10"),
+    ("Wreck", "Stock on chart 14"),
+];
 
 /// Every lamp a look can burn.
 fn every_lamp(look: &Look) -> Vec<(&'static str, Lamp)> {
@@ -51,53 +71,106 @@ fn every_lamp(look: &Look) -> Vec<(&'static str, Lamp)> {
     out
 }
 
-/// Points over every chart of `net` as it stands in slot `id`, a quarter
-/// metre apart and a hand in off the surface.
-fn samples(net: &Net, id: RoomId) -> Vec<Vec3> {
-    let frame = frame(id);
-    let mut out = Vec::new();
-    for chart in net.charts {
-        let (corner, u, v) = chart_frame(&frame, chart);
-        let inward = u.cross(v).normalize() * 0.1;
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let (nu, nv) = (
-            (u.length() / 0.25).ceil().max(1.0) as u32,
-            (v.length() / 0.25).ceil().max(1.0) as u32,
-        );
-        for i in 0..=nu {
-            for j in 0..=nv {
-                out.push(corner + u * (i as f32 / nu as f32) + v * (j as f32 / nv as f32) + inward);
+/// Every lamp a host can burn, each with the fit the cabin draws it with.
+fn fitted(host: Host) -> Vec<(&'static str, Lamp, Fit)> {
+    let at: Vec<Vec3> = host
+        .net()
+        .map(|net| places(net).into_iter().map(|(_, p)| p).collect())
+        .unwrap_or_default();
+    every_lamp(crate::poi::look(host))
+        .into_iter()
+        .map(|(kind, lamp)| (kind, lamp, fit(&lamp, &at)))
+        .collect()
+}
+
+/// **No host lamp lights the ship.** Every lamp of every host, docked at
+/// either flank, against every surface of the ship deeper than the sill
+/// a host's light may reach (`doorlight::MOUTH_SPILL`).
+#[test]
+fn no_host_lamp_lights_the_ship() {
+    let ship = ship_points();
+    let mut found = Vec::new();
+    for host in HOSTS {
+        for (kind, lamp, fit) in fitted(host) {
+            let worst = ship
+                .iter()
+                .map(|p| (lux(&lamp, fit, *p), *p))
+                .fold((0.0_f32, Vec3::ZERO), |a, b| if b.0 > a.0 { b } else { a });
+            if worst.0 > 0.5 {
+                found.push(format!(
+                    "{host:?} {kind} @ {:.2}: {:.1} lx on the ship at {:.2}",
+                    lamp.at, worst.0, worst.1
+                ));
             }
         }
     }
-    out
+    assert!(found.is_empty(), "{}", found.join("\n"));
 }
 
-/// The brightest light any of `host`'s lamps puts on the ship, docked at
-/// `slot`: `(lux, which lamp, where)`.
-fn worst(host: Host, slot: RoomId, ship: &[Vec3]) -> Vec<(f32, String)> {
-    let at = frame(slot);
-    let mut out = Vec::new();
-    for (kind, lamp) in every_lamp(crate::poi::look(host)) {
-        let p = at.transform_point(lamp.at);
-        let (best, near) = ship
-            .iter()
-            .map(|q| (lux(lamp.lumens, p.distance(*q), lamp.reach()), *q))
-            .fold((0.0_f32, Vec3::ZERO), |a, b| if b.0 > a.0 { b } else { a });
-        let mut line = String::new();
-        let _ = write!(
-            line,
-            "{host:?} {kind} @ {:.2} {:.0} lm r {:.1} (drawn {:.1}): {:.1} lx on the ship at {:.2}",
-            lamp.at,
-            lamp.lumens,
-            lamp.range,
-            lamp.reach(),
-            best,
-            near
-        );
-        out.push((best, line));
+/// **The host keeps its light where the crew works.** The light its
+/// lamps put on each working place as the cabin draws them, against the
+/// light the same lamps burning all round would: every lamp a look can
+/// burn at once, standing, switched and pressed. A place on the host's
+/// own mouth wall is listed apart (`doorlight::on_the_mouth`): no fit
+/// lights it from behind without lighting the ship through the door.
+#[test]
+fn every_host_keeps_its_light_where_the_crew_works() {
+    let mut found = Vec::new();
+    let mut short = Vec::new();
+    for host in HOSTS {
+        let Some(net) = host.net() else { continue };
+        let lamps = fitted(host);
+        for (name, p) in places(net) {
+            if on_the_mouth(p) {
+                continue;
+            }
+            let before: f32 = lamps.iter().map(|(_, l, _)| lux(l, all_round(l), p)).sum();
+            let after: f32 = lamps.iter().map(|(_, l, f)| lux(l, *f, p)).sum();
+            if after >= before * KEEP {
+                continue;
+            }
+            short.push((format!("{host:?}"), name.clone()));
+            if KNOWN
+                .iter()
+                .any(|(h, n)| format!("{host:?}") == *h && name == *n)
+            {
+                continue;
+            }
+            let (lost, by) = lamps
+                .iter()
+                .map(|(_, l, f)| (lux(l, all_round(l), p) - lux(l, *f, p), l.at))
+                .fold((0.0_f32, Vec3::ZERO), |a, b| if b.0 > a.0 { b } else { a });
+            found.push(format!(
+                "{host:?}: {name} at {p:.2} keeps {after:.0} of {before:.0} lx; most lost \
+                 ({lost:.0}) to the lamp at {by:.2}"
+            ));
+        }
     }
-    out
+    assert!(found.is_empty(), "{}", found.join("\n"));
+    let stale: Vec<_> = KNOWN
+        .iter()
+        .filter(|(h, n)| !short.iter().any(|(sh, sn)| sh == h && sn == n))
+        .collect();
+    assert!(
+        stale.is_empty(),
+        "these keep their light now; strike them from KNOWN: {stale:?}"
+    );
+}
+
+/// The places on a host's mouth wall, and what they keep: a listing,
+/// `cargo test -p cabin spill -- --ignored --nocapture`.
+#[test]
+#[ignore = "a listing to read"]
+fn on_the_mouth_walls() {
+    for host in HOSTS {
+        let Some(net) = host.net() else { continue };
+        let lamps = fitted(host);
+        for (name, p) in places(net).into_iter().filter(|(_, p)| on_the_mouth(*p)) {
+            let before: f32 = lamps.iter().map(|(_, l, _)| lux(l, all_round(l), p)).sum();
+            let after: f32 = lamps.iter().map(|(_, l, f)| lux(l, *f, p)).sum();
+            println!("{host:?}: {name} at {p:.2} keeps {after:.0} of {before:.0} lx");
+        }
+    }
 }
 
 /// Whether a prop's asset is a light fitting, by its name.
@@ -170,68 +243,30 @@ fn unmatched() {
     }
 }
 
-/// **No host's lamp is drawn reaching more than a step past its mouth**
-/// ([`crate::look::Lamp::reach`]), the standing ones, each switch's and
-/// each press's. The ship lies wholly on the far side of the mouth, so
-/// this is the whole of "a host's light stays in the host".
-#[test]
-fn no_host_lamp_reaches_into_the_ship() {
-    let mut found = Vec::new();
-    for host in HOSTS {
-        for (kind, lamp) in every_lamp(crate::poi::look(host)) {
-            if lamp.at.z + lamp.reach() > crate::look::MOUTH_SPILL + 1e-4 {
-                found.push(format!(
-                    "{host:?} {kind} @ {:.2} reaches {:.2}",
-                    lamp.at,
-                    lamp.reach()
-                ));
-            }
-        }
-    }
-    assert!(
-        found.is_empty(),
-        "{}",
-        found.join(
-            "
-"
-        )
-    );
-}
-
-/// **The lamps the mouth cuts hardest**: a reach under half the range
-/// its author wrote is a lamp hung too near the door for what it was
-/// asked to light, and a candidate to move deeper in. A listing:
-/// `cargo test -p cabin spill -- --ignored --nocapture`.
-#[test]
-#[ignore = "a listing to read"]
-fn cut_short() {
-    for host in HOSTS {
-        for (kind, lamp) in every_lamp(crate::poi::look(host)) {
-            if lamp.reach() < lamp.range * 0.5 {
-                println!(
-                    "{host:?} {kind} @ {:.2}: range {:.1} drawn {:.1}",
-                    lamp.at,
-                    lamp.range,
-                    lamp.reach()
-                );
-            }
-        }
-    }
-}
-
 /// The dev listing: `cargo test -p cabin spill -- --ignored --nocapture`:
-/// what light each host lamp still puts on the ship, docked either side.
+/// the most light each host lamp puts anywhere on the ship, docked either
+/// side, all round and as drawn.
 #[test]
 #[ignore = "a listing to read"]
 fn spilling() {
-    let ship = samples(
-        space_trucking::sim::hosts::ship(),
-        space_trucking::sim::SHIP,
-    );
+    let ship = ship_points();
     let mut all = Vec::new();
     for host in HOSTS {
-        for slot in [PORT, STARBOARD] {
-            all.extend(worst(host, slot, &ship));
+        for (kind, lamp, fit) in fitted(host) {
+            let most = |fit: Fit| {
+                ship.iter()
+                    .map(|p| lux(&lamp, fit, *p))
+                    .fold(0.0_f32, f32::max)
+            };
+            let (before, after) = (most(all_round(&lamp)), most(fit));
+            let mut line = String::new();
+            let _ = write!(
+                line,
+                "{host:?} {kind} @ {:.2} {:.0} lm r {:.1}: {before:.0} lx on the ship all round, \
+                 {after:.0} as drawn ({fit:?})",
+                lamp.at, lamp.lumens, lamp.range
+            );
+            all.push((before, line));
         }
     }
     all.sort_by(|a, b| b.0.total_cmp(&a.0));

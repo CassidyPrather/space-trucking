@@ -156,13 +156,16 @@ fn hanging_plates() -> Vec<String> {
         // What a plate can be screwed to: a prop's box, or a pane of the
         // look's glass (a switch on a greenhouse's glass is on something).
         let panes = crate::poi::look(plate.host).panes();
-        let boxes = props.iter().filter_map(|prop| prop.extent()).chain(panes.iter().map(|pane| {
-            let along = pane.facing.cross(Vec3::Y).normalize_or_zero();
-            let half = (along * pane.w * 0.5).abs()
-                + Vec3::Y * pane.h * 0.5
-                + (pane.facing.normalize_or_zero() * 0.03).abs();
-            (pane.at - half, pane.at + half)
-        }));
+        let boxes = props
+            .iter()
+            .filter_map(|prop| prop.extent())
+            .chain(panes.iter().map(|pane| {
+                let along = pane.facing.cross(Vec3::Y).normalize_or_zero();
+                let half = (along * pane.w * 0.5).abs()
+                    + Vec3::Y * pane.h * 0.5
+                    + (pane.facing.normalize_or_zero() * 0.03).abs();
+                (pane.at - half, pane.at + half)
+            }));
         let middle = |(lo, hi): (Vec3, Vec3)| {
             (1..=12).any(|i| {
                 let p = plate.mid - plate.inward * (BACK * i as f32 / 12.0);
@@ -183,8 +186,7 @@ fn hanging_plates() -> Vec<String> {
 #[test]
 fn every_plate_is_screwed_to_something() {
     let found = hanging_plates();
-    assert!(found.is_empty(), "{}", found.join("
-"));
+    assert!(found.is_empty(), "{}", found.join("\n"));
 }
 
 /// A line per fixture plate a prop's box covers: sunk into the plate's

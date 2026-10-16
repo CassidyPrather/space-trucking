@@ -236,10 +236,23 @@ fn spawn(mut commands: Commands) {
 
 /// Electric cabin lights obey the mains — the blackout takes them to
 /// nothing — and the unpowered ones burn as they burn.
-fn dim_cabin(mains: Res<Mains>, mut lights: Query<(&mut PointLight, &Dimmable, Has<Unpowered>)>) {
+///
+/// A host's lamp that would reach the ship burns as a spot
+/// (`doorlight::fit`), and is dimmed exactly as a point lamp is.
+fn dim_cabin(
+    mains: Res<Mains>,
+    mut lights: Query<(&mut PointLight, &Dimmable, Has<Unpowered>)>,
+    mut spots: Query<(&mut SpotLight, &Dimmable, Has<Unpowered>)>,
+) {
     let light = mains.level;
+    let level = |dimmable: &Dimmable, unpowered: bool| {
+        dimmable.intensity * if unpowered { 1.0 } else { light }
+    };
     for (mut lamp, dimmable, unpowered) in &mut lights {
-        lamp.intensity = dimmable.intensity * if unpowered { 1.0 } else { light };
+        lamp.intensity = level(dimmable, unpowered);
+    }
+    for (mut lamp, dimmable, unpowered) in &mut spots {
+        lamp.intensity = level(dimmable, unpowered);
     }
 }
 

@@ -729,7 +729,11 @@ fn beyond(k: &mut Kit) {
         k.put(p(WALL, 2.5 - HALF, 0.0, z).yaw(FACE_POS_X));
         k.put(p(WALL, 5.0 + HALF, 0.0, z + M).yaw(FACE_NEG_X));
     }
-    k.put(p(WALL, 2.5, 0.0, end - HALF).yaw(FACE_POS_Z));
+    // The end plate faces back up the corridor, so its run is −X: from
+    // the corridor's starboard side. Stood from its port side it ran off
+    // beside the corridor, and the end through the jammed leaves was the
+    // void.
+    k.put(p(WALL, 5.0, 0.0, end - HALF).yaw(FACE_POS_Z));
     k.put(
         p(CHAIR, 3.5, 1.1, -26.0)
             .yaw(0.8)

@@ -151,6 +151,17 @@ fn fabric(out: &mut Vec<Prop>) {
             out.push(p("neptune_floor", x, 0.0, z));
         }
     }
+    // And a ring of it under the walls' feet, flanks and far end: the
+    // walls stand a few millimetres off the deck on a bevelled foot, and
+    // the seam showed the void under it.
+    for j in 0..6 {
+        let z = -(j as f32 + 1.0) * M;
+        out.push(p("neptune_floor", -HX - M, 0.0, z));
+        out.push(p("neptune_floor", HX, 0.0, z));
+    }
+    for i in 0..3 {
+        out.push(p("neptune_floor", (i as f32).mul_add(M, -HX), 0.0, FAR - M));
+    }
     // The walls, two storeys of kit; the upper storey has a window bay
     // on each flank over the pool.
     for storey in 0..2 {
@@ -198,6 +209,22 @@ fn fabric(out: &mut Vec<Prop>) {
     // Pressed thin like the wall it is set in: the kit's frame stands
     // 0.7 m proud of either face.
     out.push(p("neptune_mouth", -2.5, 0.0, 0.0).stretch(Vec3::new(1.0, 1.19, 0.3)));
+    // The frame's opening is two modules wide and the airlock one: either
+    // side of it, and over it, the ship's own hull showed through, its
+    // porthole a black pane beside the door. Plate of the mouth wall's
+    // own, set in the frame's opening to the airlock's frame and over its
+    // head, so the door reads as a hatch let into the Sounding's wall.
+    let infill = |x: f32, y: f32, w: f32, h: f32| {
+        p("neptune_wall", x, y + WALL_FOOT * h / M, 0.0).stretch(Vec3::new(
+            w / M,
+            h / M,
+            MOUTH_SQUASH,
+        ))
+    };
+    out.push(infill(-2.5, 0.0, 1.0, 5.0));
+    out.push(infill(1.5, 0.0, 1.0, 5.0));
+    out.push(infill(-1.5, 3.0, 3.0, 2.0));
+    course(out);
     // The roof.
     for i in 0..3 {
         for j in 0..5 {
@@ -226,6 +253,36 @@ fn fabric(out: &mut Vec<Prop>) {
                 );
             }
         }
+    }
+}
+
+/// A course of plate over the second storey, all round: the roof's
+/// panels are bevelled at their edges, and where they met the walls'
+/// tops a ragged slot of the void ran round the whole hall.
+fn course(out: &mut Vec<Prop>) {
+    let top = 2.0 * M;
+    let plate = |at: Vec3, yaw: f32, squash: f32| {
+        Prop::new("neptune_wall", at + Vec3::Y * (top + 0.3))
+            .yaw(yaw)
+            .stretch(Vec3::new(1.0, 0.3, squash))
+    };
+    for i in 0..5 {
+        let z = -(i as f32) * M;
+        out.push(plate(
+            Vec3::new(-HX, 0.0, (i as f32).mul_add(M, FAR)),
+            yaw_onto(Vec3::Z),
+            1.0,
+        ));
+        out.push(plate(Vec3::new(HX, 0.0, z), yaw_onto(Vec3::NEG_Z), 1.0));
+    }
+    for i in 0..3 {
+        let x = (i as f32).mul_add(M, -HX);
+        out.push(plate(Vec3::new(x, 0.0, 0.0), 0.0, MOUTH_SQUASH));
+        out.push(plate(
+            Vec3::new((i as f32).mul_add(-M, HX), 0.0, FAR),
+            yaw_onto(Vec3::NEG_X),
+            1.0,
+        ));
     }
 }
 

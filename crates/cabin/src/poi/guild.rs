@@ -629,6 +629,10 @@ const ROWS: u32 = 6;
 const SHUDDERS: u32 = 2;
 /// The plate the seams show, standing this far behind the leaves.
 const BACK_Z: f32 = SHUT_Z - 6.0;
+/// The hangar's flanks, beyond the outermost leaves either side.
+const HANGAR_X: f32 = 50.0;
+/// The hangar's roof, over the shutter's header.
+const HANGAR_ROOF: f32 = 48.0;
 
 /// Where the warning beacons on course `r` burn: in front of the
 /// meeting, half way up the leaf.
@@ -713,10 +717,10 @@ const fn rung(i: usize, lit: bool) -> Prop {
 #[allow(clippy::too_many_lines)] // one wall, read bottom to top
 const fn hangar(kit: &mut Kit) {
     // The drop's floor, and the cliff under the hall's edge.
-    kit.tiles_scaled(FLOOR, (-40.0, PIT, -40.0), 8, 2, 4.0);
+    kit.tiles_scaled(FLOOR, (-50.0, PIT, -40.0), 10, 2, 4.0);
     let mut k = 0;
-    while k < 11 {
-        let x = -41.25 + k as f32 * 7.5;
+    while k < 14 {
+        let x = -52.5 + k as f32 * 7.5;
         kit.put(
             Prop::new(WALL, p(x, PIT, -20.0 - 0.4))
                 .yaw(FACE_NEG_Z)
@@ -724,32 +728,72 @@ const fn hangar(kit: &mut Kit) {
         );
         k += 1;
     }
-    // The station's own end, either side of the hall, going up.
+    // The station's own end, either side of the hall, going up to the
+    // hangar's roof.
     let mut k = 0;
-    while k < 3 {
+    while k < 5 {
         let x = 7.5 + k as f32 * 10.0;
-        kit.put(
-            Prop::new(WALL, p(x, 0.0, -20.0 - 0.4))
-                .yaw(FACE_NEG_Z)
-                .scale(4.0),
-        );
-        kit.put(
-            Prop::new(WALL, p(-x - 10.0, 0.0, -20.0 - 0.4))
-                .yaw(FACE_NEG_Z)
-                .scale(4.0),
-        );
-        kit.put(
-            Prop::new(WALL, p(x, 12.0, -20.0 - 0.4))
-                .yaw(FACE_NEG_Z)
-                .scale(4.0),
-        );
-        kit.put(
-            Prop::new(WALL, p(-x - 10.0, 12.0, -20.0 - 0.4))
-                .yaw(FACE_NEG_Z)
-                .scale(4.0),
-        );
+        let mut row = 0;
+        while row < 4 {
+            let y = row as f32 * 12.0;
+            kit.put(
+                Prop::new(WALL, p(x, y, -20.0 - 0.4))
+                    .yaw(FACE_NEG_Z)
+                    .scale(4.0),
+            );
+            kit.put(
+                Prop::new(WALL, p(-x - 10.0, y, -20.0 - 0.4))
+                    .yaw(FACE_NEG_Z)
+                    .scale(4.0),
+            );
+            row += 1;
+        }
         k += 1;
     }
+    // And over the hall's own open end, from its deckhead up: the
+    // overlook stands out past the end, and looking up from it, or back
+    // over the hall's roof, met the void. It starts a little under the
+    // deckhead's edge, a header over the hall's end, so no slit is left
+    // between the plate's foot and the deckhead's last tile.
+    let mut row = 0;
+    while row < 5 {
+        let y = 2.0 * UP - 0.3 + row as f32 * 9.0;
+        kit.put(
+            Prop::new(WALL, p(-7.5, y, -20.0 - 0.4))
+                .yaw(FACE_NEG_Z)
+                .scale(3.0),
+        );
+        kit.put(
+            Prop::new(WALL, p(0.0, y, -20.0 - 0.4))
+                .yaw(FACE_NEG_Z)
+                .scale(3.0),
+        );
+        row += 1;
+    }
+    // **The hangar's flanks and roof.** The drop was open to the void
+    // either side of the shutter's width and over its header: from the
+    // overlook a body saw down the station's end into black, and up past
+    // the header into black. Plate either side, beyond the outermost
+    // leaves, from the shutter's foot to a roof of deckhead plate over
+    // the whole drop, so the hangar is a hall the station's end hangs in.
+    let mut row = 0;
+    while row < 2 {
+        let y = FOOT + row as f32 * 31.5;
+        kit.put(
+            Prop::new(WALL, p(-HANGAR_X - 1.1, y, BACK_Z - 5.4))
+                .yaw(FACE_POS_X)
+                .scale(10.0)
+                .stretch(Vec3::new(1.0, 1.05, 1.0)),
+        );
+        kit.put(
+            Prop::new(WALL, p(HANGAR_X + 1.1, y, -20.4))
+                .yaw(FACE_NEG_X)
+                .scale(10.0)
+                .stretch(Vec3::new(1.0, 1.05, 1.0)),
+        );
+        row += 1;
+    }
+    kit.tiles_scaled(CEILING, (-62.5, HANGAR_ROOF, -45.0), 5, 1, 10.0);
 
     // The leaves, course on course, but the shuddering ones.
     let mut r = 0;
@@ -765,14 +809,16 @@ const fn hangar(kit: &mut Kit) {
         r += 1;
     }
     // The plate behind them, which the seams show.
+    // (Across the whole hangar and up to its roof, so a seam beyond the
+    // middle leaves shows the plate too, not the void.)
     let mut k = 0;
-    while k < 3 {
-        let x = -37.5 + k as f32 * 25.0;
+    while k < 5 {
+        let x = -62.5 + k as f32 * 25.0;
         kit.put(
             Prop::new(WALL, p(x + 25.0, FOOT, BACK_Z))
                 .yaw(FACE_POS_Z)
                 .scale(10.0)
-                .stretch(Vec3::new(1.0, 1.6, 0.1)),
+                .stretch(Vec3::new(1.0, 2.1, 0.1)),
         );
         k += 1;
     }

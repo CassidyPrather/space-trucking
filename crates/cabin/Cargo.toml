@@ -79,6 +79,13 @@ bevy = { version = "0.19", default-features = false, features = [
 # `Date.now()` instead. Already in Bevy's graph under its `web` feature.
 web-time = "1"
 
+[dev-dependencies]
+# The laws that cast rays at what is drawn (`solid.rs`) read the converted
+# meshes' triangles out of the art cache. The same crate, at the same
+# version and features, that `bevy_gltf` already builds for the loader, so
+# the test build compiles nothing new.
+gltf = { version = "1.4", default-features = false, features = ["names", "utils"] }
+
 # **What a browser build adds, and only a browser build.** Cargo unions
 # these features with the tables above when the target is wasm32, and
 # ignores them otherwise, so a native build's graph is byte for byte what

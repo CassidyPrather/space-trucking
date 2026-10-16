@@ -152,6 +152,14 @@ fn props() -> Vec<Prop> {
     table(&mut room);
     let mut out = room.clone();
     out.extend(over_all(&room));
+    // The other room's doorway has no ship in it, so no threshold either:
+    // a strip of floor across the wall's thickness, or the slot between
+    // its floor's edge and the sky beyond looked up into the void.
+    out.push(over(p(FLOOR, -M * 0.5, 0.0, THICK).stretch(v(
+        1.0,
+        1.0,
+        THICK / M,
+    ))));
     // The one thing the other room has that this one has not.
     out.push(over(p(BIG_CRATE, 0.0, 0.0, -9.7).yaw(0.3)));
     // Its television, which is always on.
@@ -415,31 +423,37 @@ fn flashes() -> Vec<Flash> {
 
 fn windows() -> Vec<Window> {
     let mid = TOP * 0.5;
-    let band = ROW * 2.0;
+    // The sky stands behind the walls' whole height on three sides, from
+    // our floor to theirs, and on the mouth's from over our doorway to
+    // under theirs: a wall plate is a slab with an open head, and cut to
+    // the gap between the rooms, the sky met each wall's head at an edge
+    // and a ray up the slab's open head, or along the seam, found the
+    // void behind both. Behind a plate it is never seen.
+    let mouth = ROW.mul_add(2.0, 0.6);
     let mut out = vec![
         // The sky between the rooms, all the way round.
         Window {
             at: v(0.0, mid, Z1 - THICK),
             w: X1 - X0 + 2.0 * THICK + 0.05,
-            h: band,
+            h: TOP,
             facing: v(0.0, 0.0, 1.0),
         },
         Window {
             at: v(0.0, mid, THICK),
             w: X1 - X0 + 2.0 * THICK + 0.05,
-            h: band,
+            h: mouth,
             facing: v(0.0, 0.0, -1.0),
         },
         Window {
             at: v(X0 - THICK, mid, Z1 * 0.5),
             w: -Z1 + 2.0 * THICK + 0.05,
-            h: band,
+            h: TOP,
             facing: v(1.0, 0.0, 0.0),
         },
         Window {
             at: v(X1 + THICK, mid, Z1 * 0.5),
             w: -Z1 + 2.0 * THICK + 0.05,
-            h: band,
+            h: TOP,
             facing: v(-1.0, 0.0, 0.0),
         },
     ];
@@ -457,11 +471,13 @@ fn windows() -> Vec<Window> {
         h: ROW,
         facing: v(-1.0, 0.0, 0.0),
     };
-    // The other room's doorway, overhead, opens on nothing.
+    // The other room's doorway, overhead, opens on nothing. Its sky
+    // runs on past the threshold, behind the other room's floor: cut at
+    // the floor's edge, a slot between the two looked up into the void.
     let door = Window {
-        at: v(0.0, ROW * 0.5, THICK),
+        at: v(0.0, (ROW - 0.3) * 0.5, THICK),
         w: M,
-        h: ROW,
+        h: ROW + 0.3,
         facing: v(0.0, 0.0, -1.0),
     };
     let hall = Window {

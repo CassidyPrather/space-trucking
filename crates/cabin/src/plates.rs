@@ -235,7 +235,6 @@ const KNOWN: &[(&str, &str)] = &[
     ("Hermitage", "hermitage_cave_wall_01"),
     ("Hermitage", "hermitage_cave_wall_02"),
     ("Hermitage", "hermitage_rock_013"),
-    ("Hermitage", "hermitage_plank_01"),
     ("Wreck", "wreck_cryopod_broken"),
     ("Parlor", "sm_prop_pot_plants_01"),
     ("Pump", "pump_booth"),

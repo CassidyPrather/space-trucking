@@ -231,5 +231,6 @@ fn build() -> Net {
     b.fixture(pods, Rect::new(5, 1, 1, 1), Verb::Press(CRYO));
     // The flight recorder, at the corridor's end.
     b.fixture(far_end, Rect::new(1, 1, 1, 1), Verb::Toggle(BLACKBOX));
+    b.footing(super::footing::WRECK);
     b.finish()
 }

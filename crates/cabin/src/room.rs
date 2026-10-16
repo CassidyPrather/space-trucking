@@ -729,8 +729,9 @@ fn shell(commands: &mut Commands, skin: &Skin, placed: &Placed, tag: InRoom) {
 /// socket-black slab a hair proud of the deck, and the helm's footing
 /// put a black mat round the pilot's chair and under the flight desk,
 /// hard-edged a hand's width past both, the darkest thing on the bridge.
-/// Every host that reserves floor under its furniture would have laid
-/// one more. A fixture's own hardware (`fixtures`) draws itself.
+/// Every host reserves floor under its furniture now (its footing,
+/// derived from its props by `crate::footing`), and each would have
+/// laid one more. A fixture's own hardware (`fixtures`) draws itself.
 const fn tile_coat(tile: Tile) -> Option<Color> {
     match tile {
         Tile::Plain | Tile::Staging | Tile::Fixture => None,

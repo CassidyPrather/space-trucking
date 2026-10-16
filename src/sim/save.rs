@@ -555,7 +555,11 @@ fn parse_addressee(reader: &Reader<'_>, token: Option<&str>) -> Result<Option<Po
 /// further down, and no layer refuses a piece for what else is there
 /// (docs/BAY.md, "Cargo stops colliding"). A laid line must pass the
 /// dressing rules, which are the room's, and no standing berth may sit on
-/// a threshold — a save that lies about either is refused whole.
+/// a threshold — a save that lies about either is refused whole. The one
+/// rule neither layer is held to here is the fixture rule: a host's
+/// furniture refuses the deck under it, and a net is code, so a footing
+/// painted after the save was written is ground that moved, not a lie
+/// (`cargo::dressing_ground`). The piece loads where it stood.
 fn parse_loc<'a>(
     reader: &Reader<'_>,
     tokens: &mut impl Iterator<Item = &'a str>,
@@ -604,7 +608,7 @@ fn parse_loc<'a>(
         }
         Some("laid") => {
             let spot = spot(reader, tokens)?;
-            if !kind.covering() || cargo::dressing_check(rooms, kind, spot).is_err() {
+            if !kind.covering() || cargo::dressing_ground(rooms, kind, spot).is_err() {
                 return Err(reader.err());
             }
             Ok(spot.laid())
@@ -1092,6 +1096,68 @@ mod tests {
                 "{short:?} parsed anyway"
             );
         }
+    }
+
+    /// **A save keeps a piece where furniture now stands.** A net is
+    /// code, and a footing painted under a counter after a save was
+    /// written (`hosts::Build::footing`) turns ground a rug was laid on
+    /// and a crate stood on into ground that refuses both. Neither line
+    /// lies: the ground moved under them. The save loads with both where
+    /// they were, and the rules refuse only the next berth.
+    #[test]
+    fn a_piece_on_ground_a_footing_now_refuses_still_loads() {
+        let mut sim = Sim::new(3);
+        let refused = net()
+            .cells()
+            .filter(|&(x, y, tile)| {
+                tile == Tile::Fixture
+                    && net().fixture_at(x, y).is_none()
+                    && net()
+                        .surface_of(x, y)
+                        .is_some_and(|surf| surf.plane == Plane::Floor)
+            })
+            .map(|(x, y, _)| (x, y))
+            .collect::<Vec<_>>();
+        let spot = |kind: Kind, (x, y): (u8, u8)| {
+            cargo::anchored(net(), kind, fine(x), fine(y)).map(|(x, y, turn)| cargo::Spot {
+                room: SHIP,
+                x,
+                y,
+                turn,
+            })
+        };
+        let rug = refused
+            .iter()
+            .filter_map(|&cell| spot(Kind::Rug, cell))
+            .find(|&rug| {
+                cargo::dressing_check(sim.rooms(), Kind::Rug, rug) == Err(cargo::Violation::Fixture)
+                    && cargo::dressing_ground(sim.rooms(), Kind::Rug, rug).is_ok()
+            });
+        let crate_ = refused
+            .iter()
+            .filter_map(|&cell| spot(Kind::EWaste, cell))
+            .find(|&spot| {
+                cargo::placement_check(sim.rooms(), sim.pieces(), u32::MAX, Kind::EWaste, spot)
+                    == Err(cargo::Violation::Fixture)
+            });
+        let (rug, crate_) = rug
+            .zip(crate_)
+            .expect("the helm's footing refuses a rug and a crate");
+        let id = sim.next_piece;
+        for (offset, kind, loc) in [(0, Kind::Rug, rug.laid()), (1, Kind::EWaste, crate_.hold())] {
+            sim.pieces.push(Piece {
+                id: id + offset,
+                kind,
+                look: crate::sim::cargo::Look::PLAIN,
+                addressee: None,
+                rot: 0,
+                loc,
+            });
+        }
+        sim.next_piece += 2;
+        let save = sim.save_string();
+        let restored = Sim::from_save(&save).expect("a footing moved under the board");
+        assert_eq!(restored.pieces, sim.pieces);
     }
 
     /// **A berth off the grid and off square survives the trip to the

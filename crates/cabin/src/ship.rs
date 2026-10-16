@@ -63,9 +63,8 @@ pub fn look() -> &'static Look {
 
 /// **The furniture a body walks round**, as boxes in the ship's frame:
 /// the boiler, the flight desk and the pilot's chair, the reactor bank
-/// and the radio's pedestal, the bunks, the lockers and the strapped
-/// bundles in the well. The walk envelope stands four walls round each
-/// (`room::Envelope::of`).
+/// and the radio's pedestal, the bunks and the lockers. The walk
+/// envelope stands four walls round each (`room::Envelope::of`).
 ///
 /// The envelope knew the hull and nothing else, so a body walked
 /// straight through all of it: across the hopper into the boiler, whose
@@ -76,7 +75,7 @@ pub fn look() -> &'static Look {
 /// where a post's walls would leave a gap narrower than a shoulder.
 #[must_use]
 pub fn solids() -> &'static [(Vec3, Vec3)] {
-    const SOLID: [&str; 9] = [
+    const SOLID: [&str; 8] = [
         "sm_prop_tech_furnace_01",
         "sm_prop_cockpit_l_01",
         "sm_prop_cockpit_r_01",
@@ -85,7 +84,6 @@ pub fn solids() -> &'static [(Vec3, Vec3)] {
         "sm_prop_console_03",
         "sm_prop_bunk_bed_01",
         "sm_prop_locker_01",
-        "sm_prop_cargo_01",
     ];
     static SOLIDS: OnceLock<Vec<(Vec3, Vec3)>> = OnceLock::new();
     SOLIDS.get_or_init(|| {
@@ -451,10 +449,12 @@ fn well(out: &mut Vec<Prop>) {
             .yaw(FRAC_PI_2),
         );
     }
-    // Strapped bundles in the well: the hold's own. (The kit's cargo cage
-    // went: its shelves carry lettered paper notices.)
-    out.push(Prop::new("sm_prop_cargo_01", Vec3::new(-1.6, 0.0, 2.6)).yaw(0.2));
-    out.push(Prop::new("sm_prop_cargo_01", Vec3::new(1.8, 0.0, -3.0)).yaw(-0.4));
+    // Nothing of the look's stands on the well deck. Two strapped
+    // bundles used to — the hold's own — and a bundle nobody can lift is
+    // a fake crate in the one floor the hold is for: the yard's rubbish
+    // stood half inside them, and their footing (`crate::footing`) would
+    // have refused a dozen of the well's cells to everything the player
+    // brings aboard. The yard's own rubbish says the hold is lived in.
 }
 
 /// **The furnace**, aft: the boiler on its legs against the back wall

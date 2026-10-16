@@ -203,5 +203,6 @@ fn build() -> Net {
     // The stair up the port aisle, rising away from the mouth to the
     // mezzanine at z −12.
     b.walk([c(-12), 0, c(-12)], [c(-8), up, c(-6)], Some(Dir::NegZ));
+    b.footing(super::footing::SATURN);
     b.finish()
 }

@@ -174,5 +174,6 @@ fn build() -> Net {
     // The lower deck's aft corners of the aisles, beside the bulkhead
     // door, are ordinary floor already; the stair head lands on the
     // mezzanine at z = 0.
+    b.footing(super::footing::SHIP);
     b.finish()
 }

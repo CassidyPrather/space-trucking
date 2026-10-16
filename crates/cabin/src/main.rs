@@ -24,6 +24,8 @@ mod console;
 mod crt;
 mod drive;
 mod fixture;
+#[cfg(test)]
+mod footing;
 mod fx;
 mod gesture;
 mod glow;

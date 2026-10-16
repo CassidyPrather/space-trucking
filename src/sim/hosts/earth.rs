@@ -192,5 +192,6 @@ fn build() -> Net {
     // The grow lamp's switch, on the port gallery (first cell at the
     // back).
     b.fixture(port_up, Rect::new(14, 2, 1, 1), Verb::Toggle(GROW));
+    b.footing(super::footing::EARTH);
     b.finish()
 }

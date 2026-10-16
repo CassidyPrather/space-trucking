@@ -179,5 +179,6 @@ fn build() -> Net {
     b.walk([c(8), 0, c(-30)], [c(12), up, c(-24)], Some(Dir::NegZ));
     // The pier, off the winch deck out over the pool.
     b.walk([c(-1), up, c(-30)], [c(1), up, c(-22)], None);
+    b.footing(super::footing::NEPTUNE);
     b.finish()
 }

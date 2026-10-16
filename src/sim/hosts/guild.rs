@@ -157,5 +157,6 @@ fn build() -> Net {
         Rect::new(6, 1, 1, 1),
         Verb::Press(verbs::TUBE),
     );
+    b.footing(super::footing::GUILD);
     b.finish()
 }

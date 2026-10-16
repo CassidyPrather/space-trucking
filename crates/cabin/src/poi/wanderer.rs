@@ -244,8 +244,11 @@ fn stair(out: &mut Vec<Prop>) {
     }
     out.push(p(NEWEL, X0 + M, UP, -7.5));
     out.push(p(NEWEL, X0 + 1.5, UP, -7.5));
-    // A chair on it, facing out at the sky, and a lamp left on.
-    out.push(p(CHAIR_MESH, X0 + 0.9, UP, -10.2).yaw(FRAC_PI_2 + 0.3));
+    // A chair on it, facing out at the sky, and a lamp left on. The
+    // chair stands short of the landing's back half, which is a shelf
+    // (the net's stock): a bed the place sets out there wants three
+    // clear rows of it, and stood in the chair's footing it had none.
+    out.push(p(CHAIR_MESH, X0 + 0.9, UP, -9.35).yaw(FRAC_PI_2 + 0.3));
     out.push(p(SIDE_TABLE, X0 + 0.75, UP, Z1 + 0.45));
     out.push(p(TABLE_LAMP, X0 + 0.5, UP + 0.42, Z1 + 0.4));
     out.push(p(PLANT, X0 + 2.0, UP, Z1 + 0.45).scale(0.8));

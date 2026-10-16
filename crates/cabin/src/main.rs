@@ -61,6 +61,8 @@ mod stamps;
 mod surface;
 mod viewport;
 #[cfg(test)]
+mod void;
+#[cfg(test)]
 mod walls;
 mod wares;
 mod wear;

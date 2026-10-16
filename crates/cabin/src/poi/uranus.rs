@@ -233,6 +233,19 @@ fn walls(out: &mut Vec<Prop>) {
             Vec3::new(-HX - WALL_HALF, PIT, z0),
             Vec3::Z,
         );
+        // The well's wall stands a storey from the well's floor, so it
+        // tops out at 1.75 m, and the old floor laid up the wall over it
+        // starts at 2.5 m: between them, three quarters of a metre of
+        // nothing, a black slot the whole length of the well that the
+        // porch looked straight into. A half panel closes it, set a
+        // centimetre behind the wall it overlaps so the two faces never
+        // share a plane.
+        panel(
+            out,
+            "uranus_wall_half",
+            Vec3::new(-HX - WALL_HALF - 0.01, PIT + 2.5, z0),
+            Vec3::Z,
+        );
     }
     // The well's retaining walls, deck high, facing in.
     for z0 in [WELL_Z1, -15.0, -12.5, -10.0] {

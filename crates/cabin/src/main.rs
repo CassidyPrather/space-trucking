@@ -505,6 +505,27 @@ fn main() {
             ))
         })
         .or(blackout);
+    // `--load <file>`: boot that save, sandboxed like every other board —
+    // a `cabin.data` (its timestamp line is skipped) or a `--dump`. With
+    // `--dump <file>`, which writes the world as the run leaves it, a
+    // played session can be cut into driven runs that each pick up where
+    // the last one stopped: the leg flown in one, the dock walked in the
+    // next, the station in a third (`crate::drive`). An unreadable file is
+    // said once and a fresh board stands in.
+    let loaded = flag_value("--load").and_then(|path| {
+        let text = std::fs::read_to_string(&path)
+            .map_err(|why| eprintln!("--load: {path}: {why}"))
+            .ok()?;
+        let save = text
+            .split_once('\n')
+            .filter(|(stamp, _)| stamp.trim().parse::<f64>().is_ok())
+            .map_or(text.as_str(), |(_, save)| save);
+        space_trucking::sim::Sim::from_save(save)
+            .map_err(|why| eprintln!("--load: {path}: {why:?}"))
+            .ok()
+            .map(|_| save.to_owned())
+    });
+    let met = loaded.or(met);
     let mut bridge = {
         met.as_deref().map_or_else(
             || {
@@ -672,6 +693,10 @@ fn main() {
         app.insert_resource(ShotMode::new(path, seq))
             .add_systems(Update, shoot.in_set(Phase::View));
     }
+    if let Some(path) = flag_value("--dump") {
+        app.insert_resource(Dump(path))
+            .add_systems(Last, dump);
+    }
     if let Some(want) = flag_value("--gauge").and_then(|n| n.parse::<u32>().ok()) {
         app.insert_resource(Gauge {
             want,
@@ -802,6 +827,35 @@ fn gauge(
         mode.panes, mode.grouping, mode.want
     );
     exit.write(AppExit::Success);
+}
+
+/// `--dump <file>`: where the world is written as the run leaves it.
+#[derive(Resource)]
+struct Dump(String);
+
+/// Write the world to the `--dump` file on the frame the app is told to
+/// exit, and say where the body stood as the `--eye`/`--at` pair that
+/// puts the next run's camera back there — the save keeps the world, not
+/// the camera, which is the frontend's.
+fn dump(
+    mut exits: MessageReader<AppExit>,
+    target: Res<Dump>,
+    shell: Res<Shell>,
+    rig: Res<rig::CameraRig>,
+) {
+    if exits.read().next().is_none() {
+        return;
+    }
+    let save = shell.bridge.sim.save_string();
+    if let Err(why) = std::fs::write(&target.0, save) {
+        eprintln!("--dump: {}: {why}", target.0);
+    }
+    let eye = rig.pos;
+    let at = eye + Quat::from_euler(EulerRot::YXZ, rig.yaw, rig.pitch, 0.0) * Vec3::NEG_Z;
+    eprintln!(
+        "dump: {} --eye {:.3},{:.3},{:.3} --at {:.3},{:.3},{:.3}",
+        target.0, eye.x, eye.y, eye.z, at.x, at.y, at.z
+    );
 }
 
 /// Let the scene settle, capture the window once, exit when the write
@@ -1335,15 +1389,15 @@ mod session {
 
     /// The menu's scrim, which a screenless cabin grows no UI for: while
     /// the menu stands it covers the window, so a click on it puts the
-    /// menu away and hands the cursor back (`menu::click`).
+    /// menu away and hands the cursor back (`menu::click`), spending the
+    /// click on that and nothing else (`menu::Menu::dismiss`).
     fn scrim(
-        mouse: Res<ButtonInput<MouseButton>>,
+        mut mouse: ResMut<ButtonInput<MouseButton>>,
         mut menu: ResMut<menu::Menu>,
         mut rig: ResMut<CameraRig>,
     ) {
         if menu.open && mouse.just_pressed(MouseButton::Left) {
-            menu.open = false;
-            rig.parked = false;
+            menu.dismiss(&mut rig, &mut mouse);
         }
     }
 
@@ -2589,5 +2643,520 @@ mod session {
             degrees(15),
             "back in the room, the wheel turns it"
         );
+    }
+
+    /// **A click spent on the menu, or on taking the cursor back, is
+    /// spent.** Played over a crate, with the crosshair resting on it: the
+    /// click on the scrim that puts the `Esc` menu away, and the click that
+    /// reclaims a cursor parked to the desktop, each hand the room back
+    /// and do nothing else — they lift nothing, and with the crate in hand
+    /// they set nothing down. Both used to: the body was roaming again
+    /// before `advance` read the same button edge, which took it for the
+    /// carry's click. The next click, the player's own, lifts and drops as
+    /// it always did.
+    #[test]
+    fn a_click_that_hands_the_room_back_does_nothing_else() {
+        let (mut cabin, id, _) = Cabin::over_a_crate();
+        let open = |cabin: &Cabin| cabin.app.world().resource::<menu::Menu>().open;
+        let parked = |cabin: &Cabin| cabin.app.world().resource::<CameraRig>().parked;
+        let held = |cabin: &Cabin| cabin.sim().held(0).map(|held| held.piece);
+        for in_hand in [None, Some(id)] {
+            cabin.tap(KeyCode::Escape);
+            assert!(open(&cabin), "Esc did not raise the menu");
+            cabin.click();
+            assert!(!open(&cabin) && cabin.roaming(), "the scrim kept the menu up");
+            assert_eq!(
+                held(&cabin),
+                in_hand,
+                "the click that put the menu away worked the carry"
+            );
+            cabin.tap(KeyCode::SuperLeft);
+            assert!(parked(&cabin), "the Super key did not park the cursor");
+            cabin.click();
+            assert!(!parked(&cabin), "the click did not take the cursor back");
+            assert_eq!(
+                held(&cabin),
+                in_hand,
+                "the click that took the cursor back worked the carry"
+            );
+            // The player's own click, now the room is theirs again.
+            cabin.click();
+            assert_eq!(
+                held(&cabin),
+                if in_hand.is_some() { None } else { Some(id) },
+                "the next click did not work the carry"
+            );
+        }
+    }
+
+    /// **`Esc`, `Esc` from a station raises the menu**, however quickly
+    /// the second follows the first. The first steps out of the focus;
+    /// the second, pressed while the camera is still gliding home, used
+    /// to be nobody's — the station was already left, and the menu waited
+    /// for a roam the glide had not reached — and was lost.
+    #[test]
+    fn a_second_esc_on_the_way_out_of_a_station_raises_the_menu() {
+        let mut cabin = Cabin::new(&crate::fixture::SAVE);
+        cabin.rig().mode = Mode::Focused { focus: Focus::Tank };
+        cabin.steps(2);
+        cabin.tap(KeyCode::Escape);
+        assert!(
+            matches!(
+                cabin.app.world().resource::<CameraRig>().mode,
+                Mode::ToRoam { .. }
+            ),
+            "Esc did not step out of the station"
+        );
+        cabin.tap(KeyCode::Escape);
+        assert!(
+            cabin.app.world().resource::<menu::Menu>().open,
+            "the second Esc was lost on the glide home"
+        );
+        cabin.steps(40);
+        assert!(
+            matches!(cabin.app.world().resource::<CameraRig>().mode, Mode::Roam),
+            "the glide never finished behind the menu"
+        );
+        cabin.tap(KeyCode::Escape);
+        assert!(
+            !cabin.app.world().resource::<menu::Menu>().open && cabin.roaming(),
+            "the menu did not hand the room back"
+        );
+    }
+
+    /// The seed the round trip is played on.
+    const ROUND_TRIP_SEED: u64 = 0x5EA7_7AC0;
+
+    impl Cabin {
+        /// The chart under sim point `at`, in the world: whichever of the
+        /// plan's charts it falls on.
+        fn ground(&mut self, at: SimVec2) -> Option<Vec3> {
+            self.aimables()
+                .into_iter()
+                .filter(|aim| aim.riding.is_none() && matches!(aim.station, Station::Chart(_)))
+                .find(|aim| aim.surface.rect.contains(at))
+                .map(|aim| aim.surface.to_world(at))
+        }
+
+        /// **Walk up beside the floor point `at`** — on the keyboard,
+        /// through whatever doorways and up whatever stair lie between —
+        /// and look down at it from a step away, on the side nearest the
+        /// body.
+        fn walk_beside(&mut self, at: SimVec2) -> Result<(), String> {
+            let target = self
+                .ground(at)
+                .ok_or_else(|| format!("{at:?} is on no chart"))?;
+            let envelope = self.app.world().resource::<Envelope>();
+            let here = self.pos();
+            let eye = [0.8_f32, 1.0, 0.6]
+                .into_iter()
+                .flat_map(|d| {
+                    (0..8u8).map(move |k| {
+                        let a = std::f32::consts::FRAC_PI_4 * f32::from(k);
+                        Vec3::new(
+                            d.mul_add(a.cos(), target.x),
+                            target.y + EYE_HEIGHT,
+                            d.mul_add(a.sin(), target.z),
+                        )
+                    })
+                })
+                .filter(|eye| envelope.holds(*eye))
+                .min_by(|a, b| a.distance(here).total_cmp(&b.distance(here)))
+                .ok_or_else(|| format!("nowhere to stand beside {target}"))?;
+            self.walk_to(eye)?;
+            self.look(target);
+            self.steps(3);
+            Ok(())
+        }
+
+        /// Walk up to arm's length off `face` and look at its middle.
+        fn walk_up_to(&mut self, face: SimSurface) -> Result<(), String> {
+            let envelope = self.app.world().resource::<Envelope>();
+            let eye = [face.normal(), -face.normal()]
+                .into_iter()
+                .map(|n| {
+                    let want = face.center + n * 0.6;
+                    envelope.nearest(Vec3::new(want.x, face.center.y, want.z), EYE_HEIGHT)
+                })
+                .min_by(|a, b| {
+                    a.xz()
+                        .distance(face.center.xz())
+                        .total_cmp(&b.xz().distance(face.center.xz()))
+                })
+                .expect("two sides");
+            self.walk_to(eye)?;
+            self.look(face.center);
+            self.steps(3);
+            Ok(())
+        }
+
+        /// The mode the camera is in.
+        fn mode(&self) -> Mode {
+            self.app.world().resource::<CameraRig>().mode
+        }
+
+        /// Everything the sim says over `n` frames.
+        fn hear(&mut self, n: u32) -> Vec<Cue> {
+            let mut said = Vec::new();
+            for _ in 0..n {
+                self.step();
+                said.extend_from_slice(self.sim().cues());
+            }
+            said
+        }
+
+        /// Let go of whatever is in hand: a right click sends it home.
+        fn let_go(&mut self) {
+            if self.sim().held(0).is_some() {
+                self.hold_right(true);
+                self.step();
+                self.hold_right(false);
+                self.steps(2);
+            }
+        }
+
+        /// The middle of piece `id`'s ground, as a sim point.
+        fn middle_of(&self, id: u32) -> SimVec2 {
+            let piece = *self
+                .sim()
+                .pieces()
+                .iter()
+                .find(|piece| piece.id == id)
+                .expect("still there");
+            let r = layout::piece_rect(self.sim().rooms(), &piece);
+            SimVec2::new(r.w.mul_add(0.5, r.x), r.h.mul_add(0.5, r.y))
+        }
+
+        /// **Carry piece `id` to the first of `cells` that takes it**:
+        /// walk up to it and click it into hand, then walk up to each
+        /// cell in turn and set it down on the first whose preview says
+        /// yes. `false`, and nothing in hand, if it never lifted.
+        fn carry(&mut self, id: u32, cells: &[SimVec2]) -> bool {
+            let from = self.middle_of(id);
+            self.walk_beside(from).expect("a walk to the piece");
+            self.click();
+            if self.sim().held(0).map(|held| held.piece) != Some(id) {
+                // Something else stood in the line of sight.
+                self.let_go();
+                return false;
+            }
+            for &at in cells {
+                self.walk_beside(at).expect("a walk to the drop");
+                if self.preview().1.is_ok() {
+                    let said = self.click();
+                    assert!(said.contains(&Cue::Place), "the drop said {said:?}");
+                    return true;
+                }
+            }
+            panic!("no cell took piece {id}");
+        }
+
+        /// **Up to the helm and a course charted to `target`**, the way
+        /// [`Cabin::can_still_chart`] does it: walked to the pilot's
+        /// shoulder, the chart clicked into focus, the POI clicked on its
+        /// glass.
+        fn chart_course(&mut self, target: u8) {
+            let map = crate::helm::chart_face();
+            let stand = crate::helm::seat() + Vec3::new(0.9, 0.0, 0.6);
+            let goal = self
+                .app
+                .world()
+                .resource::<Envelope>()
+                .nearest(Vec3::new(stand.x, map.center.y + 0.5, stand.z), EYE_HEIGHT);
+            self.walk_to(goal).expect("a walk to the helm");
+            self.look(map.center);
+            self.steps(3);
+            self.click();
+            self.steps(40);
+            assert!(
+                matches!(self.mode(), Mode::Focused { focus: Focus::Tank }),
+                "a click on the chart did not focus it: {:?}",
+                self.mode()
+            );
+            let at = self.sim().poi_pos(target);
+            self.rest_cursor(Some(at));
+            self.steps(2);
+            let said = self.click();
+            assert!(said.contains(&Cue::Select), "the chart's glass said {said:?}");
+            assert_eq!(self.sim().ship().selected, Some(target));
+        }
+
+        /// **Pull the launch handle**: out of the chart by a right click,
+        /// the lever clicked into focus from where the body stands, and
+        /// the handle dragged down its track with the button held — the
+        /// throw fires at the detent, before any release. Everything the
+        /// sim said on the way.
+        fn pull_the_lever(&mut self) -> Vec<Cue> {
+            self.hold_right(true);
+            self.step();
+            self.hold_right(false);
+            self.steps(30);
+            assert!(
+                self.roaming(),
+                "a right click left the camera at {:?}",
+                self.mode()
+            );
+            self.rest_cursor(None);
+            self.look(crate::helm::lever_face().center);
+            self.steps(2);
+            self.click();
+            self.steps(40);
+            assert!(
+                matches!(self.mode(), Mode::Focused { focus: Focus::Lever }),
+                "a click on the lever did not focus it: {:?}",
+                self.mode()
+            );
+            let r = layout::LAUNCH_LEVER;
+            let x = r.w.mul_add(0.5, r.x);
+            let top = r.h.mul_add(0.15, r.y);
+            self.rest_cursor(Some(SimVec2::new(x, top)));
+            self.steps(2);
+            self.hold_left(true);
+            let mut said = Vec::new();
+            for k in 0..=24u8 {
+                let y = (r.h * 0.6).mul_add(f32::from(k) / 24.0, top);
+                self.rest_cursor(Some(SimVec2::new(x, y)));
+                self.step();
+                said.extend_from_slice(self.sim().cues());
+            }
+            self.hold_left(false);
+            said.extend(self.hear(2));
+            said
+        }
+
+        /// How far the leg underway has run.
+        fn progress(&self) -> u64 {
+            match self.sim().ship().state {
+                ShipState::Traveling { progress, .. } => progress,
+                ShipState::Docked(_) => panic!("docked, not underway"),
+            }
+        }
+
+        /// How many pieces aboard and alongside are the crew's.
+        fn ours(&self) -> usize {
+            let sim = self.sim();
+            sim.pieces()
+                .iter()
+                .filter(|piece| cargo::player_owned(sim.rooms(), piece.kind, piece.loc))
+                .count()
+        }
+    }
+
+    /// The middles of slot `room`'s deck cells painted `class`.
+    fn deck_cells(
+        sim: &space_trucking::sim::Sim,
+        room: space_trucking::sim::RoomId,
+        class: Option<space_trucking::sim::room::Tile>,
+    ) -> Vec<SimVec2> {
+        let net = sim.rooms().net(room).expect("something is there");
+        net.cells()
+            .filter(|&(x, y, tile)| {
+                class.is_none_or(|class| tile == class)
+                    && net
+                        .surface_of(x, y)
+                        .is_some_and(|surf| surf.plane == Plane::Floor)
+            })
+            .map(|(x, y, _)| {
+                let r = layout::cell_rect(room, x, y);
+                SimVec2::new(r.w.mul_add(0.5, r.x), r.h.mul_add(0.5, r.y))
+            })
+            .collect()
+    }
+
+    /// **A whole round trip, played with the hardware.** A fresh run, the
+    /// body standing in the hold where the game boots it; every step
+    /// after is something a player does with the keyboard and the mouse,
+    /// through the whole input schedule:
+    ///
+    /// 1. walk up the stair to the helm, click the chart into focus and
+    ///    click a trading port on its glass;
+    /// 2. right-click out, click the lever into focus and drag its handle
+    ///    down to the detent — the ship casts off;
+    /// 3. `Space` pauses the leg, and it holds through `Esc`, `Esc` and
+    ///    the menu standing; `Esc` and `Space` again and it runs;
+    /// 4. `F` warps it, and the arrival drops the warp;
+    /// 5. walk through the port airlock into the station carrying a
+    ///    piece of the hold to its offer area, and press its handshake;
+    /// 6. carry the station's answer back aboard, one piece at a time;
+    /// 7. back up to the helm, chart onward, pull — and the ship casts
+    ///    off again with nothing of the crew's left behind.
+    ///
+    /// The sim has its own voyages (`a_scripted_voyage_…` in the root
+    /// crate); this one is the loop as it is *played*, where a click
+    /// spent twice or eaten once, a focus that will not come, or a door
+    /// the body cannot walk through would show.
+    #[test]
+    fn a_round_trip_is_played_with_the_hardware() {
+        use space_trucking::sim::room::{PORT, Role, Tile};
+        let mut cabin = Cabin::new(&space_trucking::sim::Sim::new(ROUND_TRIP_SEED).save_string());
+        let ShipState::Docked(home) = cabin.sim().ship().state else {
+            panic!("a new run starts docked");
+        };
+        let pois = u8::try_from(space_trucking::sim::POI_COUNT).unwrap_or(u8::MAX);
+        let trades = |id: u8| {
+            Host::at(id).is_some_and(|host| host.role() == Role::Trade && host.net().is_some())
+        };
+        let target = (0..pois)
+            .find(|&id| id != home && trades(id) && cabin.sim().poi_chartable(id))
+            .expect("a trading port to chart");
+
+        // 1 and 2: the helm, the chart, the lever.
+        cabin.chart_course(target);
+        let said = cabin.pull_the_lever();
+        assert!(said.contains(&Cue::Depart), "the pull said {said:?}");
+        assert!(matches!(
+            cabin.sim().ship().state,
+            ShipState::Traveling { to, .. } if to == target
+        ));
+        assert_eq!(cabin.sim().rooms().host(PORT), None, "the market stayed alongside");
+
+        // 3: the pause holds through the menu.
+        cabin.steps(5);
+        cabin.tap(KeyCode::Space);
+        assert!(cabin.sim().is_paused(), "Space did not pause the leg");
+        let held = cabin.progress();
+        cabin.steps(20);
+        cabin.tap(KeyCode::Escape);
+        cabin.tap(KeyCode::Escape);
+        assert!(
+            cabin.app.world().resource::<menu::Menu>().open,
+            "Esc, Esc from the lever did not raise the menu"
+        );
+        cabin.steps(40);
+        assert_eq!(cabin.progress(), held, "the leg ran on under the pause");
+        cabin.tap(KeyCode::Escape);
+        assert!(cabin.roaming(), "the menu did not hand the room back");
+        cabin.tap(KeyCode::Space);
+        assert!(!cabin.sim().is_paused(), "Space did not unpause the leg");
+        cabin.steps(10);
+        assert!(cabin.progress() > held, "the leg did not run again");
+
+        // 4: warp, and the arrival drops it.
+        cabin.tap(KeyCode::KeyF);
+        assert!(cabin.sim().is_warp(), "F did not warp a dev world");
+        let before = cabin.progress();
+        cabin.step();
+        assert!(
+            cabin.progress() >= before + 15,
+            "a warped frame made {} ticks of way",
+            cabin.progress() - before
+        );
+        let ShipState::Traveling { leg_ticks, .. } = cabin.sim().ship().state else {
+            unreachable!("underway a moment ago")
+        };
+        let left = leg_ticks.saturating_sub(cabin.progress());
+        cabin
+            .app
+            .world_mut()
+            .resource_mut::<Shell>()
+            .bridge
+            .sim
+            .fast_forward(left.saturating_sub(64));
+        let said = cabin.hear(12);
+        assert!(
+            said.contains(&Cue::Arrive),
+            "the leg ended without an arrival: {said:?}"
+        );
+        assert_eq!(cabin.sim().ship().state, ShipState::Docked(target));
+        assert!(!cabin.sim().is_warp(), "the arrival kept the warp");
+        assert!(
+            cabin.sim().rooms().host(PORT).is_some(),
+            "nothing came alongside"
+        );
+        cabin.steps(3);
+
+        // 5: a piece of the hold carried through the airlock to the
+        // station's offer area, and the handshake.
+        let offers = deck_cells(cabin.sim(), PORT, Some(Tile::Offer));
+        assert!(!offers.is_empty(), "the station has no offer area on its deck");
+        let cell = layout::cell_rect(CABIN, 0, 0);
+        let small: Vec<u32> = {
+            let sim = cabin.sim();
+            sim.pieces()
+                .iter()
+                .filter(|piece| {
+                    let r = layout::piece_rect(sim.rooms(), piece);
+                    let on_the_well = match piece.loc {
+                        Loc::Hold { room: CABIN, x, y, .. } => {
+                            let cell = |fine: u16| u8::try_from(fine / cargo::FINE).ok();
+                            cell(x).zip(cell(y)).is_some_and(|(x, y)| {
+                                space_trucking::sim::hosts::ship().surface_of(x, y) == Some(well())
+                            })
+                        }
+                        _ => false,
+                    };
+                    on_the_well
+                        && r.w <= cell.w * 1.01
+                        && r.h <= cell.h * 1.01
+                })
+                .map(|piece| piece.id)
+                .collect()
+        };
+        let offered = small
+            .into_iter()
+            .find(|&id| cabin.carry(id, &offers))
+            .expect("a piece of the hold to offer");
+        assert_eq!(
+            cabin
+                .sim()
+                .pieces()
+                .iter()
+                .find(|piece| piece.id == offered)
+                .map(|piece| piece.loc.room()),
+            Some(PORT),
+            "the offer never reached the station"
+        );
+        assert!(
+            cabin.sim().handshake_ready(PORT),
+            "an offer on the table and no deal to strike"
+        );
+        let shake = cabin
+            .fixtures()
+            .into_iter()
+            .find(|(verb, _)| *verb == Some(Verb::Handshake))
+            .map(|(_, face)| face)
+            .expect("the station's handshake");
+        cabin.walk_up_to(shake).expect("a walk to the handshake");
+        let said = cabin.click();
+        assert!(
+            said.iter().any(|cue| matches!(cue, Cue::Accept { .. })),
+            "the handshake said {said:?}"
+        );
+
+        // 6: the answer, carried aboard.
+        let answer = |cabin: &Cabin| -> Vec<u32> {
+            let sim = cabin.sim();
+            sim.pieces()
+                .iter()
+                .filter(|piece| {
+                    piece.loc.room() == PORT
+                        && cargo::player_owned(sim.rooms(), piece.kind, piece.loc)
+                })
+                .map(|piece| piece.id)
+                .collect()
+        };
+        let answered = answer(&cabin);
+        assert!(!answered.is_empty(), "the station answered with nothing");
+        let mut deck = deck_cells(cabin.sim(), CABIN, Some(Tile::Plain));
+        // Nearest the port airlock first: the way a crew stows a haul.
+        deck.sort_by(|a, b| a.x.total_cmp(&b.x));
+        for id in answered {
+            assert!(cabin.carry(id, &deck), "the station's answer {id} did not lift");
+        }
+        assert!(
+            answer(&cabin).is_empty(),
+            "some of the answer is still in the station"
+        );
+
+        // 7: onward.
+        let aboard = cabin.ours();
+        let onward = (0..pois)
+            .find(|&id| id != target && cabin.sim().poi_chartable(id))
+            .expect("somewhere onward");
+        cabin.chart_course(onward);
+        let said = cabin.pull_the_lever();
+        assert!(said.contains(&Cue::Depart), "the second pull said {said:?}");
+        assert_eq!(cabin.sim().rooms().host(PORT), None);
+        assert_eq!(cabin.ours(), aboard, "the cast-off left the crew's cargo behind");
     }
 }

@@ -1388,16 +1388,37 @@ pile's `syn cola`, the pump's `CAUTION` plate, the ATM's bank `E`, the
 arcade's start buttons and Earth's `syntek` / `WE WANT YOU!` posters
 (framed down onto the figure between the words).
 
-**Collapse a face to a patch, not to a point.** A six-number row moves
-every corner of a face to one point, and a face with no extent in its
-texture coordinates drew black on the ship's locker, whatever the colour
-under the point. The rows of that pass are eight-number rows instead,
-each stretching the words' faces into a patch a few texels across inside
-a plain stretch of the panel's own colour (found by a 25×25-texel window
-that is one colour at 1024²), so every face keeps an area and the panel
-reads plain. The older six-number rows (the flight desk, workbench,
-supercomputer, the Parlor's) collapse to points still and may draw the
-same black patch where a face is large.
+The rows of that pass are eight-number rows, each stretching the words'
+faces into a patch a few texels across inside a plain stretch of the
+panel's own colour (found by a 25×25-texel window that is one colour at
+1024²). They were written that way because a six-number row was thought
+to draw its faces black; it does not, and both forms are sound.
+
+**A face on one point of the picture draws that point's colour.** That
+is how the packs paint flat colour in the first place: 537 of the 935
+assets this machine's index names carry faces whose corners all sit on
+one texel, as bought. Nothing in this renderer reads a face's extent in
+its texture: no converted file carries a normal map, so Bevy never
+generates tangents for one, and a sample with no change across the face
+is just the texel under it. The locker side that once came out black
+after a six-number row was the *game*, not the mesh: a `--shot` with no
+`--fixture`, `--docked` or `--alongside` boots from the real save (or a
+fresh seed), so its cargo — and every lamp aboard is cargo — differs from
+run to run, and that boot's lamp stood on the locker's other side. The
+same side drew just as black in a free boot with the original texture
+coordinates and `SYNCOMM` still on it; under `--fixture` the collapsed
+face and one spread three texels wide render the same to the pixel. So
+**shoot a before and after from a fixture boot**, never a free one.
+
+Every six-number row was then shot where it stands (`--view bridge`,
+Jupiter and Saturn's desks, the Parlor's tables, banks, wheel and ATM,
+Venus's fountain with its jets thrown, the slot cargo on `--props
+wares`) beside a copy whose moved faces were sent to a vivid texel to
+find them on screen: every one draws its swatch, lit like its
+neighbours. What *does* draw a face black from its own data is a
+normal that is zero or not a number — tried on the same locker side, it
+went black — and `glb::surface_faults` now refuses that, and any
+non-finite number or broken tangent, in every file the index names.
 
 #### `glow`: a neon is not paint
 

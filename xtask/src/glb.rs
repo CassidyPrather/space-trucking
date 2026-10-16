@@ -644,7 +644,10 @@ fn clone(json: &Json) -> Json {
 ///   away from its lamps (the Guild's shutter: 111 meshes did it), and
 ///   read as metal-and-roughness or occlusion it is noise;
 /// - **every texture has the UV set it reads**: one with none samples
-///   one texel for the whole mesh.
+///   one texel for the whole mesh;
+/// - **every vertex can be shaded** ([`geometry_faults`]): no number
+///   that is not finite, and every normal (and tangent, where a file
+///   carries them) of unit length.
 pub fn surface_faults(glb: &Path) -> Vec<String> {
     // A file that is not there is the resolver's complaint, made where
     // it converts; this asks only what a file that is there would draw.
@@ -657,7 +660,124 @@ pub fn surface_faults(glb: &Path) -> Vec<String> {
         Err(why) => return vec![why],
     };
     let dir = glb.parent().unwrap_or_else(|| Path::new("."));
-    faults(&parsed.json, &mut |uri| png_size(&dir.join(uri)))
+    let mut out = faults(&parsed.json, &mut |uri| png_size(&dir.join(uri)));
+    out.extend(geometry_faults(&parsed.json, &parsed.bin));
+    out
+}
+
+/// **What in a file's vertices would shade as nothing**: one line per
+/// attribute of a primitive that holds a number that is not finite, a
+/// normal that is not of unit length, or a tangent with no direction or
+/// a handedness that is not ±1.
+///
+/// These are the ways a face's own data can draw it black in this
+/// renderer. A NaN anywhere in the lighting sum is a black pixel, and
+/// `normalize` of a zero normal is a NaN; a broken tangent does the same
+/// to a normal-mapped surface. What is *not* here, on purpose, is a face
+/// whose texture coordinates all sit on one point. That is how the packs
+/// paint flat colour — 537 of the 935 assets this machine's index names
+/// carry such faces as bought — and it is what an `unletter` row of six numbers
+/// does on purpose: a face sampling one texel draws that texel's colour,
+/// lit like its neighbours. A locker side that once drew black after a
+/// six-number row was a different boot of the game with its lamp on the
+/// other side (`docs/ART_PIPELINE.md`, "`unletter` and `drop`").
+///
+/// Only float attributes are read (a normalised integer cannot be NaN),
+/// and only through a buffer view of the file's own binary chunk, which
+/// is every attribute Blender writes.
+fn geometry_faults(json: &Json, bin: &[u8]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut mesh = 0;
+    while let Some(one) = json.get("meshes").and_then(|all| all.at(mesh)) {
+        let mut prim = 0;
+        while let Some(primitive) = one.get("primitives").and_then(|all| all.at(prim)) {
+            if let Some(Json::Map(attributes)) = primitive.get("attributes") {
+                for (name, at) in attributes {
+                    let Some(values) = at.index().and_then(|at| floats(json, bin, at)) else {
+                        continue;
+                    };
+                    let (width, rows) = values;
+                    let place = format!("mesh {mesh} primitive {prim}'s {name}");
+                    let wild = rows.iter().flatten().filter(|n| !n.is_finite()).count();
+                    if wild > 0 {
+                        out.push(format!(
+                            "{place} holds {wild} number(s) that are not finite: a NaN in \
+                             the shading draws its faces black"
+                        ));
+                        continue;
+                    }
+                    let length =
+                        |row: &[f32]| row.iter().take(3).map(|n| n * n).sum::<f32>().sqrt();
+                    let unit = |row: &[f32]| (length(row) - 1.0).abs() <= 0.01;
+                    let bad = match (name.as_str(), width) {
+                        ("NORMAL", 3) => rows.iter().filter(|row| !unit(row)).count(),
+                        ("TANGENT", 4) => rows
+                            .iter()
+                            .filter(|row| !unit(row) || (row[3].abs() - 1.0).abs() > 0.01)
+                            .count(),
+                        _ => 0,
+                    };
+                    if bad > 0 {
+                        out.push(format!(
+                            "{place} has {bad} of {} vertices not of unit length (or a \
+                             tangent's handedness not ±1): a zero one normalises to NaN and \
+                             shades black",
+                            rows.len()
+                        ));
+                    }
+                }
+            }
+            prim += 1;
+        }
+        mesh += 1;
+    }
+    out
+}
+
+/// The rows of float accessor `at` of a parsed file, with its width
+/// (`VEC3` is 3), or `None` for one that is not floats in the file's own
+/// binary chunk, or that runs off its end.
+fn floats(json: &Json, bin: &[u8], at: usize) -> Option<(usize, Vec<Vec<f32>>)> {
+    const FLOAT: usize = 5126;
+    let accessor = json.get("accessors")?.at(at)?;
+    if accessor.get("componentType").and_then(Json::index)? != FLOAT {
+        return None;
+    }
+    let width = match accessor.get("type").and_then(Json::text)? {
+        "SCALAR" => 1,
+        "VEC2" => 2,
+        "VEC3" => 3,
+        "VEC4" => 4,
+        _ => return None,
+    };
+    let count = accessor.get("count").and_then(Json::index)?;
+    let view = json
+        .get("bufferViews")?
+        .at(accessor.get("bufferView").and_then(Json::index)?)?;
+    if view.get("buffer").and_then(Json::index).unwrap_or(0) != 0 {
+        return None;
+    }
+    let start = view.get("byteOffset").and_then(Json::index).unwrap_or(0)
+        + accessor
+            .get("byteOffset")
+            .and_then(Json::index)
+            .unwrap_or(0);
+    let stride = view
+        .get("byteStride")
+        .and_then(Json::index)
+        .unwrap_or(4 * width);
+    let mut rows = Vec::with_capacity(count);
+    for row in 0..count {
+        let base = start + row * stride;
+        let one: Option<Vec<f32>> = (0..width)
+            .map(|k| {
+                let at = base + 4 * k;
+                Some(f32::from_le_bytes(bin.get(at..at + 4)?.try_into().ok()?))
+            })
+            .collect();
+        rows.push(one?);
+    }
+    Some((width, rows))
 }
 
 /// The width and height a PNG's header gives, or `None` for a file that
@@ -1036,6 +1156,63 @@ mod tests {
         assert_eq!(uv.get("componentType").and_then(Json::index), Some(5126));
 
         assert!(slim(b"not a glb").is_none());
+    }
+
+    /// One triangle: positions, normals and texture coordinates as
+    /// floats in a binary chunk, with `normal` as every vertex's normal
+    /// and all three corners' UVs on one point, as a six-number
+    /// `unletter` row leaves a face.
+    fn triangle(normal: [f32; 3]) -> (Json, Vec<u8>) {
+        let mut bin = Vec::new();
+        for corner in [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]] {
+            for n in corner {
+                bin.extend_from_slice(&f32::to_le_bytes(n));
+            }
+        }
+        for _ in 0..3 {
+            for n in normal {
+                bin.extend_from_slice(&f32::to_le_bytes(n));
+            }
+        }
+        for _ in 0..3 {
+            for n in [0.436_f32, 0.3892] {
+                bin.extend_from_slice(&f32::to_le_bytes(n));
+            }
+        }
+        let json = json::parse(
+            r#"{"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2}}]}],
+                "accessors":[
+                  {"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},
+                  {"bufferView":1,"componentType":5126,"count":3,"type":"VEC3"},
+                  {"bufferView":2,"componentType":5126,"count":3,"type":"VEC2"}],
+                "bufferViews":[
+                  {"buffer":0,"byteOffset":0,"byteLength":36},
+                  {"buffer":0,"byteOffset":36,"byteLength":36},
+                  {"buffer":0,"byteOffset":72,"byteLength":24}]}"#,
+        )
+        .expect("the fixture is JSON");
+        (json, bin)
+    }
+
+    /// **A face shaded from its own data passes, a point of UVs and
+    /// all** — the packs' flat colour, and a six-number `unletter` row —
+    /// **and a zero or NaN normal is named**, which is what draws black.
+    #[test]
+    fn a_vertex_that_cannot_be_shaded_is_named() {
+        let (json, bin) = triangle([0.0, 0.0, 1.0]);
+        assert_eq!(geometry_faults(&json, &bin), Vec::<String>::new());
+        let (json, bin) = triangle([0.0, 0.0, 0.0]);
+        let found = geometry_faults(&json, &bin);
+        assert!(
+            found.len() == 1 && found[0].contains("NORMAL has 3 of 3"),
+            "{found:?}"
+        );
+        let (json, bin) = triangle([f32::NAN, 0.0, 1.0]);
+        let found = geometry_faults(&json, &bin);
+        assert!(
+            found.len() == 1 && found[0].contains("not finite"),
+            "{found:?}"
+        );
     }
 
     /// **A file that is not a binary glTF is left alone**: the stand-in

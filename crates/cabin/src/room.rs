@@ -648,6 +648,21 @@ impl Plugin for RoomsPlugin {
 }
 
 /// Spawn what the plan says and despawn what it no longer says.
+///
+/// **Only the slots whose occupant changed are built again.** This used
+/// to throw the whole world away whenever anything docked or cast off —
+/// the ship's own walls, furniture, lamps, tiles and fittings with the
+/// station's — and stand it all up again from nothing. Nothing about the
+/// ship depends on what is alongside ([`Placed::of`] reads its own slot
+/// and no other), so every arrival, every departure and every event that
+/// came alongside or was shut off mid-leg rebuilt a ship that had not
+/// changed, in front of the crew standing in it: a bought scene lands a
+/// frame after its root (`crate::prop`'s `dress` runs in `PostUpdate`,
+/// past the frame's scene spawn), so for that frame every bought wall and
+/// prop aboard was simply missing, and for the next every window's kit
+/// glass and every hidden door leaf stood drawn until the systems that
+/// hide them had looked again. The ship is built once, at boot; an
+/// airlock's space is built when what is at it changes, and only it.
 #[allow(clippy::too_many_arguments)]
 pub fn rebuild(
     mut commands: Commands,
@@ -656,7 +671,7 @@ pub fn rebuild(
     mut built: ResMut<Built>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    standing: Query<Entity, With<InRoom>>,
+    standing: Query<(Entity, &InRoom)>,
 ) {
     let Some(skin) = skin else {
         return;
@@ -664,11 +679,14 @@ pub fn rebuild(
     if built.0 == plan.signature {
         return;
     }
+    let stale = stale_slots(built.0, plan.signature);
     built.0 = plan.signature;
-    for entity in &standing {
-        commands.entity(entity).despawn();
+    for (entity, tag) in &standing {
+        if stale(tag.room) {
+            commands.entity(entity).despawn();
+        }
     }
-    for placed in &plan.rooms {
+    for placed in plan.rooms.iter().filter(|placed| stale(placed.id)) {
         let tag = InRoom {
             room: placed.id,
             net: placed.net,
@@ -693,6 +711,25 @@ pub fn rebuild(
             tag,
         );
         crate::look::spawn(&mut commands, &mut materials, &skin, look, placed, tag);
+    }
+}
+
+/// **Which slots a change of plan builds again**, from what was built
+/// (`was`) and what the plan now says (`now`), each the occupants of the
+/// port and starboard airlocks: every slot on the first build, and after
+/// it only an airlock whose occupant is not the one it had. The ship's
+/// own slot is built once.
+fn stale_slots(
+    was: Option<[Option<Host>; 2]>,
+    now: Option<[Option<Host>; 2]>,
+) -> impl Fn(RoomId) -> bool {
+    move |id| match (was, now) {
+        (Some(was), Some(now)) => match id {
+            PORT => was[0] != now[0],
+            STARBOARD => was[1] != now[1],
+            _ => false,
+        },
+        _ => true,
     }
 }
 
@@ -1106,6 +1143,28 @@ pub fn lit_footprints(sim: &Sim) -> Vec<(u32, bool)> {
 mod tests {
     use super::*;
     use space_trucking::sim::hosts;
+
+    /// **A dock builds the airlock it docks at, and nothing else.** The
+    /// first plan builds every slot; after it the ship is never built
+    /// again, and an airlock only when what stands at it changes — a
+    /// market coming alongside, an event shut off, a cast-off.
+    #[test]
+    fn a_dock_rebuilds_only_the_airlock_it_docks_at() {
+        let guild = Some([Some(Host::Guild), None]);
+        let first = stale_slots(None, guild);
+        assert!([SHIP, PORT, STARBOARD].into_iter().all(first));
+        let met = Some([Some(Host::Guild), Some(Host::Wreck)]);
+        let came = stale_slots(guild, met);
+        assert_eq!(
+            [SHIP, PORT, STARBOARD].map(came),
+            [false, false, true],
+            "an event alongside rebuilt more than its airlock"
+        );
+        let cast_off = stale_slots(met, Some([None, None]));
+        assert_eq!([SHIP, PORT, STARBOARD].map(cast_off), [false, true, true]);
+        let swapped = stale_slots(guild, Some([Some(Host::Venus), None]));
+        assert_eq!([SHIP, PORT, STARBOARD].map(swapped), [false, true, false]);
+    }
 
     /// Every chart's quad lands where its net says, and its normal points
     /// out of the space (the net's handedness).

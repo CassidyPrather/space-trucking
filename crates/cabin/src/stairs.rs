@@ -41,7 +41,7 @@ use space_trucking::sim::room::{Net, Plane, SHIP, Walk};
 
 use crate::look::Look;
 use crate::prop::{Prop, bounds};
-use crate::rig::EYE_HEIGHT;
+use crate::rig::{EYE_HEIGHT, RUN_SPEED, WALK_SPEED, stride};
 use crate::room::{Envelope, HEAD, Placed, axis, chart_frame, world};
 
 /// **A flight of stairs, as its mesh is cut**: every one climbs along its
@@ -104,6 +104,12 @@ const REACH: f32 = 0.35;
 const SILL: f32 = 0.12;
 /// How much of a ramp's width the flights over it must cover.
 const COVER: f32 = 0.8;
+/// How long the eye may trail the floor under a body walking a stair, in
+/// seconds: what the highest step a body takes (`room::STEP`) eases over
+/// at `rig::CLIMB_RATE`, and a frame. An eye that trails longer is not
+/// easing onto a step, it is losing a flight — sunk into the treads, and
+/// bobbing up at the landing.
+const CLIMB_LAG: f32 = 0.17;
 
 /// A ramp, in the space's own frame, in metres.
 struct Ramp {
@@ -406,20 +412,49 @@ fn report(name: &str, net: &'static Net, look: &Look) -> Vec<String> {
 
         // ---- It is climbed ----
         // From the ground at its foot onto it, up its middle, and off onto
-        // the ground at its head; then back down the same way.
-        let walk = |legs: &[Vec2], feet: f32| {
+        // the ground at its head; then back down the same way. Walked by
+        // the body's own stride (`rig::stride`), at a walk and at a run,
+        // at thirty frames a second and at a hundred and forty-four: the
+        // eye must keep to its floor all the way — never left behind on a
+        // flight steeper than it can climb, never adrift of the ground the
+        // body is said to stand on — and stand at the landing, finished,
+        // a moment after the key comes up, wherever the frame rate put
+        // the frames.
+        let walk = |legs: &[Vec2], feet: f32, pace: f32, dt: f32| {
             let mut eye = Vec3::new(legs[0].x, feet + EYE_HEIGHT, legs[0].y);
+            // The longest the eye trails its floor, in seconds: a step
+            // onto a sill is eased away in a few frames, a flight the eye
+            // cannot keep up with is trailed the whole way up.
+            let (mut trailing, mut lag): (f32, f32) = (0.0, 0.0);
+            let mut adrift = false;
+            let mut measure = |eye: Vec3| match env.ground_at(eye, eye.y - EYE_HEIGHT) {
+                Some((floor, _)) if (eye.y - EYE_HEIGHT - floor).abs() > 0.02 => {
+                    trailing += dt;
+                    lag = lag.max(trailing);
+                }
+                Some(_) => trailing = 0.0,
+                None => adrift = true,
+            };
             for &to in &legs[1..] {
-                for _ in 0..2000 {
+                for _ in 0..4000 {
                     let d = to - eye.xz();
-                    if d.length() < 0.01 {
+                    if d.length() < 1e-3 {
                         break;
                     }
-                    let step = d.normalize() * d.length().min(0.02);
-                    eye = env.step(eye, eye + Vec3::new(step.x, 0.0, step.y), EYE_HEIGHT);
+                    // The last frame of a leg walks only what is left of it.
+                    let pace = pace.min(d.length() / dt);
+                    eye = stride(&env, eye, Vec3::new(d.x, 0.0, d.y), pace, dt).0;
+                    measure(eye);
                 }
             }
-            eye
+            // The key comes up; a quarter of a second later the body has
+            // finished whatever climb it was in the middle of.
+            #[allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)] // a few frames
+            let settle = (0.25 / dt).ceil() as u32;
+            for _ in 0..settle {
+                eye = stride(&env, eye, Vec3::ZERO, 0.0, dt).0;
+            }
+            (eye, lag, adrift)
         };
         if let (Some(bottom), Some(top)) = (bottom, top) {
             let (on, off) = (plan(foot + 0.25, centre), plan(head - 0.25, centre));
@@ -432,15 +467,27 @@ fn report(name: &str, net: &'static Net, look: &Look) -> Vec<String> {
                     "down",
                 ),
             ] {
-                let got = walk(&legs, feet);
-                if (got.xz() - goal.0).length() > 0.05 || (got.y - EYE_HEIGHT - goal.1).abs() > 0.02
-                {
-                    out.push(format!(
-                        "{at}: walked {way} from {:.2}, stopped at {:.2} at {:.2} m",
-                        legs[0],
-                        got.xz(),
-                        got.y - EYE_HEIGHT
-                    ));
+                for (pace, gait) in [(WALK_SPEED, "walked"), (RUN_SPEED, "ran")] {
+                    for hz in [30.0, 60.0, 144.0] {
+                        let (got, lag, adrift) = walk(&legs, feet, pace, 1.0 / hz);
+                        if (got.xz() - goal.0).length() > 0.05
+                            || (got.y - EYE_HEIGHT - goal.1).abs() > 0.02
+                        {
+                            out.push(format!(
+                                "{at}: {gait} {way} from {:.2} at {hz} fps, stopped at {:.2} with the eye {:.2} m over {:.2}",
+                                legs[0],
+                                got.xz(),
+                                got.y - goal.1,
+                                goal.1
+                            ));
+                        }
+                        if adrift || lag > CLIMB_LAG {
+                            out.push(format!(
+                                "{at}: {gait} {way} at {hz} fps, the eye trailed its floor for {lag:.2} s{}",
+                                if adrift { " and lost it" } else { "" }
+                            ));
+                        }
+                    }
                 }
             }
         }

@@ -426,7 +426,8 @@ const fn counter(b: &mut Buf) {
             .scale(1.6)
             .yaw(ALONG_Z),
     );
-    b.put(p("sat_signborder_warning_01", -1.0, 2.2, Z1 + 0.08).scale(0.45));
+    // On the back plate (it is 0.03 m deep either side of its origin).
+    b.put(p("sat_signborder_warning_01", -1.0, 2.2, Z1 + 0.035).scale(0.45));
 }
 
 // ---- The balcony ----
@@ -437,7 +438,10 @@ const fn balcony(b: &mut Buf) {
     b.put(p("sat_prop_throne_02", 1.25, UP, -18.4));
     b.put(p("sat_prop_detail_box_03", -3.2, UP, -19.4).yaw(-0.2));
     b.put(p("sat_prop_detail_box_03", 4.6, UP, -19.4).yaw(0.2));
-    b.put(p(CABLE, -5.9, 6.2, Z1 + 0.3).tilt(LAID));
+    // The cable runs 2.5 m up from its origin: from the gong's rim
+    // (6.5 m) to the deckhead (9 m). It hung a third of a metre clear of
+    // both, and the gong on nothing.
+    b.put(p(CABLE, -5.9, 6.5, Z1 + 0.3).tilt(LAID));
 }
 
 // ---- The stalls ----
@@ -469,7 +473,7 @@ const fn stalls(b: &mut Buf) {
 const fn trophies(b: &mut Buf) {
     b.put(p("sat_veh_part_engine_02", X0 + 1.0, 7.4, -4.0));
     b.put(p("sat_veh_part_engine_02", X1 - 1.0, 7.4, -15.0));
-    b.put(p("sat_env_debris_shell_06", X1 - 0.3, 5.0, -9.0).yaw(ALONG_NEG_Z));
+    b.put(p("sat_env_debris_shell_06", X1 - 0.26, 5.0, -9.0).yaw(ALONG_NEG_Z));
     // Its tail bolted to the wall, its nose out over the hall (it was
     // turned the other way, five metres of it through the wall and into
     // the ship docked there).
@@ -511,9 +515,10 @@ const fn yard(b: &mut Buf) {
     b.put(p(FLOOD, 17.0, 2.45, Z1 + 0.15).yaw(FRAC_PI_2));
     b.put(p(FLOOD, 11.0, 2.45, YZ0 - 0.15).yaw(FRAC_PI_2));
     b.put(p(FLOOD, 17.0, 2.45, YZ0 - 0.15).yaw(FRAC_PI_2));
-    // Cargo netting slung down the far wall.
-    b.put(p(NET, YX1 - 0.9, 0.25, Z1 + 0.2).tilt(LAID).scale(0.95));
-    b.put(p(NET, YX1 - 0.9, 0.25, -14.95).tilt(LAID).scale(0.95));
+    // Cargo netting slung down the far wall: on it, not a hand's breadth
+    // off it (laid, the net reaches 0.71 m outboard of its origin).
+    b.put(p(NET, YX1 - 0.72, 0.25, Z1 + 0.2).tilt(LAID).scale(0.95));
+    b.put(p(NET, YX1 - 0.72, 0.25, -14.95).tilt(LAID).scale(0.95));
     // Along the back wall: stripped mess benches stacked two high, and a
     // rusted cot stood on its end.
     b.put(p("cargo_couch_8", 12.0, 0.0, -19.4));
@@ -652,7 +657,8 @@ static FLASHES: [Flash; 3] = [
     Flash {
         n: 2,
         lamp: Some(Lamp::new(v(-5.9, 5.0, -19.0), GOLD, 250_000.0, 10.0)),
-        kick: &[p(DISC, -5.9, 5.2, Z1 + 0.35).tilt(STOOD).scale(0.8)],
+        // Hung from the cable: its rim at the cable's foot (6.5 m).
+        kick: &[p(DISC, -5.9, 5.84, Z1 + 0.35).tilt(STOOD).scale(0.8)],
         travel: v(0.0, 0.0, 0.35),
         secs: 1.2,
     },

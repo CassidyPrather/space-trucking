@@ -407,14 +407,16 @@ const fn hall(o: &mut Out) {
             .yaw(0.9)
             .scale(0.7),
     );
-    // Mirrors and sconces down both flanks.
+    // Mirrors and sconces down both flanks. A mirror's back is 0.03 m
+    // behind its origin, so this hangs it on the flock; at 0.09 it stood
+    // six centimetres proud of the wall on nothing.
     let mut i = 0;
     while i < 3 {
         let z = -1.9 - i as f32 * 2.9;
         if i != 1 {
-            o.push(Prop::new("venus_mirror", v(-HALF + 0.09, -0.6, z)).yaw(PI));
+            o.push(Prop::new("venus_mirror", v(-HALF + 0.03, -0.6, z)).yaw(PI));
         }
-        o.push(Prop::new("venus_mirror", v(HALF - 0.09, -0.6, z)));
+        o.push(Prop::new("venus_mirror", v(HALF - 0.03, -0.6, z)));
         o.push(Prop::new("venus_sconce", v(-HALF, 2.4, z - 1.45)).yaw(FRAC_PI_2));
         o.push(Prop::new("venus_sconce", v(HALF, 2.4, z - 1.45)).yaw(-FRAC_PI_2));
         i += 1;

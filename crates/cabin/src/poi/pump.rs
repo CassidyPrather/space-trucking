@@ -342,9 +342,10 @@ fn mullion(out: &mut Vec<Prop>, x: f32, y: f32, z: f32) {
 fn forecourt(out: &mut Vec<Prop>) {
     // The air line by the port wall, its tyres stacked beside it.
     out.push(p("pump_compressor", -HX + 0.45, 0.0, -2.2).yaw(FACE_POS_X));
-    out.push(p("pump_tyres", -HX + 0.55, 0.0, -3.6));
-    out.push(p("pump_tyres", -HX + 0.55, 0.92, -3.6).yaw(0.6));
-    out.push(p("pump_tyres", -HX + 0.6, 0.0, -4.5).yaw(1.1));
+    // (A stack's foot is 0.021 m under its origin.)
+    out.push(p("pump_tyres", -HX + 0.55, 0.021, -3.6));
+    out.push(p("pump_tyres", -HX + 0.55, 0.941, -3.6).yaw(0.6));
+    out.push(p("pump_tyres", -HX + 0.6, 0.021, -4.5).yaw(1.1));
     // The ice chest under the ribbon window.
     out.push(p("pump_freezer", -HX + 0.8, 0.0, -9.5).yaw(FACE_POS_X));
     oil_bench(out);
@@ -374,13 +375,18 @@ fn forecourt(out: &mut Vec<Prop>) {
         (3.6, -11.6, 1.1),
         (5.9, -14.2, 2.6),
     ] {
-        out.push(p("pump_litter", x, 0.0, z).yaw(r));
+        // The litter's underside is 0.017 m over its origin: laid on
+        // the slab, not a finger's width over it.
+        out.push(p("pump_litter", x, -0.017, z).yaw(r));
     }
-    out.push(p("pump_litter_can", -0.6, 0.0, -12.4).tilt(Quat::from_rotation_z(FRAC_PI_2)));
+    // On its side, it lies on its flank (0.062 m off its axis), not half
+    // a can deep in the slab.
+    out.push(p("pump_litter_can", -0.6, 0.062, -12.4).tilt(Quat::from_rotation_z(FRAC_PI_2)));
     out.push(p("pump_litter_can", 5.2, 0.0, -2.9).yaw(1.0));
     // The cameras that watch it all for the office.
-    out.push(p("earth_camera", -HX + 0.05, 4.4, -1.2).yaw(FACE_POS_X));
-    out.push(p("earth_camera", HX - 0.05, 4.4, -14.0).yaw(FACE_NEG_X));
+    // (Their brackets are 0.016 m behind their origins: on the plate.)
+    out.push(p("earth_camera", -HX + 0.02, 4.4, -1.2).yaw(FACE_POS_X));
+    out.push(p("earth_camera", HX - 0.02, 4.4, -14.0).yaw(FACE_NEG_X));
     out.push(p("earth_camera", -1.25, 2.95, FACE + 0.05));
     // The hangar's ribs, up both walls at every module.
     for j in 1..6 {
@@ -396,13 +402,17 @@ fn forecourt(out: &mut Vec<Prop>) {
         out.push(p("pump_panel", HX, 4.6, z).yaw(FACE_NEG_X));
     }
     out.push(p("pump_panel", -HX, 1.7, -13.75).yaw(FACE_POS_X));
-    out.push(p("pump_panel", 4.4, 4.6, 0.0).yaw(FACE_NEG_Z));
-    out.push(p("pump_fusebox", -3.6, 0.4, 0.0).yaw(FACE_NEG_Z));
+    // These two on the mouth's plate: the panel's back is 0.1 m in
+    // front of its origin, the fuse box's 0.07 and its foot 0.38 under
+    // it, so each is set back onto the wall (and the box down onto the
+    // slab) rather than standing off them on nothing.
+    out.push(p("pump_panel", 4.4, 4.6, 0.099).yaw(FACE_NEG_Z));
+    out.push(p("pump_fusebox", -3.6, 0.384, 0.073).yaw(FACE_NEG_Z));
     out.push(p("pump_utility", HX - 0.5, 0.0, -0.6).yaw(FACE_NEG_X));
     // The hangar's own lamps, high: strip fittings on the roof.
     for x in [-4.5, 4.5] {
         for z in [-3.0, -13.0] {
-            out.push(p("pump_tube", x, ROOF - 0.02, z).yaw(FACE_POS_X));
+            out.push(p("pump_tube", x, ROOF - 0.01, z).yaw(FACE_POS_X));
         }
     }
 }
@@ -628,7 +638,7 @@ fn office(out: &mut Vec<Prop>) {
     // The cot at the back, made, under the window.
     out.push(p("cargo_bed_1", -6.3, LOFT, -19.6).yaw(FACE_POS_X));
     // The office's tube.
-    out.push(p("pump_tube", -3.5, OFFICE_ROOF - 0.02, -18.5));
+    out.push(p("pump_tube", -3.5, OFFICE_ROOF - 0.01, -18.5));
 }
 
 /// Where the camera screens hang on the office's back wall.

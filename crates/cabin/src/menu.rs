@@ -113,6 +113,10 @@ const LAMP_H: f32 = 4.0;
 const PIP: f32 = 12.0;
 const PIP_GAP: f32 = 8.0;
 
+/// Where the panel's top edge hangs, as a percentage of the window's
+/// height: the line that centres the taller of the two pages.
+const PANEL_TOP: f32 = 24.0;
+
 /// How far the mark hangs below the crosshair, window pixels. Clear of
 /// the aim dot, inside the same glance. The mark itself is stamped at
 /// [`CELL`] like everything else here: it is not a second drawing of
@@ -510,8 +514,37 @@ pub struct MenuPlugin;
 impl Plugin for MenuPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(PostStartup, (spawn, mark))
+            .add_systems(Update, scale)
             .add_systems(Update, click.in_set(Phase::Input).after(keys))
             .add_systems(Update, (paint, show_mark).in_set(Phase::View));
+    }
+}
+
+// ------------------------------------------------------------------ scale --
+
+/// The window height the overlay's pixel sizes are written for.
+const DESIGN_HEIGHT: f32 = 720.0;
+
+/// **The overlay's scale for a window `height` logical pixels tall**: the
+/// menu, the crosshair and the version corner grow with the window, in
+/// half steps, so a cell is always a whole number of half-cells and the
+/// stamped glyphs stay square.
+///
+/// Every size here is written in window pixels for a 720-line window, and
+/// they used to be drawn at that size on every window. On a 1440-line
+/// screen the menu was a postage stamp in the middle of the picture and
+/// the version corner barely a smudge; on a 360-line one the keys page
+/// ran off the top and bottom of the window and its `Defaults` cap sat
+/// over the version corner.
+#[must_use]
+pub fn ui_scale(height: f32) -> f32 {
+    ((height / DESIGN_HEIGHT * 2.0).round() / 2.0).max(0.5)
+}
+
+fn scale(window: Single<&Window, With<bevy::window::PrimaryWindow>>, mut ui: ResMut<UiScale>) {
+    let want = ui_scale(window.height());
+    if window.height() >= 1.0 && (ui.0 - want).abs() > f32::EPSILON {
+        ui.0 = want;
     }
 }
 
@@ -659,7 +692,18 @@ fn spawn(mut commands: Commands, shell: Res<Shell>, bindings: Res<Bindings>) {
                 width: percent(100),
                 height: percent(100),
                 justify_content: JustifyContent::Center,
-                align_items: AlignItems::Center,
+                // **The icon row stays where it was clicked.** The panel
+                // is as tall as the page it shows, and centred it moved
+                // its own top — and the icon row with it — ninety pixels
+                // every time the keyboard face turned the page: the face
+                // you had just clicked jumped out from under the cursor,
+                // and the click that should have turned the page back
+                // landed in the keys table. Hung from a fixed line
+                // instead, the panel grows downward only, and the keys
+                // page (the taller) still sits in the middle of the
+                // window.
+                align_items: AlignItems::FlexStart,
+                padding: UiRect::top(Val::Vh(PANEL_TOP)),
                 ..default()
             },
             BackgroundColor(palette::VOID.with_alpha(0.55)),
@@ -1768,6 +1812,31 @@ mod tests {
         .add_systems(Update, (click, paint, show_mark).chain());
         app.update();
         app
+    }
+
+    /// **The overlay grows with the window, in half steps**: as written
+    /// at 720 lines, doubled at 1440, halved at 360 — never smaller than
+    /// half — and a whole number of half-cells everywhere between.
+    #[test]
+    fn the_overlay_scales_with_the_window() {
+        for (height, want) in [
+            (720.0, 1.0),
+            (768.0, 1.0),
+            (1080.0, 1.5),
+            (1440.0, 2.0),
+            (2160.0, 3.0),
+            (360.0, 0.5),
+            (200.0, 0.5),
+        ] {
+            assert!((ui_scale(height) - want).abs() < f32::EPSILON, "{height}");
+        }
+        for height in 300..3000 {
+            let scale = ui_scale(height as f32);
+            assert!((scale * 2.0).fract().abs() < f32::EPSILON);
+            // Never more than a quarter off the window's own proportion.
+            let off = (scale - height as f32 / 720.0).abs();
+            assert!(off <= 0.25 + 1e-4 || (scale - 0.5).abs() < f32::EPSILON);
+        }
     }
 
     /// Bevy's rule for whether a node reaches the screen, run over the

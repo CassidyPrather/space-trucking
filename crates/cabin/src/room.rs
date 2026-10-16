@@ -327,7 +327,8 @@ impl Blocker {
 }
 
 /// **Where the body may stand**: ground to stand on, walls to bump into.
-/// Hull collision and nothing else — cargo has no body to bump.
+/// The hull, and the ship's own bolted-down furniture — cargo has no
+/// body to bump.
 #[derive(Resource, Default)]
 pub struct Envelope {
     pub ground: Vec<Ground>,
@@ -381,6 +382,34 @@ impl Envelope {
                     y0: if ramp.is_some() { lo.y.min(hi.y) } else { lo.y },
                     ramp,
                 });
+            }
+            // The ship's own furniture stands in the way too: the boiler,
+            // the flight desk and its chair, the bunks and the lockers
+            // (`crate::ship::solids`). Each is four walls round its plan,
+            // as tall as it is, so the deck a body stands on decides
+            // whether it is in the way, exactly as for the hull.
+            if std::ptr::eq(placed.net, space_trucking::sim::hosts::ship()) {
+                for &(lo, hi) in crate::ship::solids() {
+                    let (lo, hi) = (
+                        placed.frame.transform_point(lo),
+                        placed.frame.transform_point(hi),
+                    );
+                    let (lo, hi) = (lo.min(hi), lo.max(hi));
+                    let corners = [
+                        Vec2::new(lo.x, lo.z),
+                        Vec2::new(hi.x, lo.z),
+                        Vec2::new(hi.x, hi.z),
+                        Vec2::new(lo.x, hi.z),
+                    ];
+                    for (i, &a) in corners.iter().enumerate() {
+                        envelope.walls.push(Blocker {
+                            a,
+                            b: corners[(i + 1) % 4],
+                            y0: lo.y,
+                            y1: hi.y,
+                        });
+                    }
+                }
             }
         }
         envelope
@@ -693,12 +722,16 @@ fn shell(commands: &mut Commands, skin: &Skin, placed: &Placed, tag: InRoom) {
 
 /// The colour a tile class is painted, if it is painted at all.
 ///
-/// `Fixture` paint is not drawn: the only `Fixture` a chart paints is
-/// the deck under a space's furniture (`hosts::Build::footing`, derived
-/// by `crate::footing`), and the furniture standing there is the tell.
-/// A dark slab under every counter and bunk would show round the edges
-/// of each one as a shadow nothing casts. A fixture's own hardware is
-/// drawn by its fixture, not its paint.
+/// **A fixture's footing is not painted.** `Fixture` paint is the floor
+/// a host keeps for its own furniture (a desk, a chair, a counter), so
+/// that no cargo berths inside it; the furniture standing there is what
+/// the eye sees, and nothing else should be. It was painted once, a
+/// socket-black slab a hair proud of the deck, and the helm's footing
+/// put a black mat round the pilot's chair and under the flight desk,
+/// hard-edged a hand's width past both, the darkest thing on the bridge.
+/// Every host reserves floor under its furniture now (its footing,
+/// derived from its props by `crate::footing`), and each would have
+/// laid one more. A fixture's own hardware (`fixtures`) draws itself.
 const fn tile_coat(tile: Tile) -> Option<Color> {
     match tile {
         Tile::Plain | Tile::Staging | Tile::Fixture => None,
@@ -1001,7 +1034,7 @@ fn fixture_fx(
             _ => {}
         }
     }
-    let t = time.elapsed_secs();
+    let t = crate::glow::seconds(&time);
     for lamp in &lamps {
         let Some(mut mat) = materials.get_mut(&lamp.mat) else {
             continue;

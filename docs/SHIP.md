@@ -88,7 +88,9 @@ the same shape for the ship and every host:
 - **Walks.** Where a body may stand that is not a chart: the treads of a
   stair, the sill of a doorway, the deck under the helm. The sim ignores
   them; the presentation unions them with the floor charts to get where
-  the camera may walk.
+  the camera may walk, and walls that off from the ship's own bolted-down
+  furniture (the boiler, the flight desk and chair, the bunks and
+  lockers: `crate::ship::solids`), so a body walks round them.
 
 The **sheet**: cargo positions are still fine units on a 2D net, because
 everything the arbiter does — footprints, turns, lift, volatile spacing —

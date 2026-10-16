@@ -1654,6 +1654,31 @@ The measurement is filed under the same name the converted file is, as
 only ran on the run that happened to convert would be a check that stops
 running the moment the cache is warm.
 
+**And the file the game loads is read back before the index names
+it.** The converter's refusal sees the materials while Blender has
+them; what reaches the cabin has since had its pictures shared out into
+`tex/` and shrunk into `drawn-1024/`. So `resolve`, before it writes the
+index, opens every drawn `.glb` and asks of every surface it draws
+(`glb::surface_faults`): that it has a material; that the material is
+painted — a colour picture, or a flat colour the pack chose, never white
+or the importer's 0.8 grey on an opaque surface; that every picture it
+names is a file with a size; that the colour picture sits in no other
+slot (normal, metal-and-roughness, occlusion — the shutter's defect);
+and that every texture has the UV set it reads. Any fault refuses the
+run, every asset's faults said together, the way a wrong `fill` is.
+The same question is a test (`cargo test -p xtask
+every_file_the_index_names`) over whatever index this machine already
+has, so a cache resolved before the check existed is held to it too.
+When it first ran, over 935 meshes, the shutter's fix had held: no
+colour picture in another slot, no picture missing or empty, no surface
+without a material. What it did find is glass. Synty's panes are a
+Unity shader (`GlassSHD`, `Glass_MAT`) the converter cannot carry, so a
+pane arrives as an opaque flat tint — and on `cargo_medicine_6` as
+opaque flat white. A material named glass is let off the "painted"
+question, because that is a pane drawn opaque rather than a picture
+lost; the cure, when one is wanted, is the cabin drawing such a slot
+see-through, as `glass` lines already do for a lamp's bulb.
+
 ### Every image once: `tex/`
 
 Blender embeds every image a mesh uses in the `.glb` it writes, and Bevy

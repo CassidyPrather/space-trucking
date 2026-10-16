@@ -113,6 +113,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Poster_02.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Posters/Poster_01.png"
 sha256 = "f71c588e9375cbff5bc3dda8dbdb20bd96fde7d1a21d1e28872edd819c3009ed"
+# the poster's `syntek` and WE WANT YOU!: the picture framed down onto the figure between them (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.0, 0.0, 0.62, 1.0, 0.13, 0.235, 0.49, 0.83]]
 
 # A rectangular wall-mounted sign with a pale yellow frame and a dark green face, its lower …
 [asset.earth_notice]
@@ -120,3 +122,5 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Poster_05.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Posters/Poster_01.png"
 sha256 = "eb6a1d47b3167d17337d395cb8dc831280d3230d71c0e340d018088d3b4f47c3"
+# the poster's `syntek`: the picture framed down onto the figure under it (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.0, 0.0, 0.62, 0.64, 0.12, 0.235, 0.51, 0.64]]

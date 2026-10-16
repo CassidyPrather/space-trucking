@@ -15,6 +15,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Kiosk_03.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "beb2e8f10645fc2f5114a9a529ae25d714baa5052a44ecd4d25ff229609a5dc4"
+# SYNCOMM decals, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.178, 0.366, 0.21, 0.428, 0.1322, 0.4389, 0.1402, 0.4469]]
 
 # A compact, faceted red dome with a glossy finish sits atop a dark grey, low-poly octagonal …
 [asset.guild_beacon]
@@ -70,6 +72,8 @@ sha256 = "37d28e3551ef237ba7ceaf992a586346daccdcc32391ba73d385e80e0c49b3e6"
 pack = "apocalypse"
 source = "Source_Files/FBX/SM_Prop_Floodlights_02.fbx"
 texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
+# The two lenses lit off the pack's own emissive atlas.
+emissive = "Source_Files/Textures/Misc/PolygonApocalypse_Emissive_01.png"
 sha256 = "dc86653206837b85097dd8a10873fc6287f735d07a357dec0ffdbc27470b242d"
 
 # A long, low industrial roller conveyor on six dark, slender legs with small circular feet

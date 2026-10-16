@@ -483,13 +483,26 @@ const WARM: Color = Color::srgb(1.0, 0.86, 0.66);
 /// screenshot of what they do. Never true on a commit.
 const PREVIEW: bool = false;
 
-const BASE_LAMPS: [Lamp; 12] = [
+const BASE_LAMPS: [Lamp; 18] = [
     // The golden hour, in through both clerestories.
     Lamp::new(v(6.6, 4.8, -6.0), GOLD, 650_000.0, 18.0),
     Lamp::new(v(-6.6, 4.8, -9.0), ROSE, 520_000.0, 18.0),
     // The chandeliers.
     Lamp::new(v(0.0, 3.3, -5.0), WARM, 360_000.0, 12.0),
     Lamp::new(v(0.0, 3.4, -11.5), WARM, 260_000.0, 11.0),
+    // The two lesser chandeliers either side of the great one, in their
+    // own crystal: gold and dark until these, with the hall's light
+    // coming out of the air between them (`crate::fittings`).
+    Lamp::new(v(-4.5, 4.5, -4.0), WARM, 150_000.0, 8.0),
+    Lamp::new(v(4.5, 4.5, -4.0), WARM, 150_000.0, 8.0),
+    // The flanks' sconces at either end of the mirrors, a hand in front
+    // of the shade: small, so the mirrors carry a pool each and the
+    // golden hour still owns the hall. The middle pair sit under the
+    // clerestory lamps and are lit by them.
+    Lamp::new(v(-7.05, 2.6, -3.35), GOLD, 60_000.0, 4.0),
+    Lamp::new(v(7.05, 2.6, -3.35), GOLD, 60_000.0, 4.0),
+    Lamp::new(v(-7.05, 2.6, -9.15), GOLD, 60_000.0, 4.0),
+    Lamp::new(v(7.05, 2.6, -9.15), GOLD, 60_000.0, 4.0),
     // The door.
     Lamp::new(v(0.0, 2.6, -1.4), WARM, 140_000.0, 7.0),
     // The pegasus's own spot.
@@ -509,13 +522,13 @@ const BASE_LAMPS: [Lamp; 12] = [
 ];
 
 struct Lamps {
-    lamps: [Lamp; 24],
+    lamps: [Lamp; 40],
     n: usize,
 }
 
 const fn lamps() -> Lamps {
     let mut out = Lamps {
-        lamps: [BASE_LAMPS[0]; 24],
+        lamps: [BASE_LAMPS[0]; 40],
         n: 0,
     };
     let mut i = 0;

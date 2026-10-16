@@ -343,6 +343,94 @@ fn is_window_glass(node: &str) -> bool {
     node.contains("Window") && node.contains("_Glass")
 }
 
+/// **A pack's glass is drawn as glass.** Unity draws a Synty pane with a
+/// glass shader; the conversion carries only its colour, so every pane
+/// came out as a flat opaque slab — a lab cabinet's doors a blue-grey
+/// board, a cooler's a green one, a medicine bottle's body chalk white,
+/// the Jupiter pump's sight-glass a sheet of jade. Each such part is
+/// given its own glass as its scene lands: the colour it came with, a
+/// third of it let through, and a hard sheen the room's lamps can catch.
+///
+/// A part is glass by what the pack called it: its material
+/// (`GlassSHD`, `Glass_MAT`, the horror pack's misspelt `Glsss`) or its
+/// node (`…_Glass`, `…_Glass_01`), since a pane that shares the body's
+/// atlas material is told apart only by its node. Not glass, whatever
+/// the name says: a kit window's pane ([`unglaze`] hides it, and the sky
+/// pane is the glass), a lamp's shade (it is lit, and drawn as it came,
+/// over its bulb), and a statue of a martini glass. A colourway's or a
+/// spoiled body's copy is taken from whatever the part wears when this
+/// runs, so the order against `guise` does not matter: each derives its
+/// copy from the other's.
+#[cfg(not(feature = "whitebox"))]
+#[allow(clippy::needless_pass_by_value)] // a system: its arguments are its queries
+fn glaze(
+    mut fresh: Query<
+        (
+            &bevy::gltf::GltfMaterialName,
+            &ChildOf,
+            &mut MeshMaterial3d<StandardMaterial>,
+        ),
+        Added<bevy::gltf::GltfMaterialName>,
+    >,
+    nodes: Query<&Name>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut made: Local<std::collections::HashMap<AssetId<StandardMaterial>, Handle<StandardMaterial>>>,
+) {
+    for (material, parent, mut worn) in &mut fresh {
+        let node = nodes.get(parent.parent()).map_or("", |name| name.as_str());
+        if !is_glass(node, &material.0) {
+            continue;
+        }
+        let original = worn.0.id();
+        let glass = if let Some(glass) = made.get(&original) {
+            glass.clone()
+        } else {
+            let Some(mut glass) = materials.get(original).cloned() else {
+                continue;
+            };
+            glass_from(&mut glass);
+            let glass = materials.add(glass);
+            made.insert(original, glass.clone());
+            glass
+        };
+        worn.0 = glass;
+    }
+}
+
+/// How much of the light behind a pane comes through it.
+#[cfg(not(feature = "whitebox"))]
+const GLASS_LETS_THROUGH: f32 = 0.65;
+
+/// **What a pack's pane becomes**: its own colour, darkened a little so a
+/// pale tint does not read as frost, let through by
+/// [`GLASS_LETS_THROUGH`], and smooth enough that the lamps glint on it.
+#[cfg(not(feature = "whitebox"))]
+fn glass_from(material: &mut StandardMaterial) {
+    let tint = material.base_color.to_linear();
+    material.base_color = Color::LinearRgba(LinearRgba::new(
+        tint.red * 0.7,
+        tint.green * 0.7,
+        tint.blue * 0.7,
+        1.0 - GLASS_LETS_THROUGH,
+    ));
+    material.alpha_mode = AlphaMode::Blend;
+    material.perceptual_roughness = 0.08;
+    material.metallic = 0.0;
+    material.reflectance = 0.6;
+}
+
+/// Whether a converted part is a pane of glass, by its node's name and
+/// its material's (see [`glaze`]).
+#[cfg(not(feature = "whitebox"))]
+fn is_glass(node: &str, material: &str) -> bool {
+    let named = |name: &str| {
+        let name = name.to_ascii_lowercase();
+        name.contains("glass") || name.contains("glsss")
+    };
+    let not = ["Window", "Lighting", "Martini", "Chandelier"];
+    (named(node) || named(material)) && !not.iter().any(|word| node.contains(word))
+}
+
 /// **Props, in any app**: the box kit, the art shelf where the build has
 /// one, and [`dress`] — run before transforms propagate, so a prop
 /// spawned in `Update` is drawn in the same frame.
@@ -358,7 +446,10 @@ impl Plugin for PropPlugin {
             dress.before(bevy::transform::TransformSystems::Propagate),
         );
         #[cfg(not(feature = "whitebox"))]
-        app.add_systems(Update, unglaze);
+        app.add_systems(Update, unglaze).add_systems(
+            PostUpdate,
+            glaze.before(bevy::transform::TransformSystems::Propagate),
+        );
     }
 }
 

@@ -168,6 +168,8 @@ sha256 = "769e2f63854e7ffe7591810a09995b9cc0adbf242c8bf181f30d565401010399"
 pack = "town"
 source = "Source_Files/FBX/SM_Prop_Lamp_01.fbx"
 texture = "Source_Files/Textures/PolygonTown_Texture_01_A.png"
+# The shade lit off the pack's own emissive atlas, so the lamp that stands for the light reads as one.
+emissive = "Source_Files/Textures/PolygonTown_Emissive_01.png"
 sha256 = "6221efec6acfacfc1c88d901c3125704bf99c4b63162bc590ba1400ad16b0843"
 
 # A low, rectangular table with a thick, flat top and a sturdy frame of chunky square legs …

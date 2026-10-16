@@ -70,6 +70,8 @@ sha256 = "7253f911cac45e16300dfa22df342c1631f840d8e0e6965d5829bfe60005f88e"
 pack = "scifi_worlds"
 source = "Sourcefiles/FBX/SM_Bld_Light_01.fbx"
 texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+# The post's lamp lit off the pack's own emissive atlas.
+emissive = "Sourcefiles/Textures/Emissive/Emissive_01.png"
 sha256 = "78a9b126c3c4af5a8ba150f2a45d822df51a6298f875a8b0a958ebaabb60f9d7"
 
 # A compact, faceted wall fixture with a dark grey body and a bright cyan rim, featuring a …
@@ -84,6 +86,8 @@ sha256 = "e463c2120a55dc498cf0c95fa20909f4603180f568998988d19b03014f4d159c"
 pack = "scifi_worlds"
 source = "Sourcefiles/FBX/SM_Bld_Light_09.fbx"
 texture = "Sourcefiles/Textures/Alts/PolygonScifiWorlds_Texture_01_C.png"
+# The panel's face lit off the pack's own emissive atlas.
+emissive = "Sourcefiles/Textures/Emissive/Emissive_01.png"
 sha256 = "b32a99294690144bbbf1ab3ed3d05da43357aca95fa282c1d6c370697bad38da"
 
 # A flat, rectangular frame with a wide central cutout, resembling a low-poly sci-fi wall  …

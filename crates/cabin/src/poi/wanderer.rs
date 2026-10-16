@@ -293,6 +293,15 @@ fn lamps() -> Vec<Lamp> {
         over_lamp(Lamp::new(v(0.0, 2.7, -7.0), MINT, 520_000.0, 14.0)),
         // Its television, which is always on.
         over_lamp(Lamp::new(TV_AT + v(-0.8, 0.3, 0.0), SCREEN, 120_000.0, 6.0)),
+        // Its hall lamp and its landing lamp, burning as ours do: the
+        // shades stood dark overhead while ours were lit (`crate::fittings`).
+        over_lamp(Lamp::new(v(-2.8, 0.7, -0.7), TUNGSTEN, 70_000.0, 5.0)),
+        over_lamp(Lamp::new(
+            v(X0 + 0.6, UP + 0.75, Z1 + 0.6),
+            TUNGSTEN,
+            110_000.0,
+            6.0,
+        )),
         // The sky between.
         Lamp::new(v(0.0, TOP * 0.5, -6.0), STARLIGHT, 260_000.0, 14.0),
     ]

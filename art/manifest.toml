@@ -380,6 +380,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Bottle_01.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "e22553707ed57b3a9b83961b18c7e4fbc82a70dd3f0ce2481178691e1d1eaff1"
+# NERVNET and SYNCOMM decals, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.0, 0.44, 0.06, 0.475, 0.1322, 0.4389, 0.1402, 0.4469], [0.178, 0.116, 0.21, 0.178, 0.1322, 0.1889, 0.1402, 0.1969]]
 
 # A plush hermit crab. A legally distinct ball of fur, with legs.
 [asset.plush_crab]

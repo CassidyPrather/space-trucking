@@ -1376,6 +1376,29 @@ the ATM's sign blank, and the arcade cabinet's `BOOP-A-MOLE` and score
 digits (`cargo_slot_machine_2`, still retired as a cargo look but
 standing in the Parlor's banks).
 
+The third pass swept every placed mesh rather than waiting to be shown
+one: each face mapped across more than a swatch was read back out of its
+atlas, and every face lying wholly on a word was listed. It found the
+horror decal sheet's `NERVNET`, `SYNCOMM` and `NO STEP` on twenty-five
+more meshes (the ship's lockers by the airlock, its consoles, radio,
+extinguisher and pipe bundle; the wreck's galley, bin, cups, cryopods;
+cargo bodies), Construction's `INSTANT CONCRETE` sacks and `PAINT` tin,
+a contraband crate's `GET RIPPED` and `SYNKO TOYS`, Saturn's scrap
+pile's `syn cola`, the pump's `CAUTION` plate, the ATM's bank `E`, the
+arcade's start buttons and Earth's `syntek` / `WE WANT YOU!` posters
+(framed down onto the figure between the words).
+
+**Collapse a face to a patch, not to a point.** A six-number row moves
+every corner of a face to one point, and a face with no extent in its
+texture coordinates drew black on the ship's locker, whatever the colour
+under the point. The rows of that pass are eight-number rows instead,
+each stretching the words' faces into a patch a few texels across inside
+a plain stretch of the panel's own colour (found by a 25×25-texel window
+that is one colour at 1024²), so every face keeps an area and the panel
+reads plain. The older six-number rows (the flight desk, workbench,
+supercomputer, the Parlor's) collapse to points still and may draw the
+same black patch where a face is large.
+
 #### `glow`: a neon is not paint
 
 A neon converted at the pack's own emission strength of one reads as

@@ -415,7 +415,8 @@ const fn greenhouse(k: &mut Kit) {
     // glass; these two are the co-op's own and not for sale.
     k.add(p("sm_prop_sunflower_01", -3.2, 0.0, -19.2).yaw(0.5));
     k.add(p("sm_prop_sunflower_01", -2.8, 0.0, -19.5).yaw(2.5));
-    k.add(p("sm_prop_plant_corn_01_l", 3.2, 0.0, -19.4).yaw(1.2));
+    // (A corn plant stood in the starboard corner too, growing up through
+    // the hay bale at the row's end; the bale has the corner.)
     // Grow lamps hung from the roof beams.
     let mut j = 0;
     while j < 3 {

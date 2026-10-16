@@ -134,6 +134,8 @@ pack = "construction"
 source = "SourceFiles/FBX/SM_Prop_Junk_Stack_07.fbx"
 texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
 sha256 = "f2fbdd3bfa1bda04252e5f4649a19071b6801c92d34ce19bab86dd44c737888e"
+# INSTANT CONCRETE on the sack, the front slid down onto the splash under the words (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.428, 0.608, 0.5, 0.677, 0.428, 0.646, 0.5, 0.677]]
 
 # A weathered, rectangular sheet of corrugated metal, bent and warped with jagged, torn …
 [asset.cargo_scrap_alloy_3]
@@ -169,6 +171,8 @@ pack = "construction"
 source = "SourceFiles/FBX/SM_Prop_ConcreteBag_01.fbx"
 texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
 sha256 = "1ff35e17e2057b9a22a8ddd164666ff027a164cb266f4898bac0921803cab83e"
+# INSTANT CONCRETE on the sack, the front slid down onto the splash under the words (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.428, 0.608, 0.5, 0.677, 0.428, 0.646, 0.5, 0.677]]
 
 # A squat, cylindrical drum with a ribbed lid and a cross-shaped valve on top, wrapped in a …
 [asset.cargo_chemical_drum_1]
@@ -176,6 +180,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Barrel_01.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "825c69f7747486d146de1f21b35ebdcaf36b293b15961d231762f348a51d3130"
+# NERVNET decals, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.0, 0.44, 0.06, 0.475, 0.1322, 0.4389, 0.1402, 0.4469]]
 
 # A stout, low-poly cylindrical drum with a flat lid and three silver metal hoops, painted a …
 [asset.cargo_chemical_drum_2]
@@ -239,6 +245,8 @@ pack = "construction"
 source = "SourceFiles/FBX/SM_Prop_Paint_Bucket_Closed_01.fbx"
 texture = "SourceFiles/Textures/PolygonConstruction_Texture_01_A.png"
 sha256 = "03a81e304aa75ab92779b5b56ee3f6f89be2c3f554a410f00eed55ea817e1904"
+# PAINT down the label's edge, the label slid off it onto its picture (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.926, 0.625, 1.0, 0.673, 0.955, 0.625, 1.0, 0.673]]
 
 # A squat, octagonal can with a flat lid and a small loop handle on the rim, rendered in a …
 [asset.cargo_luminous_paint_1]
@@ -331,6 +339,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Microscope_01.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "5f54031bfb382022ed97eb8ad07a95ae29dc7f102ce14ea556e06913d7498042"
+# SYNCOMM decals, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.178, 0.366, 0.21, 0.428, 0.1322, 0.4389, 0.1402, 0.4469]]
 
 # A compact, low-poly laboratory console with a sloped front housing a dark screen and a …
 [asset.cargo_lab_glassware_3]
@@ -513,6 +523,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Bed_02.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "c15ac744b6d72d58d1f605ab0ed83fd1fa88902eec58a6736ae04f5b2e78a3a4"
+# NERVNET and SYNCOMM decals, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.25, 0.44, 0.31, 0.475, 0.3822, 0.4389, 0.3902, 0.4469], [0.178, 0.366, 0.21, 0.428, 0.1322, 0.4389, 0.1402, 0.4469]]
 
 # A low, rectangular futuristic bed with a thick grey frame and a flat red mattress, …
 [asset.cargo_bed_3]
@@ -701,6 +713,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Med_Kit_02.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "9caad0b0752c6db9fe2df120f1e60c1f64552a8e93339e7391f8d5b2e2255098"
+# SYNCOMM and NO STEP decals, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.178, 0.116, 0.21, 0.178, 0.1322, 0.1889, 0.1402, 0.1969], [0.05, 0.218, 0.14, 0.25, 0.1322, 0.1889, 0.1402, 0.1969]]
 
 # A compact, chunky crate with a red body and grey reinforced corners, base, and top panel
 [asset.cargo_medicine_3]
@@ -828,8 +842,9 @@ source = "SourceFiles/FBX/Props/SM_Prop_Arcade_Machine_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
 sha256 = "e725e05fe457513c1fa055081b3a28723cf6a9ff25f9357532a61ea1a68d761a"
 # BOOP-A-MOLE on the marquee, plain yellow, and the score displays' digits
-# (grey and orange) blank.
-unletter = [[0.5, 0.15, 0.62, 0.25, 0.508, 0.205], [0.69, 0.5, 1.0, 0.545, 0.6875, 0.5225], [0.61, 0.598, 0.81, 0.623, 0.83, 0.72]]
+# (grey and orange) blank. The last row is the start buttons' 1 and 2,
+# which sit a hair over the digits row's top edge and so kept their numbers.
+unletter = [[0.5, 0.15, 0.62, 0.25, 0.508, 0.205], [0.69, 0.5, 1.0, 0.545, 0.6875, 0.5225], [0.61, 0.598, 0.81, 0.623, 0.83, 0.72], [0.715, 0.495, 0.775, 0.55, 0.7426, 0.519, 0.7486, 0.525]]
 
 # A low, wide heap of crumpled dark grey plastic with a glossy sheen, holding a crushed …
 [asset.cargo_trash_bag_1]
@@ -1968,6 +1983,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Mattress_01.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "5a6d2e8b53538c141bb5e2c56d5783cf613d90e7e036d863340a90a582c94c8a"
+# SYNCOMM decals, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.178, 0.116, 0.21, 0.178, 0.1322, 0.1889, 0.1402, 0.1969]]
 
 # A slim, flat case with a rounded body and a long, straight neck, shaped like a guitar
 [asset.cargo_contraband_1]
@@ -1975,6 +1992,8 @@ pack = "gang_warfare"
 source = "SourceFiles/FBX/Props/SM_Prop_GuitarCase_01.fbx"
 texture = "SourceFiles/Textures/PolygonGangWarfare_Texture_01_A.png"
 sha256 = "7024ff2559f4fbc34992e03e82e25707210fe110111bdd7dea8f4ba977e52c48"
+# GET RIPPED on the side and the SYNKO TOYS crown, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.95, 0.19, 0.985, 0.255, 0.8979, 0.2182, 0.9059, 0.2262], [0.775, 0.375, 0.86, 0.44, 0.85, 0.4096, 0.858, 0.4176]]
 
 # A slim, flat, dark grey case with a classic figure-eight silhouette, featuring a rounded …
 [asset.cargo_contraband_2]

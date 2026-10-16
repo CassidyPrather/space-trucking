@@ -22,6 +22,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Cryopod_01.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "69f67ac7772b1854b6371662da17363797249f9daef2a3e221372e4b85ae7412"
+# NERVNET decals, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.0, 0.44, 0.06, 0.475, 0.1322, 0.4389, 0.1402, 0.4469]]
 
 # A long, low, rectangular slab of off-white and orange machinery, resembling a futuristic …
 [asset.wreck_cryopod_broken]
@@ -29,6 +31,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Cryopod_Broken_01.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "3478e2d8be0ee33ed70663274ff2461c79aa420791128eed6d0a1592465bef6d"
+# NERVNET decals, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.0, 0.44, 0.06, 0.475, 0.1322, 0.4389, 0.1402, 0.4469]]
 
 # A tall, slender orange rail with a chamfered top and a dark, recessed channel running down …
 [asset.wreck_cryo_rail]
@@ -78,6 +82,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Cup_01.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "ab5f0de9d79e373f65500b2788e8cf803b2f249f56ee6f81f55297c3ba569e70"
+# NERVNET decals, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.0, 0.44, 0.06, 0.475, 0.1322, 0.4389, 0.1402, 0.4469]]
 
 # A squat, faceted cup with a pale grey lid, wrapped in a dark charcoal band and a tan stripe …
 [asset.wreck_mug]
@@ -113,6 +119,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Drink_Machine_01.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "8227a36fdf69dd93d81890a0e90e671914f3c3ce0dd0a52109145f0e7e36d61e"
+# SYNCOMM decals, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.178, 0.366, 0.21, 0.428, 0.1322, 0.4389, 0.1402, 0.4469]]
 
 # A compact, boxy appliance with a dark grey casing, featuring a recessed, dark-tinted …
 [asset.wreck_microwave]
@@ -120,6 +128,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Microwave_01.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "7cf5e0c53174b83937ff0b19f4ef055aaa50e00da8dd808a3138aa0f1c5ed41a"
+# NERVNET and SYNCOMM decals, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.25, 0.44, 0.31, 0.475, 0.3822, 0.4389, 0.3902, 0.4469], [0.428, 0.366, 0.46, 0.428, 0.3822, 0.4389, 0.3902, 0.4469]]
 
 # A low, rectangular utility counter with a dark grey top, a recessed basin, and a single …
 [asset.wreck_galley]
@@ -127,6 +137,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Sink_01.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "9b9cd46a4fde371a78a9616f4d45b42529fed6370c363f33bcf8ba69fb4050d4"
+# NERVNET and SYNCOMM decals, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.0, 0.44, 0.06, 0.475, 0.1322, 0.4389, 0.1402, 0.4469], [0.428, 0.366, 0.46, 0.428, 0.3822, 0.4389, 0.3902, 0.4469]]
 
 # A low, wide rectangular unit in bright hazard orange with a dark grey top, featuring two …
 [asset.wreck_stove]
@@ -134,6 +146,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Stove_Top_01.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "30398962526239ea227d13fccc2a3a9a1716cc0fa13c1370d8cb57b985bf34c6"
+# NERVNET and SYNCOMM decals, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.0, 0.19, 0.06, 0.225, 0.1322, 0.1889, 0.1402, 0.1969], [0.428, 0.366, 0.46, 0.428, 0.3822, 0.4389, 0.3902, 0.4469]]
 
 # A tall, narrow industrial ladder with two vertical rails and closely spaced rungs, rendered …
 [asset.wreck_ladder]
@@ -218,6 +232,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Cartridge_Dock_02.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "76fa987c25a17c70d3d9b4e6de5911ac3d05b8e3479ca4f641d409758c58cc5e"
+# SYNCOMM decals, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.428, 0.366, 0.46, 0.428, 0.3822, 0.4389, 0.3902, 0.4469]]
 
 
 # A wide, low rectangular panel in pale beige, featuring a dark, recessed central grate and a …
@@ -290,6 +306,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Stereo_01.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "9ca0d574d00f5c36b9577e25c44b27f1081419d526e222f2db2d621656211659"
+# NERVNET and SYNCOMM decals, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.0, 0.44, 0.06, 0.475, 0.1322, 0.4389, 0.1402, 0.4469], [0.178, 0.366, 0.21, 0.428, 0.1322, 0.4389, 0.1402, 0.4469]]
 
 # A flat, open book with a blue cover and off-white pages, featuring abstract pink and yellow …
 [asset.wreck_book]
@@ -304,6 +322,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Bin_01.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "eb97f8191400f803274821044e7f109501bec0c4f9a3f5a6d94c5845cf31ef5b"
+# NERVNET and SYNCOMM decals, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.25, 0.44, 0.31, 0.475, 0.3822, 0.4389, 0.3902, 0.4469], [0.178, 0.366, 0.21, 0.428, 0.1322, 0.4389, 0.1402, 0.4469], [0.428, 0.366, 0.46, 0.428, 0.3822, 0.4389, 0.3902, 0.4469]]
 
 # A squat, faceted octagonal puck with a raised central boss and a small through-hole, …
 [asset.wreck_chain_anchor]

@@ -94,6 +94,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Cockpit_R_01.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "b5a67249db67cd942ab105932d6f5e29f42fe2bc2b3bd3ef9b084a27f299bbdc"
+# NERVNET and SYNCOMM decals, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.0, 0.44, 0.06, 0.475, 0.1322, 0.4389, 0.1402, 0.4469], [0.25, 0.44, 0.31, 0.475, 0.3822, 0.4389, 0.3902, 0.4469], [0.178, 0.366, 0.21, 0.428, 0.1322, 0.4389, 0.1402, 0.4469], [0.428, 0.366, 0.46, 0.428, 0.3822, 0.4389, 0.3902, 0.4469]]
 
 # A low, octagonal pedestal table with a dark grey, faceted base and a glowing cyan top
 [asset.sm_prop_maptable_01]
@@ -115,6 +117,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Console_03.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "4208eeb08ba8b4496f28728369473cf456b7d9dd17a93ed0981cd087bb31778b"
+# NERVNET and SYNCOMM decals, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.0, 0.44, 0.06, 0.475, 0.1322, 0.4389, 0.1402, 0.4469], [0.178, 0.116, 0.21, 0.178, 0.1322, 0.1889, 0.1402, 0.1969], [0.178, 0.366, 0.21, 0.428, 0.1322, 0.4389, 0.1402, 0.4469], [0.428, 0.366, 0.46, 0.428, 0.3822, 0.4389, 0.3902, 0.4469]]
 
 # A stout, cylindrical furnace elevated on four spindly legs, with a domed cap and a recessed …
 [asset.sm_prop_tech_furnace_01]
@@ -143,6 +147,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Pipe_Large_Bundle_01.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "8e492ac7ccc1978b2af1766ad0a596814ba343b08edf28f5b61c105c1909bbb1"
+# NO STEP decals, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.05, 0.218, 0.14, 0.25, 0.1322, 0.1889, 0.1402, 0.1969], [0.3, 0.468, 0.39, 0.5, 0.3822, 0.4389, 0.3902, 0.4469]]
 
 # A slim, rectangular bar light with a pale beige casing and a bright, warm-white emissive …
 [asset.sm_prop_light_03]
@@ -164,6 +170,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Extinguisher_02.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "9b618990967b9d91dd97d351c65d45a0e45c6bff62b8ec463d969b3947c788b0"
+# NERVNET decals, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.25, 0.44, 0.31, 0.475, 0.3822, 0.4389, 0.3902, 0.4469]]
 
 # A bulky, full-body spacesuit with a prominent backpack, rendered in off-white with bold …
 [asset.sm_prop_space_suit_01]
@@ -282,6 +290,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Radio_01.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "93e5a324cdffc41b4d8d6ebb21e388d442fa00c29b3ca83eb9775ce090a72516"
+# SYNCOMM decals, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.428, 0.366, 0.46, 0.428, 0.3822, 0.4389, 0.3902, 0.4469]]
 
 # A battered, square wall panel with a large, recessed black window, clad in a patchwork of …
 [asset.sm_bld_wall_window_01]

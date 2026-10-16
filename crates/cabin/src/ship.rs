@@ -34,6 +34,15 @@ const MODULE: f32 = 2.5;
 /// plate's thickness, so the plate's inner face is the chart.
 const WALL_HALF: f32 = 0.11;
 
+/// How thin a bulkhead's plate is pressed, of its own thickness, where a
+/// twin plate stands back to back with it (`tile_wall`): each face a
+/// couple of centimetres off its own chart.
+const TWIN_SQUEEZE: f32 = 0.1;
+
+/// The kit's half-height wall (and quarter) panel, metres tall: what a
+/// lintel's stretch is measured against.
+const KIT_HALF_WALL: f32 = 1.5;
+
 /// The ship's look, built once.
 pub fn look() -> &'static Look {
     static LOOK: OnceLock<Look> = OnceLock::new();
@@ -49,6 +58,48 @@ pub fn look() -> &'static Look {
         // Every window wall the fabric hangs glazes itself
         // (`Look::panes`), looking into the ship: see [`glazing`].
         windows: &[],
+    })
+}
+
+/// **The furniture a body walks round**, as boxes in the ship's frame:
+/// the boiler, the flight desk and the pilot's chair, the reactor bank
+/// and the radio's pedestal, the bunks, the lockers and the strapped
+/// bundles in the well. The walk envelope stands four walls round each
+/// (`room::Envelope::of`).
+///
+/// The envelope knew the hull and nothing else, so a body walked
+/// straight through all of it: across the hopper into the boiler, whose
+/// inside is black; up the bridge into the desk; to the loft's back wall
+/// through the lockers. The posts under the mezzanines, the suits and
+/// the extinguisher are left out: a post is thinner than a body, and
+/// the stair's foot is entered between one and the aisle's end wall,
+/// where a post's walls would leave a gap narrower than a shoulder.
+#[must_use]
+pub fn solids() -> &'static [(Vec3, Vec3)] {
+    const SOLID: [&str; 9] = [
+        "sm_prop_tech_furnace_01",
+        "sm_prop_cockpit_l_01",
+        "sm_prop_cockpit_r_01",
+        "sm_bld_bridge_chair_01",
+        "sm_bld_wall_reactor_02",
+        "sm_prop_console_03",
+        "sm_prop_bunk_bed_01",
+        "sm_prop_locker_01",
+        "sm_prop_cargo_01",
+    ];
+    static SOLIDS: OnceLock<Vec<(Vec3, Vec3)>> = OnceLock::new();
+    SOLIDS.get_or_init(|| {
+        let mut placed = Vec::new();
+        helm(&mut placed);
+        well(&mut placed);
+        furnace(&mut placed);
+        airlocks(&mut placed);
+        quarters(&mut placed);
+        placed
+            .iter()
+            .filter(|prop| SOLID.contains(&prop.asset))
+            .filter_map(Prop::extent)
+            .collect()
     })
 }
 
@@ -90,7 +141,7 @@ fn fabric(out: &mut Vec<Prop>) {
         match chart.plane {
             Plane::Floor => tile_flat(out, chart, &frame, true),
             Plane::Ceiling => tile_flat(out, chart, &frame, false),
-            Plane::Wall => tile_wall(out, chart, &frame),
+            Plane::Wall => tile_wall(out, chart, &frame, twinned(net.charts, chart)),
         }
     }
     // The deck under the stair. No chart runs there — a body over it
@@ -143,28 +194,96 @@ fn tile_rect(out: &mut Vec<Prop>, lo: Vec3, hi: Vec3, floor: bool) {
 }
 
 /// Tile one wall chart, if it stands on a deck.
-fn tile_wall(out: &mut Vec<Prop>, chart: &Chart, frame: &Transform) {
+fn tile_wall(out: &mut Vec<Prop>, chart: &Chart, frame: &Transform, twin: bool) {
     let (corner, u, v) = chart_frame(frame, chart);
     let bottom = corner + v;
     let deck = bottom.y;
     let on_deck = deck.abs() < 0.05 || (deck - up()).abs() < 0.05;
-    if !on_deck {
-        return;
-    }
     let along = u.normalize();
     let inward = u.cross(v).normalize();
     let yaw = yaw_onto(along);
-    let behind = -inward * WALL_HALF;
+    // A wall with a twin behind it is half of a bulkhead between two
+    // rooms, and each room's chart is that bulkhead's face on its side.
+    // A whole plate behind each chart stood each plate's back face in
+    // the other room, 22 cm proud of the chart there: from the hold the
+    // furnace bulkhead was the furnace's plate seen from behind, and
+    // anything hung on the hold's side of it was hung inside it. So a
+    // twin's plate is pressed thin, and the pair meet back to back on
+    // the one plane both charts lie in.
+    let thick = if twin { TWIN_SQUEEZE } else { 1.0 };
+    let behind = -inward * (WALL_HALF * thick);
+    let squeeze = Vec3::new(1.0, 1.0, thick);
+    if !on_deck {
+        // **A lintel**: the wall over a doorway that does not run to the
+        // deckhead, plated from its foot to the top of its storey (the
+        // chart stops at four cells; the kit's storey is 3 m). It was left
+        // to "the doorway hardware", and a doorway without any (the
+        // furnace's) was a hole to the deckhead, with the sim's lintel
+        // chart hanging in it: a painting hung there hung on nothing.
+        let top = if deck < up() { up() } else { 2.0 * up() };
+        let stand = Vec3::new(1.0, (top - deck) / KIT_HALF_WALL, thick);
+        for (s, whole) in spans(u.length()) {
+            let asset = if whole {
+                "sm_bld_base_wall_half_01"
+            } else {
+                "sm_bld_base_wall_quarter_01"
+            };
+            out.push(
+                Prop::new(asset, bottom + along * s + behind)
+                    .yaw(yaw)
+                    .stretch(stand),
+            );
+        }
+        return;
+    }
     for (s, whole) in spans(u.length()) {
         let at = bottom + along * s + behind;
         if whole {
-            out.push(Prop::new(glazing(at + along * (MODULE * 0.5), inward), at).yaw(yaw));
+            out.push(
+                Prop::new(glazing(at + along * (MODULE * 0.5), inward), at)
+                    .yaw(yaw)
+                    .stretch(squeeze),
+            );
         } else {
             for rise in [0.0, 1.5] {
-                out.push(Prop::new("sm_bld_base_wall_quarter_01", at + Vec3::Y * rise).yaw(yaw));
+                out.push(
+                    Prop::new("sm_bld_base_wall_quarter_01", at + Vec3::Y * rise)
+                        .yaw(yaw)
+                        .stretch(squeeze),
+                );
             }
         }
     }
+}
+
+/// **Whether `chart` is one face of a bulkhead**: another wall chart lies
+/// in its plane facing the other way, overlapping it.
+fn twinned(charts: &[Chart], chart: &Chart) -> bool {
+    let frame = Transform::IDENTITY;
+    let (corner, u, v) = chart_frame(&frame, chart);
+    let inward = u.cross(v).normalize();
+    let along = u.normalize();
+    let span = |c: Vec3, u: Vec3| {
+        let (a, b) = ((c - corner).dot(along), (c + u - corner).dot(along));
+        (a.min(b), a.max(b))
+    };
+    let (a0, a1) = span(corner, u);
+    charts
+        .iter()
+        .filter(|other| other.plane == Plane::Wall && !std::ptr::eq(*other, chart))
+        .any(|other| {
+            let (c, ou, ov) = chart_frame(&frame, other);
+            let facing = ou.cross(ov).normalize();
+            let (b0, b1) = span(c, ou);
+            let (y0, y1) = (c.y.min((c + ov).y), c.y.max((c + ov).y));
+            let (z0, z1) = (corner.y.min((corner + v).y), corner.y.max((corner + v).y));
+            facing.dot(inward) < -0.99
+                && (c - corner).dot(inward).abs() < 0.01
+                && b0 < a1 - 0.01
+                && a0 < b1 - 0.01
+                && y0 < z1 - 0.01
+                && z0 < y1 - 0.01
+        })
 }
 
 /// **Where the hull is glass**, by the middle of a wall module (on the
@@ -244,11 +363,17 @@ fn helm(out: &mut Vec<Prop>) {
     // the way a body comes up to the bridge — so its back does not stand
     // square between the deck and the chart.
     out.push(Prop::new("sm_bld_bridge_chair_01", crate::helm::seat()).yaw(PI - 0.35));
+    // The reactor bank against the port hull and the radio's pedestal
+    // against the starboard one, each a hand's width aft of its wing's
+    // forward wall. They stood a third of a metre further forward once,
+    // and the wall there is an octagon: the bank's end stood in the
+    // window's reveal and out through the glass, and the pedestal's
+    // corner in the other's (`tests::nothing_stands_through_the_hull`).
     let s = 0.6;
     out.push(
         Prop::new(
             "sm_bld_wall_reactor_02",
-            Vec3::new(3.13f32.mul_add(s, -4.55), deck, -5.6),
+            Vec3::new(3.13f32.mul_add(s, -4.55), deck, -5.25),
         )
         .scale(s)
         .yaw(FRAC_PI_2),
@@ -256,11 +381,11 @@ fn helm(out: &mut Vec<Prop>) {
     out.push(
         Prop::new(
             "sm_prop_console_03",
-            Vec3::new(3.7, 1.857f32.mul_add(s, deck), -5.6),
+            Vec3::new(3.7, 1.857f32.mul_add(s, deck), -5.45),
         )
         .scale(s),
     );
-    out.push(Prop::new("sm_prop_radio_01", Vec3::new(3.7, deck + 1.14, -5.6)).yaw(FRAC_PI_2));
+    out.push(Prop::new("sm_prop_radio_01", Vec3::new(3.7, deck + 1.14, -5.45)).yaw(FRAC_PI_2));
 }
 
 /// **The well**: railings round every edge of the upper deck that looks
@@ -381,4 +506,174 @@ fn quarters(out: &mut Vec<Prop>) {
     out.push(Prop::new("sm_prop_bunk_bed_01", Vec3::new(3.9, deck, 5.0)).yaw(-FRAC_PI_2));
     out.push(Prop::new("sm_prop_locker_01", Vec3::new(-1.0, deck, 6.2)).yaw(PI));
     out.push(Prop::new("sm_prop_locker_01", Vec3::new(0.0, deck, 6.2)).yaw(PI));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The ship's furniture: everything placed by hand, without the fabric
+    /// and without the airlocks' own frames and sills, which are built into
+    /// the hull on purpose.
+    fn furniture() -> Vec<Prop> {
+        let mut out = Vec::new();
+        helm(&mut out);
+        well(&mut out);
+        furnace(&mut out);
+        airlocks(&mut out);
+        quarters(&mut out);
+        out.retain(|prop| {
+            !matches!(
+                prop.asset,
+                "sm_bld_airlock_01" | "sm_bld_base_floor_half_01"
+            )
+        });
+        out
+    }
+
+    /// **Nothing aboard stands through the hull.** Every hand-placed prop
+    /// is boxed and set against every wall chart it stands in front of:
+    /// it may lean into a plain plate's thickness (a bunk's end, a stair's
+    /// stringer butted to the wall), since nothing of that shows from
+    /// either side, but not through the plate's outer face, where it is a
+    /// piece of furniture sticking out of the ship; and not into a glazed
+    /// module at all, where the window's reveal shows it from aboard and
+    /// the glass shows it from outside.
+    #[test]
+    fn nothing_stands_through_the_hull() {
+        // A hair of modelling slack either way.
+        const SLACK: f32 = 0.02;
+        let net = space_trucking::sim::hosts::ship();
+        let mut faults = Vec::new();
+        for prop in furniture() {
+            let Some((lo, hi)) = prop.extent() else {
+                continue;
+            };
+            let mid = (lo + hi) * 0.5;
+            for chart in net.charts.iter().filter(|c| c.plane == Plane::Wall) {
+                let (corner, u, v) = chart_frame(&Transform::IDENTITY, chart);
+                let bottom = corner + v;
+                let along = u.normalize();
+                let inward = u.cross(v).normalize();
+                // Only a wall the prop stands in front of.
+                if (mid - bottom).dot(inward) <= 0.0 {
+                    continue;
+                }
+                let (y0, y1) = (bottom.y.min(corner.y), bottom.y.max(corner.y) + 0.5);
+                if hi.y <= y0 + SLACK || lo.y >= y1 - SLACK {
+                    continue;
+                }
+                let corners = (0..8).map(|i| {
+                    Vec3::new(
+                        if i & 1 == 0 { lo.x } else { hi.x },
+                        if i & 2 == 0 { lo.y } else { hi.y },
+                        if i & 4 == 0 { lo.z } else { hi.z },
+                    )
+                });
+                let mut depth = f32::NEG_INFINITY;
+                let (mut s0, mut s1) = (f32::INFINITY, f32::NEG_INFINITY);
+                for p in corners {
+                    depth = depth.max(-(p - bottom).dot(inward));
+                    let s = (p - bottom).dot(along);
+                    s0 = s0.min(s);
+                    s1 = s1.max(s);
+                }
+                if depth <= SLACK {
+                    continue;
+                }
+                // Each module of the chart the box overlaps, plate or glass.
+                for (s, whole) in spans(u.length()) {
+                    let width = if whole { MODULE } else { MODULE * 0.5 };
+                    if s1 <= s + SLACK || s0 >= s + width - SLACK {
+                        continue;
+                    }
+                    // Glass, where the box overlaps the module's opening
+                    // (`look::opening`, in the kit piece's own frame: +X
+                    // along the wall from the module's start, +Y up).
+                    let opening = whole
+                        .then(|| {
+                            crate::look::opening(glazing(
+                                bottom + along * MODULE.mul_add(0.5, s) - inward * WALL_HALF,
+                                inward,
+                            ))
+                        })
+                        .flatten();
+                    let glass = opening.is_some_and(|(mid, size)| {
+                        let (g0, g1) = (
+                            size.x.mul_add(-0.5, s + mid.x),
+                            size.x.mul_add(0.5, s + mid.x),
+                        );
+                        let (h0, h1) = (
+                            size.y.mul_add(-0.5, bottom.y + mid.y),
+                            size.y.mul_add(0.5, bottom.y + mid.y),
+                        );
+                        s0 < g1 && s1 > g0 && lo.y < h1 && hi.y > h0
+                    });
+                    let allowed = if glass {
+                        SLACK
+                    } else {
+                        WALL_HALF.mul_add(2.0, -SLACK)
+                    };
+                    if depth > allowed {
+                        faults.push(format!(
+                            "{} at {:.2}..{:.2} stands {depth:.2} m into the {} wall at {:.2} facing {inward:.0}",
+                            prop.asset,
+                            lo,
+                            hi,
+                            if glass { "glazed" } else { "plated" },
+                            bottom + along * width.mul_add(0.5, s),
+                        ));
+                    }
+                }
+            }
+        }
+        assert!(
+            faults.is_empty(),
+            "furniture through the hull:\n{}",
+            faults.join("\n")
+        );
+    }
+
+    /// **A body walks round the furniture, not into it.** From every side
+    /// of every solid piece that a body can stand at, a walk straight at
+    /// its middle stops outside it.
+    #[test]
+    fn nobody_walks_into_the_furniture() {
+        use crate::rig::EYE_HEIGHT;
+        use space_trucking::sim::room::{Rooms, SHIP};
+        let plan: Vec<_> = crate::room::Placed::of(&Rooms::new(), SHIP)
+            .into_iter()
+            .collect();
+        let envelope = crate::room::Envelope::of(&plan);
+        let mut approaches = 0;
+        let mut faults = Vec::new();
+        for &(lo, hi) in solids() {
+            let mid = (lo + hi) * 0.5;
+            let half = (hi - lo) * 0.5;
+            for side in [Vec3::X, Vec3::NEG_X, Vec3::Z, Vec3::NEG_Z] {
+                let start = Vec3::new(mid.x, lo.y + EYE_HEIGHT, mid.z)
+                    + side * (side.abs().dot(half) + 0.5);
+                if !envelope.holds(start) {
+                    continue;
+                }
+                approaches += 1;
+                let target = Vec3::new(mid.x, start.y, mid.z);
+                let mut at = start;
+                for _ in 0..60 {
+                    let want = at + (target - at).normalize_or_zero() * 0.05;
+                    at = envelope.step(at, want, EYE_HEIGHT);
+                }
+                if at.x > lo.x && at.x < hi.x && at.z > lo.z && at.z < hi.z {
+                    faults.push(format!(
+                        "walked from {start:.2} into the box {lo:.2}..{hi:.2}, to {at:.2}"
+                    ));
+                }
+            }
+        }
+        assert!(
+            approaches > 10,
+            "only {approaches} sides could be walked up to"
+        );
+        assert!(faults.is_empty(), "{}", faults.join("\n"));
+    }
 }

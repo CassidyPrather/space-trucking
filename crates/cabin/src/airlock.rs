@@ -54,11 +54,19 @@ const FIREBOX_FULL: u64 = 3 * STOKE_PER_FLAM;
 /// feed it and it lights its own deck. The reading answers to the same
 /// `Dimmable` every other light does, so the omen leans on the fire too.
 ///
-/// The reach is deliberately shorter than the room is wide: the hearth
-/// sits in the outer wall, and the cabin is a room's width away on the
+/// The reach is deliberately shorter than the room is deep: the hearth
+/// is the boiler's fire door at the room's back, and the hold is on the
 /// other side of the doorway wall. Fire does not light the neighbours.
 const FIRE_LUMENS: f32 = 42_000.0;
 const FIRE_RANGE: f32 = 2.0;
+
+/// The ship's boiler (`crate::ship`'s `furnace`), whose fire door the
+/// firebox glass and the beacon are hung on.
+const BOILER: &str = "sm_prop_tech_furnace_01";
+
+/// How far up the boiler's height its fire door stands: on the tank, a
+/// hand over the tops of its legs.
+const BOILER_DOOR: f32 = 0.45;
 
 /// The warning beacon over the doorway (cabin side): dark glass while
 /// the hopper is empty, breathing amber while fuel is staged, a hard
@@ -129,7 +137,32 @@ pub fn fittings(
     };
     let (corner, u, v) = crate::room::chart_frame(&placed.frame, hopper);
     let inward = v.normalize();
-    let hearth = corner + u * 0.5 + Vec3::Y * 0.9 + inward * 0.02;
+    // **On the boiler's fire door**, where the look stands a boiler: the
+    // glass and the beacon go on its face toward the hopper, on the tank
+    // a hand over the tops of its legs. They were set on the back wall behind it, a
+    // derivation from the hopper's edge that predates the boiler: from
+    // the doorway the beacon was hidden whole behind the tank and the
+    // firebox showed as an orange sliver between its legs, so the one
+    // reading the room has (fuel staged, a feeding, a seam parting) was
+    // out of sight of the crew it was for.
+    let back = corner + u * 0.5 + Vec3::Y * 0.9;
+    let to_local = placed.frame.rotation.inverse();
+    let hearth = crate::look::of(placed.host)
+        .props
+        .iter()
+        .find(|prop| prop.asset == BOILER)
+        .and_then(crate::prop::Prop::extent)
+        .map_or(back, |(lo, hi)| {
+            let (mid, half) = ((lo + hi) * 0.5, (hi - lo) * 0.5);
+            let toward = to_local * inward;
+            let face = Vec3::new(
+                half.x * toward.x,
+                hi.y.mul_add(BOILER_DOOR, lo.y * (1.0 - BOILER_DOOR)) - mid.y,
+                half.z * toward.z,
+            );
+            placed.frame.transform_point(mid + face)
+        })
+        + inward * 0.02;
     let face = Quat::from_rotation_arc(Vec3::Z, inward);
     let _ = cube;
     commands.spawn((

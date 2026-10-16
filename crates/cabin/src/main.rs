@@ -1927,8 +1927,12 @@ mod session {
             let ShipState::Docked(here) = self.sim().ship().state else {
                 return Err("the leg never ended".into());
             };
+            // Up beside the pilot's chair, at its starboard shoulder: the
+            // chair is in the way of anything nearer (a body walks round
+            // the ship's furniture, `crate::ship::solids`), and from here
+            // the chart is in arm's reach over the armrest.
             let map = crate::helm::chart_face();
-            let stand = map.center + map.normal() * 0.75;
+            let stand = crate::helm::seat() + Vec3::new(0.9, 0.0, 0.6);
             let goal = self
                 .app
                 .world()

@@ -619,6 +619,211 @@ fn clone(json: &Json) -> Json {
     }
 }
 
+/// **What a converted file's surfaces would draw wrong**, one line per
+/// fault, empty for a file that draws as its pack painted it (and for a
+/// file that is not a binary glTF at all).
+///
+/// Every grey crate this pipeline ever shipped was a conversion that
+/// succeeded: exit zero, a file of a plausible size, and a material that
+/// named no picture, or a picture that was not there, or the colour atlas
+/// wired into the wrong slot (`docs/ART_PIPELINE.md`, "The converter
+/// contract, extended"). The converter refuses the first of those, but
+/// only for the materials it can see while it runs; this reads the file
+/// the game will load, after `tex/` and `drawn-1024/` have had their say,
+/// and asks of every surface it draws:
+///
+/// - **it has a material**: a primitive with none draws the engine's
+///   default, a flat grey;
+/// - **its material is painted**: a colour texture, or a flat colour the
+///   pack chose (glass, a lacquer). A material with neither — white, or
+///   the importer's own 0.8 grey — is a material whose picture was lost;
+/// - **every picture it names is there and has pixels**: a file in the
+///   cache, whose PNG header gives it a size;
+/// - **every picture is in the slot it was painted for**: the colour
+///   atlas read as a normal map shades every face as if it were turned
+///   away from its lamps (the Guild's shutter: 111 meshes did it), and
+///   read as metal-and-roughness or occlusion it is noise;
+/// - **every texture has the UV set it reads**: one with none samples
+///   one texel for the whole mesh.
+pub fn surface_faults(glb: &Path) -> Vec<String> {
+    // A file that is not there is the resolver's complaint, made where
+    // it converts; this asks only what a file that is there would draw.
+    let Ok(bytes) = std::fs::read(glb) else {
+        return Vec::new();
+    };
+    let parsed = match read(&bytes) {
+        Ok(Some(parsed)) => parsed,
+        Ok(None) => return Vec::new(),
+        Err(why) => return vec![why],
+    };
+    let dir = glb.parent().unwrap_or_else(|| Path::new("."));
+    faults(&parsed.json, &mut |uri| png_size(&dir.join(uri)))
+}
+
+/// The width and height a PNG's header gives, or `None` for a file that
+/// is not there or is not a PNG.
+fn png_size(path: &Path) -> Option<(u32, u32)> {
+    use std::io::Read as _;
+    let mut head = [0u8; 24];
+    std::fs::File::open(path).ok()?.read_exact(&mut head).ok()?;
+    if &head[..8] != b"\x89PNG\r\n\x1a\n" || &head[12..16] != b"IHDR" {
+        return None;
+    }
+    let be = |at: usize| u32::from_be_bytes([head[at], head[at + 1], head[at + 2], head[at + 3]]);
+    Some((be(16), be(20)))
+}
+
+/// The texture slots a glTF material has, by name, in the order
+/// [`faults`] reads them: the colour first.
+const SLOTS: [&str; 5] = [
+    "baseColorTexture",
+    "metallicRoughnessTexture",
+    "normalTexture",
+    "occlusionTexture",
+    "emissiveTexture",
+];
+
+/// One slot of `material`, by its name in [`SLOTS`].
+fn slot<'a>(material: &'a Json, name: &str) -> Option<&'a Json> {
+    match name {
+        "baseColorTexture" | "metallicRoughnessTexture" => {
+            material.get("pbrMetallicRoughness")?.get(name)
+        }
+        _ => material.get(name),
+    }
+}
+
+/// Whether `material` is painted no colour at all: no colour picture,
+/// and a colour factor that is white (the glTF default) or the
+/// importer's 0.8 grey, on a surface that is not see-through.
+///
+/// A material its pack named glass is let off: Synty's glass is a Unity
+/// shader the converter cannot carry, so a pane arrives as a flat tint —
+/// and once, on the sixth medicine cabinet (`GlassSHD`), as flat white.
+/// That is a pane drawn opaque, which is a different defect from a lost
+/// picture, and it is said in `docs/ART_PIPELINE.md` rather than refused.
+fn blank(material: &Json) -> bool {
+    let glass = material
+        .get("name")
+        .and_then(Json::text)
+        .is_some_and(|name| name.to_ascii_lowercase().contains("glass"));
+    if glass
+        || slot(material, "baseColorTexture").is_some()
+        || material.get("alphaMode").and_then(Json::text) == Some("BLEND")
+    {
+        return false;
+    }
+    let factor: Vec<f64> = material
+        .get("pbrMetallicRoughness")
+        .and_then(|pbr| pbr.get("baseColorFactor"))
+        .map_or_else(
+            || vec![1.0; 3],
+            |list| {
+                (0..3)
+                    .filter_map(|i| match list.at(i) {
+                        Some(Json::Number(n)) => Some(*n),
+                        _ => None,
+                    })
+                    .collect()
+            },
+        );
+    factor.len() == 3
+        && factor.iter().all(|c| (c - factor[0]).abs() < 1e-3)
+        && ((factor[0] - 1.0).abs() < 1e-3 || (factor[0] - 0.8).abs() < 1e-3)
+}
+
+/// The pure half of [`surface_faults`]: `size(uri)` answers for a shared
+/// picture what its file says its size is.
+fn faults(json: &Json, size: &mut dyn FnMut(&str) -> Option<(u32, u32)>) -> Vec<String> {
+    let mut out = Vec::new();
+    let image_of = |texture: &Json| -> Option<usize> {
+        let at = texture.get("index").and_then(Json::index)?;
+        json.get("textures")?.at(at)?.get("source")?.index()
+    };
+    let mut seen = std::collections::BTreeSet::new();
+    let mut mesh = 0;
+    while let Some(one) = json.get("meshes").and_then(|all| all.at(mesh)) {
+        let mut prim = 0;
+        while let Some(primitive) = one.get("primitives").and_then(|all| all.at(prim)) {
+            prim += 1;
+            let Some(at) = primitive.get("material").and_then(Json::index) else {
+                out.push(format!(
+                    "mesh {mesh} has a primitive with no material: it draws the engine's \
+                     default grey"
+                ));
+                continue;
+            };
+            let Some(material) = json.get("materials").and_then(|all| all.at(at)) else {
+                out.push(format!(
+                    "mesh {mesh} names material {at}, which is not there"
+                ));
+                continue;
+            };
+            let what = material.get("name").and_then(Json::text).map_or_else(
+                || format!("material {at}"),
+                |name| format!("material `{name}`"),
+            );
+            for name in SLOTS {
+                let Some(texture) = slot(material, name) else {
+                    continue;
+                };
+                let set = texture.get("texCoord").and_then(Json::index).unwrap_or(0);
+                if primitive
+                    .get("attributes")
+                    .and_then(|all| all.get(&format!("TEXCOORD_{set}")))
+                    .is_none()
+                {
+                    out.push(format!(
+                        "{what}'s {name} reads UV set {set}, which mesh {mesh} does not \
+                         have: one texel for the whole surface"
+                    ));
+                }
+            }
+            if !seen.insert(at) {
+                continue;
+            }
+            let colour = slot(material, "baseColorTexture").and_then(image_of);
+            for name in &SLOTS[1..4] {
+                if colour.is_some() && slot(material, name).and_then(image_of) == colour {
+                    out.push(format!(
+                        "{what} wears its colour picture as its {name}: an albedo read as \
+                         something else"
+                    ));
+                }
+            }
+            if blank(material) {
+                out.push(format!(
+                    "{what} has no colour picture and no colour of its own: it draws flat \
+                     white or grey"
+                ));
+            }
+            for name in SLOTS {
+                let Some(uri) = slot(material, name)
+                    .and_then(image_of)
+                    .and_then(|image| json.get("images")?.at(image)?.get("uri"))
+                    .and_then(Json::text)
+                else {
+                    continue;
+                };
+                if uri.starts_with("data:") {
+                    continue;
+                }
+                match size(uri) {
+                    None => out.push(format!(
+                        "{what}'s {name} names {uri}, which is not there or is not a PNG"
+                    )),
+                    Some((0, _) | (_, 0)) => out.push(format!(
+                        "{what}'s {name} names {uri}, a picture with no pixels"
+                    )),
+                    Some(_) => {}
+                }
+            }
+        }
+        mesh += 1;
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -842,5 +1047,117 @@ mod tests {
                 .unwrap()
                 .is_none()
         );
+    }
+
+    /// One primitive with UV set 0 wearing `material`, beside the two
+    /// pictures `atlas.png` and `noise.png`, as a parsed document.
+    fn worn(material: &str) -> Json {
+        json::parse(&format!(
+            "{{\"meshes\":[{{\"primitives\":[{{\"attributes\":{{\"POSITION\":0,\
+             \"TEXCOORD_0\":1}},\"material\":0}}]}}],\
+             \"materials\":[{material}],\
+             \"textures\":[{{\"source\":0}},{{\"source\":1}},{{\"source\":2}}],\
+             \"images\":[{{\"uri\":\"../tex/atlas.png\"}},{{\"uri\":\"../tex/noise.png\"}},\
+             {{\"uri\":\"../tex/gone.png\"}}]}}"
+        ))
+        .expect("the fixture is JSON")
+    }
+
+    fn faults_of(material: &str) -> Vec<String> {
+        faults(&worn(material), &mut |uri| match uri {
+            "../tex/atlas.png" => Some((1024, 1024)),
+            "../tex/noise.png" => Some((0, 0)),
+            _ => None,
+        })
+    }
+
+    /// **A painted surface passes**: the atlas as its colour, a flat
+    /// colour of the pack's own, or see-through glass.
+    #[test]
+    fn a_painted_surface_has_no_faults() {
+        assert!(
+            faults_of(r#"{"pbrMetallicRoughness":{"baseColorTexture":{"index":0}}}"#).is_empty()
+        );
+        assert!(
+            faults_of(r#"{"pbrMetallicRoughness":{"baseColorFactor":[0.1,0.26,0.24,1]}}"#)
+                .is_empty()
+        );
+        assert!(faults_of(r#"{"alphaMode":"BLEND"}"#).is_empty());
+        // A screen lit by its own picture is a screen, not a fault.
+        assert!(
+            faults_of(
+                r#"{"pbrMetallicRoughness":{"baseColorTexture":{"index":0}},
+                    "emissiveTexture":{"index":0}}"#
+            )
+            .is_empty()
+        );
+    }
+
+    /// **The colour atlas in the normal slot is refused** — the Guild's
+    /// shutter, lit from the hall whichever way it hung — and so is a
+    /// material with nothing in it, a picture that is not there, one
+    /// with no pixels, and a texture reading a UV set the mesh lacks.
+    #[test]
+    fn every_way_a_surface_was_ever_drawn_wrong_is_named() {
+        let one = |material: &str, says: &str| {
+            let found = faults_of(material);
+            assert!(
+                found.iter().any(|line| line.contains(says)),
+                "{material}: {found:?}"
+            );
+        };
+        one(
+            r#"{"pbrMetallicRoughness":{"baseColorTexture":{"index":0}},"normalTexture":{"index":0}}"#,
+            "as its normalTexture",
+        );
+        one(r#"{"name":"lambert2"}"#, "no colour picture");
+        one(
+            r#"{"pbrMetallicRoughness":{"baseColorFactor":[0.8,0.8,0.8,1]}}"#,
+            "no colour picture",
+        );
+        one(
+            r#"{"pbrMetallicRoughness":{"baseColorTexture":{"index":2}}}"#,
+            "not there",
+        );
+        one(
+            r#"{"pbrMetallicRoughness":{"baseColorTexture":{"index":1}}}"#,
+            "no pixels",
+        );
+        one(
+            r#"{"pbrMetallicRoughness":{"baseColorTexture":{"index":0,"texCoord":1}}}"#,
+            "UV set 1",
+        );
+        let bare =
+            json::parse(r#"{"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]}"#).unwrap();
+        assert!(faults(&bare, &mut |_| None)[0].contains("default grey"));
+    }
+
+    /// **Every file this machine's index names draws as painted.** The
+    /// same question `resolve` asks before it writes the index, asked of
+    /// the index already written — so a cache resolved before the check
+    /// existed, or by another worktree's converter, is held to it too.
+    /// Nothing to ask where there is no cache (CI, a fresh clone).
+    #[test]
+    fn every_file_the_index_names_draws_as_painted() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("art")
+            .join("cache");
+        let Ok(index) = std::fs::read_to_string(root.join("index.toml")) else {
+            return;
+        };
+        let mut found = Vec::new();
+        for line in index.lines() {
+            let Some(path) = line
+                .strip_prefix("glb = \"")
+                .and_then(|rest| rest.strip_suffix('"'))
+            else {
+                continue;
+            };
+            for fault in surface_faults(&root.join(path)) {
+                found.push(format!("{path}: {fault}"));
+            }
+        }
+        assert!(found.is_empty(), "{}", found.join("\n"));
     }
 }

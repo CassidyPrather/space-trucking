@@ -36,6 +36,8 @@ mod holes;
 mod keys;
 mod look;
 mod menu;
+#[cfg(test)]
+mod mirror;
 mod outline;
 mod palette;
 mod pieces;
@@ -51,6 +53,8 @@ mod rest;
 mod rig;
 mod room;
 mod ship;
+#[cfg(test)]
+mod spill;
 #[cfg(test)]
 mod stairs;
 mod stamps;

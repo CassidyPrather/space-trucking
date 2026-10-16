@@ -388,7 +388,21 @@ palette instrument*:
   and dies before the middle of any riding room, and the **burner's
   fire** — which is cargo, burning — reaches its own chamber and stops
   at the doorway wall. Both carry `Dimmable` at the brightness they
-  actually burn, so neither can quietly opt out of the omen.
+  actually burn, so neither can quietly opt out of the omen. A
+  **host's lamps** are not held to it, and do light the hold through
+  the ship's flank while docked: cutting their range at the mouth
+  darkened each station's own counter and doorway, and splitting them
+  into spots drew a hard band across the mouth wall, both worse to the
+  eye than the leak. With no shadow maps the range is a lamp's only
+  occluder, so no lamp can light a mouth wall and stop at the hull an
+  arm's length behind it. `crate::spill` lists what each host puts on
+  the ship (`cargo test -p cabin spill -- --ignored --nocapture`).
+- **Bought surfaces are matte.** No converted file carries the pack's
+  smoothness, so every bought material arrives at Blender's default
+  roughness of 0.5, and that satin sheen under a hall's lamps was a pale
+  smear across the middle of every big floor. The cabin draws every
+  opaque bought material at `art::BOUGHT_ROUGHNESS` (0.9) as it lands;
+  glass keeps its shine.
 
 ### Two voices: the whitebox speaks the palette, a bought mesh speaks its atlas
 

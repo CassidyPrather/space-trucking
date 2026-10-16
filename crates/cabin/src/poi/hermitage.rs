@@ -344,6 +344,21 @@ fn tunnel(k: &mut Kit) {
         k.put(p(POST, x, 0.0, -0.2).scale(0.5));
     }
     k.put(p(BEAM, -1.5, 2.42, -0.2).yaw(FRAC_PI_2).scale(0.6));
+    // Boards stood up between the frame and the rock, either side of the
+    // airlock. The tunnel is wider than the doorway, and the rock stops
+    // at its own walls: looking back out of the tunnel, the strip of
+    // mouth either side of the frame was the ship's own hull, seen from
+    // outside, a dark pane in it and a slot of the void at its foot.
+    // Two to a side, the outer one lapped over the inner (one plane each,
+    // or their overlap fights).
+    let stood = Quat::from_rotation_x(-FRAC_PI_2);
+    for (x, z) in [(-1.69, -0.16), (-1.435, -0.06), (1.435, -0.06), (1.69, -0.16)] {
+        k.put(
+            p(PLANK, x, 0.0, z)
+                .tilt(stood)
+                .stretch(v(1.0, 1.0, TUN_ROOF / 5.0)),
+        );
+    }
     // A lantern on its chain, off to the side.
     k.put(p(CHAIN, -1.2, TUN_ROOF + 0.1, -2.6).scale(0.3));
     k.put(p(LANTERN, -1.2, 1.55, -2.6));

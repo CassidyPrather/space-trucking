@@ -23,6 +23,9 @@
 //! `Envelope::walls` is the fix, once the hosts whose shelves stand
 //! behind their own stalls (law 2 then fails for them) are re-laid.
 
+// Plan arithmetic reads as `start + i * step`; fused forms would hide it.
+#![allow(clippy::suboptimal_flops)]
+
 use std::collections::{HashSet, VecDeque};
 
 use bevy::prelude::*;
@@ -65,9 +68,10 @@ fn obstacles(placed: &Placed) -> Vec<(Vec3, Vec3)> {
         .filter_map(|prop| world_box(&placed.frame, prop))
         .filter(|(lo, hi)| hi.y - lo.y > SLAB)
         .filter(|(lo, hi)| {
-            !ramps.iter().any(|(rlo, rhi)| {
-                lo.x < rhi.x && hi.x > rlo.x && lo.z < rhi.y && hi.z > rlo.y
-            })
+            let (lo, hi) = (lo.xz(), hi.xz());
+            !ramps
+                .iter()
+                .any(|(rlo, rhi)| lo.cmplt(*rhi).all() && hi.cmpgt(*rlo).all())
         })
         .filter(|(lo, hi)| {
             // Spanning a doorway: its box, grown a little across the
@@ -94,11 +98,15 @@ const DOOR_NEAR: f32 = 0.3;
 /// and not two walls that happen to line up.
 const DOOR_WIDE: f32 = 6.0;
 
+/// One line wall charts may stand in: along x or z, where across, at
+/// which deck, facing which way (all in centimetres or tenths).
+type Line = (bool, i32, i32, i32);
+
 /// **Every doorway of a space**, in plan: the gaps between wall charts
 /// that stand in one line (one plane, one deck, facing one way), the
 /// mouth among them. A prop's box near one is a frame, not a wall.
 fn doorways(placed: &Placed) -> Vec<(Vec2, Vec2)> {
-    let mut lines: Vec<((bool, i32, i32, i32), Vec<(f32, f32)>)> = Vec::new();
+    let mut lines: Vec<(Line, Vec<(f32, f32)>)> = Vec::new();
     for chart in placed.net.charts.iter().filter(|c| c.plane == Plane::Wall) {
         let (corner, u, v) = chart_frame(&placed.frame, chart);
         let (a, b) = ((corner + v).xz(), (corner + v + u).xz());

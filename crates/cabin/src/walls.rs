@@ -8,10 +8,20 @@
 //! own storey and not the next.
 //!
 //! So every wall and ceiling chart of every such host is sampled on a
-//! grid, and every sample must lie inside (or within a plate's depth of)
-//! some prop's measured box: a kit plate, a counter's face, a rock, a
-//! curtain. The ship berthed alongside counts, so an airlock collar that
-//! covers the mouth's own flanks covers them.
+//! grid, and every sample that lies inside (or within a plate's depth of)
+//! no prop's measured box is listed: a kit plate, a counter's face, a
+//! rock, a curtain all cover. The ship berthed alongside counts, so an
+//! airlock collar that covers the mouth's own flanks covers them.
+//!
+//! A listing and not a law: glass is a chart with nothing drawn on it on
+//! purpose (a shop front, a great window, a curtained bay whose drapes
+//! are a switch's), and so is an invisible wall round a pump island or
+//! a trellis of hung herbs. What is left after those is a hole. It found
+//! the strips either side of the Hermitage's airlock, where the tunnel's
+//! rock stopped short of the frame and the ship's own hull showed.
+
+// Plan arithmetic reads as `start + i * step`; fused forms would hide it.
+#![allow(clippy::suboptimal_flops)]
 
 use bevy::prelude::*;
 use space_trucking::sim::hosts::HOSTS;
@@ -73,9 +83,9 @@ fn bare(name: &str, faces: &[Face], props: &[Prop]) -> Vec<String> {
     for face in faces {
         let normal = face.across.cross(face.down).normalize_or_zero().abs();
         let pad = normal * DEPTH;
-        let (w, h) = (face.across.length(), face.down.length());
-        let (du, dv) = (face.across / w, face.down / h);
-        let (iw, ih) = (w - 2.0 * INSET, h - 2.0 * INSET);
+        let (wide, tall) = (face.across.length(), face.down.length());
+        let (du, dv) = (face.across / wide, face.down / tall);
+        let (iw, ih) = (wide - 2.0 * INSET, tall - 2.0 * INSET);
         if iw <= 0.0 || ih <= 0.0 {
             continue;
         }
@@ -94,8 +104,8 @@ fn bare(name: &str, faces: &[Face], props: &[Prop]) -> Vec<String> {
             for j in 0..nv {
                 #[allow(clippy::cast_precision_loss)]
                 let (a, b) = (
-                    (INSET + i as f32 * PITCH).min(w - INSET),
-                    (INSET + j as f32 * PITCH).min(h - INSET),
+                    (INSET + i as f32 * PITCH).min(wide - INSET),
+                    (INSET + j as f32 * PITCH).min(tall - INSET),
                 );
                 let p = face.corner + du * a + dv * b;
                 if !near

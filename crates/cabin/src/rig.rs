@@ -521,7 +521,7 @@ impl Skin {
 pub struct CabinCamera;
 
 /// Cabin lights the omen may dim, remembering their honest brightness.
-#[derive(Component, Clone, Copy)]
+#[derive(Component)]
 pub struct Dimmable {
     pub intensity: f32,
 }

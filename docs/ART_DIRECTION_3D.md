@@ -389,26 +389,14 @@ palette instrument*:
   fire** — which is cargo, burning — reaches its own chamber and stops
   at the doorway wall. Both carry `Dimmable` at the brightness they
   actually burn, so neither can quietly opt out of the omen. A
-  **host's lamps** are held to the same wall, without being made
-  smaller: a station hall's work lamps were lighting the hold through
-  the ship's flank brighter than the ship's own ceiling lamp, and
-  cutting their range at the mouth darkened the station's own counter
-  with it. So each host lamp whose sphere would carry more than a step
-  past the mouth (`doorlight::MOUTH_SPILL`) is drawn whichever of two
-  ways keeps more of its light where the crew works
-  (`doorlight::fit`): cut at the mouth, which is nearly free for a lamp
-  hung deep, or as a spot of the same light, range and brightness whose
-  cone is all but a hemisphere leaning into the host, tilted so every
-  surface of the ship in its reach is behind its rim, with a second spot
-  behind that rim cut at the sill, so the host's own mouth wall keeps
-  what a cut lamp gives it (the two meet in a soft, slightly dimmer
-  seam). `crate::spill`
-  holds both halves: no host lamp lights the ship past the sill, and
-  every place the crew works in a host — its offer and stock paint, its
-  fixtures, the deck inside the mouth — keeps at least six sevenths of
-  what the same lamps burning all round gave it, bar a short list of
-  plates and racks that stand in front of a lamp toward the door, where
-  the light that fell on them fell through the door onto the ship too.
+  **host's lamps** are not held to it, and do light the hold through
+  the ship's flank while docked: cutting their range at the mouth
+  darkened each station's own counter and doorway, and splitting them
+  into spots drew a hard band across the mouth wall, both worse to the
+  eye than the leak. With no shadow maps the range is a lamp's only
+  occluder, so no lamp can light a mouth wall and stop at the hull an
+  arm's length behind it. `crate::spill` lists what each host puts on
+  the ship (`cargo test -p cabin spill -- --ignored --nocapture`).
 - **Bought surfaces are matte.** No converted file carries the pack's
   smoothness, so every bought material arrives at Blender's default
   roughness of 0.5, and that satin sheen under a hall's lamps was a pale

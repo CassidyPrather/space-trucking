@@ -304,7 +304,6 @@ fn drift_motes(
     mote_mat: Res<MoteMat>,
     camera: Query<&Transform, (With<CabinCamera>, Without<Mote>)>,
     lights: Query<(&PointLight, &GlobalTransform)>,
-    spots: Query<(&SpotLight, &GlobalTransform)>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut motes: Query<(&Mote, &mut Transform)>,
 ) {
@@ -318,18 +317,10 @@ fn drift_motes(
         .filter(|placed| !placed.is_scenery())
         .map(Placed::bounds)
         .collect();
-    // A host's lamp that would reach the ship burns as a spot
-    // (`doorlight::fit`); the air pools under it all the same.
     let lamps: Vec<(Vec3, f32, f32)> = lights
         .iter()
-        .map(|(light, at)| (at, light.intensity, light.range))
-        .chain(
-            spots
-                .iter()
-                .map(|(light, at)| (at, light.intensity, light.range)),
-        )
-        .filter(|(_, intensity, _)| *intensity > 0.0)
-        .map(|(at, intensity, range)| (at.translation(), intensity, range))
+        .filter(|(light, _)| light.intensity > 0.0)
+        .map(|(light, at)| (at.translation(), light.intensity, light.range))
         .collect();
     for (mote, mut transform) in &mut motes {
         let drift = Vec3::new(

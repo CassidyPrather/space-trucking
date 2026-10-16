@@ -304,11 +304,15 @@ fn well(out: &mut Vec<Prop>) {
         .scale(s),
     );
     // The pipe bundle along the well's deckhead, and the cable swags.
+    // The bundle's top is half a metre over its origin and the swag's
+    // ends 0.14 m over its own: each is set so that it meets the
+    // deckhead. (They hung 0.2 m and a metre under it, the swags at head
+    // height over the bridge with nothing holding either end.)
     for x in [-1.6, 1.6] {
         out.push(
             Prop::new(
                 "sm_prop_pipe_large_bundle_01",
-                Vec3::new(x, 2.0f32.mul_add(deck, -0.7), -2.5),
+                Vec3::new(x, 2.0f32.mul_add(deck, -0.5), -2.5),
             )
             .yaw(-FRAC_PI_2),
         );
@@ -317,7 +321,7 @@ fn well(out: &mut Vec<Prop>) {
         out.push(
             Prop::new(
                 "sm_prop_cable_01",
-                Vec3::new(x, 2.0f32.mul_add(deck, -1.1), -3.75),
+                Vec3::new(x, 2.0f32.mul_add(deck, -0.14), -3.75),
             )
             .yaw(FRAC_PI_2),
         );
@@ -333,7 +337,8 @@ fn well(out: &mut Vec<Prop>) {
 /// extinguisher nobody has ever checked.
 fn furnace(out: &mut Vec<Prop>) {
     out.push(Prop::new("sm_prop_tech_furnace_01", Vec3::new(0.0, 0.0, 7.95)).scale(0.8));
-    out.push(Prop::new("sm_prop_extinguisher_02", Vec3::new(2.3, 1.2, 4.4)).yaw(-FRAC_PI_2));
+    // On the aisle's bulkhead (x = 2.5 m), its bracket at its origin.
+    out.push(Prop::new("sm_prop_extinguisher_02", Vec3::new(2.49, 1.2, 4.4)).yaw(-FRAC_PI_2));
     out.push(Prop::new("sm_prop_vent_01", Vec3::new(-2.4, 1.0, 6.5)).yaw(FRAC_PI_2));
 }
 
@@ -360,8 +365,10 @@ fn airlocks(out: &mut Vec<Prop>) {
     };
     out.push(sill(Vec3::new(-5.625, 0.0, 1.25), Vec3::NEG_Z));
     out.push(sill(Vec3::new(5.0, 0.0, -1.25), Vec3::NEG_Z));
+    // Their backs on the hull's inner face (x = −5 m): the mesh is 0.12 m
+    // deep behind its origin.
     for z in [1.77, 2.43] {
-        out.push(Prop::new("sm_prop_space_suit_01", Vec3::new(-4.85, 0.3, z)).yaw(FRAC_PI_2));
+        out.push(Prop::new("sm_prop_space_suit_01", Vec3::new(-4.875, 0.3, z)).yaw(FRAC_PI_2));
     }
     out.push(Prop::new("sm_prop_locker_01", Vec3::new(4.95, 0.0, -0.4)).yaw(-FRAC_PI_2));
     out.push(Prop::new("sm_prop_locker_01", Vec3::new(4.95, 0.0, 0.5)).yaw(-FRAC_PI_2));

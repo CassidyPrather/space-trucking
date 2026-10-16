@@ -246,6 +246,7 @@ fn build() -> Net {
         Verb::Toggle(verbs::DRAPES),
     );
 
+    b.footing(super::footing::PARLOR);
     b.finish()
 }
 

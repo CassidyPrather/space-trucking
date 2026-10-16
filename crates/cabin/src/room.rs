@@ -692,13 +692,19 @@ fn shell(commands: &mut Commands, skin: &Skin, placed: &Placed, tag: InRoom) {
 }
 
 /// The colour a tile class is painted, if it is painted at all.
+///
+/// `Fixture` paint is not drawn: the only `Fixture` a chart paints is
+/// the deck under a space's furniture (`hosts::Build::footing`, derived
+/// by `crate::footing`), and the furniture standing there is the tell.
+/// A dark slab under every counter and bunk would show round the edges
+/// of each one as a shadow nothing casts. A fixture's own hardware is
+/// drawn by its fixture, not its paint.
 const fn tile_coat(tile: Tile) -> Option<Color> {
     match tile {
-        Tile::Plain | Tile::Staging => None,
+        Tile::Plain | Tile::Staging | Tile::Fixture => None,
         Tile::Offer => Some(palette::TRIM_GIVE),
         Tile::Stock => Some(palette::TRIM_SHELF),
         Tile::Consume => Some(palette::EMBER),
-        Tile::Fixture => Some(palette::SOCKET),
     }
 }
 

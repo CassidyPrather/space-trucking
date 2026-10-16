@@ -78,8 +78,11 @@ the same shape for the ship and every host:
   the door. Nothing assumes a box.
 - **Paint.** Each chart's base tile class, with rect overrides: the
   furnace hopper is `Consume`, a station's shelf `Stock`, its counter
-  `Offer`, a fixture's footprint `Fixture`. One declaration that the
-  rules and the paint both read, exactly as before.
+  `Offer`, a fixture's footprint `Fixture`, and the deck under the
+  look's furniture `Fixture` too (its **footing**, derived from the
+  props by the cabin and written to `src/sim/hosts/footing.rs`; see
+  docs/HOSTS.md). One declaration that the rules and the paint both
+  read, exactly as before.
 - **Fixtures.** Click-functional hardware set into a chart: a cell rect
   and a **verb**. See *Interactive hardware* below.
 - **Walks.** Where a body may stand that is not a chart: the treads of a

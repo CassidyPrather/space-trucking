@@ -322,10 +322,12 @@ fn well(out: &mut Vec<Prop>) {
             .yaw(FRAC_PI_2),
         );
     }
-    // Strapped bundles in the well: the hold's own. (The kit's cargo cage
-    // went: its shelves carry lettered paper notices.)
-    out.push(Prop::new("sm_prop_cargo_01", Vec3::new(-1.6, 0.0, 2.6)).yaw(0.2));
-    out.push(Prop::new("sm_prop_cargo_01", Vec3::new(1.8, 0.0, -3.0)).yaw(-0.4));
+    // Nothing of the look's stands on the well deck. Two strapped
+    // bundles used to — the hold's own — and a bundle nobody can lift is
+    // a fake crate in the one floor the hold is for: the yard's rubbish
+    // stood half inside them, and their footing (`crate::footing`) would
+    // have refused a dozen of the well's cells to everything the player
+    // brings aboard. The yard's own rubbish says the hold is lived in.
 }
 
 /// **The furnace**, aft: the boiler on its legs against the back wall

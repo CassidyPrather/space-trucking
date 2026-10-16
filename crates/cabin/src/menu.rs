@@ -541,10 +541,7 @@ pub fn ui_scale(height: f32) -> f32 {
     ((height / DESIGN_HEIGHT * 2.0).round() / 2.0).max(0.5)
 }
 
-fn scale(
-    window: Single<&Window, With<bevy::window::PrimaryWindow>>,
-    mut ui: ResMut<UiScale>,
-) {
+fn scale(window: Single<&Window, With<bevy::window::PrimaryWindow>>, mut ui: ResMut<UiScale>) {
     let want = ui_scale(window.height());
     if window.height() >= 1.0 && (ui.0 - want).abs() > f32::EPSILON {
         ui.0 = want;

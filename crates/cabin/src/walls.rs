@@ -97,7 +97,10 @@ fn bare(name: &str, faces: &[Face], props: &[Prop]) -> Vec<String> {
             .map(|(blo, bhi)| (*blo - pad, *bhi + pad))
             .collect();
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let (nu, nv) = ((iw / PITCH).ceil() as u32 + 1, (ih / PITCH).ceil() as u32 + 1);
+        let (nu, nv) = (
+            (iw / PITCH).ceil() as u32 + 1,
+            (ih / PITCH).ceil() as u32 + 1,
+        );
         let mut missed = 0_usize;
         let (mut miss_lo, mut miss_hi) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
         for i in 0..nu {

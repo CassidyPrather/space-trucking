@@ -164,7 +164,11 @@ const HUNG: &[(&str, Hang, &str)] = &[
         Hang::Off(0.12),
         "the Wanderer's drapes, on their rods off the wall, their hems clear of the floor",
     ),
-    ("venus_drape_shut", Hang::Off(0.12), "the same drapes, drawn"),
+    (
+        "venus_drape_shut",
+        Hang::Off(0.12),
+        "the same drapes, drawn",
+    ),
 ];
 
 /// How `asset` is let hang, if it is.
@@ -271,18 +275,36 @@ const STANDS: f32 = 0.45;
 /// **What is meant to be set into the floor**, by mesh, with why.
 const SET_IN: &[(&str, &str)] = &[
     // Rails and posts: their feet are bolted or dug in.
-    ("venus_rail", "a balcony rail, its posts' feet let into the deck"),
-    ("sm_bld_railing_half_01", "a rail, its posts' feet let into the deck"),
+    (
+        "venus_rail",
+        "a balcony rail, its posts' feet let into the deck",
+    ),
+    (
+        "sm_bld_railing_half_01",
+        "a rail, its posts' feet let into the deck",
+    ),
     (
         "sm_bld_platform_railing_02",
         "the pump loft's rail, side-mounted: its posts run down the platform's edge",
     ),
-    ("sm_bld_bunker_beam_wood_01", "Mars's timber posts, dug into the floor"),
-    ("sm_prop_greeble_pipe_01", "pipework running down into the deck"),
+    (
+        "sm_bld_bunker_beam_wood_01",
+        "Mars's timber posts, dug into the floor",
+    ),
+    (
+        "sm_prop_greeble_pipe_01",
+        "pipework running down into the deck",
+    ),
     // What grows, settles or is heaped: nothing with a flat foot.
     ("sm_prop_plant_corn_01_l", "rooted in the greenhouse bed"),
-    ("sm_prop_plant_bush_01_pepper", "rooted in the greenhouse bed"),
-    ("sm_prop_plant_bush_02_tomato", "rooted in the greenhouse bed"),
+    (
+        "sm_prop_plant_bush_01_pepper",
+        "rooted in the greenhouse bed",
+    ),
+    (
+        "sm_prop_plant_bush_02_tomato",
+        "rooted in the greenhouse bed",
+    ),
     ("venus_flamingo", "a lawn flamingo, on its stakes"),
     ("venus_fountain", "the fountain's basin, set into the floor"),
     ("venus_jets", "the fountain's jets, rising out of its water"),
@@ -299,9 +321,18 @@ const SET_IN: &[(&str, &str)] = &[
     ("sat_env_scrap_pile_02", "a heap of scrap"),
     ("hermitage_ground_planks_01", "planks laid into the mud"),
     ("hermitage_path_rock_group_02", "rocks in the cave floor"),
-    ("hermitage_mushroom_patch_01", "mushrooms, growing out of the floor"),
-    ("hermitage_fairy_house_02", "a toadstool house, grown into the floor"),
-    ("hermitage_stalagmite_03", "a stalagmite, grown up out of the floor"),
+    (
+        "hermitage_mushroom_patch_01",
+        "mushrooms, growing out of the floor",
+    ),
+    (
+        "hermitage_fairy_house_02",
+        "a toadstool house, grown into the floor",
+    ),
+    (
+        "hermitage_stalagmite_03",
+        "a stalagmite, grown up out of the floor",
+    ),
     ("jup_flame", "a flame, its root in the coals it burns from"),
     (
         "wreck_blanket",

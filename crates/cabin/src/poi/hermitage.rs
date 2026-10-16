@@ -352,7 +352,12 @@ fn tunnel(k: &mut Kit) {
     // Two to a side, the outer one lapped over the inner (one plane each,
     // or their overlap fights).
     let stood = Quat::from_rotation_x(-FRAC_PI_2);
-    for (x, z) in [(-1.69, -0.16), (-1.435, -0.06), (1.435, -0.06), (1.69, -0.16)] {
+    for (x, z) in [
+        (-1.69, -0.16),
+        (-1.435, -0.06),
+        (1.435, -0.06),
+        (1.69, -0.16),
+    ] {
         k.put(
             p(PLANK, x, 0.0, z)
                 .tilt(stood)

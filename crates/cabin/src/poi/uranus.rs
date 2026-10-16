@@ -356,8 +356,11 @@ fn hall(out: &mut Vec<Prop>) {
     // The wire is 6.85 m as modelled: drawn up to the roof and no
     // further (it ran on 1.75 m out through the roof into the night).
     out.push(
-        p("sat_bld_crane_hook_wire_01", 0.6, 2.4, -12.5)
-            .stretch(Vec3::new(1.0, (ROOF - 2.4) / 6.85, 1.0)),
+        p("sat_bld_crane_hook_wire_01", 0.6, 2.4, -12.5).stretch(Vec3::new(
+            1.0,
+            (ROOF - 2.4) / 6.85,
+            1.0,
+        )),
     );
     // Behind the well, what the works has dug and boiled: salt in sacks,
     // gems in their rock, a drum of the paint that glows.
@@ -526,9 +529,7 @@ fn fittings(out: &mut Vec<Prop>) {
 }
 
 fn pendant_sideways(z: f32) -> Prop {
-    p("pendant_shade", HX, 5.6, z)
-        .tilt(tipped())
-        .scale(1.5)
+    p("pendant_shade", HX, 5.6, z).tilt(tipped()).scale(1.5)
 }
 
 const fn pendant_hanging(z: f32) -> Prop {

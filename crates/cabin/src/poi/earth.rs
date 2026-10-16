@@ -534,7 +534,13 @@ fn workstation(out: &mut Vec<Prop>, at: Vec3, look: f32) {
     out.push(Prop::new(CHAIR, at - fwd * 0.8).yaw(look));
     // The partition's own run is −X from its origin.
     let side = v(fwd.z, 0.0, -fwd.x);
-    out.push(Prop::new(CUBICLE, at - fwd * 1.3 + side * 1.0 - Vec3::Y * CUBICLE_FOOT).yaw(look));
+    out.push(
+        Prop::new(
+            CUBICLE,
+            at - fwd * 1.3 + side * 1.0 - Vec3::Y * CUBICLE_FOOT,
+        )
+        .yaw(look),
+    );
 }
 
 /// The railing round the well at deck height `y`.

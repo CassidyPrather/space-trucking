@@ -546,14 +546,7 @@ fn rigging(out: &mut Vec<Prop>) {
             }
             // On the hull plate, as the shaft's are on its wall.
             out.push(strip("neptune_strip_cyan", Vec3::new(-HX, y, z), Vec3::X).scale(2.2));
-            out.push(
-                strip(
-                    "neptune_strip_cyan",
-                    Vec3::new(HX, y, z),
-                    Vec3::NEG_X,
-                )
-                .scale(2.2),
-            );
+            out.push(strip("neptune_strip_cyan", Vec3::new(HX, y, z), Vec3::NEG_X).scale(2.2));
         }
     }
 }
@@ -693,7 +686,9 @@ fn flashes() -> Vec<Flash> {
             lamp: Some(Lamp::new(Vec3::new(0.0, 5.0, -21.0), pale, 200_000.0, 8.0)),
             // On the grating: its foot is 0.29 m under its origin at
             // this size (set 0.1 m up, it stood through the deck).
-            kick: leak(vec![p("neptune_winch", 1.8, DECK + 0.292, -23.8).scale(2.2)]),
+            kick: leak(vec![
+                p("neptune_winch", 1.8, DECK + 0.292, -23.8).scale(2.2),
+            ]),
             travel: Vec3::new(0.0, 0.3, 0.0),
             secs: 1.2,
         },

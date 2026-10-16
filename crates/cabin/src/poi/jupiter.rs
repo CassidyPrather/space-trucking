@@ -398,7 +398,11 @@ fn gallery(k: &mut Kit) {
     // underside, and along the girder's face (z −17.21), which it is
     // strung from. (It hung a metre out in front of the edge, held by
     // nothing.)
-    k.run(p(BULBS, -4.2, under - 0.03, -17.135), v(M * 1.6, 0.0, 0.0), 3);
+    k.run(
+        p(BULBS, -4.2, under - 0.03, -17.135),
+        v(M * 1.6, 0.0, 0.0),
+        3,
+    );
     k.run(
         p(BULBS, -5.2, under - 0.03, -15.5).yaw(FACE_NEG_X),
         v(0.0, 0.0, 4.0),
@@ -608,7 +612,11 @@ fn clutter(k: &mut Kit) {
     k.put(p(TROLLEY, -3.3, 0.151, -2.0).yaw(2.6));
     k.put(p(BOTTLE, -3.3, 0.12, -2.25).yaw(0.3));
     // Jerrycans by the compressor.
-    k.put(p(JERRYCAN, -6.9, 0.0, -8.1).yaw(FRAC_PI_2).scale(JERRY_SIZE));
+    k.put(
+        p(JERRYCAN, -6.9, 0.0, -8.1)
+            .yaw(FRAC_PI_2)
+            .scale(JERRY_SIZE),
+    );
     k.put(p(JERRYCAN, -6.4, 0.0, -8.0).yaw(1.2).scale(JERRY_SIZE));
     // Stools at the dispatchers' desk and the filler.
     k.put(p(STOOL, 1.0, UP, -17.9));

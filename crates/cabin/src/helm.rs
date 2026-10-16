@@ -103,6 +103,82 @@ const LEVER_PANEL: Rect = Rect::new(
     layout::LAUNCH_LEVER.h + 40.0,
 );
 
+/// How much of the lever rect's height a full pull drags through: the
+/// gesture layer's own `TRACK_FRACTION` (`crate::gesture`), restated
+/// here because the knob has to fall exactly as far as the hand that
+/// drags it, and that module's arithmetic is not this one's to open.
+const TRACK: f32 = 0.55;
+
+/// The knob's size, metres.
+const KNOB: f32 = 0.08;
+
+/// **Where the knob stands `travel` of the way down its pull**, `0..=1`,
+/// in the world: on the lever's face, at its rect's middle across, from
+/// the top of a track as long as a whole pull is.
+///
+/// The handle used to stand still. It rode a cargo rig once, whose
+/// pivot the gesture layer's `travel` swung; when the rig went, the
+/// plate was rebuilt as a bare block with the knob glued to its middle,
+/// and a pull dragged nothing: the hand went down, the knob stayed put,
+/// and the ship cast off out of nowhere at the detent.
+fn on_lever(travel: f32) -> Vec3 {
+    let face = lever_face();
+    let lever = layout::LAUNCH_LEVER;
+    let down = travel
+        .mul_add(TRACK, (1.0 - TRACK) * 0.5)
+        .mul_add(lever.h, lever.y);
+    let across = lever.w.mul_add(0.5, lever.x);
+    let on_u = ((across - face.rect.x) / face.rect.w).mul_add(2.0, -1.0);
+    let on_v = ((down - face.rect.y) / face.rect.h).mul_add(2.0, -1.0);
+    face.center + face.half_u * on_u + face.half_v * on_v
+}
+
+/// The launch handle's knob: it slides down its slot with the pull.
+#[derive(Component)]
+struct LeverKnob {
+    normal: Vec3,
+}
+
+/// Bolt the launch handle to the lever's plate (turned `rot`, facing
+/// `normal`): the slot it runs down, a dark groove cut along the track so
+/// the plate says which way it is pulled before anyone pulls it, and the
+/// knob at the slot's top.
+fn handle(
+    commands: &mut Commands,
+    skin: &crate::rig::Skin,
+    materials: &mut Assets<StandardMaterial>,
+    rot: Quat,
+    normal: Vec3,
+) {
+    let (top, bottom) = (on_lever(0.0), on_lever(1.0));
+    commands.spawn((
+        Mesh3d(skin.cube.clone()),
+        MeshMaterial3d(skin.socket.clone()),
+        Transform::from_translation(top.midpoint(bottom) - normal * 0.003)
+            .with_rotation(rot)
+            .with_scale(Vec3::new(0.035, top.distance(bottom) + 0.09, 0.03)),
+        Helm,
+    ));
+    let knob = glow::phosphor(materials, palette::AMBER, 1.5);
+    commands.spawn((
+        Mesh3d(skin.cube.clone()),
+        MeshMaterial3d(knob),
+        Powered(palette::AMBER.to_linear() * 1.5),
+        Transform::from_translation(top + normal * 0.04)
+            .with_rotation(rot)
+            .with_scale(Vec3::splat(KNOB)),
+        LeverKnob { normal },
+        Helm,
+    ));
+}
+
+/// Bring the lever's knob down its slot with the hand pulling it.
+fn pull(grips: Res<crate::gesture::Grips>, mut knobs: Query<(&LeverKnob, &mut Transform)>) {
+    for (knob, mut at) in &mut knobs {
+        at.translation = on_lever(grips.launch.travel) + knob.normal * 0.04;
+    }
+}
+
 /// Marks the helm's own entities.
 #[derive(Component)]
 pub struct Helm;
@@ -112,7 +188,7 @@ pub struct HelmPlugin;
 impl Plugin for HelmPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, stations)
-            .add_systems(Update, (spawn, read).chain().in_set(Phase::View));
+            .add_systems(Update, (spawn, read, pull).chain().in_set(Phase::View));
     }
 }
 
@@ -277,16 +353,7 @@ fn spawn(
         .with_scale(Vec3::new(half_u.length() * 1.7, sill - foot, 0.16)),
         Helm,
     ));
-    let knob = glow::phosphor(&mut materials, palette::AMBER, 1.5);
-    commands.spawn((
-        Mesh3d(skin.cube.clone()),
-        MeshMaterial3d(knob),
-        Powered(palette::AMBER.to_linear() * 1.5),
-        Transform::from_translation(lever.center + normal * 0.04)
-            .with_rotation(rot)
-            .with_scale(Vec3::new(0.08, 0.08, 0.08)),
-        Helm,
-    ));
+    handle(&mut commands, &skin, &mut materials, rot, normal);
     let hub = bridge(GAUGE_AT.0, GAUGE_AT.1, GAUGE_AT.2);
     gauge(&mut commands, &skin, &mut materials, hub);
 }
@@ -585,6 +652,29 @@ mod tests {
                 envelope.holds(stand),
                 "no deck to stand on {aft} m aft of the chair"
             );
+        }
+    }
+
+    /// **The knob comes down its slot with the pull**: its track runs
+    /// down the lever's face, the whole of it on the plate, and the knob
+    /// stands at its top at rest.
+    #[test]
+    fn the_knob_rides_the_pull() {
+        let face = lever_face();
+        let (top, bottom) = (on_lever(0.0), on_lever(1.0));
+        assert!(top.y > bottom.y + 0.05, "the pull does not run down");
+        for at in [top, bottom] {
+            let d = at - face.center;
+            assert!(
+                d.dot(face.normal()).abs() < 1e-4,
+                "the track leaves the face"
+            );
+            for half in [face.half_u, face.half_v] {
+                assert!(
+                    KNOB.mul_add(0.5, d.dot(half.normalize()).abs()) < half.length(),
+                    "the knob runs off the plate"
+                );
+            }
         }
     }
 

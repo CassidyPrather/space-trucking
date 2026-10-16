@@ -38,7 +38,12 @@ Dev builds trade frame rate for compile speed; dev tooling:
 kind across every berth class, mid-run and actuated off defaults — in
 a sandbox that never touches your real save. Sweep the whole
 attachment surface in one sitting; the fixture's own test keeps its
-board legal as rules grow.
+board legal as rules grow. `--size 1024x768` opens the window at
+another shape, and for what a still frame hides a shot can be driven:
+`--drive "shift@0-2 w@0-2 e@2.5"` presses keys on the shot's counted
+clock, `--seq 0,0.25,0.5` fires the shutter at each of those seconds,
+`--trace` prints the camera and the floor under it every frame, and
+`--hz 144` steps that clock at another frame rate (`crates/cabin/src/drive.rs`).
 
 Controls: mouse looks and `WASD` walks (hold `Shift` to run); with empty hands, aim at a
 station and click (or press `E`) to focus it — the camera glides to a

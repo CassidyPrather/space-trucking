@@ -168,5 +168,6 @@ fn build() -> Net {
     // cell x is X = −6 − x.
     b.fixture(far[0], Rect::new(0, 6, 1, 1), Verb::Press(2));
 
+    b.footing(super::footing::MARS);
     b.finish()
 }

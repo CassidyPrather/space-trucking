@@ -361,5 +361,6 @@ fn build() -> Net {
     // The office's desk, against its back wall.
     b.fixture(desk, Rect::new(18, 2, 1, 1), Verb::Toggle(verbs::MONITORS));
 
+    b.footing(super::footing::PUMP);
     b.finish()
 }

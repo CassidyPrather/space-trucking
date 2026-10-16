@@ -436,7 +436,7 @@ fn hangar(
         wake.left = WAKE_LEN;
     }
 
-    let t = time.elapsed_secs();
+    let t = crate::glow::seconds(&time);
     let deliveries = sim.deliveries();
     for (HangarLamp(i), material) in &lamps {
         let Some(mut mat) = materials.get_mut(&material.0) else {

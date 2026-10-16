@@ -157,5 +157,6 @@ fn build() -> Net {
     // The stair up the port hull, rising away from the mouth to the
     // gallery at z −12.
     b.walk([c(-12), 0, c(-12)], [c(-8), up, c(-6)], Some(Dir::NegZ));
+    b.footing(super::footing::JUPITER);
     b.finish()
 }

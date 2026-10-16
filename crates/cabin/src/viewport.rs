@@ -470,10 +470,17 @@ type GlassQuery<'w, 's> = Query<
 /// Motion clocks the sim refuses to own: a held phase clock, a streaming
 /// odometer, the smoothed stream speed, and the jump-flood timer. Frozen
 /// wholesale while paused — a paused world should look paused.
+///
+/// The two that only ever grow are kept in `f64`: the game is left running
+/// for days, and an `f32` odometer forty hours into a haul steps the
+/// streaks by a third more or less each frame — the stream visibly
+/// stutters — while an `f32` phase clock stops advancing altogether a few
+/// days in. The odometer is folded at the stream's own period
+/// ([`STREAM_SPAN`] over [`STREAM_GAIN`]), where the fold is invisible.
 #[derive(Resource, Default)]
 struct SkyClock {
-    t: f32,
-    run: f32,
+    t: f64,
+    run: f64,
     speed: f32,
     jump: f32,
 }
@@ -502,8 +509,9 @@ impl SkyClock {
         };
         let ease = 1.0 - (-dt / SPEED_EASE).exp();
         self.speed = (target - self.speed).mul_add(ease, self.speed);
-        self.t += dt;
-        self.run = dt.mul_add(self.speed + IDLE_DRIFT, self.run);
+        self.t += f64::from(dt);
+        self.run = (f64::from(dt * (self.speed + IDLE_DRIFT)) + self.run)
+            % f64::from(STREAM_SPAN / STREAM_GAIN);
     }
 
     /// Normalized jump heat.
@@ -1933,7 +1941,13 @@ fn drive_void(
 ) {
     let sim = &shell.bridge.sim;
     clock.update(time.delta_secs(), sim);
-    let t = clock.t;
+    // The encounters' bobs and the parade's turns loop on the
+    // decorations' long fold (`glow::LOOP`); the turning field and the
+    // worlds are angles, taken whole in `f64` and folded to a turn.
+    #[allow(clippy::cast_possible_truncation)] // folded first
+    let t = (clock.t % crate::glow::LOOP) as f32;
+    #[allow(clippy::cast_possible_truncation)] // folded to a turn first
+    let turn = |rate: f64| (clock.t * rate % std::f64::consts::TAU) as f32;
 
     // The deep field rides the eye and turns on the ambient drift. It
     // hangs on the CREW, not on a sky: every window aboard shares one
@@ -1945,12 +1959,18 @@ fn drive_void(
             bevy::transform::components::GlobalTransform::translation,
         );
         shellt.translation = eye;
-        shellt.rotation = Quat::from_euler(EulerRot::YXZ, t * DRIFT, t * DRIFT * 0.37, 0.0);
+        shellt.rotation = Quat::from_euler(
+            EulerRot::YXZ,
+            turn(f64::from(DRIFT)),
+            turn(f64::from(DRIFT) * 0.37),
+            0.0,
+        );
     }
 
     // The stream: real motion, aft, stretched by the smoothed speed.
     let stretch = clock.speed.mul_add(STREAK, 1.0);
-    let run = clock.run * STREAM_GAIN;
+    #[allow(clippy::cast_possible_truncation)] // folded under one span
+    let run = clock.run as f32 * STREAM_GAIN;
     for (fleck, mut transform) in &mut flecks {
         let along = STREAM_SPAN.mul_add(-0.5, (fleck.along + run).rem_euclid(STREAM_SPAN));
         transform.translation = SHIP_MID + fleck.lane + Vec3::Z * along;
@@ -1973,7 +1993,7 @@ fn drive_void(
                 let (at, r) = world_pose(world.slot, g);
                 transform.translation = at;
                 transform.scale = Vec3::splat(r.max(0.01));
-                transform.rotation = Quat::from_rotation_y(t * 0.05);
+                transform.rotation = Quat::from_rotation_y(turn(0.05));
                 vis.set_if_neq(Visibility::Visible);
             }
             Some(_) => commands.entity(entity).despawn(),

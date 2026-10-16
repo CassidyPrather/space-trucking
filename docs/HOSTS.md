@@ -142,6 +142,30 @@ handshake commits them.
 A fixture's cells refuse cargo, so put fixtures on walls or out of the
 way of the deck the crew needs.
 
+### Footing: the deck under your furniture refuses cargo
+
+Your furniture is your look's, and the sim cannot see a prop, so the
+deck under a counter, a bench or a bunk would still take a crate — the
+player's, a trade's answer, the yard's rubbish, the place's own stock —
+standing half inside it.
+So every net paints its **footing** `Fixture` last (`b.footing(...)` at
+the end of `build()`): the floor cells a standing prop fills, written
+down in `src/sim/hosts/footing.rs`. You never type that table. It is
+derived from your props and their measured boxes by
+`crates/cabin/src/footing.rs` (a prop fills a cell when its box holds
+the cell's middle between 0.2 and 0.5 m over the deck: a rug lies under
+that, a wall shelf hangs over it), and its test fails when a prop moves
+and the table does not. After moving furniture, write it again:
+
+    FOOTING_WRITE=1 cargo test -p cabin footing
+
+then run the sim's tests (a host test that sets cargo out on a cell now
+under your furniture wants a cell beside it). The hopper is left as
+it is (the furnace stands in it on purpose), and so are open frames (an arch, an
+awning on posts: `footing::OPEN`). A switch's `on` props come and go, so
+they refuse nothing; its `off` props are the space as it docks, and do.
+The footing is not drawn: the furniture is the tell.
+
 ## The look (`crates/cabin/src/poi/<host>.rs`)
 
 ```rust

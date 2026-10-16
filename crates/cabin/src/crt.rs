@@ -225,7 +225,7 @@ fn repaint(
     };
     let screens = &mut *screens;
     let sim = &shell.bridge.sim;
-    let t = time.elapsed_secs();
+    let t = crate::glow::seconds(&time);
     // The tubes run on the ship's power: dead glass in the blackout, and
     // stuttering back with the lamps (`fx::Mains`).
     screens.map_canvas.mood(mains.level, sim.omen());

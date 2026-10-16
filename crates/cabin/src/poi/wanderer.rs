@@ -1,4 +1,4 @@
-//! **???** â€” only there when three mysterious crates hum in a hold at
+//! **???** — only there when three mysterious crates hum in a hold at
 //! once (DESIGN.md).
 //!
 //! A sitting room. Pale blue walls with a white dado, a tan sofa with its
@@ -8,7 +8,7 @@
 //! the sky, the same room, upside down, a little different.
 //!
 //! Its net is `space_trucking::sim::hosts::wanderer`; everything here is in
-//! its frame, in metres (the mouth at the origin, the depth to âˆ’Z, Y up).
+//! its frame, in metres (the mouth at the origin, the depth to −Z, Y up).
 
 // Layout arithmetic reads as `start + i * step`; fused forms would hide it.
 #![allow(clippy::suboptimal_flops)]
@@ -211,7 +211,15 @@ fn hearth(out: &mut Vec<Prop>) {
 /// **The sitting**: the rug where the crates go, the sofa with its back
 /// to the door, the armchairs, the standing lamp, the television.
 fn sitting(out: &mut Vec<Prop>) {
-    out.push(p(RUG, -0.65, 0.0, -9.75).scale(1.6));
+    // The rug is the offer, so it is drawn to the offer's own measure
+    // (x −1.875..1.875, z −8.125..−11.25): at its natural proportions it
+    // fell a third of a metre short at either end, and the chalk ran out
+    // past it onto the bare boards.
+    out.push(
+        p(RUG, -0.65, 0.0, -9.75)
+            .scale(1.6)
+            .stretch(Vec3::new(1.0, 1.0, 1.27)),
+    );
     out.push(p(SOFA, -3.15, 0.0, -9.7).yaw(FRAC_PI_2));
     out.push(p(ARMCHAIR, 3.1, 0.0, -9.6).yaw(-1.92));
     out.push(p(ARMCHAIR, 1.9, 0.0, -6.6).yaw(PI + 0.55));
@@ -236,8 +244,11 @@ fn stair(out: &mut Vec<Prop>) {
     }
     out.push(p(NEWEL, X0 + M, UP, -7.5));
     out.push(p(NEWEL, X0 + 1.5, UP, -7.5));
-    // A chair on it, facing out at the sky, and a lamp left on.
-    out.push(p(CHAIR_MESH, X0 + 0.9, UP, -10.2).yaw(FRAC_PI_2 + 0.3));
+    // A chair on it, facing out at the sky, and a lamp left on. The
+    // chair stands short of the landing's back half, which is a shelf
+    // (the net's stock): a bed the place sets out there wants three
+    // clear rows of it, and stood in the chair's footing it had none.
+    out.push(p(CHAIR_MESH, X0 + 0.9, UP, -9.35).yaw(FRAC_PI_2 + 0.3));
     out.push(p(SIDE_TABLE, X0 + 0.75, UP, Z1 + 0.45));
     out.push(p(TABLE_LAMP, X0 + 0.5, UP + 0.42, Z1 + 0.4));
     out.push(p(PLANT, X0 + 2.0, UP, Z1 + 0.45).scale(0.8));
@@ -290,7 +301,16 @@ fn lamps() -> Vec<Lamp> {
 // ---- The toys ----
 
 fn switches() -> Vec<Switch> {
-    let drape = |asset| p(asset, X1, 0.1, WINDOW_Z).yaw(-FRAC_PI_2);
+    // The drape is 2.45 m across and the window's module 2.5: hung at its
+    // own size it left a slot of the sky down either jamb, which caught
+    // the eye from anywhere along the wall. Drawn a little wider, centred
+    // on the module, it laps both jambs.
+    let lap = 1.05;
+    let drape = |asset| {
+        p(asset, X1, 0.1, WINDOW_Z + M * 0.5 - 1.248 * lap)
+            .yaw(-FRAC_PI_2)
+            .stretch(v(lap, 1.0, 1.0))
+    };
     let tv = |asset| Prop::new(asset, TV_AT).yaw(-FRAC_PI_2);
     let fourth_tucked = Prop::new(CHAIR_MESH, TABLE_AT + v(0.5, 0.0, -0.85));
     let fourth_out = Prop::new(CHAIR_MESH, TABLE_AT + v(1.0, 0.0, -1.5)).yaw(-0.7);

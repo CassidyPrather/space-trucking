@@ -251,5 +251,6 @@ fn build() -> Net {
         Verb::Press(verbs::HORN),
     );
 
+    b.footing(super::footing::URANUS);
     b.finish()
 }

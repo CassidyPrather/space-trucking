@@ -23,6 +23,8 @@ mod wanderer;
 mod wreck;
 
 pub use guild::tally as guild_tally;
+#[cfg(test)]
+pub use wreck::weightless as wreck_weightless;
 
 /// The look of `host`. Not `const`, whatever the stubs are: a host may
 /// build its look at run time behind a `OnceLock`, as `crate::ship` does.

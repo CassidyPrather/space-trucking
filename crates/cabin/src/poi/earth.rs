@@ -125,6 +125,11 @@ const WALL: &str = "earth_wall";
 const GLASS: &str = "sm_bld_wall_window_02";
 const TUBE: &str = "earth_tube";
 const CUBICLE: &str = "earth_cubicle";
+/// **How far the office pack's partition stands off its own origin**:
+/// the mesh's lowest point is 0.022 m up, so a partition set on the
+/// carpet hung a finger's width over it, a bright line under every one.
+/// Each is set this far down.
+const CUBICLE_FOOT: f32 = 0.022;
 const DESK: &str = "earth_desk";
 const CHAIR: &str = "cargo_chair_1";
 const CRT: &str = "cargo_e_waste_1";
@@ -529,7 +534,13 @@ fn workstation(out: &mut Vec<Prop>, at: Vec3, look: f32) {
     out.push(Prop::new(CHAIR, at - fwd * 0.8).yaw(look));
     // The partition's own run is −X from its origin.
     let side = v(fwd.z, 0.0, -fwd.x);
-    out.push(Prop::new(CUBICLE, at - fwd * 1.3 + side * 1.0).yaw(look));
+    out.push(
+        Prop::new(
+            CUBICLE,
+            at - fwd * 1.3 + side * 1.0 - Vec3::Y * CUBICLE_FOOT,
+        )
+        .yaw(look),
+    );
 }
 
 /// The railing round the well at deck height `y`.
@@ -642,8 +653,8 @@ fn pod(out: &mut Vec<Prop>, x0: f32, z0: f32) {
     let mid = M.mul_add(0.5, x0);
     out.push(p(DESK, mid, 0.0, z0 - 1.95));
     out.push(p(CRT, mid, 0.75, z0 - 2.0));
-    out.push(p(CUBICLE, x0 + 2.25, 0.0, z0 - 2.45));
-    out.push(p(CUBICLE, x0 + 2.45, 0.0, z0 - 2.25).yaw(RUN_PZ));
+    out.push(p(CUBICLE, x0 + 2.25, -CUBICLE_FOOT, z0 - 2.45));
+    out.push(p(CUBICLE, x0 + 2.45, -CUBICLE_FOOT, z0 - 2.25).yaw(RUN_PZ));
 }
 
 /// Every clerk's chair the shift bell jolts: the pods', and the back
@@ -674,13 +685,14 @@ fn offices(out: &mut Vec<Prop>) {
             out.push(p(DESK, x, 0.0, z));
             out.push(p(CRT, x, 0.75, z - 0.05));
         }
-        out.push(p(CUBICLE, x + 1.0, 0.0, BACK_ROWS[1] - 0.6));
+        out.push(p(CUBICLE, x + 1.0, -CUBICLE_FOOT, BACK_ROWS[1] - 0.6));
     }
     // The Face they all look at.
     out.push(p(FACE, -0.5, 1.6, Z_BACK + 0.01).scale(1.4));
     out.push(p(CLOCK, 3.5, 2.2, Z_BACK + 0.01).scale(0.6));
     out.push(
-        p(CAMERA, -11.5, 2.75, Z_BACK + 0.2)
+        // Under the gallery's deck (3 m), not through it.
+        p(CAMERA, -11.5, 2.69, Z_BACK + 0.2)
             .yaw(0.6)
             .tilt(Quat::from_rotation_x(0.5)),
     );
@@ -803,8 +815,11 @@ fn switches() -> Vec<Switch> {
                 .scale(1.25)
         })
         .collect();
+    // On the monitor wall's screens, half a centimetre proud of their
+    // fronts (Z_BACK + 0.19): at 0.22 the Face hung three centimetres in
+    // front of every set.
     for (x, y) in monitor_wall() {
-        faces.push(p(FACE, x, y, Z_BACK + 0.22).scale(0.55));
+        faces.push(p(FACE, x, y, Z_BACK + 0.195).scale(0.55));
     }
     // The Audit: a red light on every post, and the contractors' chute
     // shut.
@@ -814,7 +829,10 @@ fn switches() -> Vec<Switch> {
     // The blinds, down until somebody pulls them.
     let blinds: Vec<Prop> = BLINDED
         .iter()
-        .map(|&z| p("earth_blinds", X1 - 0.45, UP - 0.18, z).yaw(RUN_NZ))
+        // Hung against the window walls' frames (their inner face is
+        // 0.09 m in from the line, the blind's slats 0.23 m out from its
+        // origin); at 0.45 they hung a hand's breadth into the room.
+        .map(|&z| p("earth_blinds", X1 - 0.32, UP - 0.18, z).yaw(RUN_NZ))
         .collect();
     vec![
         Switch {

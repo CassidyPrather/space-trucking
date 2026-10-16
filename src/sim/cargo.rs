@@ -2228,6 +2228,28 @@ pub fn first_fit(rooms: &Rooms, pieces: &[Piece], id: u32, kind: Kind) -> Option
 /// dressing it is laid over, so no other piece is consulted at all —
 /// which is why none is passed.
 pub fn dressing_check(rooms: &Rooms, kind: Kind, spot: Spot) -> Result<(), Violation> {
+    dressing_rungs(rooms, kind, spot, true)
+}
+
+/// [`dressing_check`] without its fixture rung: **whether a covering
+/// laid at `spot` is somewhere a covering can lie at all** — whole on
+/// one chart, of the class it covers — whatever hardware now stands
+/// over it.
+///
+/// What a save's laid line is held to (`save::parse_loc`). A host's
+/// furniture refuses the deck under it (`Tile::Fixture` paint, kept
+/// honest by the cabin's footing law), and a net is code, so a rug a
+/// player laid before a counter's footing was painted is a rug on a
+/// cell that refuses rugs now. That save is not lying about anything —
+/// the ground moved under it — and refusing it whole would throw the
+/// run away for a rug. It loads where it was laid, and the next hand
+/// that lifts it puts it somewhere the rules take today.
+pub fn dressing_ground(rooms: &Rooms, kind: Kind, spot: Spot) -> Result<(), Violation> {
+    dressing_rungs(rooms, kind, spot, false)
+}
+
+/// The dressing ladder, with or without the fixture rung.
+fn dressing_rungs(rooms: &Rooms, kind: Kind, spot: Spot, fixture: bool) -> Result<(), Violation> {
     debug_assert!(kind.covering(), "dressing_check is for coverings only");
     let Some(host) = rooms.net(spot.room) else {
         return Err(Violation::Bounds);
@@ -2240,7 +2262,7 @@ pub fn dressing_check(rooms: &Rooms, kind: Kind, spot: Spot) -> Result<(), Viola
     let Some(surf) = footprint_surface(host, foot) else {
         return Err(Violation::Bounds);
     };
-    if footprint_tiles(host, foot).any(|tile| tile == Tile::Fixture) {
+    if fixture && footprint_tiles(host, foot).any(|tile| tile == Tile::Fixture) {
         return Err(Violation::Fixture);
     }
     if let Some(Tag::Covering(Some(mount))) = kind.tag() {

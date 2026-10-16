@@ -286,8 +286,8 @@ source = "SourceFiles/FBX/Props/SM_Prop_ATM_01.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonCasino_Texture_01_A.png"
 emissive = "SourceFiles/Textures/Emissive/PolygonCasino_Emissive_01_A.png"
 sha256 = "d8a7efc1cbc77afc273fc5f2b91215887736c6348334d73b3f8a9e7d5ff42198"
-# The ATM sign, a blank white lightbox.
-unletter = [[0.885, 0.0, 1.0, 0.085, 0.8955, 0.04]]
+# The ATM sign, a blank white lightbox; and the bank's E in its octagon, painted its own blue.
+unletter = [[0.885, 0.0, 1.0, 0.085, 0.8955, 0.04], [0.83, 0.0, 0.89, 0.055, 0.8383, 0.0424, 0.8443, 0.0484]]
 
 # A tall, narrow cabinet with a white casing and a dark grey front panel, mounted on a r …
 [asset.parlor_chip_dispenser]

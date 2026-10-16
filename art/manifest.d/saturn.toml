@@ -15,6 +15,8 @@ pack = "apocalypse_wasteland"
 source = "SourceFiles/FBX/Environment/SM_Env_Scrap_Pile_02.fbx"
 texture = "SourceFiles/Textures/Alts/PolygonApocalypseWasteland_Texture_05_B.png"
 sha256 = "ff16bee6928af577a0107ccea35fe20b9d4e986825544e826f3e2637ea5f3079"
+# a can's `syn cola` and a panel's `00:2`, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.54, 0.58, 0.59, 0.615, 0.5639, 0.6049, 0.5699, 0.6109], [0.62, 0.685, 0.72, 0.75, 0.7123, 0.7172, 0.7203, 0.7252]]
 
 # A slender, dark grey vertical cable with a small, blocky hook at the bottom, rendered in a …
 [asset.sat_bld_crane_hook_wire_01]

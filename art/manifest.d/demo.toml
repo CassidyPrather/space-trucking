@@ -36,6 +36,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Locker_01.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "f52103d48d925e24b750cb8b985af31a35717e91999d041a2d6ac5cf542a770c"
+# SYNCOMM decals, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.428, 0.366, 0.46, 0.428, 0.3822, 0.4389, 0.3902, 0.4469]]
 
 # A chunky, beige terminal with a slanted front, featuring a dark screen, a hazard-striped …
 [asset.sm_prop_console_01]
@@ -43,6 +45,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Console_01.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "91d866fb2720bb1655dd789c5fb9f4f03d219b79d8953651afda979cfe9caaf9"
+# NERVNET and SYNCOMM decals, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.0, 0.44, 0.06, 0.475, 0.1322, 0.4389, 0.1402, 0.4469], [0.178, 0.366, 0.21, 0.428, 0.1322, 0.4389, 0.1402, 0.4469]]
 
 # A stout, cylindrical containment vessel with a heavy, riveted metal frame and a dark, …
 [asset.sm_prop_specimen_tank_02]
@@ -50,6 +54,8 @@ pack = "scifi_horror"
 source = "SourceFiles/SciFiHorror/FBX/Props/SM_Prop_Specimen_Tank_02.fbx"
 texture = "SourceFiles/SciFiHorror/Textures/Alts/PolygonSciFiHorror_01_A.png"
 sha256 = "c41731fa6dca65588e46673a29a1c1770994484f746f0f1aeff5409d7ee1ad42"
+# NERVNET, SYNCOMM and NO STEP decals, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.25, 0.44, 0.31, 0.475, 0.3822, 0.4389, 0.3902, 0.4469], [0.428, 0.366, 0.46, 0.428, 0.3822, 0.4389, 0.3902, 0.4469]]
 
 # A bulky, utilitarian pilot or command chair with a high, padded orange seat and backrest, …
 [asset.sm_prop_chair_02]

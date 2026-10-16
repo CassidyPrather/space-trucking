@@ -30,6 +30,8 @@ source = "Source_Files/FBX/SM_Prop_Gaspump_02.fbx"
 texture = "Source_Files/Textures/PolygonApocalypse_Texture_01_A.png"
 emissive = "Source_Files/Textures/Misc/PolygonApocalypse_Emissive_01.png"
 sha256 = "afe6b6cad8db4b6a82796483190354b433f74690d3c964e0af0f80bc5a1c104d"
+# the CAUTION plate, painted out (docs/ART_PIPELINE.md, unletter).
+unletter = [[0.24, 0.92, 0.33, 0.945, 0.3461, 0.9819, 0.3521, 0.9879]]
 
 # A low, flat, rounded rectangular concrete slab with a weathered grey surface, supported by …
 [asset.pump_island]

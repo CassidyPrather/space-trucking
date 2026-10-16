@@ -164,8 +164,10 @@ fn build() -> Net {
     b.fixture(starboard, Rect::new(6, 1, 1, 1), Verb::Toggle(verbs::DISCO));
     // The fountain's tap, beside it on the boutique wall.
     b.fixture(boutique, Rect::new(8, 1, 1, 1), Verb::Toggle(verbs::JETS));
-    // The portrait's tassel, beside the portrait.
-    b.fixture(portrait, Rect::new(7, 1, 1, 1), Verb::Toggle(verbs::UNVEIL));
+    // The portrait's tassel, beside the portrait: between its frame and
+    // the column at the bay's port edge (a cell further out, the plate
+    // stood half sunk in that column's shaft).
+    b.fixture(portrait, Rect::new(6, 1, 1, 1), Verb::Toggle(verbs::UNVEIL));
     // The champagne tower's cord, in the lounge's port corner.
     b.fixture(lounge_port, Rect::new(3, 1, 1, 1), Verb::Press(verbs::POP));
     // The drapes' cord, in the lounge's starboard corner.

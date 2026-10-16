@@ -131,7 +131,9 @@ fn build() -> Net {
     // mess gong, and the watch post's klaxon.
     b.fixture(stbd, Rect::new(12, 2, 1, 1), Verb::Toggle(2));
     b.fixture(stbd, Rect::new(15, 2, 1, 1), Verb::Press(1));
-    b.fixture(stbd, Rect::new(18, 2, 1, 1), Verb::Press(0));
+    // The klaxon a cell short of the watch post: a cell further on, the
+    // rooster on its crate stood square in front of the plate.
+    b.fixture(stbd, Rect::new(17, 2, 1, 1), Verb::Press(0));
 
     // ---- The greenhouse ----
     // Floor: cell (x, y) is X = −6 + x, Z = −20 − y.
@@ -166,7 +168,9 @@ fn build() -> Net {
     b.fixture(mouth[0], Rect::new(6, 6, 1, 1), Verb::Toggle(3));
     // The irrigation hand pump, on the far wall to port of the opening:
     // cell x is X = −6 − x.
-    b.fixture(far[0], Rect::new(0, 6, 1, 1), Verb::Press(2));
+    // A cell out from the opening's post: on the cell beside it, the
+    // plate stood half sunk in the greenhouse's corner post.
+    b.fixture(far[0], Rect::new(1, 6, 1, 1), Verb::Press(2));
 
     b.footing(super::footing::MARS);
     b.finish()

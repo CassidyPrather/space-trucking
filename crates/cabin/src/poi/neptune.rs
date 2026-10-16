@@ -357,8 +357,12 @@ fn booth(out: &mut Vec<Prop>) {
     for z in [-3.9, -7.3] {
         out.push(p("neptune_awning", 6.35, 0.0, z).yaw(FRAC_PI_2));
     }
+    // The counter's front stands on the chart's face (x 5), where the
+    // scale's and the deal's plates are hung: half a desk further out,
+    // both plates' knobs were inside the counter and only their lamps
+    // showed through its top.
     for z in [-3.75, -6.25, -8.0] {
-        out.push(p("neptune_desk", 5.55, 0.0, z).yaw(FRAC_PI_2).scale(1.2));
+        out.push(p("neptune_desk", 5.88, 0.0, z).yaw(FRAC_PI_2).scale(1.2));
     }
     out.push(p("neptune_scrolls", 5.6, 1.02, -7.6).yaw(0.4));
     // Hung under the near stall's awning, at its eave: it hung in the
@@ -390,8 +394,10 @@ fn racks(out: &mut Vec<Prop>) {
     }
     // Dive suits on hooks by the door, their backs (0.12 m behind their
     // origins) on the mouth's plate. They hung one behind the other in
-    // the open floor, two-thirds of a metre off any wall.
-    for x in [-3.6, -4.3] {
+    // the open floor, two-thirds of a metre off any wall. They hang to
+    // port of the lanterns' switch (x −3.7..−3.2 on the same plate),
+    // which the nearer one covered when first hung there.
+    for x in [-4.25, -4.95] {
         out.push(p("sm_prop_space_suit_01", x, 0.35, -0.125).yaw(PI));
     }
     // Stock past the racks' ends: ingot pallets and slab piles.
@@ -717,26 +723,33 @@ fn flashes() -> Vec<Flash> {
     ]
 }
 
+/// A pane's height: the upper storey's 5 m bay, and a few centimetres
+/// over at the head and the foot, behind the wall and the roof. A pane
+/// cut to the bay exactly stood 5 cm out from the wall line while the
+/// roof slab stopped on it, so looking up the glass there was a sliver
+/// of nothing between the pane's head and the roof's edge.
+const PANE_H: f32 = 5.1;
+
 fn windows() -> Vec<Window> {
     vec![
         // The great window over the winch deck.
         Window {
             at: Vec3::new(0.0, 7.5, FAR + 0.05),
             w: 5.0,
-            h: 5.0,
+            h: PANE_H,
             facing: Vec3::Z,
         },
         // The flank bays over the pool.
         Window {
             at: Vec3::new(-HX - 0.05, 7.5, POOL_MID),
             w: 5.0,
-            h: 5.0,
+            h: PANE_H,
             facing: Vec3::X,
         },
         Window {
             at: Vec3::new(HX + 0.05, 7.5, POOL_MID),
             w: 5.0,
-            h: 5.0,
+            h: PANE_H,
             facing: Vec3::NEG_X,
         },
     ]

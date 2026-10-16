@@ -319,7 +319,7 @@ const SET_IN: &[(&str, &str)] = &[
 fn sunk(name: &str, scene: &[Prop], ground: &[Body]) -> Vec<(&'static str, String)> {
     let floors: Vec<&Body> = ground
         .iter()
-        .filter(|g| g.lo.y == g.hi.y && !g.name.starts_with("ceiling"))
+        .filter(|g| (g.hi.y - g.lo.y).abs() < 1e-4 && !g.name.starts_with("ceiling"))
         .collect();
     let mut out = Vec::new();
     for prop in scene {
@@ -506,9 +506,9 @@ fn a_crate_in_the_air_or_through_the_deck_is_caught() {
     let off = Prop::new("crate_small", Vec3::new(0.0, 0.1, 0.0));
     let down = Prop::new("crate_small", Vec3::new(0.0, -0.1, 0.0));
     let deck = std::slice::from_ref(&deck);
-    assert!(floating("t", &[on], deck).is_empty());
+    assert_eq!(floating("t", &[on], deck).len(), 0);
     assert_eq!(floating("t", &[off], deck).len(), 1);
-    assert!(sunk("t", &[on], deck).is_empty());
+    assert_eq!(sunk("t", &[on], deck).len(), 0);
     assert_eq!(sunk("t", &[down], deck).len(), 1);
 }
 

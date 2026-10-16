@@ -81,7 +81,15 @@ impl Stamps {
     }
 }
 
-/// The UV transform that crops the atlas to cell `i`.
+/// The UV transform that crops the atlas to cell `i`, read the right
+/// way up on the face a stamp is cut from.
+///
+/// A stamp is the skin's cube's `+Z` face (`pieces::stamp`), which paints
+/// `v` up from its bottom edge, and the atlas's rows run down from its
+/// top: cropped bare, every stamp stood on its head — Mars's sun under
+/// its sprout, the top stamps' heads toward the aft end they were turned
+/// away from. The face is read upright first (`crt::cube_face_upright`,
+/// the chart tube's own flip), then cropped.
 fn cell_uv(i: usize) -> Affine2 {
     let i = i as u32;
     let (col, row) = (i % COLS, i / COLS);
@@ -89,7 +97,7 @@ fn cell_uv(i: usize) -> Affine2 {
         Vec2::new(1.0 / COLS as f32, 1.0 / ROWS as f32),
         0.0,
         Vec2::new(col as f32 / COLS as f32, row as f32 / ROWS as f32),
-    )
+    ) * crate::crt::cube_face_upright()
 }
 
 /// **The atlas, every level**: the cells painted, then the mip chain.
@@ -474,6 +482,30 @@ fn wanderer(u: f32, v: f32) -> Color {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// **A stamp stands the right way up on its face.** The cube face's
+    /// top corners (`v` = 1 on Bevy's `+Z` face, which runs `v` up) read
+    /// the top row of their own cell, and its bottom corners the bottom
+    /// row, for every cell of the atlas.
+    #[test]
+    fn a_stamp_reads_its_cell_head_up() {
+        for i in 0..=PLACES {
+            let (col, row) = (i as u32 % COLS, i as u32 / COLS);
+            let (left, top) = (col as f32 / COLS as f32, row as f32 / ROWS as f32);
+            let (right, bottom) = (left + 1.0 / COLS as f32, top + 1.0 / ROWS as f32);
+            for (face, want) in [
+                (Vec2::new(0.0, 1.0), Vec2::new(left, top)),
+                (Vec2::new(1.0, 1.0), Vec2::new(right, top)),
+                (Vec2::new(0.0, 0.0), Vec2::new(left, bottom)),
+            ] {
+                let read = cell_uv(i).transform_point2(face);
+                assert!(
+                    read.distance(want) < 1e-6,
+                    "stamp {i}: the face's {face} reads {read}, not {want}"
+                );
+            }
+        }
+    }
 
     /// The texel counts of each cell's two most common inks: its pair.
     fn pair(i: usize) -> [[u8; 4]; 2] {

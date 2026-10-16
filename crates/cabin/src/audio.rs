@@ -307,7 +307,15 @@ fn update(
     // plays as a crossfade without any crossfade code; mute pulls every
     // target to zero, which fades the beds out instead of cutting them.
     let live = !shell.muted;
-    let traveling = matches!(sim.ship().state, ShipState::Traveling { .. });
+    // **A paused leg is not under way.** The engine is the sound of the
+    // ship making way, and a paused world makes none: the streaks out of
+    // the windows hold still (`crate::viewport`'s sky clock), the needle
+    // stops, the creaks stop coming. The drone used to read only the
+    // ship's state, which says Traveling all through a pause, so it kept
+    // running under a frozen sky — the one thing aboard that did not
+    // stop. It fades out on the pause and back in on the unpause, by the
+    // beds' own ease.
+    let traveling = matches!(sim.ship().state, ShipState::Traveling { .. }) && !sim.is_paused();
 
     let engine = if live && traveling && !sim.is_warp() {
         ENGINE_GAIN

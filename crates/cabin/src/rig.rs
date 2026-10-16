@@ -758,7 +758,7 @@ fn aimed_station(
 pub fn steer(
     time: Res<Time>,
     keys: Res<ButtonInput<KeyCode>>,
-    buttons: Res<ButtonInput<MouseButton>>,
+    mut buttons: ResMut<ButtonInput<MouseButton>>,
     motion: Res<AccumulatedMouseMotion>,
     surfaces: Query<(&Station, &SimSurface), Without<CabinCamera>>,
     pointer: Res<crate::surface::VirtualPointer>,
@@ -788,10 +788,17 @@ pub fn steer(
     match rig.mode {
         Mode::Roam => {
             // A parked cursor belongs to the OS until the game is
-            // clicked; the click that reclaims it does nothing else.
+            // clicked; the click that reclaims it does nothing else. It
+            // used to say so here and mean only this system: the body was
+            // roaming again by the time `advance` read the same edge, and
+            // the click that took the cursor back also lifted the piece
+            // under the crosshair, or set down the one in hand. The edge
+            // is spent here, as the menu's scrim spends its own
+            // (`crate::menu::Menu::dismiss`).
             if rig.parked {
                 if buttons.just_pressed(MouseButton::Left) {
                     rig.parked = false;
+                    buttons.clear_just_pressed(MouseButton::Left);
                 }
                 return;
             }

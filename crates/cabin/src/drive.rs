@@ -15,6 +15,16 @@
 //!   a button (`lmb`, `rmb`), or `look=dx,dy`, a mouse motion of that
 //!   many counts a frame for the span. `--drive "shift@0-2 w@0-2 e@2.5"`
 //!   runs forward for two seconds and then presses `E`.
+//! - `at=x,y` puts the freed cursor at that point of the window, in
+//!   fractions of its width and height from the top left (`at=0.5,0.5`
+//!   is the middle, whatever `--size` made the window), and
+//!   `at=x,y:u,v@from-to` slides it from the one point to the other over
+//!   the span. A focused station is worked with the cursor rather than
+//!   the crosshair — the chart is clicked, the launch handle is dragged
+//!   down its track, the `Esc` menu's faces are pressed — and without a
+//!   hand on the cursor a driven run could look at the helm and never
+//!   work it. `--drive "e@0 at=0.5,0.4@1 lmb@1.1"` focuses what the
+//!   crosshair rests on and clicks a little above the middle of it.
 //! - `--seq 0,0.25,0.5` fires the shutter at each of those seconds
 //!   instead of once, writing `out-00250.png` beside `--shot out.png`
 //!   (the number is milliseconds), so a glide or a doorway can be read
@@ -36,6 +46,7 @@
 use bevy::input::InputSystems;
 use bevy::input::mouse::AccumulatedMouseMotion;
 use bevy::prelude::*;
+use bevy::window::{CursorMoved, PrimaryWindow};
 
 use crate::rig::{CabinCamera, CameraRig, EYE_HEIGHT};
 
@@ -60,6 +71,10 @@ enum Hand {
     Key(KeyCode),
     Button(MouseButton),
     Look(Vec2),
+    /// The cursor, from the first point to the second over the span (the
+    /// two are the same for a cursor that is simply put somewhere), in
+    /// fractions of the window.
+    Cursor(Vec2, Vec2),
 }
 
 /// One event of the script: what, from when, and until when (`None` for
@@ -80,6 +95,14 @@ struct Event {
 pub struct Script(Vec<Event>);
 
 fn hand(name: &str) -> Option<Hand> {
+    if let Some(points) = name.strip_prefix("at=") {
+        let point = |text: &str| -> Option<Vec2> {
+            let (x, y) = text.split_once(',')?;
+            Some(Vec2::new(x.trim().parse().ok()?, y.trim().parse().ok()?))
+        };
+        let (from, to) = points.split_once(':').unwrap_or((points, points));
+        return Some(Hand::Cursor(point(from)?, point(to)?));
+    }
     if let Some(motion) = name.strip_prefix("look=") {
         let (dx, dy) = motion.split_once(',')?;
         return Some(Hand::Look(Vec2::new(
@@ -141,6 +164,13 @@ impl Script {
 
 /// Press and release this frame's keys, after the real input has been
 /// read and before anything in the frame looks at it.
+///
+/// The cursor is put in two places at once, because two readers want it
+/// from two places: the window's own cursor position, which the focused
+/// stations aim by (`crate::surface::track_pointer`), and a
+/// [`CursorMoved`] message, which is what UI picking (the `Esc` menu's
+/// faces) follows.
+#[allow(clippy::too_many_arguments)] // a system: its arguments are its queries
 fn press(
     time: Res<Time>,
     since: Res<Since>,
@@ -148,6 +178,8 @@ fn press(
     mut keys: ResMut<ButtonInput<KeyCode>>,
     mut buttons: ResMut<ButtonInput<MouseButton>>,
     mut motion: ResMut<AccumulatedMouseMotion>,
+    mut window: Single<(Entity, &mut Window), With<PrimaryWindow>>,
+    mut moved: MessageWriter<CursorMoved>,
 ) {
     let Some(now) = since.of(&time) else {
         return;
@@ -165,6 +197,22 @@ fn press(
             Hand::Look(delta) => {
                 if live {
                     motion.delta += delta;
+                }
+            }
+            Hand::Cursor(from, to) => {
+                if live {
+                    let along = event.to.map_or(1.0, |end| {
+                        ((now - event.from) / (end - event.from).max(f32::EPSILON)).clamp(0.0, 1.0)
+                    });
+                    let (entity, window) = &mut *window;
+                    let at = from.lerp(to, along) * window.size();
+                    let delta = window.cursor_position().map(|was| at - was);
+                    window.set_cursor_position(Some(at));
+                    moved.write(CursorMoved {
+                        window: *entity,
+                        position: at,
+                        delta,
+                    });
                 }
             }
             // A held key is pressed again whenever it is found up: the
@@ -192,14 +240,20 @@ fn press(
 
 /// One line a frame: when, which mode, the camera, the body, how far the
 /// eye stands off its standing height over the floor the body is on, and
-/// which space that floor belongs to.
+/// which space that floor belongs to — and where the cursor is, in
+/// fractions of the window as `at=` takes them, and what the pointer
+/// rests on there, as the sim and the station it answers as: what a
+/// driven click will land on.
+#[allow(clippy::too_many_arguments)] // a system: its arguments are its queries
 fn trace(
     time: Res<Time>,
     since: Res<Since>,
     rig: Res<CameraRig>,
     envelope: Res<crate::room::Envelope>,
     occupancy: Res<crate::room::Occupancy>,
+    pointer: Res<crate::surface::VirtualPointer>,
     camera: Single<&Transform, With<CabinCamera>>,
+    window: Single<&Window, With<PrimaryWindow>>,
 ) {
     let Some(now) = since.of(&time) else {
         return;
@@ -216,8 +270,19 @@ fn trace(
         .map_or(f32::NAN, |(h, _)| h);
     let c = camera.translation;
     let p = rig.pos;
+    let cursor = window.cursor_position().map_or_else(
+        || "-".to_owned(),
+        |at| {
+            let at = at / window.size();
+            format!("{:.4},{:.4}", at.x, at.y)
+        },
+    );
+    let aim = pointer.station.map_or_else(
+        || "-".to_owned(),
+        |station| format!("{station:?}@{:.1},{:.1}", pointer.sim.x, pointer.sim.y),
+    );
     println!(
-        "trace t={now:.4} mode={mode} cam={:.4},{:.4},{:.4} yaw={yaw:.4} pitch={pitch:.4} body={:.4},{:.4},{:.4} floor={floor:.4} off={:.4} room={}",
+        "trace t={now:.4} mode={mode} cam={:.4},{:.4},{:.4} yaw={yaw:.4} pitch={pitch:.4} body={:.4},{:.4},{:.4} floor={floor:.4} off={:.4} room={} cursor={cursor} aim={aim}",
         c.x,
         c.y,
         c.z,
@@ -247,7 +312,10 @@ mod tests {
 
     #[test]
     fn a_script_reads_holds_presses_and_looks() {
-        let script = Script::parse("shift@0-2 w@0-2.5 e@3 look=12,-4@0-0.5 lmb@4").unwrap();
+        let script = Script::parse(
+            "shift@0-2 w@0-2.5 e@3 look=12,-4@0-0.5 lmb@4 at=0.5,0.4@5 at=0.1,0.2:0.3,0.4@6-7",
+        )
+        .unwrap();
         let hands: Vec<_> = script.0.iter().map(|e| (e.hand, e.from, e.to)).collect();
         assert_eq!(
             hands,
@@ -257,9 +325,20 @@ mod tests {
                 (Hand::Key(KeyCode::KeyE), 3.0, None),
                 (Hand::Look(Vec2::new(12.0, -4.0)), 0.0, Some(0.5)),
                 (Hand::Button(MouseButton::Left), 4.0, None),
+                (
+                    Hand::Cursor(Vec2::new(0.5, 0.4), Vec2::new(0.5, 0.4)),
+                    5.0,
+                    None
+                ),
+                (
+                    Hand::Cursor(Vec2::new(0.1, 0.2), Vec2::new(0.3, 0.4)),
+                    6.0,
+                    Some(7.0)
+                ),
             ]
         );
         assert!(Script::parse("w").is_err());
         assert!(Script::parse("jump@1").is_err());
+        assert!(Script::parse("at=0.5@1").is_err());
     }
 }

@@ -195,6 +195,18 @@ fn spawn(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
 /// near-black glass. The recipe is crate-visible because the instrument
 /// pieces (chart tank, destination preview, window) wear the same glass
 /// on their rigs.
+///
+/// **The paint is read the right way up on the skin's cube**, which is
+/// what both tubes are cut from (`crate::helm`). The canvas's first row
+/// is the top of the panel — sim `y` runs down it, the way the pick reads
+/// a press on the glass (`crate::surface::SimSurface`) — and the cube's
+/// face turned to the crew paints `v` *up* from its bottom edge. Worn
+/// bare, the picture stood upside down on the glass, every world drawn
+/// at the mirror of where the sim keeps it: a press on the planet the
+/// pilot could see fell on empty glass, or on whatever POI stood at its
+/// reflection. Only playing the chart showed it; a still frame of a star
+/// map is the right way up either way. The sky panes met the same cube
+/// once (`crate::viewport`'s `sub_uv`); this is the tubes' half of it.
 pub fn tube_glass(
     materials: &mut Assets<StandardMaterial>,
     image: &Handle<Image>,
@@ -203,10 +215,17 @@ pub fn tube_glass(
         base_color: palette::SHADOW,
         emissive: LinearRgba::WHITE * GLOW,
         emissive_texture: Some(image.clone()),
+        uv_transform: cube_face_upright(),
         perceptual_roughness: 0.85,
         metallic: 0.0,
         ..default()
     })
+}
+
+/// The flip that stands a texture upright on the cube's `+Z` face: `v`
+/// read from the top edge down, `u` as it was.
+pub const fn cube_face_upright() -> bevy::math::Affine2 {
+    bevy::math::Affine2::from_cols(Vec2::X, Vec2::NEG_Y, Vec2::Y)
 }
 
 /// Repaint both tubes from the sim and push the texels to the GPU.
@@ -955,6 +974,47 @@ fn preview_grid(cv: &mut Canvas, glass: Rect) {
 #[cfg(test)]
 #[allow(clippy::cast_sign_loss)] // test coordinates are positive
 mod tests {
+
+    /// **The chart reads where the sim keeps it.** On the cube face the
+    /// tube glass is cut from — read off Bevy's own mesh — the canvas's
+    /// first row (sim `y` at the top of the panel) lands on the face's top
+    /// edge and its first column on its left edge, the way the helm turns
+    /// the cube (`crate::helm`: local `+X` along the panel's `u`, local
+    /// `+Y` up the panel), so the planet a press lands on is the planet
+    /// painted under the cursor.
+    #[test]
+    fn the_tube_paint_stands_the_way_the_glass_is_read() {
+        use bevy::mesh::VertexAttributeValues as Values;
+        let mesh = Mesh::from(Cuboid::new(1.0, 1.0, 1.0));
+        let (
+            Some(Values::Float32x3(at)),
+            Some(Values::Float32x3(normal)),
+            Some(Values::Float32x2(uv)),
+        ) = (
+            mesh.attribute(Mesh::ATTRIBUTE_POSITION),
+            mesh.attribute(Mesh::ATTRIBUTE_NORMAL),
+            mesh.attribute(Mesh::ATTRIBUTE_UV_0),
+        )
+        else {
+            panic!("a cuboid has positions, normals and uvs");
+        };
+        let mut corners = 0;
+        for ((p, n), t) in at.iter().zip(normal).zip(uv) {
+            if n[2] < 0.5 {
+                continue;
+            }
+            let read = cube_face_upright().transform_point2(Vec2::from(*t));
+            // Left edge reads column 0, top edge reads row 0.
+            let want = Vec2::new(p[0] + 0.5, 0.5 - p[1]);
+            assert!(
+                read.distance(want) < 1e-5,
+                "the face's corner at {p:?} reads texel {read}, not {want}"
+            );
+            corners += 1;
+        }
+        assert_eq!(corners, 4, "the cube's front face is four corners");
+    }
+
     use super::*;
     use crate::canvas::lerp;
 

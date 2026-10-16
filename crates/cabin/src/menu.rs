@@ -500,6 +500,19 @@ impl Menu {
         self.stop_waiting();
     }
 
+    /// **A click on the bare scrim puts the menu away, and that is all it
+    /// does.** The menu closes and the cursor goes back to the room in the
+    /// same frame the button went down, so every system after this one
+    /// sees a body roaming with the left button just pressed — which is a
+    /// grab of whatever the crosshair rests on, the drop of a piece in
+    /// hand, or a glide to the instrument in front of it. A click is one
+    /// thing, and this one was spent on the menu: its edge is taken off
+    /// the frame here, the way [`keys`] takes an `Esc` it answered.
+    pub fn dismiss(&mut self, rig: &mut CameraRig, buttons: &mut ButtonInput<MouseButton>) {
+        self.close(rig);
+        buttons.clear_just_pressed(MouseButton::Left);
+    }
+
     /// No keycap waits any more, and no refusal is showing.
     const fn stop_waiting(&mut self) {
         self.capture = None;
@@ -1069,12 +1082,18 @@ pub fn keys(
     if keys.just_pressed(KeyCode::Escape) {
         if menu.open {
             menu.close(&mut rig);
-        } else if matches!(rig.mode, Mode::Roam) {
+        } else if matches!(rig.mode, Mode::Roam | Mode::ToRoam { .. }) {
             // Roaming: the menu opens and the cursor goes free — the
             // same parking `Esc` has always done, with something to
-            // click. Focused or mid-glide, this is not ours: `steer`
-            // steps out of the station first, and the next `Esc` (now
-            // roaming) opens the menu.
+            // click. Focused or gliding in, this is not ours: `steer`
+            // steps out of the station first, and the next `Esc` opens
+            // the menu — including one pressed while the camera is still
+            // gliding back out, which used to be nobody's: `steer` has
+            // nothing left to do mid-way home, and this asked for a roam
+            // that was a third of a second off, so a quick double `Esc`
+            // from a station lost its second press. The glide finishes
+            // behind the open menu (`rig::pose` runs whatever the menu
+            // says), and the body stands where it was going to.
             menu.open = true;
         }
     }
@@ -1093,6 +1112,7 @@ fn click(
     mut menu: ResMut<Menu>,
     mut rig: ResMut<CameraRig>,
     mut bindings: ResMut<Bindings>,
+    mut buttons: ResMut<ButtonInput<MouseButton>>,
     faces: Query<(&Interaction, &Paint), Changed<Interaction>>,
     scrim: Query<&Interaction, (With<Scrim>, Changed<Interaction>)>,
 ) {
@@ -1130,7 +1150,7 @@ fn click(
         .iter()
         .any(|interaction| *interaction == Interaction::Pressed)
     {
-        menu.close(&mut rig);
+        menu.dismiss(&mut rig, &mut buttons);
     }
 }
 
@@ -1430,6 +1450,7 @@ mod tests {
             .insert_resource(Bindings::default())
             .init_resource::<Time>()
             .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<ButtonInput<MouseButton>>()
             .add_systems(Update, (keys, click).chain());
         app
     }
@@ -1808,6 +1829,7 @@ mod tests {
         .insert_resource(Menu::boot(open))
         .insert_resource(CameraRig::boot(None))
         .insert_resource(Bindings::default())
+        .init_resource::<ButtonInput<MouseButton>>()
         .add_systems(PostStartup, (spawn, mark))
         .add_systems(Update, (click, paint, show_mark).chain());
         app.update();

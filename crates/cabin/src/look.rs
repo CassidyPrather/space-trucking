@@ -386,7 +386,7 @@ pub fn spawn(
 /// **The ship's airlock leaf**, by its node name in the kit's scene
 /// (`sm_bld_airlock_01`): the door is a child object shut over a real
 /// opening in the frame.
-const AIRLOCK_LEAF: &str = "SM_Bld_Airlock_01_Door_01";
+pub const AIRLOCK_LEAF: &str = "SM_Bld_Airlock_01_Door_01";
 
 /// **An airlock with something at it stands open.** While a slot holds a
 /// space or a place's scenery (`room::Plan`), the leaf of the airlock on

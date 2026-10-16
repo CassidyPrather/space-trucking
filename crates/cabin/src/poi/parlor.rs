@@ -175,6 +175,37 @@ fn floors(out: &mut Vec<Prop>) {
             tile(out, "parlor_carpet", x0, LOFT, z0);
         }
     }
+    // Under the walls' feet all round, so the seam where plush meets
+    // carpet shows carpet and not the void: a ring of tiles outside the
+    // flanks and the back, and across the mouth wall's own thickness a
+    // strip either side of the doorway, which is the ship's sill.
+    for z0 in [
+        -25.0, -22.5, -20.0, -17.5, -15.0, -12.5, -10.0, -7.5, -5.0, -2.5,
+    ] {
+        tile(out, "parlor_carpet_green", -HX - M, 0.0, z0);
+        tile(out, "parlor_carpet_green", HX, 0.0, z0);
+    }
+    for i in 0..8 {
+        tile(out, "parlor_carpet_green", -HX + i as f32 * M, 0.0, -D - M);
+    }
+    for (x0, w) in [
+        (-12.5, 1.0),
+        (-10.0, 1.0),
+        (-7.5, 1.0),
+        (-5.0, 1.0),
+        (-2.5, 0.5),
+        (1.25, 0.5),
+        (2.5, 1.0),
+        (5.0, 1.0),
+        (7.5, 1.0),
+        (10.0, 1.0),
+    ] {
+        out.push(p("parlor_carpet_green", x0, -0.012, 0.0).stretch(Vec3::new(
+            w,
+            1.0,
+            2.0 * WALL_HALF / M,
+        )));
+    }
     // The roof, the balcony's underside: dark, so the lamps are the
     // ceiling.
     for i in 0..8 {
@@ -800,11 +831,14 @@ fn flashes() -> Vec<Flash> {
 
 fn windows() -> Vec<Window> {
     vec![
-        // The balcony's window, behind its drapes.
+        // The balcony's window, behind its drapes: the whole of the two
+        // modules the paper leaves out, balcony to roof. At 2.8 m it
+        // stopped a hand under the roof and a hand over the balcony's
+        // deck, and the void showed over and under it.
         Window {
-            at: Vec3::new(HX + 0.02, LOFT + 1.6, -15.0),
+            at: Vec3::new(HX + 0.02, (LOFT + ROOF + 0.05) * 0.5, -15.0),
             w: 5.0,
-            h: 2.8,
+            h: ROOF + 0.05 - LOFT,
             facing: -Vec3::X,
         },
     ]

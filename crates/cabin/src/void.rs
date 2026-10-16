@@ -10,19 +10,25 @@
 //! So eyes are stood all over the ground the sim lets a body stand on
 //! (every floor chart and every walk, at eye height), and from each a
 //! fan of rays is cast. Every ray must strike something before it leaves
-//! the space: a prop's measured box, or a window's pane (the sky behind
-//! glass is meant). The ship is berthed at the mouth as it is in play,
-//! its props turned into the host's frame, so a ray out through the
-//! airlock strikes the ship's own fabric and the lintel over the doorway
-//! may be the ship's as well as the host's. A ray that gets out found a
-//! hole, and the report says where it left the space's box.
+//! the space: a prop's mesh, or a window's pane (the sky behind glass is
+//! meant). The ship is berthed at the mouth as it is in play, its props
+//! turned into the host's frame, so a ray out through the airlock strikes
+//! the ship's own fabric and the lintel over the doorway may be the
+//! ship's as well as the host's. A ray that gets out found a hole, and
+//! the report says where it left the space's box.
 //!
-//! The boxes are the meshes' extremes, so the law is lenient: a wall
-//! panel's box is solid where the panel has a window cut in it, and a
-//! turned prop's box is bigger than the prop. What it catches is a hole
-//! no box covers at all. Each look is checked twice: with every switch
-//! as it stands at dock (the `off` sets), and with every switch thrown
-//! (the `on` sets), since a curtain drawn back can open a hole.
+//! **A prop is cast at as it is drawn**: its converted mesh's own
+//! triangles where the art cache has the file (`crate::solid`), its
+//! measured box where it has not, which is what the game draws then too.
+//! The law tested boxes alone at first, and a box is lenient in exactly
+//! the place a hole hides: a slab of rock crumpled at its edges, a wall
+//! panel bevelled at its head, a drape tied back, a window cut in a
+//! panel, all sit inside some prop's box, and the ray that met the box
+//! was counted stopped while the eye looked through the mesh. On a
+//! machine with no art cache (CI, a fresh clone) this is the box law
+//! still. Each look is checked twice: with every switch as it stands at
+//! dock (the `off` sets), and with every switch thrown (the `on` sets),
+//! since a curtain drawn back can open a hole.
 
 use bevy::prelude::*;
 use space_trucking::sim::hosts::HOSTS;
@@ -32,6 +38,7 @@ use crate::look::Look;
 use crate::prop::Prop;
 use crate::rig::EYE_HEIGHT;
 use crate::room::{chart_frame, metres};
+use crate::solid::Solid;
 
 /// How far apart the eyes stand, metres.
 const PITCH: f32 = 1.25;
@@ -59,9 +66,10 @@ fn ship_in(slot: RoomId) -> Vec<Prop> {
         .collect()
 }
 
-/// The boxes a ray can strike in one state of a look: every prop's, and
-/// every pane's, and the berthed ship's.
-fn boxes(look: &Look, thrown: bool, ship: &[Prop]) -> Vec<(Vec3, Vec3)> {
+/// What a ray can strike in one state of a look: every prop, as drawn
+/// (its mesh where the art cache has one, `crate::solid`, else its box),
+/// every pane's box, and the berthed ship's props.
+fn solids(look: &Look, thrown: bool, ship: &[Prop]) -> Vec<Solid> {
     let mut props: Vec<Prop> = look.props.to_vec();
     props.extend_from_slice(ship);
     for switch in look.switches {
@@ -71,10 +79,13 @@ fn boxes(look: &Look, thrown: bool, ship: &[Prop]) -> Vec<(Vec3, Vec3)> {
     // modules meeting at a corner, or two deck tiles edge to edge, leave
     // a crack of no width between their boxes that one ray in a thousand
     // finds by grazing it exactly, and the eye never does.
-    let mut out: Vec<(Vec3, Vec3)> = props
+    let mut out: Vec<Solid> = props
         .iter()
-        .filter_map(Prop::extent)
-        .map(|(lo, hi)| (lo - Vec3::splat(GRAZE), hi + Vec3::splat(GRAZE)))
+        .filter_map(Solid::of)
+        .map(|solid| match solid {
+            Solid::Box(lo, hi) => Solid::Box(lo - Vec3::splat(GRAZE), hi + Vec3::splat(GRAZE)),
+            mesh @ Solid::Mesh { .. } => mesh,
+        })
         .collect();
     for pane in look.panes() {
         let pose = pane.pose(&Transform::IDENTITY);
@@ -91,7 +102,7 @@ fn boxes(look: &Look, thrown: bool, ship: &[Prop]) -> Vec<(Vec3, Vec3)> {
         }
         // A pane is a centimetre thick; give it a little more, so a ray
         // grazing its edge is not counted out between it and its frame.
-        out.push((lo - Vec3::splat(0.03), hi + Vec3::splat(0.03)));
+        out.push(Solid::Box(lo - Vec3::splat(0.03), hi + Vec3::splat(0.03)));
     }
     out
 }
@@ -149,16 +160,6 @@ fn eyes(net: &Net) -> Vec<Vec3> {
     out
 }
 
-/// Where the ray from `o` along `d` first enters box `b`, if it does.
-fn strike(o: Vec3, d: Vec3, b: &(Vec3, Vec3)) -> Option<f32> {
-    let inv = d.recip();
-    let t0 = (b.0 - o) * inv;
-    let t1 = (b.1 - o) * inv;
-    let near = t0.min(t1).max_element();
-    let far = t0.max(t1).min_element();
-    (far >= near.max(0.0)).then_some(near.max(0.0))
-}
-
 /// Directions spread evenly over the sphere.
 fn fan() -> Vec<Vec3> {
     let golden = std::f32::consts::PI * (3.0 - 5.0_f32.sqrt());
@@ -178,7 +179,7 @@ fn fan() -> Vec<Vec3> {
 /// space in one state: where they leave its box (to half a metre), how
 /// many rays, and one eye they were seen from.
 fn leaks(name: &str, net: &Net, look: &Look, thrown: bool, ship: &[Prop]) -> Vec<String> {
-    let boxes = boxes(look, thrown, ship);
+    let solids = solids(look, thrown, ship);
     // The space's own box: its charts, and a margin.
     let (mut lo, mut hi) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
     for chart in net.charts {
@@ -198,13 +199,18 @@ fn leaks(name: &str, net: &Net, look: &Look, thrown: bool, ship: &[Prop]) -> Vec
         std::collections::BTreeMap::new();
     let fan = fan();
     for eye in eyes(net) {
-        // A box the eye stands in hides nothing from it.
-        let seen: Vec<&(Vec3, Vec3)> = boxes
+        // A box the eye stands in hides nothing from it. (A mesh it
+        // stands in is cast at face by face, like any other.)
+        let seen: Vec<&Solid> = solids
             .iter()
-            .filter(|b| !(eye.cmpgt(b.0).all() && eye.cmplt(b.1).all()))
+            .filter(|solid| match solid {
+                Solid::Box(lo, hi) => !(eye.cmpgt(*lo).all() && eye.cmplt(*hi).all()),
+                Solid::Mesh { .. } => true,
+            })
             .collect();
         for &d in &fan {
-            if seen.iter().any(|b| strike(eye, d, b).is_some()) {
+            let inv = d.recip();
+            if seen.iter().any(|solid| solid.hit(eye, d, inv)) {
                 continue;
             }
             // Out through the airlock's own doorway, into the ship: what
@@ -217,7 +223,6 @@ fn leaks(name: &str, net: &Net, look: &Look, thrown: bool, ship: &[Prop]) -> Vec
                 }
             }
             // Where it leaves the space's box.
-            let inv = d.recip();
             let t = ((shell.0 - eye) * inv)
                 .max((shell.1 - eye) * inv)
                 .min_element();
@@ -241,23 +246,35 @@ fn leaks(name: &str, net: &Net, look: &Look, thrown: bool, ship: &[Prop]) -> Vec
         .collect()
 }
 
-/// Every hole, in every host that draws its own shell.
+/// Every hole, in every host that draws its own shell: a thread a host,
+/// since a mesh is cast at triangle by triangle.
 fn found() -> Vec<String> {
-    let mut out = Vec::new();
-    for host in HOSTS {
-        let look = crate::poi::look(host);
-        let Some(net) = host.net() else {
-            continue;
-        };
-        if !look.hides_shell {
-            continue;
-        }
-        let ship = ship_in(Rooms::slot_for(host.role()));
-        for thrown in [false, true] {
-            out.extend(leaks(&format!("{host:?}"), net, look, thrown, &ship));
-        }
-    }
-    out
+    std::thread::scope(|scope| {
+        // Collected, so every host's thread is running before the first
+        // is joined.
+        #[allow(clippy::needless_collect)]
+        let runs: Vec<_> = HOSTS
+            .iter()
+            .filter_map(|&host| {
+                let look = crate::poi::look(host);
+                let net = host.net()?;
+                look.hides_shell.then(|| {
+                    scope.spawn(move || {
+                        let ship = ship_in(Rooms::slot_for(host.role()));
+                        [false, true]
+                            .into_iter()
+                            .flat_map(|thrown| {
+                                leaks(&format!("{host:?}"), net, look, thrown, &ship)
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                })
+            })
+            .collect();
+        runs.into_iter()
+            .flat_map(|run| run.join().expect("a host's sweep panicked"))
+            .collect()
+    })
 }
 
 /// The dev listing: `cargo test -p cabin void -- --ignored --nocapture`.
@@ -313,11 +330,69 @@ fn dump() {
     }
 }
 
+/// A dev probe of one ray, for reading a leak the listing found: every
+/// prop whose box the ray enters, nearest first, and whether its mesh is
+/// struck. `HOST=Hermitage EYE=-6.88,4,-16.88 DIR=-0.48,-0.4,-0.78
+/// cargo test -p cabin void::probe -- --ignored --nocapture`.
+#[test]
+#[ignore = "a probe to read"]
+fn probe() {
+    let read = |key: &str| -> Option<Vec3> {
+        let v: Vec<f32> = std::env::var(key)
+            .ok()?
+            .split(',')
+            .filter_map(|t| t.trim().parse().ok())
+            .collect();
+        (v.len() == 3).then(|| Vec3::new(v[0], v[1], v[2]))
+    };
+    let (Some(eye), Some(dir)) = (read("EYE"), read("DIR")) else {
+        return;
+    };
+    let dir = dir.normalize();
+    let want = std::env::var("HOST").unwrap_or_default();
+    for host in HOSTS {
+        if format!("{host:?}") != want {
+            continue;
+        }
+        let look = crate::poi::look(host);
+        let mut props: Vec<(&str, Prop)> = look.props.iter().map(|p| ("", *p)).collect();
+        props.extend(
+            ship_in(Rooms::slot_for(host.role()))
+                .into_iter()
+                .map(|p| ("ship ", p)),
+        );
+        let mut met = Vec::new();
+        for (whose, prop) in &props {
+            let Some(solid) = Solid::of(prop) else {
+                continue;
+            };
+            let (lo, hi) = solid.bounds();
+            let inv = dir.recip();
+            let t0 = (lo - eye) * inv;
+            let t1 = (hi - eye) * inv;
+            let near = t0.min(t1).max_element().max(0.0);
+            if near <= t0.max(t1).min_element() {
+                met.push((
+                    near,
+                    format!("{whose}{} @ {:.2}", prop.asset, prop.at),
+                    solid.hit(eye, dir, inv),
+                ));
+            }
+        }
+        met.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for (t, what, hit) in met {
+            println!("{t:6.2} {} {what}", if hit { "HIT " } else { "miss" });
+        }
+    }
+}
+
 /// **Spaces known to open on the void, and left**: each must still be
-/// found to (so a fix strikes it from here), and no other space may. They
-/// are the spaces another sweep owns (stations 6 to 11 and the rooms met
-/// in transit), listed for it by `listing`, not judged here.
-const KNOWN: &[&str] = &["Guild", "Hermitage", "Parlor", "Wanderer"];
+/// found to (so a fix strikes it from here), and no other space may.
+/// What is left is a ray in a few hundred thousand down a seam no wider
+/// than a crumb, each a single ray from a single eye: Venus's back wall's
+/// foot and its mouth's corners, the edge of Neptune's great window,
+/// the pump's stair-head. Listed by `listing`, for the next sweep.
+const KNOWN: &[&str] = &["Venus", "Neptune", "Pump"];
 
 /// **No space a body can stand in opens on the void.**
 #[test]

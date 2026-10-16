@@ -83,6 +83,8 @@ const TUN: f32 = 1.875;
 const TUN_END: f32 = -5.0;
 /// The tunnel's roof.
 const TUN_ROOF: f32 = 2.5;
+/// Half the airlock's doorway, where the boards either side of it start.
+const DOOR_HALF: f32 = 1.255;
 /// The chamber's walls: port, starboard, the far wall.
 const X0: f32 = -7.5;
 const X1: f32 = 7.5;
@@ -325,7 +327,50 @@ fn props() -> Vec<Prop> {
     hearth(&mut k);
     votives(&mut k);
     grotto(&mut k);
+    deep_rock(&mut k);
     k.0
+}
+
+// ---- The deep rock ----
+
+/// How far behind the chamber's faces the deep rock stands.
+const DEEP: f32 = 1.6;
+
+/// **The rock behind the rock.** The chamber is cave-wall slabs and roof
+/// slabs laid edge to edge, and a slab is a crumpled sheet, not a block:
+/// where two meet at a corner, where a wall's top meets the roof, where a
+/// wall's foot meets the floor tiles, the crumples leave a slot, and
+/// through every slot showed the void the space hangs in (the mesh void
+/// law found some fifteen hundred rays out, the box law none, since every
+/// slot is inside some slab's box). So the rock goes on: a second skin
+/// of the same slabs, bigger and a body's depth behind the first, all
+/// round and over the top, and a floor under all of it. Seen through a
+/// slot it is more rock in the dark, which is what a slot in a hollowed
+/// asteroid is.
+fn deep_rock(k: &mut Kit) {
+    let foot = PIT - 0.4;
+    let s = 2.2;
+    // Each run goes on well past the next one's face: a slab's crumpled
+    // sheet curls back at its ends, and two runs that only meet at a
+    // corner leave a chink down it.
+    let (x0, x1) = (X0 - DEEP - 3.5, X1 + DEEP + 3.5);
+    let (z0, z1) = (GROTTO_Z - DEEP - 3.5, TUN_END + 3.0);
+    k.rock(Face::PosX, X0 - DEEP, (z0, z1), foot, s);
+    k.rock(Face::NegX, X1 + DEEP, (z0, z1), foot, s);
+    k.rock(Face::PosZ, GROTTO_Z - DEEP, (x0, x1), foot, s);
+    // The front, either side of the tunnel's own rock, and over it.
+    k.rock(Face::NegZ, TUN_END + DEEP, (x0, -TUN - 1.0), foot, s);
+    k.rock(Face::NegZ, TUN_END + DEEP, (TUN + 1.0, x1), foot, s);
+    k.rock(
+        Face::NegZ,
+        TUN_END + DEEP,
+        (-TUN - 1.5, TUN + 1.5),
+        TUN_ROOF + 1.0,
+        s,
+    );
+    k.roof((x0, x1), (z0, 0.0), ROOF + 1.4, 2.0);
+    // The floor under everything, below the grotto's.
+    k.floor((x0, x1), (z0, z1), foot);
 }
 
 // ---- The tunnel ----
@@ -349,20 +394,26 @@ fn tunnel(k: &mut Kit) {
     // at its own walls: looking back out of the tunnel, the strip of
     // mouth either side of the frame was the ship's own hull, seen from
     // outside, a dark pane in it and a slot of the void at its foot.
-    // Two to a side, the outer one lapped over the inner (one plane each,
-    // or their overlap fights).
+    // Three boards a side, edge to edge in the mouth's own plane (one
+    // plane, so no two of them fight), from the doorway's edge on into
+    // the rock, and up into the roof's: the rock's crumpled face stands
+    // back of its nominal line by the mouth, and boards stopped at the
+    // tunnel's nominal width and height left the hull showing past
+    // their ends, a slot of the void at its foot and a sliver of hull
+    // over the lintel's ends. The chimes' plate is screwed to the port
+    // boards, so they stand just behind the plate's chart, not in front
+    // of it.
     let stood = Quat::from_rotation_x(-FRAC_PI_2);
-    for (x, z) in [
-        (-1.69, -0.16),
-        (-1.435, -0.06),
-        (1.435, -0.06),
-        (1.69, -0.16),
-    ] {
-        k.put(
-            p(PLANK, x, 0.0, z)
-                .tilt(stood)
-                .stretch(v(1.0, 1.0, TUN_ROOF / 5.0)),
-        );
+    let board = (TUN + 0.45 - DOOR_HALF) / 3.0;
+    for side in [-1.0, 1.0] {
+        for i in 0..3 {
+            let x = side * (DOOR_HALF + board * (i as f32 + 0.5));
+            k.put(p(PLANK, x, 0.0, 0.002).tilt(stood).stretch(v(
+                board / 0.368,
+                0.25,
+                (TUN_ROOF + 0.7) / 5.0,
+            )));
+        }
     }
     // A lantern on its chain, off to the side.
     k.put(p(CHAIN, -1.2, TUN_ROOF + 0.1, -2.6).scale(0.3));
@@ -377,6 +428,12 @@ fn tunnel(k: &mut Kit) {
 /// corners, stalactites, and the floor.
 fn chamber(k: &mut Kit) {
     k.floor((-5.0, 7.5), (-17.5, -5.0), -0.01);
+    // Under the front rock either side of the tunnel, and the stair's
+    // corner: no one stands there, but the rock's crumpled foot shows
+    // what is under it, and that was the void.
+    k.floor((X0, -2.5), (-5.0, -2.5), -0.01);
+    k.floor((2.5, X1), (-5.0, -2.5), -0.01);
+    k.floor((X0, -5.0), (LEDGE_Z, -5.0), -0.01);
     // The front wall either side of the tunnel, and over it.
     k.rock(Face::NegZ, TUN_END, (X0, -TUN), 0.0, 1.45);
     k.rock(Face::NegZ, TUN_END, (TUN, X1), 0.0, 1.45);

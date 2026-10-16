@@ -113,6 +113,7 @@ static LOOK: Look = Look {
 const fn build() -> Kit {
     let mut k = Kit::new();
     fabric(&mut k);
+    seams(&mut k);
     checkpoint(&mut k);
     market(&mut k);
     desk(&mut k);
@@ -229,6 +230,92 @@ const fn fabric(k: &mut Kit) {
             storey += 1;
         }
         i += 1;
+    }
+}
+
+/// **The fabric's seams, closed.** The container plate stands a few
+/// millimetres off the deck on a ragged foot, its top edge is ragged
+/// under the corrugated roof, and two runs meeting at a corner leave the
+/// square of their thicknesses open: from inside, each was a dark line
+/// of the void, along every wall's foot and head and down every corner.
+/// So the deck and the roof run on a module under and over every wall,
+/// the greenhouse's dirt has the hall's planks under it, and the mouth
+/// and far walls run a module on past either flank.
+const fn seams(k: &mut Kit) {
+    let mut j = 0;
+    while j < 5 {
+        let z = -(j as f32) * M;
+        k.add(p("sm_bld_bunker_floor_wood_01", -HX - M, -0.25, z));
+        k.add(p("sm_bld_bunker_floor_wood_01", HX, -0.25, z));
+        k.add(p(
+            "sm_bld_bunker_ceiling_corrugated_01",
+            -HX - M,
+            ROOF + 0.25,
+            z,
+        ));
+        k.add(p("sm_bld_bunker_ceiling_corrugated_01", HX, ROOF + 0.25, z));
+        j += 1;
+    }
+    let mut i = 0;
+    while i < 5 {
+        let x = -HX + i as f32 * M;
+        // Behind the far wall, and over the mouth wall's head (a strip
+        // only, inside the hull: the ship berths just beyond it).
+        k.add(p(
+            "sm_bld_bunker_ceiling_corrugated_01",
+            x,
+            ROOF + 0.25,
+            -HD,
+        ));
+        k.add(
+            p("sm_bld_bunker_ceiling_corrugated_01", x, ROOF + 0.25, 0.4)
+                .stretch(v(1.0, 1.0, 0.16)),
+        );
+        // Under the greenhouse and its flanks, below the dirt.
+        let mut j = 0;
+        while j < 4 {
+            k.add(p(
+                "sm_bld_bunker_floor_wood_01",
+                x,
+                -0.4,
+                -HD - j as f32 * M,
+            ));
+            j += 1;
+        }
+        i += 1;
+    }
+    // The greenhouse's roof, a module on past its glass.
+    let mut j = 0;
+    while j < 4 {
+        let z = -HD - j as f32 * M;
+        k.add(p(
+            "sm_bld_bunker_ceiling_corrugated_01",
+            -GX - M,
+            GH + 0.25,
+            z,
+        ));
+        k.add(p("sm_bld_bunker_ceiling_corrugated_01", GX, GH + 0.25, z));
+        j += 1;
+    }
+    let mut i = 0;
+    while i < 3 {
+        k.add(p(
+            "sm_bld_bunker_ceiling_corrugated_01",
+            -GX + i as f32 * M,
+            GH + 0.25,
+            -GD,
+        ));
+        i += 1;
+    }
+    // The mouth and far walls on past the flanks, both storeys.
+    let mut storey = 0;
+    while storey < 2 {
+        let y = storey as f32 * LOFT;
+        plate_x(k, panel(0), -HX - M, y, 0.14);
+        plate_x(k, panel(0), HX, y, 0.14);
+        plate_x(k, panel(0), -HX - M, y, -HD - 0.14);
+        plate_x(k, panel(0), HX, y, -HD - 0.14);
+        storey += 1;
     }
 }
 
@@ -637,17 +724,21 @@ const WINDOWS: [Window; 5] = [
         h: GH,
         facing: v(0.0, 0.0, 1.0),
     },
-    // The port clerestory, either side of the tomato.
+    // The port clerestory, either side of the tomato. Each pane is the
+    // door panel's whole opening and a little more, standing inside the
+    // plate's thickness so the plate's face hides the overlap: at the
+    // opening's nominal 1.6 by 2.2 it left a slot down either jamb and over
+    // the head, where the opening flares.
     Window {
-        at: v(-HX - 0.1, 4.3, -3.75),
-        w: 1.6,
-        h: 2.2,
+        at: v(-HX - 0.1, 4.35, -3.75),
+        w: 2.4,
+        h: 2.7,
         facing: v(1.0, 0.0, 0.0),
     },
     Window {
-        at: v(-HX - 0.1, 4.3, -8.75),
-        w: 1.6,
-        h: 2.2,
+        at: v(-HX - 0.1, 4.35, -8.75),
+        w: 2.4,
+        h: 2.7,
         facing: v(1.0, 0.0, 0.0),
     },
 ];

@@ -338,8 +338,8 @@ fn unglaze(mut commands: Commands, fresh: Query<(Entity, &Name), Added<Name>>) {
 
 /// Whether a glTF node is a kit window's glass:
 /// `SM_Bld_Wall_Window_02_Glass_01`, `SM_Bld_Base_Wall_Window_01_Glass`.
-#[cfg(not(feature = "whitebox"))]
-fn is_window_glass(node: &str) -> bool {
+#[cfg(any(test, not(feature = "whitebox")))]
+pub fn is_window_glass(node: &str) -> bool {
     node.contains("Window") && node.contains("_Glass")
 }
 

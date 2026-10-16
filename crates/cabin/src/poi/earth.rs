@@ -522,6 +522,15 @@ fn well(out: &mut Vec<Prop>) {
             out.push(p(TUBE, x, y + UP - 0.05, z));
         }
     }
+    // **Where the light gives out.** Under the last storey the well went
+    // on into nothing: looking straight down it from the rail, the eye
+    // met the void the station hangs in. A storey further down, its
+    // floor laid across the well's whole mouth in carpet gone black,
+    // which is all the dark at the bottom of a well should be.
+    let sump = -UP * (STOREYS + 1) as f32;
+    for (x, z) in ring() {
+        out.push(p(CARPET, x, sump, z).tint(Color::BLACK));
+    }
 }
 
 /// One clerk's desk, `at` its middle, the clerk looking along `look`

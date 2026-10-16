@@ -46,9 +46,45 @@ use crate::surface::{SimSurface, Station};
 pub const CRUNCH_W: u32 = 480;
 pub const CRUNCH_H: u32 = 270;
 
-/// Vertical field of view, radians. Focus-distance math depends on it,
-/// so it is pinned here rather than left to the projection default.
+/// Vertical field of view, radians, of the 16:9 design frame. Focus-distance
+/// math depends on it, so it is pinned here rather than left to the
+/// projection default. A window squarer than 16:9 opens it ([`fov_for`]).
 const FOV: f32 = 0.9;
+
+/// **The crunch's size for a window of `window` pixels**: the 16:9
+/// design frame, [`CRUNCH_W`] by [`CRUNCH_H`], grown on whichever axis
+/// the window has more of — wider for an ultrawide, taller for a 4:3 —
+/// at the same texel size. Never stretched, never cropped: the design
+/// frame is always whole inside it (`crate::outline`'s `fit`).
+#[must_use]
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // a window's pixels
+pub fn crunch_size(window: Vec2) -> UVec2 {
+    let design = CRUNCH_W as f32 / CRUNCH_H as f32;
+    let aspect = window.x / window.y;
+    if !aspect.is_finite() || aspect <= 0.0 {
+        return UVec2::new(CRUNCH_W, CRUNCH_H);
+    }
+    if aspect >= design {
+        UVec2::new((CRUNCH_H as f32 * aspect).round() as u32, CRUNCH_H)
+    } else {
+        UVec2::new(CRUNCH_W, (CRUNCH_W as f32 / aspect).round() as u32)
+    }
+}
+
+/// The vertical field of view that shows a crunch of `size` texels at the
+/// design frame's texel size: [`FOV`] where the crunch is the design
+/// frame's height, opened to keep the design frame's width where the
+/// crunch is taller.
+#[must_use]
+pub fn fov_for(size: UVec2) -> f32 {
+    let design = CRUNCH_W as f32 / CRUNCH_H as f32;
+    let aspect = size.x as f32 / size.y.max(1) as f32;
+    if aspect >= design {
+        FOV
+    } else {
+        2.0 * ((FOV * 0.5).tan() * design / aspect).atan()
+    }
+}
 
 /// Roaming eye height and walk envelope (an AABB the camera may occupy;
 /// clear of every slab by construction, asserted by test). The envelope
@@ -1010,6 +1046,41 @@ mod tests {
                 focus_pose(focus, &[], BOOT_EYE).is_none(),
                 "{focus:?} found a pose on a hull that owns no panels"
             );
+        }
+    }
+
+    /// **Every shape of window sees the whole design frame, unstretched.**
+    /// The crunch keeps the window's own shape (so a texel is square on
+    /// the screen), keeps the design frame's texel size on the axis it
+    /// matches, and the field of view it is drawn with takes in at least
+    /// the design frame's in both directions — the frame every focus is
+    /// fitted to.
+    #[test]
+    fn every_window_sees_the_design_frame_whole() {
+        let design_h = FOV;
+        let design_w = 2.0 * ((FOV * 0.5).tan() * CRUNCH_W as f32 / CRUNCH_H as f32).atan();
+        for (w, h) in [
+            (1280.0, 720.0),
+            (1920.0, 1080.0),
+            (2560.0, 1440.0),
+            (1024.0, 768.0),
+            (3440.0, 1440.0),
+            (800.0, 600.0),
+            (640.0, 480.0),
+            (720.0, 1280.0),
+        ] {
+            let size = crunch_size(Vec2::new(w, h));
+            let aspect = size.x as f32 / size.y as f32;
+            assert!(
+                (aspect - w / h).abs() / (w / h) < 0.005,
+                "{w}x{h}: a {size} crunch is stretched to fit"
+            );
+            assert!(size.x >= CRUNCH_W && size.y >= CRUNCH_H, "{w}x{h}: {size}");
+            assert!(size.x == CRUNCH_W || size.y == CRUNCH_H, "{w}x{h}: {size}");
+            let vfov = fov_for(size);
+            let hfov = 2.0 * ((vfov * 0.5).tan() * aspect).atan();
+            assert!(vfov >= design_h - 1e-5, "{w}x{h}: sees {vfov} high");
+            assert!(hfov >= design_w - 1e-3, "{w}x{h}: sees {hfov} wide");
         }
     }
 

@@ -40,6 +40,8 @@ mod placed;
 mod poi;
 mod prop;
 #[cfg(test)]
+mod reach;
+#[cfg(test)]
 mod rest;
 mod rig;
 mod room;
@@ -49,6 +51,8 @@ mod stairs;
 mod stamps;
 mod surface;
 mod viewport;
+#[cfg(test)]
+mod walls;
 mod wares;
 mod wear;
 #[cfg(test)]

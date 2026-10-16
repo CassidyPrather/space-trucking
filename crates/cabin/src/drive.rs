@@ -100,13 +100,8 @@ fn hand(name: &str) -> Option<Hand> {
             let (x, y) = text.split_once(',')?;
             Some(Vec2::new(x.trim().parse().ok()?, y.trim().parse().ok()?))
         };
-        return Some(match points.split_once(':') {
-            Some((from, to)) => Hand::Cursor(point(from)?, point(to)?),
-            None => {
-                let at = point(points)?;
-                Hand::Cursor(at, at)
-            }
-        });
+        let (from, to) = points.split_once(':').unwrap_or((points, points));
+        return Some(Hand::Cursor(point(from)?, point(to)?));
     }
     if let Some(motion) = name.strip_prefix("look=") {
         let (dx, dy) = motion.split_once(',')?;
@@ -317,9 +312,10 @@ mod tests {
 
     #[test]
     fn a_script_reads_holds_presses_and_looks() {
-        let script =
-            Script::parse("shift@0-2 w@0-2.5 e@3 look=12,-4@0-0.5 lmb@4 at=0.5,0.4@5 at=0.1,0.2:0.3,0.4@6-7")
-                .unwrap();
+        let script = Script::parse(
+            "shift@0-2 w@0-2.5 e@3 look=12,-4@0-0.5 lmb@4 at=0.5,0.4@5 at=0.1,0.2:0.3,0.4@6-7",
+        )
+        .unwrap();
         let hands: Vec<_> = script.0.iter().map(|e| (e.hand, e.from, e.to)).collect();
         assert_eq!(
             hands,

@@ -1450,6 +1450,7 @@ mod tests {
             .insert_resource(Bindings::default())
             .init_resource::<Time>()
             .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<ButtonInput<MouseButton>>()
             .add_systems(Update, (keys, click).chain());
         app
     }
@@ -1828,6 +1829,7 @@ mod tests {
         .insert_resource(Menu::boot(open))
         .insert_resource(CameraRig::boot(None))
         .insert_resource(Bindings::default())
+        .init_resource::<ButtonInput<MouseButton>>()
         .add_systems(PostStartup, (spawn, mark))
         .add_systems(Update, (click, paint, show_mark).chain());
         app.update();

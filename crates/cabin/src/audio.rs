@@ -315,8 +315,7 @@ fn update(
     // running under a frozen sky — the one thing aboard that did not
     // stop. It fades out on the pause and back in on the unpause, by the
     // beds' own ease.
-    let traveling =
-        matches!(sim.ship().state, ShipState::Traveling { .. }) && !sim.is_paused();
+    let traveling = matches!(sim.ship().state, ShipState::Traveling { .. }) && !sim.is_paused();
 
     let engine = if live && traveling && !sim.is_warp() {
         ENGINE_GAIN

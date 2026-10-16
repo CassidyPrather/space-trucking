@@ -698,8 +698,7 @@ fn main() {
             .add_systems(Update, shoot.in_set(Phase::View));
     }
     if let Some(path) = flag_value("--dump") {
-        app.insert_resource(Dump(path))
-            .add_systems(Last, dump);
+        app.insert_resource(Dump(path)).add_systems(Last, dump);
     }
     if let Some(want) = flag_value("--gauge").and_then(|n| n.parse::<u32>().ok()) {
         app.insert_resource(Gauge {
@@ -2668,7 +2667,10 @@ mod session {
             cabin.tap(KeyCode::Escape);
             assert!(open(&cabin), "Esc did not raise the menu");
             cabin.click();
-            assert!(!open(&cabin) && cabin.roaming(), "the scrim kept the menu up");
+            assert!(
+                !open(&cabin) && cabin.roaming(),
+                "the scrim kept the menu up"
+            );
             assert_eq!(
                 held(&cabin),
                 in_hand,
@@ -2752,20 +2754,28 @@ mod session {
                 .ok_or_else(|| format!("{at:?} is on no chart"))?;
             let envelope = self.app.world().resource::<Envelope>();
             let here = self.pos();
-            let eye = [0.8_f32, 1.0, 0.6]
+            // Ground a step away on every side — the deck the point is on,
+            // or under a shelf or a wall the deck in front of it — in arm's
+            // reach of the point and walkable from here; the nearest.
+            let mut eyes: Vec<Vec3> = [0.8_f32, 1.0, 0.6]
                 .into_iter()
                 .flat_map(|d| {
                     (0..8u8).map(move |k| {
                         let a = std::f32::consts::FRAC_PI_4 * f32::from(k);
                         Vec3::new(
                             d.mul_add(a.cos(), target.x),
-                            target.y + EYE_HEIGHT,
+                            target.y,
                             d.mul_add(a.sin(), target.z),
                         )
                     })
                 })
-                .filter(|eye| envelope.holds(*eye))
-                .min_by(|a, b| a.distance(here).total_cmp(&b.distance(here)))
+                .map(|want| envelope.nearest(want, EYE_HEIGHT))
+                .filter(|eye| eye.distance(target) < REACH * 0.9)
+                .collect();
+            eyes.sort_by(|a, b| a.distance(here).total_cmp(&b.distance(here)));
+            let eye = eyes
+                .into_iter()
+                .find(|eye| route(envelope, here, *eye).is_some())
                 .ok_or_else(|| format!("nowhere to stand beside {target}"))?;
             self.walk_to(eye)?;
             self.look(target);
@@ -2773,21 +2783,18 @@ mod session {
             Ok(())
         }
 
-        /// Walk up to arm's length off `face` and look at its middle.
+        /// Walk up to arm's length off `face`, on whichever side of it a
+        /// body can walk to from here, and look at its middle.
         fn walk_up_to(&mut self, face: SimSurface) -> Result<(), String> {
             let envelope = self.app.world().resource::<Envelope>();
+            let here = self.pos();
             let eye = [face.normal(), -face.normal()]
                 .into_iter()
-                .map(|n| {
-                    let want = face.center + n * 0.6;
-                    envelope.nearest(Vec3::new(want.x, face.center.y, want.z), EYE_HEIGHT)
-                })
-                .min_by(|a, b| {
-                    a.xz()
-                        .distance(face.center.xz())
-                        .total_cmp(&b.xz().distance(face.center.xz()))
-                })
-                .expect("two sides");
+                .flat_map(|n| [0.5_f32, 0.7, 0.9, 1.2].map(|d| face.center + n * d))
+                .map(|want| envelope.nearest(Vec3::new(want.x, face.center.y, want.z), EYE_HEIGHT))
+                .filter(|eye| eye.distance(face.center) < REACH * 0.9)
+                .find(|eye| route(envelope, here, *eye).is_some())
+                .ok_or_else(|| format!("nowhere in reach of {:?} to walk to", face.center))?;
             self.walk_to(eye)?;
             self.look(face.center);
             self.steps(3);
@@ -2846,7 +2853,14 @@ mod session {
             }
             for &at in cells {
                 self.walk_beside(at).expect("a walk to the drop");
-                if self.preview().1.is_ok() {
+                let lands = {
+                    let bridge = &self.app.world().resource::<Shell>().bridge;
+                    bridge
+                        .sim
+                        .drop_preview(0, self.pointer().sim, bridge.facing(), bridge.lift())
+                        .is_some_and(|(_, verdict)| verdict.is_ok())
+                };
+                if lands {
                     let said = self.click();
                     assert!(said.contains(&Cue::Place), "the drop said {said:?}");
                     return true;
@@ -2881,7 +2895,10 @@ mod session {
             self.rest_cursor(Some(at));
             self.steps(2);
             let said = self.click();
-            assert!(said.contains(&Cue::Select), "the chart's glass said {said:?}");
+            assert!(
+                said.contains(&Cue::Select),
+                "the chart's glass said {said:?}"
+            );
             assert_eq!(self.sim().ship().selected, Some(target));
         }
 
@@ -2906,7 +2923,12 @@ mod session {
             self.click();
             self.steps(40);
             assert!(
-                matches!(self.mode(), Mode::Focused { focus: Focus::Lever }),
+                matches!(
+                    self.mode(),
+                    Mode::Focused {
+                        focus: Focus::Lever
+                    }
+                ),
                 "a click on the lever did not focus it: {:?}",
                 self.mode()
             );
@@ -2990,6 +3012,7 @@ mod session {
     /// spent twice or eaten once, a focus that will not come, or a door
     /// the body cannot walk through would show.
     #[test]
+    #[allow(clippy::too_many_lines)] // a voyage, told in the order it is played
     fn a_round_trip_is_played_with_the_hardware() {
         use space_trucking::sim::room::{PORT, Role, Tile};
         let mut cabin = Cabin::new(&space_trucking::sim::Sim::new(ROUND_TRIP_SEED).save_string());
@@ -3012,7 +3035,11 @@ mod session {
             cabin.sim().ship().state,
             ShipState::Traveling { to, .. } if to == target
         ));
-        assert_eq!(cabin.sim().rooms().host(PORT), None, "the market stayed alongside");
+        assert_eq!(
+            cabin.sim().rooms().host(PORT),
+            None,
+            "the market stayed alongside"
+        );
 
         // 3: the pause holds through the menu.
         cabin.steps(5);
@@ -3056,7 +3083,15 @@ mod session {
             .bridge
             .sim
             .fast_forward(left.saturating_sub(64));
-        let said = cabin.hear(12);
+        // A few warped frames to the dock, or a few seconds of them if
+        // something came alongside on the way in and dropped the warp.
+        let mut said = Vec::new();
+        for _ in 0..300 {
+            said.extend(cabin.hear(1));
+            if matches!(cabin.sim().ship().state, ShipState::Docked(_)) {
+                break;
+            }
+        }
         assert!(
             said.contains(&Cue::Arrive),
             "the leg ended without an arrival: {said:?}"
@@ -3072,7 +3107,10 @@ mod session {
         // 5: a piece of the hold carried through the airlock to the
         // station's offer area, and the handshake.
         let offers = deck_cells(cabin.sim(), PORT, Some(Tile::Offer));
-        assert!(!offers.is_empty(), "the station has no offer area on its deck");
+        assert!(
+            !offers.is_empty(),
+            "the station has no offer area on its deck"
+        );
         let cell = layout::cell_rect(CABIN, 0, 0);
         let small: Vec<u32> = {
             let sim = cabin.sim();
@@ -3081,7 +3119,9 @@ mod session {
                 .filter(|piece| {
                     let r = layout::piece_rect(sim.rooms(), piece);
                     let on_the_well = match piece.loc {
-                        Loc::Hold { room: CABIN, x, y, .. } => {
+                        Loc::Hold {
+                            room: CABIN, x, y, ..
+                        } => {
                             let cell = |fine: u16| u8::try_from(fine / cargo::FINE).ok();
                             cell(x).zip(cell(y)).is_some_and(|(x, y)| {
                                 space_trucking::sim::hosts::ship().surface_of(x, y) == Some(well())
@@ -3089,9 +3129,7 @@ mod session {
                         }
                         _ => false,
                     };
-                    on_the_well
-                        && r.w <= cell.w * 1.01
-                        && r.h <= cell.h * 1.01
+                    on_the_well && r.w <= cell.w * 1.01 && r.h <= cell.h * 1.01
                 })
                 .map(|piece| piece.id)
                 .collect()
@@ -3145,7 +3183,10 @@ mod session {
         // Nearest the port airlock first: the way a crew stows a haul.
         deck.sort_by(|a, b| a.x.total_cmp(&b.x));
         for id in answered {
-            assert!(cabin.carry(id, &deck), "the station's answer {id} did not lift");
+            assert!(
+                cabin.carry(id, &deck),
+                "the station's answer {id} did not lift"
+            );
         }
         assert!(
             answer(&cabin).is_empty(),
@@ -3161,6 +3202,10 @@ mod session {
         let said = cabin.pull_the_lever();
         assert!(said.contains(&Cue::Depart), "the second pull said {said:?}");
         assert_eq!(cabin.sim().rooms().host(PORT), None);
-        assert_eq!(cabin.ours(), aboard, "the cast-off left the crew's cargo behind");
+        assert_eq!(
+            cabin.ours(),
+            aboard,
+            "the cast-off left the crew's cargo behind"
+        );
     }
 }

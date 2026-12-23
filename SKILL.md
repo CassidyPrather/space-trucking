@@ -1,9 +1,9 @@
 ---
-name: vpm-package-template
-description: Cassidy's opinionated template for VRChat projects and VPM packages — Unity main project at root, packages under Packages/, SDK via resolver, AGPL with a linking exception
+name: space-trucking-vrc
+description: The VRChat slice of Space Trucking — engine-free haul rules, UdonSharp glue, and a grey-box scene built from code; world flavor of Cassidy's vpm-package-template
 ---
 
-# vpm-package-template
+# space-trucking-vrc
 
 Unity 2022.3 project at the repository root (the "main project", which is the
 dev harness) with redistributable VPM packages as directories under
@@ -13,10 +13,14 @@ VRChat/Unity linking exception in `LICENSE_ADDENDUM`.
 
 ## Repo Map
 
-- `Assets/` — main-project content: scenes, avatars, world files. Empty in the template.
-- `Packages/net.wirenook.package-template/` — the sample package; disposable, see README → Replacing the demo.
+- `Assets/SpaceTrucking/` — the generated scene, materials and sounds. Output of the builder; never edit it.
+- `Packages/net.wirenook.space-trucking/` — the game:
+  - `Runtime/Core/HaulRules.cs` — the whole game over one `int[]`. `Runtime/Core/ShipLayout.cs` — every dimension.
+  - `Runtime/HaulGame.cs` — the one synced object; asks the rules, decides nothing. `CargoGrip`, `LongBody`, `HaulButton`, `HaulView` — hands, long pieces, presses, looks.
+  - `Editor/GreyBoxBuilder.cs` — Tools > Space Trucking > Build grey-box scene.
+  - `Tests/Editor/HaulSim.cs` — simulated crews over a bad network; `HaulPlayTests.cs` — the gates below.
 - `Packages/com.vrchat.core.bootstrap/` — VRChat's resolver bootstrapper, vendored byte-for-byte. Don't touch.
-- `Packages/vpm-manifest.json` — the main project's VPM dependencies (by default the VRChat Avatars SDK, lilToon, and Modular Avatar; NDMF and `com.vrchat.base` are locked as their dependencies). MA and NDMF don't compile without the SDK, because it ships the `System.Collections.Immutable` and Harmony they use. Edit it with a VPM client (ALCOM / `vrc-get`), not by hand.
+- `Packages/vpm-manifest.json` — the main project's VPM dependencies. Must hold the VRChat Worlds SDK; until TONIGHT.md step 2 is done it still holds the template's avatar set. Edit it with a VPM client (ALCOM / `vrc-get`), not by hand.
 - `Packages/.gitignore` — allowlist inversion keeping resolver-installed packages out of git. Load-bearing.
 - `ProjectSettings/` — pinned Unity project configuration (`ProjectVersion.txt` names the editor build).
 - `scripts/` — the checks and builds; CI runs these same scripts, nothing else.
@@ -48,10 +52,23 @@ scripts/build-packages.sh      # VPM .zip + .unitypackage per package -> dist/
 - Never weaken the `Packages/.gitignore` allowlist; it is what makes committing
   non-redistributable material structurally impossible.
 
+## UdonSharp
+
+- `HaulRules` and `ShipLayout` compile twice, as C# and as Udon. No static fields, structs, generic collections, `?.`, local functions, exceptions, overloads or recursion.
+- Keep behaviours thin. Anything that decides something belongs in `HaulRules`, where a test can reach it.
+- Public methods that must not be called over the network start with `_`.
+
+## Design Rules
+
+- No words anywhere a player can see: VRChat's crowd shares no language. Give pickups and buttons a single space as their label, because an empty one shows a default.
+- No state by colour alone. Amber means "put your hand here" and nothing else.
+- Every rule must clearly move the result of some simulated crew (aim for 10%) or be deleted, and every bad habit must cost a crew at least 10%. `HaulPlayTests` checks both. Tune the rules, never the margins.
+- Never move the floor under someone in a headset.
+
 ## House Rules
 
 - Every asset gets a `CREDITS.md` line at intake — source, author, license, URL. CC0 first.
-- Proprietary assets ride the private `Assets/Vendor` submodule, never this repository.
+- No Synty or other store assets, not even privately: the final art is Cor's to model.
 - Unity editor stays on 2022.3.22f1, the version VRChat supports. Runtime Unity packages in `Packages/manifest.json` (Timeline, TextMeshPro, AI Navigation, uGUI) stay at the versions the VRChat client ships. Only editor-only tooling (IDE integrations, Test Framework) tracks the latest.
 - Version lives in `package.json`; a release publishes every package whose version matches the tag.
 - `main` is the only long-lived branch. Commit to it; work that runs beside other work (a cloud session, a parallel task) goes on a short-lived branch of its own and comes back by pull request, and GitHub deletes the branch once it is merged.

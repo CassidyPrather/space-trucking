@@ -943,8 +943,9 @@ namespace Wirenook.SpaceTrucking.Editor
                         break;
                     default: // a clock, stopped
                         Box(m, "Case", new Vector3(0, -0.06f, 0), new Vector3(0.18f, 0.28f, 0.12f), main);
-                        Shape(PrimitiveType.Cylinder, m, "Face", new Vector3(0, 0.12f, 0), new Vector3(0.26f, 0.05f, 0.26f), trim, false)
-                            .transform.localRotation = Quaternion.Euler(90f, 0, 0);
+                        // Unrotated on purpose: the shelf outline flattens this model, and a
+                        // turned part would shear.
+                        Shape(PrimitiveType.Sphere, m, "Face", new Vector3(0, 0.12f, 0), new Vector3(0.26f, 0.26f, 0.10f), trim, false);
                         break;
                 }
             }

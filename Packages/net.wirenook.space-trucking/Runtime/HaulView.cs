@@ -78,6 +78,20 @@ namespace Wirenook.SpaceTrucking
         private bool _beaconOn;
         private int _carrying = -1;
 
+        // ---- Before there is a haul ----------------------------------------------
+
+        private void Start()
+        {
+            // Both rooms start switched on so that everything in them wakes up. Two
+            // frames later one of them has to go, or they show through each other.
+            SendCustomEventDelayedFrames(nameof(_HideTrader), 2);
+        }
+
+        public void _HideTrader()
+        {
+            if (_seen == null) trader.SetActive(false);
+        }
+
         // ---- The haul changed -------------------------------------------------
 
         public void _Show(int[] s)

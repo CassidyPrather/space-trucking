@@ -169,6 +169,43 @@ namespace Wirenook.SpaceTrucking.Tests
         }
 
         [Test]
+        public void there_is_always_a_way_to_finish()
+        {
+            // Wreck a haul at random, then have one person tidy up and leave.
+            const int tidy = 9;
+            for (int haul = 0; haul < 300; haul++)
+            {
+                HaulSim sim = new HaulSim(haul, 3, Style.Random);
+                sim.RunUntil(20 + haul);
+                int[] s = (int[])sim.Host.Clone();
+                foreach (Client c in sim.Clients) R.PlayerLeft(s, c.Id);
+                if (s[R.S_ARMED] == 1) R.PullLever(s);
+
+                for (int pulls = 0; pulls < 3 && s[R.S_PHASE] != R.DONE; pulls++)
+                {
+                    for (int p = 0; p < R.PIECES; p++)
+                    {
+                        if (R.Loc(s, p) != R.WON) continue;
+                        Assert.IsTrue(R.Grab(s, p, 0, tidy));
+                        R.LetGo(s, p, tidy, R.SHELF + p - R.GOODS);
+                    }
+                    if (s[R.S_PHASE] == R.LOADING && R.GoodsStowed(s) == 0)
+                    {
+                        Assert.IsTrue(R.Grab(s, 0, 0, tidy));
+                        R.LetGo(s, 0, tidy, 0);
+                    }
+                    if (s[R.S_PHASE] != R.FLIGHT)
+                    {
+                        Assert.IsTrue(R.PullLever(s), "haul " + haul + " is stuck in phase " + s[R.S_PHASE]);
+                        R.Tick(s, R.COUNTDOWN_SECONDS);
+                    }
+                    if (s[R.S_PHASE] == R.FLIGHT) R.Tick(s, s[R.S_FLIGHT_SECONDS]);
+                }
+                Assert.AreEqual(R.DONE, s[R.S_PHASE], "haul " + haul);
+            }
+        }
+
+        [Test]
         public void nonsense_from_a_client_changes_nothing_it_should_not()
         {
             Random rng = new Random(1);

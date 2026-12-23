@@ -131,6 +131,9 @@ namespace Wirenook.SpaceTrucking
             int me = game._Me();
             bool mine = HaulRules.Get(s, piece, end == 1 ? HaulRules.F_HOLD_B : HaulRules.F_HOLD_A) == me;
 
+            // Once lifted, it no longer lies where a jolt would throw it from.
+            if (loc == HaulRules.HELD) _restingAt = -1;
+
             // Ownership can take a grip out of a hand without OnDrop saying so.
             if (_inMyHand && Time.time - _grabbedAt > SLIPPED && !_ReallyInMyHand()) OnDrop();
 

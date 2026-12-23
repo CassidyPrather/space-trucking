@@ -64,3 +64,10 @@ Assets/PackageMakerWindowData.asset*
 
 # Build output (scripts/build-packages.sh, scripts/test.sh)
 /dist/
+
+# VRChat SDK samples and ClientSim saves, recreated by the SDK
+/Assets/Scenes/
+/Assets/Scenes.meta
+/Assets/UdonSharp/
+/Assets/UdonSharp.meta
+/ClientSimStorage/

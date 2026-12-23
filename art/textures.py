@@ -181,7 +181,7 @@ def cloth(folder, name, tones, weave=2, smooth=0.12):
 
 def leather(folder, name, tones):
     r = rng(name)
-    seeds = r.random((150, 2)) * N
+    seeds = r.random((620, 2)) * N
     y, x = np.mgrid[0:N, 0:N]
     near = np.full((N, N), 1e9)
     second = np.full((N, N), 1e9)
@@ -191,10 +191,10 @@ def leather(folder, name, tones):
         d = np.hypot(dx, dy)
         second = np.where(d < near, near, np.minimum(second, d))
         near = np.minimum(near, d)
-    crease = second - near < 1.1
+    crease = second - near < 0.7
     base = cloud(r, 4, 3) * 0.8 + 0.12
     colour = ramp(np.clip(base, 0, 0.999), tones)
-    colour[crease] = (colour[crease] * 0.80).astype(np.uint8)
+    colour[crease] = (colour[crease] * 0.88).astype(np.uint8)
     save(folder, name, colour, np.where(crease, -0.5, 0) + base * 0.2, 0.0, 0.42 + base * 0.15, bump=0.6)
 
 
@@ -250,6 +250,24 @@ def glow(folder, name):
     save(folder, name, (np.dstack([base] * 3) * 255), base * 0, 0.0, 0.5, glow=base)
 
 
+def rug(folder, name, field, line, spot, edge):
+    """A flat-woven rug seen from across the room: stepped diamonds, faded where feet go."""
+    r = rng(name)
+    y, x = np.mgrid[0:N, 0:N] // 2
+    dx, dy = abs((x % 32) - 15.5), abs((y % 32) - 15.5)
+    step = (dx + dy) // 3
+    colours = [np.array(c) for c in (spot, line, field, field, edge, line, field, field, field, spot, spot)]
+    colour = np.stack(colours)[np.clip(step.astype(int), 0, 10)].astype(float)
+    band = (y % 32) < 3
+    colour[band] = np.where(((x[band] // 2) % 2)[:, None], line, edge)
+    fade = cloud(r, 4, 3)[..., None]
+    grey = colour.mean(-1, keepdims=True) * 0.8 + 20
+    colour = colour * (1 - fade * 0.45) + grey * fade * 0.45
+    thread = ((np.mgrid[0:N, 0:N][0]) % 2) * 0.10 + r.random((N, N)) * 0.10
+    colour = np.round(colour * (0.86 + thread[..., None]) / 9) * 9
+    save(folder, name, np.clip(colour, 0, 255), thread * 3 + fade[..., 0] * 0.3, 0.0, 0.08, bump=0.5)
+
+
 def main(out):
     out.mkdir(parents=True, exist_ok=True)
     enamel(out, "enamel_green", ["#2c4a44", "#33564e", "#3b6158", "#446d62", "#50796c"])
@@ -281,7 +299,12 @@ def main(out):
     stone(out, "stone", ["#4c4a4d", "#5a585a", "#696667", "#797574", "#8a8583"])
     stone(out, "soil", ["#1f1610", "#2a1e16", "#36271c", "#443324"], smooth=0.08)
     plain(out, "white", ["#ececec", "#f4f4f4", "#ffffff"], smooth=0.45)
+    cloth(out, "cotton", ["#b5b1a8", "#c8c4ba", "#dad6cc", "#ebe8df"], weave=1)
+    stone(out, "frost", ["#a9c4d2", "#bfd6e0", "#d3e5ec", "#e6f2f5", "#f8fdff"], smooth=0.55)
     glow(out, "glow")
+    leather(out, "skin", ["#b9afab", "#c9c0bb", "#d6cec9", "#e2dbd6", "#ebe5e0"])
+    cloth(out, "linen", ["#b8b0a2", "#c9c2b5", "#d8d2c6", "#e6e1d7"], weave=3)
+    rug(out, "rug", [0x7A, 0x2B, 0x2A], [0xC9, 0xA8, 0x6E], [0x2F, 0x4C, 0x55], [0x2A, 0x20, 0x24])
 
 
 if __name__ == "__main__":

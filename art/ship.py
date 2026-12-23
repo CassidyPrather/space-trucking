@@ -213,7 +213,7 @@ def front():
 
 def glass():
     p = Part("Bow glass", 5)
-    p.slab(bow_outline(-0.01), 0.004, "white", at=(0, 0, -0.036), bevel=0)
+    p.slab(bow_outline(-0.01), 0.004, "glass", at=(0, 0, -0.036), bevel=0)
     return p
 
 
@@ -455,4 +455,551 @@ def track():
     return p
 
 
-CABIN_FRONT = (shell, backing, ribs, floor, front, dash, screen, lever, lantern_row, theatre, track)
+
+
+# ---- Lived in ------------------------------------------------------------------------
+
+
+def cushion(p, at, size, surface, turn=(0, 0, 0), tint=(1, 1, 1), sag=0.0, buttons=0):
+    """A stuffed thing: fat in the middle, thin at the seams, piped round the edge."""
+    import bmesh
+    b = bmesh.new()
+    sx, sy, sz = size
+    nx, nz = 10, 8
+    top, low = [], []
+    for j in range(nz + 1):
+        for i in range(nx + 1):
+            u, v = i / nx * 2 - 1, j / nz * 2 - 1
+            swell = (1 - abs(u) ** 3.2) * (1 - abs(v) ** 3.2)
+            pinch = 1 - 0.05 * (abs(u) * abs(v)) ** 2
+            dip = sag * math.exp(-(u * u + v * v) * 3)
+            for k in range(buttons):
+                bu = (k + 0.5) / buttons * 2 - 1
+                dip += 0.30 * math.exp(-(((u - bu) * 5) ** 2 + (v * 4) ** 2))
+            x, z = u * sx / 2 * pinch, v * sz / 2 * pinch
+            top.append(b.verts.new((x, sy * (0.10 + 0.40 * swell - dip * 0.4) + 0.0, z)))
+            low.append(b.verts.new((x, -sy * (0.10 + 0.40 * swell), z)))
+    w = nx + 1
+    for j in range(nz):
+        for i in range(nx):
+            a = j * w + i
+            b.faces.new((top[a], top[a + w], top[a + w + 1], top[a + 1]))
+            b.faces.new((low[a], low[a + 1], low[a + w + 1], low[a + w]))
+    rim = [i for i in range(nx)] + [j * w + nx for j in range(nz)] + [nz * w + i for i in range(nx, 0, -1)] + [j * w for j in range(nz, 0, -1)]
+    for a, c in zip(rim, rim[1:] + rim[:1]):
+        b.faces.new((top[a], top[c], low[c], low[a]))
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    edge = [top[a].co.lerp(low[a].co, 0.5) for a in rim]
+    with p.at(at, turn):
+        p.add(b, surface, bevel=0, smooth=120, tint=tint)
+        p.tube([tuple(e) for e in edge], 0.007, surface, sides=5, bend=0.01, steps=1, closed=True, tint=tuple(t * 0.75 for t in tint))
+
+
+def bunk():
+    """Somebody naps here between jolts: drawers below, a rail above, everything mended."""
+    p = Part("Bunk", 20)
+    z0, z1 = 0.80, 2.92
+    mid, long = (z0 + z1) / 2, z1 - z0
+    x = -1.31
+    p.box((x, 0.21, mid), (0.56, 0.40, long), "wood", grain=2, bevel=0.012)
+    p.box((x + 0.01, 0.025, mid), (0.50, 0.05, long - 0.06), "iron", bevel=0.004)
+    for i in range(3):
+        w = (long - 0.10) / 3
+        z = z0 + 0.05 + (i + 0.5) * w
+        out = 0.018 if i == 1 else 0.0  # one never shuts
+        p.box((x + 0.286 + out, 0.215, z), (0.020, 0.28, w - 0.04), "wood", grain=2, bevel=0.008, tint=(1.10, 1.06, 1.0))
+        p.box((x + 0.298 + out, 0.215, z), (0.012, 0.20, w - 0.13), "wood", grain=2, bevel=0.010, tint=(0.9, 0.88, 0.86))
+        p.tube([(x + 0.300 + out, 0.235, z - 0.06), (x + 0.335 + out, 0.225, z - 0.05), (x + 0.335 + out, 0.225, z + 0.05), (x + 0.300 + out, 0.235, z + 0.06)],
+               0.007, "brass", sides=6, bend=0.02)
+    p.box((x + 0.02, 0.425, mid), (0.62, 0.030, long + 0.04), "wood_dark", grain=2, bevel=0.010)
+    p.tube([(x + 0.30, 0.445, z0 + 0.02), (x + 0.30, 0.50, z0 + 0.02), (x + 0.30, 0.50, z0 + 0.50), (x + 0.30, 0.445, z0 + 0.50)], 0.010, "brass", bend=0.05)
+    cushion(p, (x, 0.500, z0 + 0.54), (0.55, 0.15, 1.02), "leather", sag=0.35, buttons=0)
+    cushion(p, (x, 0.500, z1 - 0.54), (0.55, 0.15, 1.02), "leather", sag=0.12, tint=(1.08, 1.0, 0.95))
+    # A patch in another cloth, stitched by someone in a hurry.
+    p.box((x + 0.06, 0.572, z1 - 0.60), (0.15, 0.006, 0.12), "canvas", turn=(0, 14, 0), bevel=0.002)
+    for i in range(10):
+        a = i / 10 * 2 * math.pi
+        dx, dz = max(-1, min(1, 1.5 * math.cos(a))) * 0.068, max(-1, min(1, 1.5 * math.sin(a))) * 0.053
+        p.box((x + 0.06 + dx, 0.577, z1 - 0.60 + dz), (0.016, 0.003, 0.004), "paper", turn=(0, 14 + (0 if abs(dz) > 0.05 else 90), 0), bevel=0)
+    cushion(p, (x - 0.10, 0.70, z0 + 0.13), (0.42, 0.15, 0.32), "velvet", turn=(-62, 0, 0), sag=0.2)
+    cushion(p, (x - 0.06, 0.66, z0 + 0.33), (0.36, 0.13, 0.28), "canvas", turn=(-48, 9, 0), tint=(1.05, 0.98, 0.78), sag=0.2)
+    # A wool blanket, half folded, sliding off the edge.
+    import bmesh
+    b = bmesh.new()
+    grid = []
+    for j in range(13):
+        v = j / 12
+        row = []
+        for i in range(9):
+            u = i / 8
+            over = v * 0.86
+            if over < 0.55:
+                px, py = x - 0.24 + over, 0.585 + 0.010 * math.sin(u * 9 + v * 4)
+            else:
+                px, py = x + 0.315 + 0.012 * math.sin(u * 11), 0.585 - (over - 0.55)
+            row.append(b.verts.new((px, py + 0.006 * math.sin(v * 13), z1 - 0.92 + u * 0.36 + 0.03 * v * math.sin(v * 5))))
+        grid.append(row)
+    for j in range(12):
+        for i in range(8):
+            b.faces.new((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]))
+    b.normal_update()
+    made = bmesh.ops.solidify(b, geom=list(b.faces), thickness=0.014)
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    p.add(b, "wool", bevel=0, smooth=100, tint=(1.0, 0.98, 0.92))
+    for i in range(3):
+        p.box((x - 0.05 + i * 0.05, 0.601, z1 - 0.74), (0.018, 0.004, 0.35), "enamel_red", bevel=0)
+    # The shelf over it, railed so nothing falls on the sleeper.
+    y = 1.36
+    p.box((-1.50, y, mid), (0.20, 0.026, long - 0.1), "wood_dark", grain=2, bevel=0.007)
+    for z in (z0 + 0.12, mid, z1 - 0.12):
+        p.slab([(0, 0), (0.17, 0), (0.13, -0.035), (0.05, -0.07), (0.025, -0.17), (0, -0.19)], 0.022, "brass", at=(-1.595, y - 0.012, z - 0.011), bevel=0.003)
+    p.tube([(-1.58, y + 0.075, z0 + 0.07), (-1.412, y + 0.075, z0 + 0.07), (-1.412, y + 0.075, z1 - 0.07), (-1.58, y + 0.075, z1 - 0.07)], 0.007, "brass", bend=0.03)
+    for i in range(7):
+        p.rod((-1.412, y + 0.044, z0 + 0.10 + i * (long - 0.20) / 6), 0.004, 0.066, "brass", sides=6, bevel=0)
+    return p
+
+
+def shelf_things():
+    """What lives on the bunk shelf: books, tins, a radio, a plant that is doing well, considering."""
+    p = Part("Shelf things", 21)
+    r = p.random
+    y = 1.373
+    z = 0.92
+    for i in range(9):
+        thick, tall, deep = r.uniform(0.018, 0.042), r.uniform(0.13, 0.20), r.uniform(0.10, 0.14)
+        lean = (-13, 0, 0) if i == 8 else (0, 0, 0)
+        surface = r.choice(("leather", "enamel_blue", "velvet", "canvas", "enamel_green", "enamel_red"))
+        with p.at((-1.505, y, z + thick / 2 + (0.012 if i == 8 else 0)), lean):
+            p.box((0, tall / 2, 0), (deep, tall, thick), surface, grain=1, bevel=0.004)
+            p.box((-0.004, tall / 2, 0), (deep - 0.004, tall - 0.014, thick - 0.008), "paper", bevel=0)
+            for h in (0.2, 0.8):
+                p.box((deep / 2, tall * h, 0), (0.004, 0.006, thick + 0.002), "gilt", bevel=0)
+        z += thick + 0.003
+    # A wireless with one big eye.
+    with p.at((-1.50, y, 1.56), (0, 0, 0)):
+        body = [(-0.13, 0), (0.13, 0), (0.13, 0.10), *arc((0, 0.10), 0.13, 10, 170, 9), (-0.13, 0.10)]
+        with p.at((0, 0, 0), (0, 90, 0)):
+            p.slab(body, 0.12, "wood", at=(0, 0, -0.06), bevel=0.010, segments=2)
+            p.slab(arc((0, 0.145), 0.066, 0, 342, 19), 0.006, "canvas", at=(0, 0, 0.058), bevel=0)
+            for i in range(-2, 3):
+                p.box((i * 0.024, 0.145, 0.067), (0.007, 2 * math.sqrt(0.066 ** 2 - (i * 0.024) ** 2), 0.007), "wood_dark", bevel=0.002)
+            p.box((0, 0.040, 0.061), (0.15, 0.030, 0.006), "glow", tint=(0.85, 0.55, 0.22), bevel=0)
+            p.box((0.022, 0.040, 0.0655), (0.003, 0.032, 0.003), "enamel_red", bevel=0)
+            for i in (-1, 1):
+                p.lathe((i * 0.098, 0.040, 0.060), [(0, 0), (0.016, 0), (0.013, 0.014), (0, 0.016)], "ceramic", sides=10, turn=(90, 0, 0), bevel=0)
+        p.tube([(-0.03, 0.21, 0.10), (-0.05, 0.40, 0.16), (-0.02, 0.55, 0.13)], 0.0025, "steel", sides=5, bend=0.1)
+    # Tins, stacked; one is a pen pot.
+    for at, rad, tall, s in (((-1.51, 0, 1.79), 0.045, 0.11, "enamel_red"), ((-1.51, 0, 1.89), 0.040, 0.085, "enamel_cream"), ((-1.508, 0.088, 1.888), 0.036, 0.06, "enamel_blue")):
+        p.lathe((at[0], y + at[1], at[2]), [(0, 0), (rad, 0), (rad, 0.006), (rad * 0.96, 0.010), (rad * 0.96, tall - 0.01), (rad, tall - 0.006), (rad, tall), (rad * 0.88, tall), (rad * 0.88, tall - 0.012), (0, tall - 0.012)], s, sides=16, bevel=0)
+    for i in range(4):
+        p.rod((-1.51 + r.uniform(-0.02, 0.02), y + 0.16, 1.79 + r.uniform(-0.02, 0.02)), 0.004, 0.14, ("wood_pale", "enamel_blue", "brass", "wood_pale")[i], sides=6, turn=(r.uniform(-14, 14), 0, r.uniform(-14, 14)), bevel=0)
+    # The plant.
+    with p.at((-1.50, y, 2.62)):
+        p.lathe((0, 0, 0), [(0, 0), (0.050, 0), (0.066, 0.095), (0.074, 0.095), (0.074, 0.115), (0.060, 0.115), (0.058, 0.100), (0, 0.100)], "copper", sides=14, bevel=0)
+        p.rod((0, 0.098, 0), 0.058, 0.01, "soil", sides=12, bevel=0)
+        for i in range(11):
+            a, out, drop = i * 2.4, r.uniform(0.09, 0.17), r.uniform(-0.16, 0.12)
+            leaf_vine(p, (0, 0.10, 0), a, out, drop, r)
+    return p
+
+
+def leaf_vine(p, at, a, out, drop, r, surface="leaf"):
+    x, y, z = at
+    dx, dz = math.cos(a), math.sin(a)
+    if x + dx * out < -1.0 and False:
+        return
+    dx = dx * (0.45 if dx < 0 else 1.0)
+    points = [(x, y, z), (x + dx * out * 0.5, y + 0.06 + max(0, drop) * 0.5, z + dz * out * 0.5), (x + dx * out, y + drop, z + dz * out)]
+    p.tube(points, 0.0032, surface, sides=4, bend=0.05, steps=3, tint=(0.8, 0.8, 0.7))
+    for k in range(3):
+        t = (k + 1) / 3
+        i = min(1, int(t * 2 - 0.01))
+        q = [points[i][j] + (points[i + 1][j] - points[i][j]) * (t * 2 - i) for j in range(3)]
+        size = r.uniform(0.035, 0.055)
+        leaf = [(0, 0), (size * 0.42, size * 0.35), (size * 0.36, size * 0.8), (0, size * 1.25), (-size * 0.36, size * 0.8), (-size * 0.42, size * 0.35)]
+        p.slab(leaf, 0.003, surface, at=q, turn=(r.uniform(25, 95), -math.degrees(a) + 90 + r.uniform(-50, 50), 0), bevel=0, smooth=20)
+
+
+def left_wall():
+    """Hooks, a coat, the speaking tube, the pipes and the wheel that shuts them."""
+    p = Part("Cabin fittings", 22)
+    # Pipes along the crown, over to the bay.
+    for off, rad, s in ((0.0, 0.030, "copper"), (0.085, 0.018, "enamel_red"), (0.140, 0.014, "steel")):
+        p.tube([(-1.36 + off * 0.8, 1.98 + off * 0.75, 0.10), (-1.36 + off * 0.8, 1.98 + off * 0.75, 7.90)], rad, s, sides=8)
+    for z in (0.62, 2.40, 3.70, 4.88, 6.25, 7.45):
+        p.slab([(-0.05, -0.05), (0.20, 0.13), (0.17, 0.17), (-0.08, -0.01)], 0.03, "iron", at=(-1.36, 1.99, z), bevel=0.003)
+    for z in (1.10, 3.45, 5.60):
+        p.lathe((-1.36, 1.98, z), [(0, -0.030), (0.046, -0.030), (0.050, -0.018), (0.050, 0.018), (0.046, 0.030), (0, 0.030)], "brass", sides=8, turn=(90, 0, 0), bevel=0)
+    # A valve wheel over the head of the bunk.
+    with p.at((-1.33, 1.90, 0.62), (0, 0, -52)):
+        p.rod((0, 0.04, 0), 0.010, 0.10, "brass", bevel=0)
+        ring = [(0.075 * math.cos(a), 0.095, 0.075 * math.sin(a)) for a in (2 * math.pi * k / 16 for k in range(16))]
+        p.tube(ring, 0.0085, "enamel_red", sides=6, closed=True, bend=0.01, steps=1)
+        for k in range(3):
+            with p.at((0, 0.095, 0), (0, k * 60, 0)):
+                p.rod((0, 0, 0), 0.0055, 0.15, "enamel_red", axis="x", sides=6, bevel=0)
+    # Hooks by the bulkhead, and the coat of whoever is on watch.
+    p.box((-1.585, 1.52, 3.02), (0.022, 0.07, 0.20), "wood_dark", grain=2, bevel=0.006)
+    for z in (2.97, 3.07):
+        p.tube([(-1.575, 1.525, z), (-1.53, 1.515, z), (-1.51, 1.545, z)], 0.006, "brass", sides=6, bend=0.03)
+    return p
+
+
+def trophies():
+    """The cabinet on the wall: four lined niches for the only things worth keeping."""
+    p = Part("Trophy cabinet", 23)
+    z0, z1 = 0.70, 2.80
+    mid, long = (z0 + z1) / 2, z1 - z0
+    front = 1.255
+    deep = HALF_WIDTH - front
+    x = (front + HALF_WIDTH) / 2
+    # Below: a chest of shallow chart drawers.
+    p.box((x + 0.012, 0.41, mid), (deep - 0.02, 0.80, long - 0.04), "wood", grain=2, bevel=0.012)
+    p.box((x + 0.02, 0.03, mid), (deep - 0.03, 0.06, long - 0.08), "iron", bevel=0.004)
+    for col in range(3):
+        w = (long - 0.10) / 3
+        z = z0 + 0.05 + (col + 0.5) * w
+        rows = (3, 4, 3)[col]
+        for row in range(rows):
+            h = 0.70 / rows
+            y = 0.09 + (row + 0.5) * h
+            out = 0.03 if (col, row) == (1, 2) else 0
+            p.box((front + 0.004 - out, y, z), (0.022, h - 0.022, w - 0.03), "wood", grain=2, bevel=0.007, tint=(1.08, 1.04, 0.98))
+            for dz in (-0.13, 0.13):
+                p.lathe((front - 0.006 - out, y, z + dz), [(0, 0), (0.012, 0), (0.008, 0.010), (0.015, 0.022), (0, 0.027)], "brass", sides=8, turn=(0, 0, 90), bevel=0)
+    # A corner of a chart, shut in the drawer.
+    p.box((front - 0.030, 0.565, 1.86), (0.10, 0.002, 0.13), "paper", turn=(0, 20, 14), bevel=0)
+    p.box((x, 0.835, mid), (deep + 0.05, 0.035, long + 0.03), "wood_dark", grain=2, bevel=0.012, segments=2)
+    # The niches.
+    low, high = 0.865, 1.400
+    p.box((HALF_WIDTH - 0.012, (low + high) / 2, mid), (0.018, high - low, long - 0.04), "velvet", grain=2, bevel=0)
+    p.box((x + 0.01, 0.885, mid), (deep - 0.03, 0.045, long - 0.04), "wood", grain=2, bevel=0.004)
+    p.box((x + 0.01, 0.911, mid), (deep - 0.06, 0.006, long - 0.08), "velvet", grain=2, bevel=0)
+    p.box((x, high + 0.020, mid), (deep + 0.03, 0.045, long + 0.02), "wood_dark", grain=2, bevel=0.012, segments=2)
+    for i in range(5):
+        z = z0 + 0.05 + i * 0.5
+        p.box((x + 0.01, (low + high) / 2, z), (deep - 0.02, high - low, 0.034 if 0 < i < 4 else 0.05), "wood", grain=1, bevel=0.007)
+        p.box((front + 0.012, (low + high) / 2, z), (0.024, high - low, 0.052), "wood_dark", grain=1, bevel=0.008)
+    for i in range(4):
+        z = shelf_z(i)
+        arch = [(0.226, 0), (0.226, 0.09), (-0.226, 0.09), (-0.226, 0), *[(a, c) for a, c in arc((0, -0.21), 0.30, 135, 45, 10)]]
+        p.slab(arch, 0.018, "gilt", at=(front + 0.002, high - 0.092, z), turn=(0, 90, 0), bevel=0.004)
+        p.lathe((x, high - 0.004, z), [(0, 0), (0.030, 0), (0.026, -0.016), (0.012, -0.020), (0, -0.018)], "brass", sides=10, bevel=0)
+        p.ball((x, high - 0.024, z), 0.011, "glow", tint=(1.0, 0.72, 0.36), detail=1)
+        p.box((front - 0.001, 0.868, z), (0.006, 0.030, 0.16), "brass", bevel=0.003)
+    # On top: a globe of nowhere, a stoppered bottle with a ship in it, a clock that is asleep.
+    top = high + 0.043
+    with p.at((x + 0.02, top, 1.02)):
+        p.lathe((0, 0, 0), [(0, 0), (0.065, 0), (0.060, 0.014), (0.018, 0.022), (0.012, 0.06), (0, 0.06)], "wood_dark", sides=14, bevel=0)
+        p.tube([(math.cos(a) * 0.105, 0.165 + math.sin(a) * 0.105, 0) for a in (math.radians(d) for d in range(-105, 76, 15))], 0.006, "brass", sides=6, bend=0.02, steps=1)
+        p.ball((0, 0.165, 0), 0.088, "enamel_blue", detail=3, turn=(0, 0, 23))
+        for a, h, s in ((20, 0.02, 0.045), (75, -0.02, 0.06), (150, 0.035, 0.04), (215, -0.01, 0.055), (290, 0.01, 0.05)):
+            q = math.sqrt(0.0875 ** 2 - h * h)
+            p.ball((math.cos(math.radians(a)) * (q - s * 0.13), 0.165 + h, math.sin(math.radians(a)) * (q - s * 0.13)), s * 0.62, "leaf", squash=(0.55, 0.8, 1.0), detail=1, turn=(0, -a, 0), tint=(1.1, 1.0, 0.7))
+    with p.at((x + 0.02, top + 0.052, 2.10), (0, 90, 0)):
+        for dx in (-0.09, 0.09):
+            p.slab([(-0.05, -0.052), (0.05, -0.052), (0.05, -0.02), (0.02, -0.035), (-0.02, -0.035), (-0.05, -0.02)], 0.018, "wood_dark", at=(dx, 0, 0), turn=(0, 90, 0), bevel=0.003)
+        p.box((0, -0.026, 0), (0.17, 0.008, 0.05), "enamel_blue", bevel=0.002)
+        p.slab([(-0.06, 0), (0.07, 0), (0.055, -0.018), (-0.045, -0.018)], 0.022, "wood", at=(0, -0.006, -0.011), bevel=0.003)
+        for mx, mh in ((-0.022, 0.044), (0.022, 0.038)):
+            p.rod((mx, mh / 2 - 0.004, 0), 0.0016, mh, "wood_dark", sides=5, bevel=0)
+            p.slab([(-0.017, 0.004), (0.017, 0.004), (0.013, mh - 0.010), (-0.013, mh - 0.010)], 0.002, "canvas", at=(mx, 0, -0.004), bevel=0, tint=(1.2, 1.2, 1.1))
+        p.rod((0.178, 0, 0), 0.015, 0.03, "wood_pale", axis="x", sides=8)
+    return p
+
+
+def bottle():
+    p = Part("Bottle glass", 24)
+    top, x = 1.443, (1.255 + HALF_WIDTH) / 2
+    with p.at((x + 0.02, top + 0.052, 2.10), (0, 90, 0)):
+        with p.at((0, 0, 0), (0, 0, -90)):
+            p.lathe((0, 0, 0), [(0, -0.125), (0.044, -0.125), (0.052, -0.110), (0.052, 0.080), (0.040, 0.110), (0.018, 0.128), (0.018, 0.165), (0.022, 0.172), (0.0, 0.172)], "glass", sides=16, bevel=0, smooth=70)
+    return p
+
+
+# ---- The bay ---------------------------------------------------------------------------
+
+
+def cell_z(c):
+    return 7.3 - (c % 4) * CELL_PITCH
+
+
+CELL_X = -HALF_WIDTH + RACK_DEPTH / 2
+
+
+def rack():
+    """Eight places for sixteen cells of goods. The far end is plumbed for cold."""
+    p = Part("Rack", 30)
+    length = 4 * CELL_PITCH
+    mid = (cell_z(0) + cell_z(3)) / 2
+    front = CELL_X + RACK_DEPTH / 2
+    for row, top in enumerate((0.42 - CRATE / 2, 1.04 - CRATE / 2)):
+        # Slats, a lipped front rail, a brass strip where crates drag over it.
+        slats = 5
+        for i in range(slats):
+            x = CELL_X - RACK_DEPTH / 2 + (i + 0.5) * RACK_DEPTH / slats
+            for half in (-1, 1):
+                p.box((x, top - 0.020, mid + half * length / 4), (RACK_DEPTH / slats - 0.012, 0.028, length / 2 - 0.004), "wood", grain=2, bevel=0.005,
+                      tint=(0.92, 0.9, 0.88))
+        p.box((front + 0.012, top - 0.035, mid), (0.040, 0.075, length + 0.06), "wood_dark", grain=2, bevel=0.010)
+        p.box((front + 0.012, top + 0.004, mid), (0.034, 0.006, length + 0.04), "brass", grain=2, bevel=0.002)
+        for i in range(5):
+            z = cell_z(0) + CELL_PITCH / 2 - i * CELL_PITCH
+            p.box((CELL_X, top - 0.052, z), (RACK_DEPTH, 0.035, 0.050), "iron", bevel=0.006)
+            p.rivets([(front + 0.033, top - 0.035, z + d) for d in (-0.045, 0.045)], (1, 0, 0), "brass", 0.011)
+    # Posts stand at the back, because long pieces lie across two places.
+    for i in range(5):
+        z = cell_z(0) + CELL_PITCH / 2 - i * CELL_PITCH
+        p.box((-HALF_WIDTH + 0.030, 0.74, z), (0.055, 1.46, 0.062), "wood_dark", grain=1, bevel=0.010)
+        for y in (0.30, 0.92, 1.38):
+            p.box((-HALF_WIDTH + 0.036, y, z), (0.058, 0.040, 0.074), "brass", bevel=0.004)
+        # Feet at the front carry the bottom shelf and stop there.
+        p.box((front - 0.02, 0.085, z), (0.050, 0.17, 0.050), "iron", bevel=0.007)
+        # A hook and a strap end at every place, for the look of being tied down.
+        if i < 4 and i != 0:
+            zc = z - CELL_PITCH / 2
+            p.tube([(-HALF_WIDTH + 0.03, 1.30, zc - 0.10), (-HALF_WIDTH + 0.07, 1.27, zc - 0.05), (-HALF_WIDTH + 0.075, 1.27, zc + 0.05), (-HALF_WIDTH + 0.03, 1.30, zc + 0.10)], 0.006, "leather", sides=5, bend=0.04)
+            p.tube([(-HALF_WIDTH + 0.055, 1.268, zc), (-HALF_WIDTH + 0.075, 1.16, zc + 0.01), (-HALF_WIDTH + 0.06, 1.06, zc - 0.02)], 0.010, "canvas", sides=4, bend=0.05, tint=(1.0, 0.9, 0.7))
+    p.box((-HALF_WIDTH + 0.030, 1.485, mid), (0.080, 0.050, length + 0.10), "wood_dark", grain=2, bevel=0.012)
+    # Rope lattice at the back of the upper shelf.
+    for i in range(1, 4):
+        z = cell_z(i)
+        for a, b in (((0.90, -0.30), (1.44, 0.30)), ((1.44, -0.30), (0.90, 0.30))):
+            p.tube([(-HALF_WIDTH + 0.020, a[0], z + a[1]), (-HALF_WIDTH + 0.028, b[0], z + b[1])], 0.007, "canvas", sides=5, tint=(1.05, 0.92, 0.68))
+        p.ball((-HALF_WIDTH + 0.030, 1.17, z), 0.016, "canvas", detail=1, tint=(1.0, 0.86, 0.62))
+    return p
+
+
+def cold():
+    """The cold place at the far end: coils, frost and one brave little fan."""
+    p = Part("Cold plumbing", 31)
+    z = cell_z(0)
+    back = -HALF_WIDTH + 0.035
+    for low, high in ((0.26, 0.76), (0.88, 1.42)):
+        points = []
+        runs = 6
+        for i in range(runs):
+            y = low + (high - low) * i / (runs - 1)
+            ends = [z - 0.27, z + 0.27] if i % 2 == 0 else [z + 0.27, z - 0.27]
+            points += [(back + 0.02, y, ends[0]), (back + 0.02, y, ends[1])]
+        p.tube(points, 0.013, "copper", sides=7, bend=0.05, steps=4)
+        for dz in (-0.18, 0.0, 0.18):
+            p.box((back + 0.012, (low + high) / 2, z + dz), (0.012, high - low + 0.05, 0.022), "steel", grain=1, bevel=0.003)
+    end = z + CELL_PITCH / 2 + 0.030
+    p.box((CELL_X, 0.80, end), (RACK_DEPTH, 1.36, 0.035), "enamel_cream", grain=1, bevel=0.010, tint=(0.88, 0.98, 1.06))
+    for y in (0.20, 0.80, 1.40):
+        p.rivets([(CELL_X - 0.22 + i * 0.11, y, end - 0.018) for i in range(5)], (0, 0, -1), "steel", 0.010)
+    # Ice, where the pipes sweat.
+    r = p.random
+    for _ in range(26):
+        y = r.choice((0.26, 0.36, 0.46, 0.56, 0.66, 0.76, 0.88, 0.99, 1.10, 1.21, 1.32, 1.42))
+        dz = r.uniform(-0.27, 0.27)
+        long = r.uniform(0.02, 0.07)
+        p.rod((back + 0.024, y - long / 2 - 0.008, z + dz), 0.002, long, "ice", top=0.009, sides=5, bevel=0, smooth=20)
+    for _ in range(16):
+        p.ball((CELL_X + r.uniform(-0.26, 0.24), r.choice((0.222, 0.842)), z + 0.29 + r.uniform(-0.03, 0.03)), r.uniform(0.02, 0.05), "ice",
+               squash=(1, 0.35, 0.8), detail=1, smooth=20)
+    p.tube([(back + 0.02, 0.26, z + 0.27), (back + 0.02, 0.10, z + 0.29), (back + 0.02, 0.10, z + 0.58)], 0.016, "copper", bend=0.05)
+    p.tube([(back + 0.02, 1.42, z - 0.27), (back + 0.02, 1.56, z - 0.27), (-1.37, 1.94, z - 0.27)], 0.016, "copper", bend=0.06)
+    gauge(p, (back + 0.045, 1.57, z + 0.10), 0.045, (0, 0, -90), 0.08, red=(0.0, 0.2))
+    return p
+
+
+def window_side():
+    """The bay's long window: a brass-framed strip under the curve of the hull."""
+    p = Part("Bay window", 32)
+    z0, z1, sill, head = WINDOW
+    mid, long = (z0 + z1) / 2, z1 - z0
+    x = HALF_WIDTH
+    below = (z0 - 0.05, z1 + 0.05)
+    panels = 4
+    w = (below[1] - below[0]) / panels
+    for i in range(panels):
+        z = below[0] + (i + 0.5) * w
+        p.box((x + 0.02, (sill - 0.06) / 2, z), (0.04, sill - 0.07, w - 0.012), "enamel_green", grain=2, bevel=0.007)
+        p.rivets([(x, sill - 0.13, z + (j / 5 - 0.5) * (w - 0.1)) for j in range(6)], (-1, 0, 0), "steel", 0.010)
+    p.box((x - 0.012, 0.05, mid), (0.026, 0.10, long + 0.1), "wood_dark", grain=2, bevel=0.008)
+    p.box((x - 0.045, sill - 0.022, mid), (0.17, 0.045, long + 0.08), "wood_dark", grain=2, bevel=0.012, segments=2)
+    p.box((x - 0.010, head + 0.020, mid), (0.075, 0.050, long + 0.06), "wood_dark", grain=2, bevel=0.010)
+    # Two panes with round corners, let into one frame.
+    outline = [(z0 - 0.03, sill - 0.01), (z1 + 0.03, sill - 0.01), (z1 + 0.03, head + 0.01), (z0 - 0.03, head + 0.01)]
+    half = long / 2
+    holes = [round_rect(z0 + half * (k + 0.5), (sill + head) / 2, half - 0.09, head - sill - 0.09, 0.13, 6) for k in range(2)]
+    turn = (0, -90, 0)
+    p.slab([(z, y) for z, y in outline], 0.045, "enamel_cream", at=(x + 0.050, 0, 0), turn=turn, holes=holes, bevel=0.006)
+    for k, hole in enumerate(holes):
+        cz, cy = z0 + half * (k + 0.5), (sill + head) / 2
+        ring = [(cz + (z - cz) * 1.045, cy + (y - cy) * 1.075) for z, y in hole]
+        inner = [(cz + (z - cz) * 0.975, cy + (y - cy) * 0.960) for z, y in hole]
+        p.slab(ring, 0.030, "brass", at=(x + 0.020, 0, 0), turn=turn, holes=[inner], bevel=0.006)
+        count = len(ring)
+        for i in range(0, count, 3):
+            z, y = ring[i]
+            q = (cz + (z - cz) * 0.985, cy + (y - cy) * 0.972)
+            p.screw((x - 0.010, q[1], q[0]), (-1, 0, 0), "brass", 0.012)
+    return p
+
+
+def bay_glass():
+    p = Part("Bay glass", 33)
+    z0, z1, sill, head = WINDOW
+    p.box((HALF_WIDTH + 0.030, (sill + head) / 2, (z0 + z1) / 2), (0.004, head - sill - 0.04, z1 - z0 - 0.04), "glass", bevel=0)
+    return p
+
+
+def bay_things():
+    """Along the window wall: the tool rack, a bucket for leaks, the fire axe nobody has needed."""
+    p = Part("Bay things", 34)
+    r = p.random
+    x = HALF_WIDTH
+    # Heating pipes under the sill, with a drying sock and a pair of gloves.
+    for y in (0.24, 0.38, 0.52):
+        p.tube([(x - 0.075, y, 4.45), (x - 0.075, y, 6.70)], 0.022, "enamel_cream", sides=10, tint=(0.95, 0.93, 0.88))
+    for z in (4.45, 5.00, 5.55, 6.10, 6.70):
+        p.box((x - 0.075, 0.38, z), (0.045, 0.40, 0.055), "enamel_cream", grain=1, bevel=0.012)
+        p.box((x - 0.030, 0.38, z), (0.06, 0.05, 0.03), "iron", bevel=0.004)
+    p.lathe((x - 0.075, 0.62, 4.45), [(0, 0), (0.018, 0), (0.018, 0.02), (0.034, 0.026), (0.034, 0.045), (0, 0.045)], "brass", sides=10, bevel=0)
+    sock = [(-0.035, 0), (0.035, 0), (0.035, -0.15), (0.085, -0.20), (0.075, -0.245), (0.0, -0.235), (-0.035, -0.17)]
+    p.slab(sock, 0.018, "wool", at=(x - 0.100, 0.555, 5.30), turn=(0, -90, 3), bevel=0.006, segments=2)
+    p.box((x - 0.110, 0.445, 5.30), (0.021, 0.022, 0.074), "enamel_red", bevel=0.004)
+    # Between the window and the bulkhead: tools on leather loops.
+    p.box((x - 0.012, 1.32, 3.72), (0.024, 0.62, 0.78), "wood", grain=2, bevel=0.008)
+    for y in (1.52, 1.22):
+        p.box((x - 0.030, y, 3.72), (0.010, 0.035, 0.74), "leather", grain=2, bevel=0.002)
+    for i, kind in enumerate(("spanner", "hammer", "driver", "spanner", "saw")):
+        z = 3.44 + i * 0.135
+        with p.at((x - 0.045, 1.37, z), (0, -90, r.uniform(-3, 3))):
+            if kind == "spanner":
+                p.box((0, 0, 0), (0.022, 0.26, 0.008), "steel", bevel=0.003)
+                p.slab([(0.0, 0.0), (0.030, 0.012), (0.034, 0.045), (0.016, 0.052), (0.012, 0.030), (-0.012, 0.030), (-0.016, 0.052), (-0.034, 0.045), (-0.030, 0.012)], 0.010, "steel", at=(0, 0.115, -0.005), bevel=0.002)
+            elif kind == "hammer":
+                p.rod((0, -0.02, 0), 0.011, 0.30, "wood_pale", sides=8)
+                p.box((0, 0.14, 0), (0.115, 0.036, 0.034), "iron", bevel=0.006)
+            elif kind == "driver":
+                p.rod((0, 0.06, 0), 0.004, 0.16, "steel", sides=6, bevel=0)
+                p.lathe((0, -0.12, 0), [(0, 0), (0.014, 0.004), (0.017, 0.05), (0.013, 0.09), (0.006, 0.10), (0, 0.10)], "enamel_red", sides=8, bevel=0)
+            else:
+                p.slab([(-0.045, 0.14), (0.045, 0.14), (0.018, -0.12), (-0.030, -0.12)], 0.003, "steel", at=(0, 0, 0), bevel=0)
+                p.slab(round_rect(0, 0.18, 0.10, 0.09, 0.02, 3), 0.018, "wood_pale", at=(0, 0, -0.008), holes=[round_rect(0, 0.18, 0.055, 0.045, 0.015, 3)], bevel=0.003)
+    p.box((x - 0.070, 0.965, 3.72), (0.14, 0.030, 0.78), "wood_dark", grain=2, bevel=0.007)
+    # A mug, still warm.
+    p.lathe((x - 0.080, 0.980, 3.98), [(0, 0), (0.036, 0), (0.040, 0.090), (0.035, 0.090), (0.032, 0.012), (0, 0.012)], "enamel_cream", sides=14, bevel=0)
+    p.rod((x - 0.080, 1.052, 3.98), 0.034, 0.002, "soil", sides=12, bevel=0)
+    p.tube([(x - 0.080, 1.055, 3.942), (x - 0.080, 1.050, 3.912), (x - 0.080, 1.010, 3.912), (x - 0.080, 1.000, 3.944)], 0.005, "enamel_cream", sides=6, bend=0.015)
+    # The bucket under the drip, and the axe.
+    with p.at((x - 0.22, 0, 7.42), (0, 25, 0)):
+        p.lathe((0, 0, 0), [(0, 0.005), (0.095, 0.005), (0.125, 0.23), (0.131, 0.235), (0.118, 0.235), (0.090, 0.018), (0, 0.018)], "steel", sides=16, bevel=0)
+        p.rod((0, 0.10, 0), 0.105, 0.003, "enamel_blue", sides=14, bevel=0, tint=(0.5, 0.6, 0.7))
+        p.tube([(-0.125, 0.215, 0), (-0.13, 0.19, 0.10), (0, 0.18, 0.165), (0.13, 0.19, 0.10), (0.125, 0.215, 0)], 0.004, "iron", sides=5, bend=0.08)
+    p.box((x - 0.014, 1.45, 7.42), (0.028, 0.56, 0.22), "enamel_red", grain=1, bevel=0.010)
+    with p.at((x - 0.050, 1.42, 7.42), (0, -90, 6)):
+        p.box((0, 0, 0), (0.026, 0.46, 0.020), "wood_pale", grain=1, bevel=0.007)
+        p.slab([(0.012, 0.17), (0.080, 0.135), (0.088, 0.235), (0.012, 0.205), (-0.012, 0.205), (-0.055, 0.195), (-0.012, 0.17)], 0.016, "steel", at=(0, 0, -0.008), bevel=0.004)
+    # Overhead: a chain hoist parked on its beam, a net of oranges for the scurvy.
+    p.box((0.30, 2.355, 5.75), (0.070, 0.012, 4.30), "iron", grain=2, bevel=0.003)
+    p.box((0.30, 2.395, 5.75), (0.014, 0.080, 4.30), "iron", grain=2, bevel=0.003)
+    p.box((0.30, 2.435, 5.75), (0.070, 0.012, 4.30), "iron", grain=2, bevel=0.003)
+    p.box((0.30, 2.31, 7.35), (0.12, 0.11, 0.16), "enamel_red", bevel=0.014)
+    for i in range(9):
+        p.lathe((0.30, 2.235 - i * 0.022, 7.35), [(0.009, -0.003), (0.013, 0), (0.009, 0.003), (0.006, 0), (0.009, -0.003)], "steel", sides=8, turn=(90, i * 90, 0), bevel=0)
+    p.tube([(0.30, 2.04, 7.35), (0.30, 2.00, 7.35), (0.335, 1.965, 7.35), (0.30, 1.930, 7.35), (0.268, 1.955, 7.35)], 0.010, "steel", sides=7, bend=0.03)
+    with p.at((1.02, 2.20, 3.62)):
+        for i in range(7):
+            a = i * 2.4
+            s = 0.045 if i < 6 else 0
+            p.ball((math.cos(a) * s, -0.24 + (i // 3) * 0.062, math.sin(a) * s), 0.042, "enamel_red", detail=2, tint=(1.45, 1.15, 0.35))
+        for k in range(8):
+            a = 2 * math.pi * k / 8
+            p.tube([(0, 0.05, 0), (math.cos(a) * 0.075, -0.09, math.sin(a) * 0.075), (math.cos(a + 0.4) * 0.092, -0.20, math.sin(a + 0.4) * 0.092), (0, -0.31, 0)], 0.0028, "canvas", sides=4, bend=0.10, tint=(1.1, 1.0, 0.8))
+    return p
+
+
+def stern():
+    """The wall with the way out in it."""
+    p = Part("Stern wall", 35)
+    z = BAY_END
+    wall = [(x, y) for x, y in PROFILE] + [(-x, y) for x, y in reversed(PROFILE[:-1])]
+    w, h = DOOR_HALF_WIDTH, DOOR_HEIGHT
+    door = [(w, -0.02), (w, h - 0.42), *[(a, c) for a, c in arc((w - 0.42, h - 0.42), 0.42, 0, 90, 6)][1:],
+            *[(a, c) for a, c in arc((-w + 0.42, h - 0.42), 0.42, 90, 180, 6)][:-1], (-w, h - 0.42), (-w, -0.02)]
+    p.slab([(1.60, -0.03), *wall[1:-1], (-1.60, -0.03)], 0.10, "enamel_cream", at=(0, 0, z), holes=[[(x, max(y, -0.01)) for x, y in door]], bevel=0)
+    for side in (-1, 1):
+        p.box((side * 1.26, 0.45, z - 0.012), (0.62, 0.88, 0.028), "enamel_green", grain=0, bevel=0.007)
+        p.rivets([(side * (0.99 + i * 0.09), 0.86, z - 0.027) for i in range(7)], (0, 0, -1), "steel", 0.010)
+        p.box((side * 1.27, 0.92, z - 0.016), (0.66, 0.07, 0.034), "wood_dark", grain=0, bevel=0.010)
+    grow = lambda g: [(x * (1 + g / w), y * (1 + g / h) if y > 0 else y) for x, y in door]
+    p.slab(grow(0.12), 0.16, "wood_dark", at=(0, 0, z - 0.045), holes=[grow(0.0)], bevel=0.014, segments=2)
+    p.slab(grow(0.035), 0.03, "brass", at=(0, 0, z - 0.062), holes=[grow(0.004)], bevel=0.005)
+    ring = grow(0.078)
+    for i in range(1, len(ring) - 1):
+        p.screw((ring[i][0], ring[i][1], z - 0.046), (0, 0, -1), "brass", 0.018)
+    for side in (-1, 1):
+        for y in (0.30, 0.75, 1.20):
+            p.screw((side * (w + 0.075), y, z - 0.046), (0, 0, -1), "brass", 0.018)
+    p.box((0, -0.004, z + 0.03), (2 * w + 0.1, 0.012, 0.18), "brass", grain=0, bevel=0.003)
+    # A bell over the door that rings itself on every jolt.
+    p.tube([(0, 2.36, z - 0.02), (0, 2.38, z - 0.11), (0, 2.345, z - 0.13)], 0.008, "iron", sides=6, bend=0.03)
+    return p
+
+
+def door_bell():
+    p = Part("Door bell", 36)
+    p.lathe((0, 2.225, BAY_END - 0.13), [(0, 0.115), (0.016, 0.112), (0.030, 0.090), (0.036, 0.045), (0.052, 0.008), (0.056, 0.0), (0.048, 0.0), (0.032, 0.040), (0.0, 0.095)], "brass", sides=14, bevel=0)
+    p.ball((0, 2.222, BAY_END - 0.13), 0.013, "iron", detail=1)
+    return p
+
+
+def shutter(side):
+    """Half the stern door. It slides into the wall; the wheel is on the starboard half."""
+    p = Part("Stern door " + ("port" if side < 0 else "starboard"), 37 + (side > 0))
+    w, h = DOOR_HALF_WIDTH, DOOR_HEIGHT
+    z = BAY_END + 0.055
+    outline = [(0.002, 0), (w, 0), (w, h - 0.42), *[(a, c) for a, c in arc((w - 0.42, h - 0.42), 0.42, 0, 90, 6)][1:], (0.002, h)]
+    outline = [(x * side, y) for x, y in outline]
+    if side < 0:
+        outline.reverse()
+    p.slab(outline, 0.05, "enamel_red", at=(0, 0, z - 0.025), bevel=0.008)
+    for y0, y1 in ((0.10, 0.92), (1.06, 1.88)):
+        p.box((side * 0.45, (y0 + y1) / 2, z - 0.032), (0.68, y1 - y0, 0.016), "enamel_red", bevel=0.012, tint=(0.86, 0.86, 0.86))
+        for dx in (0.17, 0.73):
+            p.rivets([(side * dx, y0 + 0.08 + i * (y1 - y0 - 0.16) / 4, z - 0.041) for i in range(5)], (0, 0, -1), "steel", 0.011)
+    p.box((side * 0.45, 0.99, z - 0.034), (0.88, 0.09, 0.022), "steel", bevel=0.006)
+    p.box((side * 0.022, h / 2, z - 0.030), (0.044, h - 0.06, 0.024), "rubber", bevel=0.006)
+    if side > 0:
+        with p.at((0.26, 0.99, z - 0.045), (-90, 0, 0)):
+            p.lathe((0, 0, 0), [(0, 0), (0.055, 0), (0.050, 0.020), (0.022, 0.026), (0.020, 0.070), (0, 0.072)], "brass", sides=14, bevel=0)
+            wheel = [(0.135 * math.cos(a), 0.060, 0.135 * math.sin(a)) for a in (2 * math.pi * k / 18 for k in range(18))]
+            p.tube(wheel, 0.012, "steel", sides=7, closed=True, bend=0.01, steps=1)
+            for k in range(5):
+                with p.at((0, 0.060, 0), (0, k * 72, 0)):
+                    p.rod((0.068, 0, 0), 0.008, 0.13, "steel", axis="x", sides=6, bevel=0)
+    return p
+
+
+def lantern(name, at, seed, drop=0.16):
+    """A ship's lamp on a hook. Hangs from `at`, which is where it swings."""
+    p = Part(name, seed)
+    x, y, z = at
+    with p.at((x, y - drop, z)):
+        p.tube([(0, drop, 0), (0, 0.055, 0)], 0.005, "iron", sides=6)
+        p.lathe((0, 0, 0), [(0, 0.060), (0.014, 0.058), (0.030, 0.036), (0.078, 0.010), (0.084, 0.0), (0.060, -0.004), (0, -0.004)], "brass", sides=14, bevel=0)
+        p.lathe((0, -0.165, 0), [(0, -0.022), (0.030, -0.020), (0.064, -0.006), (0.066, 0.012), (0.050, 0.018), (0, 0.018)], "brass", sides=14, bevel=0)
+        for k in range(4):
+            a = math.pi / 4 + math.pi / 2 * k
+            p.tube([(math.cos(a) * 0.058, 0.0, math.sin(a) * 0.058), (math.cos(a) * 0.070, -0.080, math.sin(a) * 0.070), (math.cos(a) * 0.058, -0.160, math.sin(a) * 0.058)], 0.004, "brass", sides=5, bend=0.05)
+        p.lathe((0, -0.148, 0), [(0, 0), (0.018, 0.004), (0.030, 0.034), (0.024, 0.075), (0.008, 0.112), (0, 0.120)], "glow", sides=10, bevel=0, smooth=80, tint=(1.0, 0.70, 0.34))
+    return p
+
+
+def cabin_lamp():
+    return lantern("Cabin lamp", (0.0, 2.44, 1.75), 40, 0.13)
+
+
+def bay_lamp():
+    return lantern("Bay lamp", (0.30, 2.34, 5.60), 41, 0.10)
+
+
+CABIN = (shell, backing, ribs, floor, front, dash, screen, lever, lantern_row, theatre, track,
+         bunk, shelf_things, left_wall, trophies, cabin_lamp)
+BAY = (rack, cold, window_side, bay_things, stern, door_bell, bay_lamp)
+GLASS = (glass, bottle, bay_glass)

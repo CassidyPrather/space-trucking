@@ -27,11 +27,11 @@ TEXEL = 128  # pixels to a metre
 # What shows where a surface has worn through: linear colour, metal, smoothness.
 WORN = {
     "enamel_green": ((0.30, 0.29, 0.27), 0.9, 0.55), "enamel_cream": ((0.30, 0.29, 0.27), 0.9, 0.55),
-    "enamel_red": ((0.30, 0.29, 0.27), 0.9, 0.55), "enamel_blue": ((0.30, 0.29, 0.27), 0.9, 0.55),
+    "enamel_red": ((0.24, 0.20, 0.18), 0.9, 0.5), "enamel_blue": ((0.30, 0.29, 0.27), 0.9, 0.55),
     "steel": ((0.52, 0.52, 0.50), 1.0, 0.75), "iron": ((0.26, 0.26, 0.26), 0.95, 0.62),
     "brass": ((0.92, 0.70, 0.36), 1.0, 0.85), "copper": ((0.85, 0.45, 0.28), 1.0, 0.8),
     "gilt": ((1.0, 0.82, 0.42), 1.0, 0.9), "rust": ((0.35, 0.33, 0.31), 0.9, 0.5),
-    "wood": ((0.52, 0.34, 0.20), 0.0, 0.4), "wood_dark": ((0.30, 0.18, 0.11), 0.0, 0.5),
+    "wood": ((0.33, 0.19, 0.11), 0.0, 0.4), "wood_dark": ((0.17, 0.095, 0.06), 0.0, 0.5),
     "wood_pale": ((0.72, 0.55, 0.36), 0.0, 0.35), "deck": ((0.42, 0.29, 0.19), 0.0, 0.4),
     "leather": ((0.42, 0.26, 0.16), 0.0, 0.4), "stone": ((0.40, 0.39, 0.38), 0.0, 0.3),
     "grating": ((0.52, 0.52, 0.50), 1.0, 0.7), "canvas": ((0.45, 0.40, 0.31), 0.0, 0.1),
@@ -383,6 +383,8 @@ def round_rect(cx, cy, w, h, r, steps=5):
 # ---- Preview materials: the same sums the game's shader does --------------------------
 
 TEXTURES = None
+# Seen through: colour and how solid.
+CLEAR = {"glass": (0.8, 0.95, 1.0, 0.10), "ice": (0.75, 0.92, 1.0, 0.75)}
 
 
 def material(name):
@@ -392,6 +394,12 @@ def material(name):
     if TEXTURES is None:
         return m
     m.use_nodes = True
+    if name in CLEAR:
+        see = m.node_tree.nodes["Principled BSDF"]
+        see.inputs["Base Color"].default_value = CLEAR[name]
+        see.inputs["Roughness"].default_value = 0.08
+        see.inputs["Alpha"].default_value = CLEAR[name][3]
+        return m
     t = m.node_tree
     n, link = t.nodes, t.links.new
     out = n["Principled BSDF"]

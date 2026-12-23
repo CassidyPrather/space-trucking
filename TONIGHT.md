@@ -1,6 +1,6 @@
 # Tonight: first run in Unity
 
-For whoever is at the Windows machine. Nothing here has been compiled against Unity or the VRChat SDK yet, so expect the first compile to need a fix or two. The rules underneath are tested, so when something looks wrong, suspect the glue in `Runtime/*.cs` first.
+For whoever is at the Windows machine. Nothing here has been compiled against Unity or the VRChat SDK yet, so expect the first compile to need a fix or two. The calls have been checked against UdonSharp 1.1.9's source, ClientSim's source and the function list of SDK 3.7.6, the newest copy we could read. The rules underneath are tested, so when something looks wrong, suspect the glue in `Runtime/*.cs` first.
 
 **Needed:** Unity 2022.3.22f1 with an activated licence, ALCOM (or VCC), and git. For step 6 only: VRChat installed, and Cassidy signed in to the SDK's Control Panel. **Do not upload the world.**
 
@@ -24,13 +24,13 @@ lilToon can stay. Commit the changed `Packages/vpm-manifest.json`.
 
 ## 3. Open it and build the scene
 
-1. Open the project from ALCOM. The first import takes a while. Decline any offer to move to Unity 6.
+1. Open the project from ALCOM. The first import takes a while, and the SDK then reimports itself once. Wait until the progress bar has stayed away for a minute. Decline any offer to move to Unity 6.
 2. If Unity offers Safe Mode, there are C# errors. Go to the table below.
 3. Run **Tools > Space Trucking > Build grey-box scene**. It creates the UdonSharp assets, compiles them, builds `Assets/SpaceTrucking/SpaceTrucking.unity` and checks every reference.
 
-**It worked if** the Console's last line is `[Space Trucking] Grey box built`, with no red. Yellow lines saying `has no X; left as it was` name an SDK field I guessed wrong. Note them and carry on.
+**It worked if** the Console's last line is `[Space Trucking] Grey box built`, with no red. Yellow lines saying `has no X; left as it was` name an SDK field I guessed wrong. Note them and carry on. A yellow `No Assembly-CSharp assembly found` is harmless.
 
-Unattended, the same thing is:
+Unattended, once the project has been opened and has finished importing, the same thing is:
 
 ```bash
 Unity.exe -batchmode -projectPath C:/dev/space-trucking-vrc -executeMethod Wirenook.SpaceTrucking.Editor.GreyBoxBuilder.BuildFromCommandLine -quit -logFile build.log
@@ -84,13 +84,18 @@ Then one headset and one desktop, or two headsets. Questions for Cassidy:
 | You see | Probably | Try |
 | --- | --- | --- |
 | `does not belong to a U# assembly` | UdonSharp cached its assembly list before the asset existed | Restart Unity and run the menu command again |
-| `... is not exposed to Udon` in `CargoGrip.Start` | `AutoHold` can't be set at run time | Delete that line and add `Put(pickup, VRC.SDKBase.VRC_Pickup.AutoHoldMode.Yes, "AutoHold");` in the builder's `Grip` |
-| `is not exposed` elsewhere | A Unity call Udon doesn't have | Check it in **VRChat SDK > Udon Sharp > Class Exposure Tree** |
+| `outdated script version` | UdonSharp changed how it marks new assets | Run the menu command a second time |
+| `is not exposed` | A Unity call Udon doesn't have | Check it in **VRChat SDK > Udon Sharp > Class Exposure Tree** |
 | No overload of `SendCustomNetworkEvent` takes those arguments | SDK older than 3.8.1 | Update the Worlds SDK |
 | `Could not run the SDK's SetupEditorLayers`, or crates shove you | Layers weren't set up | Let the Control Panel set up layers |
 | Crates can't be highlighted at all | Pickups may not accept trigger colliders | Set `touch.isTrigger = false` in `Grip` and rebuild |
 | Only the floor row can't be reached | The rack's planks block the look ray | Make the two rack `Plank` boxes non-solid in `BuildRack` |
 | A crate slides back or jitters after you drop it | Object Sync is fighting the snap | Give `CargoGrip` its `VRCObjectSync` and call `FlagDiscontinuity()` just after it moves in `_Rest` |
+| A crate flashes back to an old place as somebody takes it | [A known SDK bug](https://feedback.vrchat.com/udon/p/temporary-position-rollback-of-objects-with-vrcobjectsync-and-vrcpickup) when ownership changes | Ignore it. If it makes girders slip, raise `SLIPS_AFTER` in `LongBody` to 1.5 |
+| One window shows a crate frozen while the other carries it, and it stays that way | [Ownership can disagree between clients](https://feedback.vrchat.com/udon/p/network-ownership-desyncs), mostly at low lag, as in Build & Test | Have the other player take it. If the haul itself disagrees, close and rejoin the second window. If it's common, override `OnOwnershipRequest` to return `true` in `CargoGrip` and `HaulGame`; that is reported to help only partly |
+| Somebody who just joined sees an old haul until something changes | [Data sent while they load can be lost](https://feedback.vrchat.com/bug-reports/p/late-joiners-drop-network-data-events-occuring-between-start-and-first-update) | In `HaulGame._Tick`, just before `int clock`, add `if (_ticks % 20 == 0) RequestSerialization();` |
+| Somebody who just joined sees a different haul altogether | They briefly counted as its owner and dealt their own | In the same place as `if (_ticks < 4) return;`, add `if (!Networking.IsNetworkSettled) return;` |
+| On Vive wands, things drop by themselves | [A known bug](https://feedback.vrchat.com/bug-reports/p/new-pickups-broken-for-vive-wands) in every Auto Hold mode but the old "Sometimes" | In `CargoGrip.Start`, set `VRC_Pickup.AutoHoldMode.Sometimes` for everyone, and choose Version 1.0 on the pickups |
 | A girder's loose end stutters for the person **not** dragging it | It is synced a few times a second | Expected. Judge whether it matters |
 | A hand still holds something after being brought aboard | An old VRChat bug with teleporting | Drop and retake. If it's common, drop held things first in `_ComeAboard` |
 | Everything is magenta | The Standard shader wasn't found | Reimport `Assets/SpaceTrucking/Materials` |

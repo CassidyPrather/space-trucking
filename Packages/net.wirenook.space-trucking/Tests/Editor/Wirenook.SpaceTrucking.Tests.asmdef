@@ -1,10 +1,10 @@
 {
-    "name": "Wirenook.PackageTemplate.Tests",
-    "rootNamespace": "Wirenook.PackageTemplate.Tests",
+    "name": "Wirenook.SpaceTrucking.Tests",
+    "rootNamespace": "Wirenook.SpaceTrucking.Tests",
     "references": [
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
-        "Wirenook.PackageTemplate.Runtime"
+        "Wirenook.SpaceTrucking.Runtime"
     ],
     "includePlatforms": [
         "Editor"

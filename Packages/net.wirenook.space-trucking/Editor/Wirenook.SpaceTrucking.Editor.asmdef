@@ -1,8 +1,12 @@
 {
-    "name": "Wirenook.PackageTemplate.Editor",
-    "rootNamespace": "Wirenook.PackageTemplate.Editor",
+    "name": "Wirenook.SpaceTrucking.Editor",
+    "rootNamespace": "Wirenook.SpaceTrucking.Editor",
     "references": [
-        "Wirenook.PackageTemplate.Runtime"
+        "Wirenook.SpaceTrucking.Runtime",
+        "UdonSharp.Runtime",
+        "UdonSharp.Editor",
+        "VRC.Udon",
+        "VRC.Udon.Editor"
     ],
     "includePlatforms": [
         "Editor"

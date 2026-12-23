@@ -1,7 +1,10 @@
 {
-    "name": "Wirenook.PackageTemplate.Runtime",
-    "rootNamespace": "Wirenook.PackageTemplate",
-    "references": [],
+    "name": "Wirenook.SpaceTrucking.Runtime",
+    "rootNamespace": "Wirenook.SpaceTrucking",
+    "references": [
+        "UdonSharp.Runtime",
+        "VRC.Udon"
+    ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

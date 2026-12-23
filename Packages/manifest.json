@@ -40,6 +40,6 @@
     "com.unity.modules.xr": "1.0.0"
   },
   "testables": [
-    "net.wirenook.package-template"
+    "net.wirenook.space-trucking"
   ]
 }

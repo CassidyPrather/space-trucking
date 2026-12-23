@@ -1,4 +1,4 @@
-// UNVERIFIED: written without Unity or the VRChat SDK to compile against.
+// Compiled and played alone in ClientSim with SDK 3.10.7; not yet with two real players.
 //
 // The visible part of a long piece. The two handles are the networked objects;
 // this hangs the body between them on every client. With one handle held, the

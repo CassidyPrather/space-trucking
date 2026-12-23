@@ -1,4 +1,4 @@
-// UNVERIFIED: written without Unity or the VRChat SDK to compile against.
+// Compiled and played alone in ClientSim with SDK 3.10.7; not yet with two real players.
 //
 // One thing a hand can close on: a whole crate, or one end of something long.
 // It tells the game what the hand did and then does as the game says. When the

@@ -1,4 +1,4 @@
-// UNVERIFIED: written without Unity or the VRChat SDK to compile against.
+// Compiled and played alone in ClientSim with SDK 3.10.7; not yet with two real players.
 
 using UdonSharp;
 using UnityEngine;

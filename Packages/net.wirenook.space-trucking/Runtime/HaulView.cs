@@ -1,4 +1,4 @@
-// UNVERIFIED: written without Unity or the VRChat SDK to compile against.
+// Compiled and played alone in ClientSim with SDK 3.10.7; not yet with two real players.
 //
 // Everything you see that is not a hand on a crate. Purely local: it reads the
 // haul and shows it, so every client can redraw from the same array. No state

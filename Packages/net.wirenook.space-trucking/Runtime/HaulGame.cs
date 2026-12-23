@@ -1,5 +1,5 @@
-// UNVERIFIED: written without Unity or the VRChat SDK to compile against. See
-// TONIGHT.md for the first compile.
+// Compiled and played alone in ClientSim with SDK 3.10.7. Not yet tried with two
+// real players; see docs/PLAYTEST.md.
 //
 // The one networked object. Whoever owns it owns the haul: other clients send
 // it requests, it asks HaulRules, and the resulting array goes back out by
@@ -116,11 +116,14 @@ namespace Wirenook.SpaceTrucking
             if (!_Loaded())
             {
                 // Give the network a moment to say there is already a haul.
-                if (_ticks < 4) return;
+                if (_ticks < 4 || !Networking.IsNetworkSettled) return;
                 _state = HaulRules.NewState(Random.Range(0, 53125), flightSeconds, HaulRules.ALL_RULES);
                 _Publish(-1);
                 return;
             }
+
+            // Somebody still loading in can miss a send, so say it again now and then.
+            if (_ticks % 20 == 0) RequestSerialization();
 
             int clock = _state[HaulRules.S_CLOCK];
             bool changed = _ReleaseGhosts();

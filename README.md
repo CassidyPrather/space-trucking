@@ -4,7 +4,7 @@ A freighter, a rack that is too small, and a trader who won't say what he wants 
 
 This is the first slice: a grey box that has to prove hauling and bartering work in VR. The final art will be Cor's.
 
-- [TONIGHT.md](TONIGHT.md) - first run in Unity, step by step
+- [docs/PLAYTEST.md](docs/PLAYTEST.md) - what works, what is untested, and how to check
 - [docs/SLICE.md](docs/SLICE.md) - what the slice is and what each player decides
 - [docs/RESEARCH.md](docs/RESEARCH.md) - what it's based on, and which parts are guesses
 
@@ -13,10 +13,6 @@ This is the first slice: a grey box that has to prove hauling and bartering work
 Requires Unity 2022.3.22f1 (see `ProjectSettings/ProjectVersion.txt`) via a VPM
 client (prefer [ALCOM](https://vrc-get.anatawa12.com/en/alcom/)).
 Requires [.NET SDK](https://dotnet.microsoft.com/download) 11 for headless checks.
-
-This is a *world* package, and `Packages/vpm-manifest.json` still lists the
-template's avatar SDK. Swap it once with a VPM client before the first open
-(TONIGHT.md, step 2).
 
 The scene is built from code: **Tools > Space Trucking > Build grey-box scene**.
 Never edit it by hand.

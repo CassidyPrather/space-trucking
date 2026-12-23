@@ -20,7 +20,7 @@ VRChat/Unity linking exception in `LICENSE_ADDENDUM`.
   - `Editor/GreyBoxBuilder.cs` — Tools > Space Trucking > Build grey-box scene.
   - `Tests/Editor/HaulSim.cs` — simulated crews over a bad network; `HaulPlayTests.cs` — the gates below.
 - `Packages/com.vrchat.core.bootstrap/` — VRChat's resolver bootstrapper, vendored byte-for-byte. Don't touch.
-- `Packages/vpm-manifest.json` — the main project's VPM dependencies. Must hold the VRChat Worlds SDK; until TONIGHT.md step 2 is done it still holds the template's avatar set. Edit it with a VPM client (ALCOM / `vrc-get`), not by hand.
+- `Packages/vpm-manifest.json` — the main project's VPM dependencies. Holds the VRChat Worlds SDK. Edit it with a VPM client (ALCOM / `vrc-get`), not by hand.
 - `Packages/.gitignore` — allowlist inversion keeping resolver-installed packages out of git. Load-bearing.
 - `ProjectSettings/` — pinned Unity project configuration (`ProjectVersion.txt` names the editor build).
 - `scripts/` — the checks and builds; CI runs these same scripts, nothing else.

@@ -1,4 +1,4 @@
-// UNVERIFIED: written without Unity or the VRChat SDK to compile against.
+// Compiled and played alone in ClientSim with SDK 3.10.7; not yet with two real players.
 //
 // Builds the whole grey-box world from code: Tools > Space Trucking > Build
 // grey-box scene. Run it again after any change to ShipLayout; it rebuilds from
@@ -360,6 +360,18 @@ namespace Wirenook.SpaceTrucking.Editor
                 return spot;
             }
 
+            /// <summary>
+            /// Stops people walking into shelves. The planks themselves are not solid: a
+            /// standing player looks down at the lower shelf past the edge of the upper one,
+            /// and anything solid there stops their hand. This sits behind the goods instead.
+            /// </summary>
+            private static void KeepOut(Transform parent, float shelfX, float z, float length)
+            {
+                float behind = shelfX + Mathf.Sign(shelfX) * 0.14f;
+                BoxCollider stop = Spot(parent, "Keep out", new Vector3(behind, 0.7f, z)).gameObject.AddComponent<BoxCollider>();
+                stop.size = new Vector3(0.24f, 1.4f, length);
+            }
+
             /// <summary>The twelve edges of a box, for outlines you can see through.</summary>
             private static void Edges(Transform parent, Vector3 size, float thick, Material paint)
             {
@@ -433,7 +445,7 @@ namespace Wirenook.SpaceTrucking.Editor
                 Transform lamp = Spot(_ship, "Hanging lamp", new Vector3(0.3f, h, 5.6f));
                 Box(lamp, "Cord", new Vector3(0, -0.12f, 0), new Vector3(0.02f, 0.24f, 0.02f), _dark);
                 Post(lamp, "Shade", new Vector3(0, -0.28f, 0), 0.3f, 0.1f, _white);
-                Lamp(lamp, new Vector3(0, -0.4f, 0), 6f, 1.0f);
+                Lamp(lamp, new Vector3(0, -0.4f, 0), 6f, 1.3f);
                 _view.lamp = lamp;
             }
 
@@ -453,7 +465,7 @@ namespace Wirenook.SpaceTrucking.Editor
             private void BuildCabin()
             {
                 Transform cabin = Spot(_ship, "Cabin", Vector3.zero);
-                Lamp(cabin, new Vector3(0, 2.2f, 1.6f), 5f, 0.8f);
+                Lamp(cabin, new Vector3(0, 2.2f, 1.6f), 5f, 1.1f);
                 BuildScope(cabin);
                 BuildLever(cabin);
                 BuildTrack(cabin);
@@ -571,8 +583,9 @@ namespace Wirenook.SpaceTrucking.Editor
                 foreach (int row in new[] { 0, R.COLUMNS })
                 {
                     float top = L.CellY(row) - L.CRATE / 2;
-                    Box(rack, "Plank", new Vector3(L.CellX(), top - 0.03f, midZ), new Vector3(L.RACK_DEPTH, 0.04f, length), _rack, true);
+                    Box(rack, "Plank", new Vector3(L.CellX(), top - 0.03f, midZ), new Vector3(L.RACK_DEPTH, 0.04f, length), _rack);
                 }
+                KeepOut(rack, L.CellX(), midZ, length);
                 for (int i = 0; i <= R.COLUMNS; i++)
                 {
                     // Uprights at the back only: a long piece has to lie across two cells.
@@ -642,8 +655,8 @@ namespace Wirenook.SpaceTrucking.Editor
                 {
                     Box(room, "Shoulder", new Vector3(s * (L.HALF_WIDTH + 0.1f + side / 2), h / 2, from - 0.05f), new Vector3(side, h, 0.1f), paint, true);
                 }
-                Lamp(room, new Vector3(0, 2.2f, mid - 1.2f), 6f, 0.8f);
-                Lamp(room, new Vector3(0, 2.2f, mid + 1.4f), 6f, 0.8f);
+                Lamp(room, new Vector3(0, 2.2f, mid - 1.2f), 6f, 1.1f);
+                Lamp(room, new Vector3(0, 2.2f, mid + 1.4f), 6f, 1.1f);
                 return room;
             }
 
@@ -663,7 +676,8 @@ namespace Wirenook.SpaceTrucking.Editor
                     _game.dock[p] = Spot(places, "Dock " + p, at, isLong ? 90f : 0f);
                     float under = (isLong ? L.LONG_GIRTH : L.CRATE) / 2 + 0.03f;
                     float length = isLong ? L.LONG_LENGTH + 0.1f : L.CELL_PITCH;
-                    Box(quay, "Plank", at + Vector3.down * under, new Vector3(0.5f, 0.04f, length), _rack, true);
+                    Box(quay, "Plank", at + Vector3.down * under, new Vector3(0.5f, 0.04f, length), _rack);
+                    KeepOut(quay, at.x, at.z, length);
                 }
             }
 
@@ -1002,6 +1016,15 @@ namespace Wirenook.SpaceTrucking.Editor
                 source.spatialBlend = 1f;
                 source.minDistance = 2f;
                 source.maxDistance = 20f;
+                // VRChat wants its own falloff beside every 3D sound.
+                Type spatial = FindType("VRC.SDK3.Components.VRCSpatialAudioSource");
+                if (spatial != null)
+                {
+                    Component falloff = source.gameObject.AddComponent(spatial);
+                    Put(falloff, 0f, "Gain");
+                    Put(falloff, source.maxDistance, "Far");
+                    Put(falloff, source.minDistance, "Near");
+                }
                 return source;
             }
 
@@ -1041,7 +1064,7 @@ namespace Wirenook.SpaceTrucking.Editor
 
                 RenderSettings.skybox = null;
                 RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-                RenderSettings.ambientLight = new Color(0.42f, 0.43f, 0.46f);
+                RenderSettings.ambientLight = new Color(0.62f, 0.63f, 0.66f);
             }
         }
     }

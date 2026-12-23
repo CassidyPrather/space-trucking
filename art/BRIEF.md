@@ -2,7 +2,7 @@
 
 **The target, by name:** the inside of the ship in *Outer Wilds*, built by the shipwrights of *Treasure Planet*. A sailing boat and a submarine had a freighter. Seven parts old craft (wood, brass, canvas, enamel, velvet), three parts machine (dials, phosphor, pipes, one thing that hums).
 
-**Whose words:** Cassidy and Cor asked for junky, scrappy, cramped, whimsical first of all, small textures with hard pixels, good light, cheap on the GPU, and no words anywhere. They do not want store assets: "things are made to be consumed and used in a certain context". So everything here was made for the place it stands in. Cor means to model the final art herself. Every model is its own file so that she can replace one at a time.
+**Whose words:** Cassidy and Cor asked for junky, scrappy, cramped, whimsical first of all, small textures with hard pixels, good light, cheap on the GPU, and no words anywhere. They do not want store assets, so everything here was made for the place it stands in. Cor means to model the final art herself. Every model is its own file so that she can replace one at a time.
 
 ## Rules
 

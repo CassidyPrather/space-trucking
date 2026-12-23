@@ -2,8 +2,11 @@
 
   python art/cargo_preview.py show out.png "Gas 0" "Gas 1:Ruined" [--turn 30] [--near] [--grey] [--eye] [--shape] [--back] [--samples 20]
   python art/cargo_preview.py check
+  python art/cargo_preview.py shots list.txt    one `show` a line, building without holding up other renders
 """
 
+import fcntl
+import shlex
 import sys
 from pathlib import Path
 
@@ -47,10 +50,25 @@ def flag(args, name):
     return False
 
 
+def picture(*how, **more):
+    """One render at a time on this machine. Don't also wrap this script in `flock`: it would wait for itself."""
+    with open("/tmp/render.lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        kit.picture(*how, **more)
+
+
+def shots(args):
+    for line in Path(args[0]).read_text().splitlines():
+        if line.strip():
+            kit.fresh()
+            show(shlex.split(line))
+
+
 def show(args):
     turn, samples = option(args, "--turn", 0.0), option(args, "--samples", 20)
     zoom, pitch, gap = option(args, "--zoom", 1.0), option(args, "--pitch", 24.0), option(args, "--gap", 0.0)
-    size = option(args, "--size", "800x500")
+    size, aim, near = option(args, "--size", "800x500"), option(args, "--look", ""), option(args, "--dist", 0.0)
+    side = option(args, "--side", 0.0)
     grey, eye, shape, tall = flag(args, "--grey"), flag(args, "--eye"), flag(args, "--shape"), flag(args, "--wall")
     out, specs = args[0], args[1:]
     long = any(s.startswith(("Scrap", "Idol")) for s in specs)
@@ -80,7 +98,7 @@ def show(args):
                     thing.data.materials[k] = black
     wide = max(1, len(specs)) * pitch_x if not stack else 1.5
     if shape:
-        kit.picture(out, (0, 0.0, 6), (0, 0.0, 0), lens=36 * 6 / (wide * 1.05), size=(800, 400), samples=4, sky=(1, 1, 1), strength=1)
+        picture(out, (0, 0.0, 6), (0, 0.0, 0), lens=36 * 6 / (wide * 1.05), size=(800, 400), samples=4, sky=(1, 1, 1), strength=1)
         return
     set_ = Part("Table", 5)
     n = 9
@@ -100,11 +118,16 @@ def show(args):
         where = (0.2, low + 1.6 - 0.35, dist)
     else:
         where = (0, m.sin(m.radians(pitch)) * dist, m.cos(m.radians(pitch)) * dist)
+    if aim:
+        look = tuple(float(v) for v in aim.split(","))
+        d = near or 0.45
+        a, b = m.radians(pitch), m.radians(side)
+        where = (look[0] + m.sin(b) * m.cos(a) * d, look[1] + m.sin(a) * d, look[2] + m.cos(b) * m.cos(a) * d)
     if grey:
         scene = bpy.context.scene
         scene.view_settings.look = "None"
     w, h = (int(v) for v in size.split("x"))
-    kit.picture(out, where, (0, 0.0 if not tiny else 0.05, -0.2 if stack else 0), lens=30 if eye else 42, size=(w, h), samples=samples, sky=(0.05, 0.06, 0.10), exposure=0.5)
+    picture(out, where, look if aim else (0, 0.0 if not tiny else 0.05, -0.2 if stack else 0), lens=30 if eye else 42, size=(w, h), samples=samples, sky=(0.05, 0.06, 0.10), exposure=0.5)
     if grey:
         from PIL import Image
         Image.open(out).convert("L").save(out)
@@ -130,4 +153,4 @@ def check(names):
 if __name__ == "__main__":
     kit.fresh()
     args = sys.argv[2:]
-    {"show": show, "check": check}[sys.argv[1]](args)
+    {"show": show, "check": check, "shots": shots}[sys.argv[1]](args)

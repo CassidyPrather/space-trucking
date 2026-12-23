@@ -1,4 +1,4 @@
-// Where everything in the grey box stands, in metres.
+// Where everything stands, in metres.
 //
 // Engine-free so that reach and aisle widths are tested without Unity. The ship
 // points along z: the front of the cabin is z = 0, the bay is behind it, and

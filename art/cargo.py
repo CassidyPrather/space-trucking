@@ -24,7 +24,11 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 ORANGE = (1.0, 0.42, 0.045)  # "put your hand here", and nothing else
-kit.WORN.update({"cotton": ((0.42, 0.36, 0.28), 0.0, 0.1), "frost": ((0.93, 0.97, 1.0), 0.0, 0.85)})
+kit.WORN.update({"cotton": ((0.42, 0.36, 0.28), 0.0, 0.1), "frost": ((0.93, 0.97, 1.0), 0.0, 0.85),
+                 "painted": ((0.52, 0.36, 0.21), 0.0, 0.3), "chalk": ((0.64, 0.60, 0.55), 0.0, 0.3)})
+
+# Vertex colours stop at 1 in the game. To be lighter than a surface, use its pale twin.
+PALE = {"stone": ("chalk", (0.318, 0.331, 0.389)), "wood_dark": ("wood", (0.222, 0.231, 0.279)), "leaf": ("foliage", (0.155, 0.442, 0.119))}
 
 
 # ---- Modelling clay: shapes as distances, for whatever a lathe can't do -----------------
@@ -173,21 +177,67 @@ def sculpt(p, field, low, high, surface, tris=800, step=0.006, paint=None, rub=0
     X = _settle(field, np.array([v.co[:] for v in b.verts]), 1)
     for v, x in zip(b.verts, X):
         v.co = x
+    if paint:
+        _cut_in(b, paint)
+        b.verts.index_update()
+        X = np.array([v.co[:] for v in b.verts])
     b.normal_update()
     how.setdefault("bevel", 0)
     how.setdefault("smooth", 85)
     return clay(p, b, surface, X, paint, rub, field, **how)
 
 
+def _cut_in(b, paint, few=14):
+    """Split triangles where two paints meet, so that the line is a brush's and not a blur."""
+    def looks(points):
+        return [tuple(round(float(c), 3) for c in row) for row in paint(np.array(points))]
+
+    if len(set(looks([v.co[:] for v in b.verts]))) > few:
+        return  # a real gradient
+    for _ in range(2):
+        b.verts.ensure_lookup_table()
+        b.verts.index_update()
+        side = looks([v.co[:] for v in b.verts])
+        edges = [e for e in b.edges if side[e.verts[0].index] != side[e.verts[1].index]]
+        if not edges:
+            return
+        lo = np.array([e.verts[0].co[:] for e in edges])
+        hi = np.array([e.verts[1].co[:] for e in edges])
+        first = [side[e.verts[0].index] for e in edges]
+        t0, t1 = np.zeros(len(edges)), np.ones(len(edges))
+        for _ in range(9):
+            t = (t0 + t1) / 2
+            same = np.array([a == c for a, c in zip(looks(lo + (hi - lo) * t[:, None]), first)])
+            t0, t1 = np.where(same, t, t0), np.where(same, t1, t)
+        t = (t0 + t1) / 2
+        new = []
+        for e, k in zip(edges, t):
+            if 0.06 < k < 0.94:
+                new.append(bmesh.utils.edge_split(e, e.verts[0], float(k))[1])
+        if new:
+            bmesh.ops.connect_verts(b, verts=new)
+            bmesh.ops.triangulate(b, faces=[f for f in b.faces if len(f.verts) > 3])
+
+
 def clay(p, b, surface, X, paint=None, rub=0.0, field=None, **how):
+    twice, seen = [], set()
+    for f in b.faces:
+        key = frozenset(v.index for v in f.verts)
+        if key in seen:
+            twice.append(f)
+        seen.add(key)
+    for f in twice:
+        b.faces.remove(f)
     colours = paint(X) if paint else None
+    flat = None
+    if colours is not None and len({tuple(np.round(c, 3)) for c in colours}) <= 14:
+        flat = paint(np.array([f.calc_center_median()[:] for f in b.faces]))
     bulge = None
     if rub and field:
         # How much of a small ball round the point is empty: more on edges.
         n = np.array([v.normal[:] for v in b.verts])
         bulge = np.clip(field(X - n * 0.012) / -0.012, 0, 1)
         bulge = np.clip((0.90 - bulge) * 2.2, 0, 1) * rub
-    at = {tuple(v.co): i for i, v in enumerate(b.verts)}
     b.verts.index_update()
     before = len(p.bm.faces)
     b.verts.ensure_lookup_table()
@@ -196,14 +246,45 @@ def clay(p, b, surface, X, paint=None, rub=0.0, field=None, **how):
     p.bm.faces.ensure_lookup_table()
     fresh = p.bm.faces[before:]
     if (colours is not None or bulge is not None) and len(fresh) == len(order):
-        for f, ids in zip(fresh, order):
+        for at_, (f, ids) in enumerate(zip(fresh, order)):
             loops = list(f.loops)
             flip = p.origin.determinant() < 0
             for l, i in zip(loops, reversed(ids) if flip else ids):
                 c = l[p.colour]
-                k = colours[i] if colours is not None else (1, 1, 1)
+                k = flat[at_] if flat is not None else colours[i] if colours is not None else (1, 1, 1)
                 l[p.colour] = (c[0] * k[0], c[1] * k[1], c[2] * k[2], c[3] if bulge is None else min(1, c[3] + bulge[i]))
     return fresh
+
+
+def resurface(p, faces, where, surface):
+    """Give some of a sculpture's faces another surface: `where(P)` says which, by their middles."""
+    index = p._index(surface)
+    for f, yes in zip(faces, where(np.array([f.calc_center_median()[:] for f in faces]))):
+        if yes:
+            f.material_index = index
+
+
+def whole(p):
+    p.bm.normal_update()
+    bmesh.ops.triangulate(p.bm, faces=[f for f in p.bm.faces if len(f.verts) > 4], ngon_method="EAR_CLIP")
+
+
+def done(p, reach, strength=0.8, rays=28, others=()):
+    """Cut up faces with many corners here, so that no importer has to guess how, then shade."""
+    whole(p)
+    for f in p.bm.faces:
+        name = p.surfaces[f.material_index]
+        if max(max(l[p.colour][:3]) for l in f.loops) > 1.09 and name in PALE:
+            twin, k = PALE[name]
+            f.material_index = p._index(twin)
+            for l in f.loops:
+                c = l[p.colour]
+                l[p.colour] = (c[0] * k[0], c[1] * k[1], c[2] * k[2], c[3])
+        for l in f.loops:
+            c = l[p.colour]
+            l[p.colour] = (min(1, c[0]), min(1, c[1]), min(1, c[2]), c[3])
+    p.shade(reach=reach, strength=strength, rays=rays, others=others)
+    return p
 
 
 def coat(P, base, *spots):
@@ -237,7 +318,9 @@ def _walk(points, step, closed=False):
 
 def rope(p, points, r, tint=(1, 1, 1), surface="cotton", bend=0.04, closed=False, step=None, fray=False, **how):
     """Laid rope: three strands you can see going round."""
-    path = _walk(kit.rounded([Vector(q) for q in points], bend, 5, closed), step or r * 1.15, closed)
+    step = step or r * 1.4
+    turn = min(1.0, 0.42 * step / r)
+    path = _walk(kit.rounded([Vector(q) for q in points], bend, 5, closed), step, closed)
     b = bmesh.new()
     rings, up = [], None
     n = len(path)
@@ -251,7 +334,7 @@ def rope(p, points, r, tint=(1, 1, 1), surface="cotton", bend=0.04, closed=False
         up = side.cross(along).normalized()
         big = 1.0 if not (fray and i == n - 1) else 1.6
         rings.append([b.verts.new(q + (side * math.cos(t) + up * math.sin(t)) * r * big * (1.08 if k % 2 else 0.74))
-                      for k, t in ((k, math.pi * k / 3 + i * 0.52) for k in range(6))])
+                      for k, t in ((k, math.pi * k / 3 + i * turn) for k in range(6))])
     for low, high in list(zip(rings, rings[1:])) + ([(rings[-1], rings[0])] if closed else []):
         for k in range(6):
             b.faces.new((low[k], low[(k + 1) % 6], high[(k + 1) % 6], high[k]))
@@ -338,6 +421,8 @@ class Skin:
     """Where a body's surface is, so that marks can follow it."""
 
     def __init__(self, *parts):
+        for q in parts:
+            q.bm.normal_update()
         self.trees = [BVHTree.FromBMesh(q.bm) for q in parts]
 
     def hit(self, at, way, reach=1.0):
@@ -361,22 +446,26 @@ def streak(p, skin, points, way, wide, surface, tint=(1, 1, 1), lift=0.002, step
     r = p.random
     way = Vector(way).normalized()
     path = _walk(points, step)
-    b = bmesh.new()
-    n, last, deep = len(path), None, None
+    n, deep, runs = len(path), None, [[]]
     for i, q in enumerate(path):
         t = i / (n - 1)
         along = (path[min(n - 1, i + 1)] - path[max(0, i - 1)]).normalized()
         side = way.cross(along).normalized()
         w = (wide(t) if callable(wide) else wide * min(1, 5 * t + 0.15, 5 * (1 - t) + 0.15)) * r.uniform(1 - ragged, 1 + ragged) / 2
         a, c = skin.lay(q - side * w, way, lift), skin.lay(q + side * w, way, lift)
-        if a is None or c is None or (deep is not None and abs((a - deep).dot(way)) > 0.035):
-            last = deep = None
-            continue
-        deep = a
-        pair = (b.verts.new(a), b.verts.new(c))
-        if last and (a - c).length < w * 8:
-            f = b.faces.new((last[0], pair[0], pair[1], last[1]))
-        last = pair
+        lost = a is None or c is None or abs((a - c).dot(way)) > w * 3 + 0.006
+        if lost or (deep is not None and abs((a - deep).dot(way)) > step * 1.6 + 0.004):
+            runs.append([])
+        deep = None if lost else a
+        if not lost:
+            runs[-1].append((a, c))
+    b = bmesh.new()
+    for run in runs:
+        if len(run) < 4:
+            continue  # a crumb, not a mark
+        pairs = [(b.verts.new(a), b.verts.new(c)) for a, c in run]
+        for (a0, c0), (a1, c1) in zip(pairs, pairs[1:]):
+            b.faces.new((a0, a1, c1, c0))
     _face(b, way)
     if b.faces:
         how.setdefault("smooth", 180)
@@ -417,7 +506,7 @@ def stain(p, skin, at, way, radius, surface, tint=(1, 1, 1), lift=0.0015, squash
             a = 2 * math.pi * i / sides
             q = at + (u * math.cos(a) * squash[0] + v * math.sin(a) * squash[1]) * radius * t * (1 + (edge[i] - 1) * t)
             h = skin.lay(q, way, lift + dome * (1 - t * t))
-            if h is None or abs((h - mid).dot(way)) > radius * 1.2 + 0.02:
+            if h is None or abs((h - mid).dot(way)) > radius * 0.75 + 0.008:
                 line.append(None)
             else:
                 line.append(b.verts.new(h))
@@ -458,7 +547,7 @@ def crack(p, skin, points, way, wide, dark="rubber", pale=(0.86, 0.80, 0.70), ed
     streak(p, skin, points, way, lambda t: wide * (0.12 + math.sin(math.pi * min(1, t * 0.94 + 0.06))), dark, (0.3, 0.3, 0.3), lift=0.0032, ragged=0.35)
 
 
-def scrapes(p, skin, at, way, long, slope, count=3, wide=0.009, tint=(0.88, 0.85, 0.78), surface="white", dark=True):
+def scrapes(p, skin, at, way, long, slope, count=3, wide=0.009, tint=(0.74, 0.70, 0.62), surface="white", dark=True):
     """Something hard dragged past: near-parallel lines, each a little shorter."""
     r = p.random
     way = Vector(way).normalized()
@@ -468,18 +557,20 @@ def scrapes(p, skin, at, way, long, slope, count=3, wide=0.009, tint=(0.88, 0.85
     d, s = u * math.cos(a) + v * math.sin(a), v * math.cos(a) - u * math.sin(a)
     for i in range(count):
         l = long * r.uniform(0.55, 1.0)
-        c = Vector(at) + s * (i - (count - 1) / 2) * wide * 2.3 + d * r.uniform(-0.2, 0.2) * long
-        line = [c - d * l / 2, c + d * l / 2]
+        c = Vector(at) + s * (i - (count - 1) / 2) * wide * r.uniform(1.7, 2.9) + d * r.uniform(-0.25, 0.25) * long
+        lean = s * r.uniform(-0.10, 0.10) * l
+        line = [c - d * l / 2 - lean, c + s * r.uniform(-0.3, 0.3) * wide, c + d * l / 2 + lean]
+        thin = wide * r.uniform(0.45, 1.05)
         if dark:
             streak(p, skin, [q - s * wide * 0.5 for q in line], way, wide * 1.3, "rubber", (0.45, 0.42, 0.40), lift=0.0015)
-        streak(p, skin, line, way, wide, surface, tint, lift=0.0028)
+        streak(p, skin, line, way, thin, surface, tint, lift=0.0028)
 
 
 # ---- Small things used more than once -----------------------------------------------------------
 
 
 def nail(p, at, normal, surface="iron", radius=0.006):
-    p.rivets([at], normal, surface, radius, 5)
+    p.rivets([at], normal, surface, radius, 4)
 
 
 def leaf(p, base, way, long, wide, droop=0.3, tint=(1, 1, 1), surface="leaf", cup=0.25, steps=4, up=(0, 1, 0)):
@@ -565,11 +656,11 @@ def dial(p, at, turn, radius, needle, rim="brass", hot=(0.72, 1.0)):
 RUST_RED, CREAM = (0.62, 0.20, 0.14), (0.95, 0.88, 0.72)
 
 
-def rope_handle(p, side, y=0.085, z=0.075, x=0.176, drop=0.030, r=0.0105):
+def rope_handle(p, side, y=0.085, z=0.072, x=0.176, drop=0.028, r=0.0125):
     """A loop through two holes, knotted, worn into a sag where people hold it."""
     s = side
     rope(p, [(s * x, y, -z), (s * (x + 0.020), y + 0.002, -z), (s * (x + 0.022), y - drop, -z * 0.5), (s * (x + 0.022), y - drop, z * 0.5),
-             (s * (x + 0.020), y + 0.002, z), (s * x, y, z)], r, ORANGE, bend=0.03)
+             (s * (x + 0.020), y + 0.002, z), (s * x, y, z)], r, ORANGE, bend=0.03, step=0.012)
     for k in (-1, 1):
         p.rod((s * (x + 0.003), y, k * z), r * 1.7, 0.006, "brass", axis="x", sides=8, bevel=0)
 
@@ -616,7 +707,7 @@ def straw(p, spots, count, y, tint=(1.0, 0.82, 0.42)):
         p.tube([q - d, q + Vector((0, 0.008, 0)), q + d], 0.0024, "paper", sides=3, bend=0.02, steps=2, tint=tint)
 
 
-def sack(p, at, turn, size, tint, tie=(0.62, 0.20, 0.14), stripe=None, tris=620, lean=(0.0, 0.0)):
+def sack(p, at, turn, size, tint, tie=(0.62, 0.20, 0.14), stripe=None, tris=460, lean=(0.0, 0.0)):
     """Tied at the neck, its ears flopping, creased where the cord bites."""
     sx, sy, sz = size
 
@@ -670,23 +761,27 @@ def cheese(p, at, turn, R=0.092, h=0.030):
         return coat(P, (0.60, 0.10, 0.08), (flesh, (0.98, 0.78, 0.34)))
 
     with p.at(at, turn):
-        sculpt(p, field, (-R - 0.01, -h - 0.01, -R - 0.01), (R + 0.01, h + 0.01, R + 0.01), "white", 620, 0.0055, paint, smooth=40)
+        sculpt(p, field, (-R - 0.01, -h - 0.01, -R - 0.01), (R + 0.01, h + 0.01, R + 0.01), "white", 460, 0.0055, paint, smooth=40)
 
 
 def loaf(p, at, turn, size=(0.105, 0.045, 0.048)):
+    def cut(P, x, r):
+        y = size[1] * math.sqrt(1 - (x / size[0]) ** 2) + 0.003
+        return chain(P, [(x - 0.012, y - 0.012, -0.030), (x, y, 0.0), (x + 0.012, y - 0.012, 0.030)], [r * 0.6, r, r * 0.6], 0.004)
+
     def field(P):
         d = ell(P, (0, 0, 0), size)
         d = smin(d, block(P, (0, -0.018, 0), (size[0] * 0.80, 0.018, size[2] * 0.8), 0.015), 0.02)
-        for x in (-0.055, -0.018, 0.019, 0.056):
-            d = smax(d, -cap(P, (x - 0.014, 0.052, -0.035), (x + 0.014, 0.052, 0.035), 0.013), 0.006)
+        for x in (-0.060, -0.022, 0.016, 0.054):
+            d = smax(d, -cut(P, x, 0.0105), 0.004)
         return d
 
     def paint(P):
-        cut = np.zeros(len(P), bool)
-        for x in (-0.055, -0.018, 0.019, 0.056):
-            cut |= cap(P, (x - 0.014, 0.052, -0.035), (x + 0.014, 0.052, 0.035), 0.0145) < 0
+        gash = np.zeros(len(P), bool)
+        for x in (-0.060, -0.022, 0.016, 0.054):
+            gash |= cut(P, x, 0.0125) < 0
         low = P[:, 1] < -0.022
-        return coat(P, (0.62, 0.33, 0.13), (low, (0.80, 0.55, 0.28)), (cut, (0.98, 0.84, 0.58)))
+        return coat(P, (0.62, 0.33, 0.13), (low, (0.80, 0.55, 0.28)), (gash, (0.98, 0.84, 0.58)))
 
     with p.at(at, turn):
         sculpt(p, field, (-size[0] - 0.01, -0.05, -size[2] - 0.01), (size[0] + 0.01, 0.055, size[2] + 0.01), "white", 460, 0.006, paint)
@@ -702,7 +797,7 @@ def sausages(p, points, r=0.0145, count=5):
         keep = [seg[round(n * t)] for t in (0.0, 0.05, 0.14, 0.3, 0.5, 0.7, 0.86, 0.95, 1.0)]
         rr = (0.16, 0.45, 0.85, 1.0, 1.03, 1.0, 0.85, 0.45, 0.16)
         # the kit's tube takes a radius along the line, so give it even samples
-        p.tube(keep, lambda t, rr=rr: r * rr[min(8, round(t * 8))], "white", sides=8, bend=0, tint=(0.50, 0.17, 0.11), smooth=80)
+        p.tube(keep, lambda t, rr=rr: r * rr[min(8, round(t * 8))], "white", sides=8, bend=0, tint=(0.42, 0.12, 0.08), smooth=80)
 
 
 def tin(p, at, turn, r, h, tint, band=(0.93, 0.86, 0.68), open_=False):
@@ -762,7 +857,7 @@ def bottle(p, at, turn, tint=(0.10, 0.22, 0.14)):
 
 def carrot(p, base, way, long, r=0.017):
     way = Vector(way).normalized()
-    p.tube([Vector(base) + way * long * t for t in (0, 0.15, 0.4, 0.7, 1.0)], lambda t: r * (0.75 if t == 0 else 1.05 - 0.9 * t ** 1.6), "white", sides=7, bend=0, tint=(0.80, 0.27, 0.10))
+    p.tube([Vector(base) + way * long * t for t in (0, 0.15, 0.4, 0.7, 1.0)], lambda t: r * (0.75 if t == 0 else 1.05 - 0.9 * t ** 1.6), "white", sides=7, bend=0, tint=(0.40, 0.09, 0.20))
     r_ = p.random
     for i in range(4):
         a = r_.uniform(0, 6.3)
@@ -803,7 +898,7 @@ def rations(i):
     if i == 0:
         larder(p, painted={(0, 2): ("enamel_cream", (1, 1, 1)), (2, 1): ("enamel_cream", (1, 1, 1))})
         sack(p, (-0.085, 0.045, 0.035), (0, 20, 6), (0.082, 0.105, 0.080), (0.92, 0.84, 0.66), stripe=(0.42, 0.16, 0.14), lean=(-0.012, 0.0))
-        cheese(p, (0.075, 0.078, 0.070), (62, 14, 0))
+        cheese(p, (0.082, 0.070, 0.072), (40, 12, 0), 0.084, 0.028)
         loaf(p, (0.060, 0.112, -0.035), (8, 24, 22))
         cabbage(p, (0.110, 0.055, -0.105), 0.060)
         bottle(p, (-0.030, 0.095, -0.115), (-10, 0, 9))
@@ -820,7 +915,7 @@ def rations(i):
         nibbler(p, (-0.088, -0.070, 0.158), (0, 8, 0), 0.92)
         sack(p, (0.070, 0.045, 0.045), (0, -25, -7), (0.086, 0.105, 0.080), (0.66, 0.60, 0.48), tie=(0.22, 0.30, 0.42), lean=(0.012, 0.0))
         skin = Skin(p)
-        patch(p, skin, (0.085, 0.020, 0.2), (0.1, 0, -1), 0.045, 0.040, "cotton", (0.42, 0.16, 0.14), 0.2)
+        patch(p, skin, (0.088, 0.078, 0.2), (0.1, -0.1, -1), 0.044, 0.040, "cotton", (0.42, 0.16, 0.14), 0.2)
         fish(p, (-0.085, 0.088, -0.045), (10, 25, 55))
         for k, (x, z, l) in enumerate(((-0.13, 0.09, 0.12), (-0.095, 0.105, 0.13), (-0.055, 0.115, 0.11))):
             carrot(p, (x, 0.075 + 0.012 * (k % 2), z), (0.25, -0.35, -0.8), l)
@@ -904,27 +999,30 @@ def rations_ruined(i, skin):
     p = Part(f"Rations {i} Ruined", 140 + i)
     s = -1 if i == 0 else 1
     r = p.random
-    flour = (1.0, 0.95, 0.84)
+    flour = (0.88, 0.80, 0.66)
     # The sack has gone: a black mouth, and flour down the front of everything.
     stain(p, skin, (s * 0.085, 0.060, 0.2), (0, -0.15, -1), 0.050, "rubber", (0.25, 0.22, 0.2), squash=(0.75, 1.0), ragged=0.45, lift=0.004)
     for k in range(3):
-        a = k * 2.1 + 0.4
+        a = k * 1.35 + 0.2
         q = skin.lay((s * 0.085 + 0.045 * math.cos(a), 0.06 + 0.045 * math.sin(a), 0.2), (0, -0.15, -1), 0.002)
         if q:
             leaf(p, q, (math.cos(a) * 0.6, math.sin(a) * 0.5 - 0.2, 0.9), 0.045, 0.045, 0.5, (0.92, 0.84, 0.66) if i == 0 else (0.66, 0.60, 0.48), "cotton")
 
     def spill(P):
         x = s * 0.085
-        d = cap(P, (x, 0.05, 0.125), (x, 0.030, 0.185), 0.028, 0.030)
-        d = smin(d, cap(P, (x, 0.030, 0.183), (x - s * 0.01, -0.12, 0.186), 0.024, 0.045), 0.02)
-        d = smin(d, ell(P, (x - s * 0.02, -0.196, 0.170), (0.150, 0.062, 0.062)), 0.05)
+        F = P * np.array((1, 1, 2.1)) - np.array((0, 0, 1.1 * 0.182))  # a sheet, not a rope
+        d = chain(F, [(x, 0.052, 0.110), (x - s * 0.004, 0.040, 0.182), (x + s * 0.006, -0.03, 0.184), (x - s * 0.012, -0.10, 0.186), (x - s * 0.02, -0.17, 0.190)], [0.022, 0.030, 0.036, 0.050, 0.072], 0.03) * 0.6
+        d = smin(d, chain(F, [(x - s * 0.03, 0.036, 0.186), (x - s * 0.062, -0.05, 0.186), (x - s * 0.075, -0.15, 0.188)], [0.012, 0.016, 0.030], 0.02) * 0.6, 0.012)
+        d = smin(d, ell(P, (x - s * 0.02, -0.199, 0.168), (0.150, 0.050, 0.066)), 0.035)
+        d = smin(d, ell(P, (x - s * 0.17, -0.199, 0.196), (0.050, 0.020, 0.032)), 0.02)
+        d = d + 0.0024 * np.sin(P[:, 0] * 150 + 9 * np.sin(P[:, 1] * 21)) + 0.0022 * np.sin(P[:, 0] * 67 + P[:, 2] * 90 + P[:, 1] * 31)
         d = smax(d, -(P[:, 1] + 0.200), 0.002)
         return smax(d, P[:, 2] - 0.236, 0.01)
 
-    sculpt(p, spill, (-0.24, -0.205, 0.07), (0.24, 0.10, 0.245), "cotton", 620, 0.008, lambda P: coat(P, flour), tint=(1, 1, 1))
+    sculpt(p, spill, (-0.24, -0.205, 0.07), (0.24, 0.10, 0.245), "white", 760, 0.0075, lambda P: coat(P, flour), smooth=60)
     for _ in range(9):
         a = r.uniform(-0.17, 0.17)
-        stain(p, skin, (a, r.uniform(-0.15, 0.02), 0.2), (0, 0, -1), r.uniform(0.010, 0.026), "cotton", flour, dome=0.003, sides=7, rings=1)
+        stain(p, skin, (a, r.uniform(-0.15, 0.02), 0.2), (0, 0, -1), r.uniform(0.010, 0.026), "white", flour, dome=0.003, sides=7, rings=1)
     # Slats stove in and sticking out.
     splintered(p, (-s * 0.165, -0.145, 0.186), (-s * 0.02, -0.075, 0.232), 0.055, 0.011)
     splintered(p, (-s * 0.170, -0.020, 0.184), (-s * 0.055, -0.055, 0.236), 0.050, 0.011, "enamel_cream" if i == 0 else "enamel_blue")
@@ -939,14 +1037,14 @@ def rations_ruined(i, skin):
 
 # ==== Gas: a pear with its feet planted ===========================================================
 
-PEAR = [(0.0, -0.170), (0.110, -0.170), (0.150, -0.155), (0.170, -0.115), (0.175, -0.065), (0.166, -0.010), (0.142, 0.045), (0.105, 0.088), (0.066, 0.112), (0.046, 0.122), (0.046, 0.134)]
+PEAR = [(0.0, -0.170), (0.110, -0.170), (0.150, -0.155), (0.170, -0.115), (0.175, -0.065), (0.166, -0.010), (0.142, 0.045), (0.105, 0.088), (0.066, 0.112), (0.046, 0.122), (0.046, 0.134), (0.0, 0.135)]
 
 
 def pear(y):
-    for (r0, y0), (r1, y1) in zip(PEAR[1:], PEAR[2:]):
+    for (r0, y0), (r1, y1) in zip(PEAR[1:-1], PEAR[2:-1]):
         if y0 <= y <= y1:
             return r0 + (r1 - r0) * (y - y0) / max(1e-6, y1 - y0)
-    return PEAR[-1][0]
+    return PEAR[-2][0]
 
 
 def girdle(p, y0, y1, out, surface, sides=24, tint=(1, 1, 1), **how):
@@ -971,7 +1069,7 @@ def gas(i):
 
     for k in range(3):
         with p.at((0, 0, 0), (0, 60 + 120 * k + (180 if i else 0) * 0, 0)):
-            sculpt(p, paw, (-0.05, -0.205, 0.135), (0.05, -0.155, 0.215), "iron", 170, 0.005, rub=0.5)
+            sculpt(p, paw, (-0.05, -0.205, 0.135), (0.05, -0.155, 0.215), "brass", 170, 0.005, rub=0.5)
     # Bands, rivets, the seam where the halves meet.
     if i == 0:
         girdle(p, -0.085, -0.035, 0.0035, "enamel_cream")
@@ -1015,9 +1113,9 @@ def gas(i):
         plate(p, skin, (0.115, -0.115, 0.13), (-0.66, 0, -0.75), 0.075, 0.055, "copper", 0.15)
         # A pressure hose, coiled and hung from the collar at the back.
         for k in range(2):
-            pts = [(0.050 * math.cos(t) * (1 - 0.06 * k), 0.030 + 0.060 * math.sin(t) * (1 + 0.05 * k), -0.158 - 0.012 * k + 0.055 * math.sin(t)) for t in (q * math.pi / 7 for q in range(14))]
-            p.tube([(x, y, z + (0.0 if y > 0 else -0.028)) for x, y, z in pts], 0.0065, "rubber", sides=6, bend=0, closed=True)
-        p.tube([(0, 0.150, -0.066), (0, 0.128, -0.100), (0, 0.095, -0.122)], 0.004, "leather", sides=5)
+            pts = [(0.050 * math.cos(t) * (1 - 0.06 * k), 0.038 + 0.052 * math.sin(t) * (1 + 0.05 * k), -0.150 - 0.011 * k + 0.034 * math.sin(t)) for t in (q * math.pi / 7 for q in range(14))]
+            p.tube([(x + 0.007 * k, y - 0.006 * k, max(z, -0.198)) for x, y, z in pts], 0.0065, "rubber", sides=6, bend=0, closed=True)
+        p.tube([(0, 0.150, -0.066), (0, 0.128, -0.100), (0, 0.092, -0.120)], 0.004, "leather", sides=5)
     else:
         cosy(p)
     return p
@@ -1058,7 +1156,16 @@ def cosy(p):
             for c in range(cols):
                 b.faces.new((low[c], low[c + 1], high[c + 1], high[c]))
         _outward(b)
+        before = len(p.bm.faces)
         p.add(b, "cotton", bevel=0, smooth=30, tint=colours[j], grain=1)
+        # A row of little fish, or possibly arrows.
+        p.bm.faces.ensure_lookup_table()
+        for n, f in enumerate(p.bm.faces[before:]):
+            c, high = n % cols, n // cols
+            fish_ = {(4, 0): (3, 4, 7), (4, 1): (2, 3, 4, 5, 6, 7), (5, 0): (2, 3, 4, 5, 6, 7), (5, 1): (3, 4, 7)}.get((j, high), ())
+            if c % 10 in fish_:
+                for l in f.loops:
+                    l[p.colour] = (0.93, 0.86, 0.70, l[p.colour][3])
     for s in (-1, 1):
         pts = [((pear(y) + 0.007) * math.sin(s * gap * 1.1), y, (pear(y) + 0.007) * math.cos(gap * 1.1)) for y in (y0, -0.10, -0.06, -0.02, y1)]
         rope(p, pts, 0.0062, (0.93, 0.86, 0.70), bend=0)
@@ -1096,14 +1203,17 @@ def gas_ruined(i, skin):
         way = Vector((-math.sin(t), 0, -math.cos(t)))
         u = Vector((math.cos(t), 0, -math.sin(t)))
         c = -way * 0.17 + Vector((0, -0.055, 0))
-        stain(p, skin, c + Vector((0, 0.045, 0)), way, 0.110, "rubber", (0.30, 0.27, 0.25), squash=(0.95, 1.25), ragged=0.35, sides=16, rings=4, lift=0.011 if i else 0.005)
-        stain(p, skin, c, way, 0.058, "glow", (0.0, 0.0, 0.0), squash=(1.15, 0.62), ragged=0.15, sides=14, rings=2, lift=0.013 if i else 0.007)
+        stain(p, skin, c + Vector((0, 0.045, 0)), way, 0.105, "rubber", (0.30, 0.27, 0.25), squash=(1.05, 0.98), ragged=0.30, sides=16, rings=4, lift=0.011 if i else 0.005)
+        # Paint blistered white round the hole: the part you can see from across the bay.
+        stain(p, skin, c, way, 0.090, "white", (0.80, 0.76, 0.68), squash=(1.15, 0.72), ragged=0.38, sides=18, rings=4, lift=0.0165 if i else 0.0065)
+        stain(p, skin, c, way, 0.070, "rubber", (0.20, 0.17, 0.15), squash=(1.15, 0.66), ragged=0.22, sides=14, rings=3, lift=0.0185 if i else 0.0080)
+        stain(p, skin, c, way, 0.058, "glow", (0.0, 0.0, 0.0), squash=(1.15, 0.62), ragged=0.15, sides=14, rings=2, lift=0.0205 if i else 0.0095)
         for k in range(10):
             q = 2 * math.pi * k / 10 + r.uniform(-0.15, 0.15)
             d = u * math.cos(q) + Vector((0, 1, 0)) * math.sin(q)
             base = skin.lay(c + u * math.cos(q) * 0.060 + Vector((0, 1, 0)) * math.sin(q) * 0.034, way, 0.008 if i else 0.003)
             if base:
-                leaf(p, base, d * 0.75 - way * 1.0, r.uniform(0.034, 0.055), 0.040, 0.0, (1, 1, 1), "steel", steps=2, up=d, cup=0.1)
+                leaf(p, base, d * 1.0 - way * 0.75, r.uniform(0.030, 0.046), 0.040, 0.0, (1, 1, 1), "steel", steps=2, up=d, cup=0.1)
         for k in (-1, 1):
             crack(p, skin, zigzag(r, c + u * k * 0.06, c + u * k * 0.135 + Vector((0, 0.03 * k, 0)), 5, 0.012), way, 0.013)
     # The level has burst and wept.
@@ -1116,12 +1226,12 @@ def gas_ruined(i, skin):
 ICE = (0.50, 0.86, 1.0)
 
 
-def spring(p, a, b, r, turns=4, wire=0.0026, surface="steel"):
+def spring(p, a, b, r, turns=4, wire=0.0030, surface="steel"):
     a, b = Vector(a), Vector(b)
     d = (b - a).normalized()
     u = d.orthogonal().normalized()
     v = d.cross(u)
-    n = turns * 6
+    n = turns * 7
     pts = [a]
     for i in range(n + 1):
         t = i / n
@@ -1164,7 +1274,7 @@ def cryo(i):
             q = h - 0.013
             p.rod((sx * q, (low + high) / 2, sz * q), pipe, high - low, metal, sides=8, bevel=0)
             for y, d in ((low, 1), (high, -1)):
-                p.lathe((sx * q, y, sz * q), [(0, -0.016), (0.017, -0.014), (0.017, 0.014), (0.013, 0.022), (0.013, 0.030), (0, 0.030)], "brass", sides=8, turn=(0 if d > 0 else 180, 0, 0), bevel=0)
+                p.lathe((sx * q, y, sz * q), [(0, -0.016), (0.017, -0.014), (0.017, 0.014), (0.013, 0.022), (0.013, 0.030), (0, 0.030)], "brass", sides=6, turn=(0 if d > 0 else 180, 0, 0), bevel=0)
             p.lathe((sx * q, low - 0.028, sz * q), [(0, 0), (0.021, 0), (0.021, 0.008), (0.010, 0.016), (0, 0.016)], "rubber", sides=8, bevel=0)
 
     # The ball: two frosted halves with a portlight on each side.
@@ -1185,7 +1295,7 @@ def cryo(i):
         c[inside] = (0.05, 0.16, 0.24)
         return c
 
-    sculpt(p, hull, (-0.135,) * 3, (0.135,) * 3, "frost", 1100, 0.0066, rime, smooth=50)
+    sculpt(p, hull, (-0.135,) * 3, (0.135,) * 3, "frost", 900, 0.0066, rime, smooth=50)
     for k in range(4):
         with p.at((0, 0, 0), (0, 90 * k, 0)):
             z = math.sqrt(R * R - 0.067 ** 2)
@@ -1203,7 +1313,7 @@ def cryo(i):
             end = Vector((sx * c, sy * 0.140, sz * c))
             near = end.normalized() * (R + 0.004)
             if i == 0:
-                spring(p, end, near, 0.0085)
+                spring(p, end, near, 0.0095, 4)
             else:
                 ribbon(p, [end, near], 0.020, 0.004, "leather", side=(sz, 0, -sx))
             p.ball(near, 0.010, "brass", detail=1)
@@ -1219,16 +1329,16 @@ def cryo(i):
         prof = [(0.0, -0.080), (0.0185, -0.080), (0.0205, -0.076), (0.0165, -0.069)]
         for k in range(5):
             z = -0.056 + k * 0.028
-            prof += [(0.0225, z - 0.008), (0.0235, z), (0.0225, z + 0.008), (0.0175, z + 0.014)]
+            prof += [(0.0228, z - 0.007), (0.0228, z + 0.007), (0.0175, z + 0.014)]
         prof += [(0.0205, 0.076), (0.0185, 0.080), (0, 0.080)]
-        p.lathe((s * (h + 0.018), 0.060, 0), prof, "cotton", sides=9, turn=(90, 0, 0), bevel=0, tint=ORANGE, smooth=70)
+        p.lathe((s * (h + 0.018), 0.060, 0), prof, "cotton", sides=8, turn=(90, 0, 0), bevel=0, tint=ORANGE, smooth=70)
         for z in (-0.072, 0.072):
             p.tube([(s * (h + 0.018) + 0.0195 * math.cos(t), 0.060 + 0.0195 * math.sin(t), z) for t in (q * math.pi / 4 for q in range(8))], 0.003, "leather", sides=4, bend=0, closed=True)
     frostwork(p, i, h, low, high)
     if i == 0:
         thermometer(p, (h - 0.013, 0.0, h - 0.013))
     else:
-        mitten(p, (-0.103, high + 0.010, h - 0.004), (0, 0, 0))
+        mitten(p, (-0.085, high + 0.008, h + 0.004), (0, 12, 0))
     return p
 
 
@@ -1239,18 +1349,18 @@ def frostwork(p, i, h, low, high):
     def lump(P):
         d = None
         for a, b in (((-h, -h), (h, -h)), ((h, -h), (h, h)), ((h, h), (-h, h)), ((-h, h), (-h, -h))):
-            e = cap(P, (a[0], low + 0.004, a[1]), (b[0], low + 0.004, b[1]), 0.0125)
+            e = cap(P, (a[0], low + 0.004, a[1]), (b[0], low + 0.004, b[1]), 0.0110)
             d = e if d is None else np.minimum(d, e)
-        wave = 0.0055 * np.sin(P[:, 0] * 71 + P[:, 2] * 43 + i) + 0.0045 * np.sin(P[:, 0] * 31 - P[:, 2] * 87 + 2 * i)
+        wave = 0.0040 * np.sin(P[:, 0] * 71 + P[:, 2] * 43 + i) + 0.0035 * np.sin(P[:, 0] * 31 - P[:, 2] * 87 + 2 * i)
         d = d - wave
         for sx in (-1, 1):
             for sz in (-1, 1):
                 q = h - 0.013
                 tall = 0.05 + 0.05 * ((sx + 2 * sz + i * 3) % 4) / 3
-                d = smin(d, cap(P, (sx * q, low, sz * q), (sx * q, low + tall, sz * q), 0.021, 0.0095), 0.02)
+                d = smin(d, cap(P, (sx * q, low, sz * q), (sx * q, low + tall, sz * q), 0.0185, 0.0095), 0.012)
         return smax(d, -(P[:, 1] + 0.1985), 0.002)
 
-    sculpt(p, lump, (-0.20, -0.20, -0.20), (0.20, -0.04, 0.20), "frost", 900, 0.0085, smooth=60)
+    sculpt(p, lump, (-0.20, -0.20, -0.20), (0.20, -0.04, 0.20), "frost", 640, 0.0085, smooth=60)
     for k in range(7):
         t = -0.8 + 1.6 * k / 6 + r.uniform(-0.05, 0.05)
         for s in (-1, 1):
@@ -1341,14 +1451,15 @@ def sleeper(i):
 
     def light(P):
         t = np.clip(np.linalg.norm(P, axis=1) / 0.07, 0, 1)[:, None]
-        return np.array([0.42, 0.95, 1.0]) * (1 - t) * 0.75 + np.array([0.03, 0.30, 0.52]) * t * 0.9
+        return np.array([0.030, 0.150, 0.180]) * (1 - t) + np.array([0.002, 0.022, 0.055]) * t
 
     sculpt(p, field, (-0.092, -0.095, -0.06), (0.092, 0.085, 0.06), "glow", 900, 0.0046, light)
     for e in eyes:
         # Shut: a small dark smile of lashes.
         s = 1 if e.z > 0 else -1
-        p.tube([e + Vector((-0.0065, 0.0025, 0)), e + Vector((-0.003, -0.0015, s * 0.0015)), e + Vector((0.003, -0.0015, s * 0.0015)), e + Vector((0.0065, 0.0025, 0))],
-               0.0016, "rubber", sides=4, bend=0, tint=(0.3, 0.4, 0.5))
+        w = 1.45 if i == 0 else 1.1
+        p.tube([e + Vector((x * w, y * w, z * s)) for x, y, z in ((-0.0065, 0.0025, 0), (-0.003, -0.0015, 0.0015), (0.003, -0.0015, 0.0015), (0.0065, 0.0025, 0))],
+               0.0017 * w, "rubber", sides=4, bend=0, tint=(0.3, 0.4, 0.5))
     return p
 
 
@@ -1452,7 +1563,7 @@ def tray(p, i):
         x = s * (h + 0.014)
         hoop = [(x, -0.150, -0.105), (x + s * 0.004, -0.02, -0.100), (x + s * 0.004, 0.062, -0.072), (x + s * 0.004, 0.062, 0.072), (x + s * 0.004, -0.02, 0.100), (x, -0.150, 0.105)]
         p.tube(hoop, 0.0075, "wood_pale", sides=7, bend=0.05)
-        rope(p, [(x + s * 0.004, 0.062, -0.052), (x + s * 0.004, 0.062, 0.052)], 0.0150, ORANGE, step=0.0085)
+        grip(p, (x + s * 0.004, 0.062, -0.056), (x + s * 0.004, 0.062, 0.056), 0.0145)
         for z in (-0.104, 0.104):
             for y in (-0.125, -0.158):
                 p.rod((x + s * 0.004, y, z), 0.0105, 0.008, "brass", sides=7, bevel=0)
@@ -1470,8 +1581,8 @@ def sprout(p, base, tall, lean, leaves=6, size=0.055, tint=(1, 1, 1), stake=None
         t = 0.30 + 0.66 * k / max(1, leaves - 1)
         q = path[min(len(path) - 1, round(t * (len(path) - 1)))]
         a = k * 2.4 + r.uniform(-0.3, 0.3)
-        s = size * (1.12 - 0.55 * t)
-        leaf(p, q, (math.cos(a), 0.50 + 0.35 * t, math.sin(a)), s, s * wide, 0.55, tuple(c * r.uniform(0.9, 1.1) for c in tint))
+        s = size * 1.38 * (1.12 - 0.50 * t)
+        leaf(p, q, (math.cos(a), 0.50 + 0.35 * t, math.sin(a)), s, s * wide, 0.55, tuple(c * r.uniform(0.9, 1.1) for c in tint), steps=3)
     if bloom:
         for k in range(5):
             a = 2 * math.pi * k / 5
@@ -1668,28 +1779,1651 @@ def seedlings_ruined(i, skin):
         return smax(d, -(P[:, 1] + 0.200), 0.002)
 
     sculpt(p, slump, (-0.21, -0.205, -0.10), (0.21, -0.04, 0.245), "soil", 700, 0.0095, smooth=35, tint=(1, 1, 1))
-    dead = [(0.62, 0.42, 0.20), (0.50, 0.33, 0.17), (0.74, 0.55, 0.27)]
+    dead = [(0.44, 0.33, 0.21), (0.32, 0.23, 0.16), (0.56, 0.46, 0.30)]
     # What stood up now hangs over the side.
-    ends = [((0.10, -0.10, -0.08), (0.12, 0.03, -0.07), (0.215, -0.01, -0.05), (0.225, -0.12, -0.04)),
-            ((-0.09, -0.10, -0.09), (-0.10, 0.05, -0.08), (-0.20, 0.02, -0.06), (-0.222, -0.10, -0.05)),
+    ends = [((0.10, -0.10, -0.08), (0.12, 0.03, -0.07), (0.198, -0.01, -0.05), (0.206, -0.12, -0.04)),
+            ((-0.09, -0.10, -0.09), (-0.10, 0.05, -0.08), (-0.190, 0.02, -0.06), (-0.205, -0.10, -0.05)),
             ((-0.02, -0.10, -0.10), (-0.02, 0.09, -0.09), (0.03, 0.09, 0.0), (0.05, -0.02, 0.05)),
-            ((0.05, -0.09, 0.07), (0.055, 0.03, 0.09), (0.09, 0.02, 0.19), (0.10, -0.13, 0.222)),
-            ((-0.07, -0.09, 0.06), (-0.075, 0.00, 0.09), (-0.095, 0.0, 0.19), (-0.11, -0.12, 0.225)),
-            ((0.0, -0.09, -0.10), (0.0, 0.02, -0.12), (0.01, 0.01, -0.205), (0.02, -0.11, -0.222))]
+            ((0.05, -0.09, 0.07), (0.055, 0.03, 0.09), (0.09, 0.02, 0.185), (0.10, -0.13, 0.206)),
+            ((-0.07, -0.09, 0.06), (-0.075, 0.00, 0.09), (-0.095, 0.0, 0.185), (-0.11, -0.12, 0.208)),
+            ((0.0, -0.09, -0.10), (0.0, 0.02, -0.12), (0.01, 0.01, -0.195), (0.02, -0.11, -0.206))]
     for k, pts in enumerate(ends):
         path = _walk(kit.rounded([Vector(q) for q in pts], 0.05, 5), 0.014)
-        p.tube(path, lambda t: 0.0048 - 0.0018 * t, "leaf", sides=5, bend=0, tint=(1.3, 0.8, 0.45))
+        p.tube(path, lambda t: 0.0048 - 0.0018 * t, "leaf", sides=5, bend=0, tint=(1.0, 0.42, 0.25))
         n = len(path)
         for j in range(6):
             q = path[round((0.42 + 0.58 * j / 5) * (n - 1))]
             out = Vector((q.x, 0, q.z)).normalized()
             d = Vector((out.x * 0.35 + r.uniform(-0.5, 0.5), -1.0, out.z * 0.35 + r.uniform(-0.5, 0.5)))
             leaf(p, q, d, r.uniform(0.055, 0.080), 0.030, 0.0, dead[(j + k) % 3], "paper", cup=0.7, up=(out.x, 0.2, out.z))
+    # One came right out: its roots are the palest thing here.
+    root = Vector((-s * 0.060, -0.066, 0.110))
+    p.ball(root, 0.026, "soil", squash=(1.1, 0.8, 1.0), detail=1, smooth=20, tint=(1.6, 1.5, 1.4))
+    for k in range(9):
+        a = 2 * math.pi * k / 9 + r.uniform(-0.2, 0.2)
+        d = Vector((math.cos(a), 0.25 + 0.4 * (k % 2), math.sin(a)))
+        side = Vector((-math.sin(a), 0.2, math.cos(a))) * r.uniform(-0.02, 0.02)
+        p.tube([root + d * 0.018, root + d * 0.042 + side, root + d * 0.066 - side - Vector((0, 0.022, 0))], lambda t: 0.0034 - 0.0024 * t, "white", sides=4, bend=0.02, steps=2, tint=(0.95, 0.90, 0.78))
     # A pot in three pieces, and the front board off.
     splintered(p, (-s * 0.165, -0.150, 0.188), (-s * 0.02, -0.120, 0.234), 0.070, 0.011, "wood" if i == 0 else "enamel_blue")
     for k, (x, z, t) in enumerate(((s * 0.12, 0.165, 20), (s * 0.075, 0.205, 100), (-s * 0.05, 0.215, 200))):
-        p.lathe((x, -0.165 - 0.004 * k, z), [(0.034, -0.030), (0.040, 0.0), (0.044, 0.030), (0.039, 0.030), (0.035, 0.0), (0.030, -0.030)], "ceramic", sides=5, arc=110, turn=(35, t, 25 - 20 * k), bevel=0, tint=(0.95, 0.9, 0.8))
+        p.lathe((x, -0.150, z), [(0.034, -0.030), (0.040, 0.0), (0.044, 0.030), (0.039, 0.030), (0.035, 0.0), (0.030, -0.030)], "ceramic", sides=5, arc=110, turn=(35, t, 25 - 20 * k), bevel=0, tint=(0.95, 0.9, 0.8))
     return p
+
+
+# ==== Scrap: a ship, folded up =========================================================================
+
+
+def jagged(r, x, y0, y1, bite=0.03, steps=5):
+    """The torn end of a sheet, from y0 to y1."""
+    return [(x + r.uniform(-bite, bite) * (1 if 0 < k < steps else 0.4), y0 + (y1 - y0) * k / steps) for k in range(steps + 1)]
+
+
+def curved_plate(p, x0, x1, radius, a0, a1, centre, surface, thick=0.007, tint=(1, 1, 1), bite=0.03, hole=None, **how):
+    """Hull plate, still holding the ship's curve; both ends torn. Angles run from +z up towards +y."""
+    r = p.random
+    nx, na = 14, 7
+    ends = [[r.uniform(-bite, bite) for _ in range(na + 1)] for _ in range(2)]
+    b = bmesh.new()
+
+    def at(i, j, d):
+        t, u = i / nx, j / na
+        x = x0 + ends[0][j] + (x1 + ends[1][j] - x0 - ends[0][j]) * t
+        a = math.radians(a0 + (a1 - a0) * u)
+        return (x, centre[0] + (radius + d) * math.sin(a), centre[1] + (radius + d) * math.cos(a))
+
+    skins = [[[b.verts.new(at(i, j, d)) for j in range(na + 1)] for i in range(nx + 1)] for d in (thick, 0)]
+    gone = set()
+    if hole:
+        for i in range(nx):
+            for j in range(na):
+                c = Vector(at(i + 0.5, j + 0.5, 0))
+                if (c - Vector(hole[0])).length < hole[1]:
+                    gone.add((i, j))
+    for i in range(nx):
+        for j in range(na):
+            if (i, j) in gone:
+                continue
+            for k, s in enumerate(skins):
+                q = (s[i][j], s[i + 1][j], s[i + 1][j + 1], s[i][j + 1])
+                b.faces.new(q if k else tuple(reversed(q)))
+    o, n = skins
+    for i in range(nx):
+        for j in (0, na):
+            b.faces.new((o[i][j], o[i + 1][j], n[i + 1][j], n[i][j]))
+    for j in range(na):
+        for i in (0, nx):
+            b.faces.new((o[i][j], o[i][j + 1], n[i][j + 1], n[i][j]))
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    p.add(b, surface, bevel=0, smooth=35, tint=tint, base_wear=0.12, **how)
+
+    def on(x, a, d=thick):
+        a = math.radians(a)
+        return Vector((x, centre[0] + (radius + d) * math.sin(a), centre[1] + (radius + d) * math.cos(a))), Vector((0, math.sin(a), math.cos(a)))
+    return on
+
+
+def portlight(p, at, way, r, glass=(0.10, 0.16, 0.20), lit=None):
+    way = Vector(way).normalized()
+    kept = p.origin
+    p.origin = kept @ Matrix.Translation(Vector(at)) @ Vector((0, 1, 0)).rotation_difference(way).to_matrix().to_4x4()
+    p.lathe((0, 0, 0), [(r * 0.80, -0.004), (r * 0.80, 0.010), (r * 0.95, 0.014), (r * 1.18, 0.010), (r * 1.22, 0.0), (r * 1.22, -0.008)], "brass", sides=16, bevel=0, smooth=35)
+    p.lathe((0, 0, 0), [(0, 0.004), (r * 0.82, 0.004)], "glow" if lit else "ceramic", sides=16, bevel=0, tint=lit or glass)
+    for k in range(6):
+        a = math.radians(60 * k)
+        p.rivets([(math.cos(a) * r * 1.06, 0.012, math.sin(a) * r * 1.06)], (0, 1, 0), "steel", r * 0.09, 5)
+    p.box((r * 1.32, 0.002, 0), (r * 0.25, 0.012, r * 0.55), "brass", bevel=0.002)
+    p.origin = kept
+
+
+def girder(p, x0, x1, at, h, w, surface, turn=(0, 0, 0), tint=(1, 1, 1)):
+    """Lightened with holes, so it came off something that had to fly."""
+    r = p.random
+    long = x1 - x0
+    web = [(-long / 2 + a, b) for a, b in jagged(r, 0, h / 2, -h / 2, 0.02, 4)]
+    web += [(long / 2 + a, b) for a, b in jagged(r, 0, -h / 2, h / 2, 0.02, 4)]
+    n = int(long / 0.17)
+    holes = [list(reversed(arc(((k - (n - 1) / 2) * 0.165, 0), h * 0.27, 0, 330, 11))) for k in range(n)]
+    with p.at((( x0 + x1) / 2, *at), turn):
+        p.slab(web, 0.007, surface, at=(0, 0, -0.0035), holes=holes, bevel=0.0012, tint=tint, grain=0)
+        for s in (-1, 1):
+            p.box((r.uniform(-0.01, 0.01), s * h / 2, 0), (long - 0.03, 0.008, w), surface, grain=0, bevel=0.002, tint=tint)
+        for k in range(n - 1):
+            x = (k - (n - 2) / 2) * 0.165
+            for s in (-1, 1):
+                p.rivets([(x, h / 2 + 0.004, s * w * 0.30)], (0, 1, 0), "steel", 0.006, 5)
+
+
+def flange(p, at, r, axis="x", turn=(0, 0, 0)):
+    p.rod(at, r * 1.75, 0.014, "iron", axis=axis, sides=12, bevel=0.002, turn=turn)
+    x, y, z = at
+    for k in range(4):
+        a = math.radians(90 * k + 20)
+        p.rod((x, y + math.cos(a) * r * 1.38, z + math.sin(a) * r * 1.38), 0.0055, 0.024, "steel", axis=axis, sides=6, bevel=0)
+
+
+def lash(p, x, turns=3, r=0.0085, tint=(0.80, 0.68, 0.48), hitch=True, spread=1.75):
+    """Turns pulled tight, finished with a hitch and two ends."""
+    lines = []
+    for k in range(turns):
+        xx = x + (k - (turns - 1) / 2) * r * spread
+        line = belt_line(p, xx, r * 0.85)
+        lines.append((xx, line))
+    top = None
+    for xx, line in lines:
+        rope(p, line, r, tint, bend=0.012, closed=True, step=0.036)
+        top = max(line, key=lambda q: q.y + q.z * 0.8)
+    if hitch:
+        n = Vector((0, 0.78, 0.62))
+        q = top + n * r * 1.3
+        knot(p, q, r * 0.95, 0.026, (-50, 0, 25), tint)
+        rope(p, [q + Vector((-0.012, 0, 0)), q + Vector((-0.045, 0.006, 0.012)), q + Vector((-0.070, -0.020, 0.030)), q + Vector((-0.078, -0.055, 0.034))], r * 0.85, tint, fray=True)
+        rope(p, [q + Vector((0.012, 0, 0)), q + Vector((0.030, 0.004, 0.018)), q + Vector((0.040, -0.030, 0.034))], r * 0.85, tint, fray=True)
+
+
+def sling(p, side, at=0.55):
+    """A canvas strop round everything, with a grip on each flank."""
+    for x in (side * (at - 0.085), side * (at + 0.075)):
+        line = belt_line(p, x, 0.004)
+        ribbon(p, line, 0.030, 0.005, "leather", side=(1, 0, 0), closed=True, bend=0.012, step=0.07, smooth=60)
+    for z in (-1, 1):
+        a, b = side * (at - 0.085), side * (at + 0.075)
+        reach = 0.172
+        for q, t in ((a, 1), (b, -1)):
+            p.tube([(q, -0.004, z * (reach - 0.020)), (q, 0.012, z * (reach + 0.022)), (q + t * side * 0.020, 0.012, z * (reach + 0.024))], 0.0065, "steel", sides=6, bend=0.018, steps=3)
+        grip(p, (side * (at - 0.068), 0.012, z * (reach + 0.024)), (side * (at + 0.058), 0.012, z * (reach + 0.024)), 0.0155)
+
+
+def grip(p, a, b, r):
+    """Orange cord, wound close: something for a whole hand."""
+    a, b = Vector(a), Vector(b)
+    long = (b - a).length
+    n = max(4, round(long / (r * 1.25)))
+    prof = [(0, -long / 2), (r * 0.85, -long / 2)]
+    for k in range(n):
+        y = -long / 2 + long * (k + 0.5) / n
+        prof += [(r * 1.05, y), (r * 0.86, y + long * 0.5 / n)]
+    prof += [(0, long / 2)]
+    kept = p.origin
+    p.origin = kept @ Matrix.Translation((a + b) / 2) @ Vector((0, 1, 0)).rotation_difference((b - a).normalized()).to_matrix().to_4x4()
+    p.lathe((0, 0, 0), prof, "cotton", sides=6, bevel=0, tint=ORANGE, smooth=35)
+    p.origin = kept
+
+
+def screwblade(p, x, R, surface="brass", bent=True):
+    """The propeller, one blade the worse for something."""
+    p.lathe((x, 0, 0), [(0, -0.045), (0.020, -0.040), (0.036, -0.012), (0.038, 0.020), (0.030, 0.030), (0, 0.030)], surface, sides=12, turn=(0, 0, -90), bevel=0, smooth=50)
+    for k in range(3):
+        b = bmesh.new()
+        curl = 0.055 if bent and k == 1 else 0.010
+        rows = []
+        for j in range(8):
+            t = j / 7
+            y = 0.022 + (R - 0.022) * t
+            w = (0.020 + 0.060 * math.sin(min(1.0, t * 1.02) * 2.55) ** 0.9) * (1 if j < 7 else 0.45)
+            twist = math.radians(58 - 40 * t)
+            row = []
+            for side in (1, -1):
+                for m in range(5):
+                    u = m / 4 - 0.5
+                    thick = side * 0.0055 * (1 - (2 * u) ** 2) * (1.1 - 0.6 * t)
+                    lead = 0.018 * t * t
+                    v = Vector((math.cos(twist) * thick + math.sin(twist) * u * w, y - 0.030 * t * (2 * u) ** 2 * (j == 7), math.cos(twist) * (u * w + lead) - math.sin(twist) * thick))
+                    v.x -= curl * max(0, t - 0.4) ** 2 * 2.6
+                    row.append(b.verts.new(v))
+            rows.append(row)
+        for lo, hi in zip(rows, rows[1:]):
+            for o, flip in ((0, False), (5, True)):
+                for m in range(4):
+                    f = (lo[o + m], lo[o + m + 1], hi[o + m + 1], hi[o + m])
+                    b.faces.new(tuple(reversed(f)) if flip else f)
+        bmesh.ops.remove_doubles(b, verts=b.verts, dist=0.0002)
+        bmesh.ops.holes_fill(b, edges=b.edges)
+        bmesh.ops.recalc_face_normals(b, faces=b.faces)
+        with p.at((x, 0, 0), (120 * k + 20, 0, 0)):
+            p.add(b, surface, bevel=0, smooth=60, base_wear=0.18)
+
+
+def helm(p, x, R):
+    """The wheel, less two spokes and a stretch of rim."""
+    with p.at((x, 0, 0), (0, 0, -90)):
+        p.lathe((0, 0, 0), [(0, -0.024), (0.034, -0.024), (0.038, -0.012), (0.038, 0.012), (0.034, 0.024), (0.014, 0.026), (0.010, 0.032), (0, 0.032)], "brass", sides=12, bevel=0)
+        for k in range(8):
+            if k in (2, 3):
+                continue
+            a = 45 * k + 12
+            with p.at((0, 0, 0), (0, a, 0)):
+                p.lathe((0, 0, 0.028), [(0.007, 0.0), (0.010, 0.012), (0.006, 0.022), (0.010, 0.045), (0.007, 0.070), (0.009, 0.092), (0.006, 0.098), (0.0105, 0.116), (0.008, 0.134), (0, 0.140)],
+                        "wood", sides=7, turn=(90, 0, 0), bevel=0, smooth=60)
+        rim = [(R * 0.70, -0.014), (R * 0.82, -0.014), (R * 0.84, 0.0), (R * 0.82, 0.014), (R * 0.70, 0.014), (R * 0.68, 0.0), (R * 0.70, -0.014)]
+        p.lathe((0, 0, 0), rim, "wood", sides=20, arc=262, turn=(0, 170, 0), bevel=0, smooth=50)
+        for k in (0, 1, 4, 5, 6, 7):
+            with p.at((0, 0, 0), (0, 45 * k + 12, 0)):
+                for y in (-0.0155, 0.0155):
+                    p.rivets([(0, y, R * 0.76)], (0, 1 if y > 0 else -1, 0), "brass", 0.006, 5)
+
+
+def scrap(i):
+    p = Part(f"Scrap {i}", 500 + i)
+    r = p.random
+    if i == 0:
+        girder(p, -0.600, 0.620, (-0.095, 0.050), 0.110, 0.085, "enamel_cream", turn=(4, 0, 0))
+        # A rib of the hull, wood, snapped.
+        timber = [(-0.60, -0.02), (-0.30, 0.028), (0.0, 0.045), (0.30, 0.036), (0.58, -0.005), (0.632, 0.0), (0.590, 0.020), (0.640, 0.040), (0.575, 0.060), (0.30, 0.100), (0.0, 0.112), (-0.30, 0.096), (-0.60, 0.050)]
+        p.slab(timber, 0.060, "wood_dark", at=(0, -0.035, -0.150), bevel=0.006, grain=0, tint=(1.5, 1.4, 1.3))
+        for x in (-0.42, -0.12, 0.14, 0.42):
+            p.box((x, 0.050, -0.120), (0.036, 0.085, 0.070), "brass", bevel=0.003, turn=(0, 0, -x * 28))
+        p.tube([(-0.56, -0.105, -0.075), (0.18, -0.110, -0.080), (0.34, -0.085, -0.080), (0.600, -0.105, -0.070)], 0.033, "copper", sides=10, bend=0.10)
+        flange(p, (-0.555, -0.105, -0.075), 0.033)
+        flange(p, (0.20, -0.108, -0.080), 0.033)
+        p.rod((0.604, -0.105, -0.070), 0.027, 0.006, "rubber", axis="x", sides=10, bevel=0)
+        # The sail, rolled, holding everything apart; the plate rides on it.
+        p.tube([(-0.440, 0.035, 0.034), (-0.25, 0.046, 0.034), (0.0, 0.040, 0.036), (0.25, 0.047, 0.034), (0.430, 0.036, 0.034)], lambda t: 0.066 * (0.92 + 0.08 * math.cos(t * 25)), "cotton", sides=10, bend=0.1, tint=(0.80, 0.74, 0.60))
+        for e in (-1, 1):
+            q = [(e * 0.4365, 0.036 + rr * math.sin(a), 0.034 + rr * math.cos(a)) for a, rr in ((k * 0.7, 0.056 - 0.0022 * k) for k in range(22))]
+            p.tube(q, 0.0042, "cotton", sides=4, bend=0, tint=(0.95, 0.90, 0.76))
+        on = curved_plate(p, -0.235, 0.235, 0.205, 22, 96, (-0.050, -0.060), "enamel_red", bite=0.045)
+        for a in (30, 88):
+            for k in range(6):
+                q, n = on(-0.17 + k * 0.069, a)
+                p.rivets([q], n, "steel", 0.0068, 5)
+        q, n = on(0.010, 58)
+        portlight(p, q, n, 0.056)
+        # Somebody's curtain, still up.
+        for k, (dx, w) in enumerate(((-0.026, 0.026), (0.030, 0.020))):
+            u = Vector((1, 0, 0))
+            v = n.cross(u) * -1
+            for j in range(3):
+                x = dx + (j - 1) * w * 0.42
+                p.tube([q + n * 0.0055 + u * x + v * 0.036 * (1 - abs(x) * 6), q + n * 0.0065 + u * (x * 1.15) - v * (0.020 - 0.012 * k)], 0.0062, "cotton", sides=4, bend=0, tint=(0.62, 0.20, 0.14) if j % 2 else (0.93, 0.86, 0.70))
+        # A white stripe the paint shop was proud of.
+        screwblade(p, -0.590, 0.160)
+        p.rod((-0.48, 0, 0), 0.017, 0.26, "steel", axis="x", sides=10)
+        rung(p, [(0.24, 0.055, -0.045), (0.62, 0.075, -0.040)], 0.085)
+        cable(p, [(0.40, 0.040, 0.055), (0.48, 0.080, 0.080), (0.560, 0.030, 0.100), (0.600, -0.045, 0.105)], ("enamel_blue", "enamel_red", "enamel_cream"))
+        nest = (0.505, 0.098, -0.110)
+        birdhouse(p, nest)
+        xs = (-0.335, 0.325)
+    else:
+        girder(p, -0.620, 0.580, (-0.090, -0.055), 0.115, 0.085, "rust", turn=(-6, 0, 0))
+        # Decking, still nailed to its beam.
+        for k, (z, a, b) in enumerate(((0.030, -0.50, 0.600), (0.090, -0.42, 0.630), (0.146, -0.55, 0.520))):
+            out = [(x, y + z) for x, y in jagged(r, b, -0.027, 0.027, 0.035, 4)] + [(x, y + z) for x, y in jagged(r, a, 0.027, -0.027, 0.035, 4)]
+            p.slab(out, 0.022, "deck", at=(0, -0.130, 0), turn=(90, 0, 0), bevel=0.003, grain=0, tint=(1.35, 1.2, 1.05))
+        for x in (-0.30, 0.10, 0.42):
+            p.box((x, -0.110, 0.088), (0.045, 0.020, 0.165), "wood_dark", bevel=0.004, grain=2)
+        # A boiler, or the half of one worth keeping.
+        p.lathe((-0.03, 0.036, 0.034), [(0, -0.42), (0.030, -0.415), (0.062, -0.39), (0.068, -0.37), (0.068, 0.36), (0.062, 0.38), (0.030, 0.405), (0, 0.41)], "copper", sides=12, turn=(0, 0, 90), bevel=0, smooth=50)
+        for x in (-0.36, -0.03, 0.31):
+            p.rod((x, 0.036, 0.034), 0.0715, 0.030, "iron", axis="x", sides=12, bevel=0.002)
+        p.rod((-0.448, 0.036, 0.034), 0.022, 0.020, "brass", axis="x", sides=6, bevel=0.002)
+        on = curved_plate(p, -0.420, 0.070, 0.210, 24, 100, (-0.052, -0.060), "enamel_blue", bite=0.050)
+        for a in (32, 92):
+            for k in range(6):
+                q, n = on(-0.35 + k * 0.070, a)
+                p.rivets([q], n, "steel", 0.0068, 5)
+        # The eye they painted on her, to see where she was going.
+        q, n = on(-0.175, 60)
+        shipseye(p, q, n)
+        p.tube([(-0.600, 0.045, -0.105), (-0.20, 0.052, -0.110), (0.05, 0.075, -0.118), (0.36, 0.070, -0.110), (0.44, 0.045, -0.100), (0.625, 0.045, -0.095)], 0.028, "steel", sides=10, bend=0.08)
+        flange(p, (-0.585, 0.045, -0.105), 0.028)
+        flange(p, (0.10, 0.075, -0.118), 0.028)
+        helm(p, -0.612, 0.165)
+        p.rod((-0.50, 0, 0), 0.016, 0.24, "steel", axis="x", sides=10)
+        # Chimney cowl, and a drainpipe that somebody nests in.
+        cowl(p, (0.440, 0.020, 0.060))
+        cable(p, [(0.26, 0.055, 0.055), (0.34, 0.100, 0.070), (0.50, 0.110, -0.010), (0.585, 0.075, -0.030), (0.610, 0.0, -0.035)], ("enamel_red", "enamel_cream", "enamel_green"))
+        xs = (-0.345, 0.225)
+    for x in xs:
+        lash(p, x)
+    for s in (-1, 1):
+        sling(p, s)
+    return p
+
+
+def rung(p, ends, wide):
+    """A bit of ladder."""
+    a, b = Vector(ends[0]), Vector(ends[1])
+    for s in (-1, 1):
+        p.tube([a + Vector((0, 0, s * wide / 2)), b + Vector((0, 0, s * wide / 2))], 0.009, "steel", sides=7, bend=0)
+    for t in (0.12, 0.37, 0.62, 0.87):
+        q = a.lerp(b, t)
+        p.rod(q, 0.0065, wide, "steel", axis="z", sides=6, bevel=0)
+
+
+def cable(p, points, cores):
+    """Cut through, its colours showing."""
+    rr = 0.0125
+    p.tube(points, rr, "rubber", sides=8, bend=0.05, tint=(1.4, 1.4, 1.4))
+    end, before = Vector(points[-1]), Vector(points[-2])
+    d = (end - before).normalized()
+    u = d.orthogonal().normalized()
+    v = d.cross(u)
+    for k, c in enumerate(cores):
+        a = 2.1 * k
+        o = u * math.cos(a) + v * math.sin(a)
+        p.tube([end - d * 0.01 + o * 0.0055, end + d * 0.022 + o * 0.009, end + d * (0.034 + 0.006 * k) + o * 0.024], 0.0036, c, sides=5, bend=0.01)
+        p.tube([end + d * (0.034 + 0.006 * k) + o * 0.024, end + d * (0.040 + 0.006 * k) + o * 0.033], 0.0018, "copper", sides=4, bend=0)
+
+
+def birdhouse(p, at):
+    """The stowaway: a nest where a pipe joins, two eggs, one of them speckled."""
+    r = p.random
+    x, y, z = at
+    for k in range(16):
+        a = r.uniform(0, 6.3)
+        rr = r.uniform(0.026, 0.038)
+        h = r.uniform(-0.006, 0.014)
+        p.tube([(x + rr * math.cos(a + t), y + h + 0.004 * t, z + rr * math.sin(a + t)) for t in (0, 0.55, 1.1, 1.65)], 0.0028, "paper" if k % 3 else "wood_dark", sides=3, bend=0, tint=(0.75, 0.58, 0.34))
+    p.rod((x, y - 0.004, z), 0.030, 0.010, "soil", sides=9, bevel=0)
+    for dx, dz, c in ((-0.010, 0.004, (0.62, 0.80, 0.82)), (0.012, -0.002, (0.92, 0.88, 0.78))):
+        p.ball((x + dx, y + 0.011, z + dz), 0.0125, "ceramic", squash=(0.85, 1.2, 0.85), turn=(30, dx * 2000, 0), detail=2, tint=c)
+
+
+def shipseye(p, at, n):
+    n = Vector(n).normalized()
+    kept = p.origin
+    x = Vector((1, 0, 0))
+    y = n.cross(x).normalized() * -1
+    y = y if y.y > 0 else -y
+    m = Matrix((x, y, n)).transposed().to_4x4()
+    m.translation = Vector(at) + n * 0.002
+    p.origin = kept @ m
+    white = [(math.cos(t) * 0.098, math.sin(t) * 0.046 * (1 - 0.35 * math.cos(t) ** 2)) for t in (k * math.pi / 9 for k in range(18))]
+    p.slab(white, 0.005, "enamel_cream", at=(0, 0, 0), bevel=0.001)
+    p.slab(arc((0.012, 0), 0.034, 0, 345, 15), 0.004, "enamel_green", at=(0, 0, 0.004), bevel=0.001)
+    p.slab(arc((0.014, 0), 0.017, 0, 330, 11), 0.004, "rubber", at=(0, 0, 0.007), bevel=0.001)
+    p.slab(arc((0.024, 0.012), 0.006, 0, 300, 5), 0.003, "white", at=(0, 0, 0.0095), bevel=0)
+    # A tired lid.
+    lid = [(math.cos(t) * 0.106, math.sin(t) * 0.055 * (1 - 0.30 * math.cos(t) ** 2)) for t in (k * math.pi / 10 for k in range(11))]
+    p.slab(lid + [(-0.05, 0.020), (0.0, 0.014), (0.05, 0.020)], 0.007, "enamel_blue", at=(0, 0, 0.0055), bevel=0.0015, tint=(0.75, 0.75, 0.8))
+    p.origin = kept
+
+
+def cowl(p, at):
+    """A ventilator, mouth open."""
+    with p.at(at, (0, 0, -14)):
+        p.lathe((0, 0, 0), [(0.0, -0.075), (0.030, -0.075), (0.030, 0.0)], "enamel_cream", sides=12, bevel=0, turn=(0, 0, 90))
+        p.tube([(-0.004, 0, 0), (0.045, 0.0, 0.0), (0.080, 0.012, 0.020), (0.092, 0.030, 0.052)], lambda t: 0.031 + 0.017 * t * t, "enamel_cream", sides=12, bend=0.03)
+        d = Vector((0.012, 0.018, 0.032)).normalized()
+        kept = p.origin
+        p.origin = kept @ Matrix.Translation((0.092, 0.030, 0.052)) @ Vector((0, 1, 0)).rotation_difference(d).to_matrix().to_4x4()
+        p.lathe((0, 0, 0), [(0, 0.001), (0.043, 0.001), (0.046, 0.006), (0.052, 0.004), (0.052, -0.004), (0.047, -0.008)], "enamel_red", sides=12, bevel=0)
+        p.origin = kept
+        p.rod((-0.045, 0, 0), 0.033, 0.010, "brass", axis="x", sides=12, bevel=0.002)
+
+
+def scrap_scuffed(i, skin):
+    p = Part(f"Scrap {i} Scuffed", 520 + i)
+    r = p.random
+    # A bundle of wreck is hard to insult: new bright gouges, and one plate that has started to lift.
+    top, front, back = (0, -0.8, -0.6), (0, 0, -1), (0, 0, 1)
+    marks = ((-0.13, top, 0.12, 0.10, 0.17), (0.14, top, 0.09, 0.12, 0.15), (0.02, front, -0.09, 0.15, 0.24), (0.47, front, -0.10, 0.15, 0.10), (0.05, back, 0.01, -0.16, 0.24), (-0.45, back, 0.01, -0.16, 0.12)) if i == 0 else (
+        (-0.22, top, 0.10, 0.12, 0.17), (-0.05, top, 0.12, 0.10, 0.14), (0.12, top, 0.08, 0.10, 0.12), (0.05, back, 0.04, -0.16, 0.24), (-0.10, back, -0.09, -0.16, 0.24), (0.36, back, 0.03, -0.16, 0.14))
+    for x, way, y, z, long in marks:
+        scrapes(p, skin, (x, y, z), way, long, r.choice((28, -30)), 5, 0.012, (0.95, 0.93, 0.88))
+    # The end of a lashing has let go.
+    x = 0.325 if i == 0 else 0.225
+    rope(p, [(x, 0.155, 0.04), (x + 0.05, 0.185, 0.09), (x + 0.02, 0.120, 0.170), (x - 0.05, 0.0, 0.185), (x - 0.03, -0.145, 0.180), (x + 0.06, -0.150, 0.200)], 0.0085, (0.80, 0.68, 0.48), fray=True, step=0.0125)
+    return p
+
+
+def scrap_ruined(i, skin):
+    p = Part(f"Scrap {i} Ruined", 540 + i)
+    r = p.random
+    # Rust has won: great scabs of it, holes through the plate, ends sprung out of the bundle.
+    spots = ((-0.20, (0, -0.8, -0.6), 0.11, 0.10, 0.085), (0.02, (0, -0.8, -0.6), 0.11, 0.10, 0.10), (0.24, (0, -0.8, -0.6), 0.10, 0.11, 0.080), (0.12, (0, 0, -1), -0.08, 0.15, 0.09),
+             (-0.18, (0, 0, -1), -0.08, 0.15, 0.08), (0.12, (0, 0, 1), 0.0, -0.16, 0.10), (-0.22, (0, 0, 1), 0.0, -0.16, 0.10), (0.42, (0, 0, -1), -0.05, 0.15, 0.06))
+    for x, way, y, z, s in spots:
+        stain(p, skin, (x, y, z), way, s, "rust", (1.25, 0.95, 0.75), squash=(1.5, 0.9), ragged=0.45, sides=15, rings=3, lift=0.0055)
+        stain(p, skin, (x + r.uniform(-0.03, 0.03), y, z), way, s * 0.50, "rubber", (0.12, 0.10, 0.09), squash=(1.5, 0.8), ragged=0.5, sides=12, rings=2, lift=0.0085)
+        for k in range(4):
+            a = 2 * math.pi * k / 4 + r.uniform(0, 1)
+            q = skin.lay(Vector((x + math.cos(a) * s * 0.7, y + math.sin(a) * s * 0.35, z)), way, 0.004)
+            if q:
+                leaf(p, q, Vector((math.cos(a), math.sin(a) * 0.5, 0)) - Vector(way).normalized() * 0.8, 0.045, 0.045, 0, (1.2, 0.9, 0.7), "rust", steps=2, up=(1, 0, 0))
+    for a, b, c in (((0.10, 0.06, 0.12), (0.34, 0.16, 0.20), "wood"), ((-0.05, 0.10, -0.11), (-0.32, 0.19, -0.19), "wood"), ((0.16, 0.10, -0.06), (0.42, 0.215, -0.09), "wood_dark")):
+        splintered(p, a, b, 0.060, 0.014, c, up=(0, 1, 0.3))
+    p.tube([(0.02, 0.10, 0.12), (0.06, 0.20, 0.16), (0.12, 0.225, 0.14)], 0.0095, "copper", sides=7, bend=0.05)
+    p.tube([(-0.10, 0.11, 0.09), (-0.13, 0.20, 0.13), (-0.08, 0.235, 0.17)], 0.0065, "rust", sides=6, bend=0.05)
+    # A cut rope, both ends in the air.
+    for s in (-1, 1):
+        rope(p, [(0.02 + s * 0.02, 0.150, 0.02), (0.02 + s * 0.06, 0.205, 0.05), (0.02 + s * 0.13, 0.215, 0.09), (0.02 + s * 0.15, 0.17, 0.15)], 0.0085, (0.80, 0.68, 0.48), fray=True, step=0.0125)
+    return p
+
+
+# ==== Idol: somebody important, lying on their back =======================================================
+
+
+def stretcher(p, i):
+    r = p.random
+    for s in (-1, 1):
+        p.rod((0, -0.134, s * 0.168), 0.0145, 1.29, "wood", axis="x", sides=9, bevel=0.003, tint=(1.1, 1.05, 1.0))
+        for e in (-1, 1):
+            grip(p, (e * 0.475, -0.134, s * 0.168), (e * 0.625, -0.134, s * 0.168), 0.0185)
+            p.lathe((e * 0.640, -0.134, s * 0.168), [(0, -0.008), (0.018, -0.008), (0.021, 0.0), (0.018, 0.010), (0, 0.012)], "brass", sides=9, turn=(0, 0, -90 * e), bevel=0)
+    for x in (-0.42, 0.0, 0.42):
+        p.box((x, -0.152, 0), (0.050, 0.020, 0.335), "wood_dark", bevel=0.004, grain=2, tint=(1.4, 1.3, 1.2))
+        for s in (-1, 1):
+            p.box((x, -0.137, s * 0.168), (0.034, 0.036, 0.040), "leather", bevel=0.006)
+    # Canvas, sagging under the weight.
+    b = bmesh.new()
+    rows = []
+    for a in range(13):
+        x = -0.455 + 0.91 * a / 12
+        line = []
+        for k in range(7):
+            z = -0.160 + 0.32 * k / 6
+            y = -0.122 - 0.018 * math.cos(z / 0.16 * math.pi / 2) * (0.6 + 0.4 * math.sin(a * 0.9))
+            line.append((x, y, z))
+        rows.append(line)
+    top = [[b.verts.new(q) for q in line] for line in rows]
+    for low, high in zip(top, top[1:]):
+        for k in range(6):
+            b.faces.new((low[k], low[k + 1], high[k + 1], high[k]))
+    b.normal_update()
+    for f in b.faces:
+        if f.normal.y < 0:
+            f.normal_flip()
+    p.add(b, "canvas", bevel=0, smooth=60, tint=(1.0, 0.98, 0.92) if i == 0 else (0.75, 0.85, 0.80))
+
+
+def strap(p, x, wide=0.030, buckle=(0.62, 0.78), tint=(1, 1, 1)):
+    """Leather over the top, buckled, never quite straight."""
+    line = [q for q in belt_line(p, x, 0.004) if q.y > -0.135]
+    line.sort(key=lambda q: math.atan2(q.z, q.y + 0.13))
+    line = [Vector((x, -0.136, line[0].z - 0.004))] + line + [Vector((x, -0.136, line[-1].z + 0.004))]
+    ribbon(p, line, wide, 0.005, "leather", side=(1, 0, 0), bend=0.015, step=0.022, tint=tint)
+    up = Vector((0, buckle[0], buckle[1])).normalized()
+    best = max(line, key=lambda q: q.dot(up))
+    m = Matrix.Translation(best + up * 0.005) @ Vector((0, 0, 1)).rotation_difference(up).to_matrix().to_4x4()
+    kept = p.origin
+    p.origin = kept @ m
+    p.tube([(-0.020, -0.013, 0), (0.020, -0.013, 0), (0.020, 0.013, 0), (-0.020, 0.013, 0)], 0.0032, "brass", sides=5, bend=0.006, closed=True)
+    p.box((0, 0, 0.002), (0.004, 0.026, 0.003), "brass", bevel=0)
+    p.origin = kept
+
+
+HEAD_X = -0.285
+TILT = 30  # their head has rolled towards you
+
+
+def headed(v):
+    """A point or direction on the face, turned with the head."""
+    return kit.turned((TILT, 0, 0)).to_3x3() @ Vector(v)
+
+
+def noble(i):
+    """The figure as a distance: everything about them but the nose, which is its own Part."""
+    hx = HEAD_X
+
+    def field(P):
+        Q = P.copy()
+        Q[:, 2] = np.abs(Q[:, 2])
+        d = ell(P, (0.055, -0.015, 0), (0.215, 0.128 if i == 0 else 0.112, 0.142))
+        # The robe, with pleats, down to the plinth.
+        a = np.arctan2(P[:, 1] + 0.02, P[:, 2])
+        pleat = 0.0065 * np.cos(a * (11 if i == 0 else 8)) * np.clip((P[:, 0] - 0.08) / 0.15, 0, 1)
+        robe = cap(P, (0.10, -0.028, 0), (0.440, -0.030, 0), 0.100, 0.112) + pleat
+        d = smin(d, smax(robe, P[:, 0] - 0.448, 0.008), 0.04)
+        # Shoulders, collar.
+        d = smin(d, cap(Q, (-0.105, -0.030, 0.0), (-0.090, -0.030, 0.095), 0.058, 0.048), 0.04)
+        d = smin(d, ring(P, (-0.165, -0.020, 0), 0.080, 0.020, (0, 0, 90)), 0.012)
+        body, P = P, _turned(P, (0, 0, 0), (TILT, 0, 0))
+        Q = P.copy()
+        Q[:, 2] = np.abs(Q[:, 2])
+        # Head: big, soft, hanging back a little.
+        d = smin(d, ell(P, (hx, 0.000, 0), (0.118, 0.112, 0.112)), 0.02)
+        d = smin(d, ell(Q, (hx + 0.050, 0.030, 0.055), (0.055, 0.060, 0.052)), 0.03)  # jowls
+        d = smin(d, ell(P, (hx + 0.085, 0.052, 0), (0.030, 0.032, 0.036)), 0.02)  # chin
+        ear = smax(ell(Q, (hx + 0.005, -0.005, 0.116), (0.036, 0.026, 0.012)), -ell(Q, (hx + 0.005, 0.004, 0.128), (0.022, 0.016, 0.010)), 0.003)
+        d = smin(d, ear, 0.008)
+        # Eyes: sockets, balls, heavy lower lids; they look straight up.
+        d = smax(d, -ell(Q, (hx - 0.012, 0.112, 0.045), (0.028, 0.020, 0.030)), 0.014)
+        d = smin(d, ell(Q, (hx - 0.012, 0.084, 0.043), (0.0215, 0.0215, 0.0235)), 0.003)
+        d = smin(d, chain(Q, [(hx + 0.008, 0.098, 0.020), (hx + 0.016, 0.108, 0.044), (hx + 0.006, 0.090, 0.070)], [0.005, 0.008, 0.005], 0.004), 0.005)
+        # Brows, up in the middle: this was not in the plan.
+        d = smin(d, chain(Q, [(hx - 0.058, 0.106, 0.012), (hx - 0.044, 0.111, 0.045), (hx - 0.020, 0.086, 0.080)], [0.0095, 0.0125, 0.006], 0.006), 0.006)
+        d = smin(d, cap(P, (hx - 0.040, 0.100, 0), (hx + 0.010, 0.112, 0), 0.010, 0.014), 0.014)  # bridge of the nose
+        if i == 0:
+            for q in (0, 1):
+                d = smin(d, chain(Q, [(hx + 0.030, 0.118, 0.006), (hx + 0.038, 0.115, 0.040), (hx + 0.066, 0.085, 0.076), (hx + 0.100, 0.066, 0.092 + 0.006 * q), (hx + 0.092, 0.066, 0.108)], [0.012, 0.015, 0.013, 0.009, 0.005], 0.005), 0.004)
+            d = smax(d, -cap(Q, (hx + 0.064, 0.094, 0.0), (hx + 0.070, 0.088, 0.020), 0.0055, 0.004), 0.004)
+            # A hat of three storeys.
+            hat = disc(P, (hx - 0.108, -0.004, 0), 0.118, 0.018, 0.008, (0, 0, 90))
+            hat = smin(hat, disc(P, (hx - 0.165, -0.004, 0), 0.095, 0.050, 0.012, (0, 0, 90)) + 0.003 * np.cos(np.arctan2(P[:, 1], P[:, 2]) * 14), 0.008)
+            hat = smin(hat, disc(P, (hx - 0.225, -0.004, 0), 0.103, 0.012, 0.006, (0, 0, 90)), 0.006)
+            hat = smin(hat, ell(P, (hx - 0.240, -0.004, 0), (0.050, 0.070, 0.070)), 0.008)
+            hat = smin(hat, ell(P, (hx - 0.300, -0.004, 0), (0.024, 0.022, 0.022)), 0.008)
+            d = np.minimum(d, hat)
+        else:
+            # Small mouth, pushed to one side. Hair like a loaf, in coils.
+            d = smax(d, -cap(P, (hx + 0.050, 0.108, -0.012), (hx + 0.052, 0.104, 0.024), 0.0050, 0.004), 0.004)
+            d = smin(d, cap(P, (hx + 0.060, 0.098, -0.008), (hx + 0.061, 0.096, 0.020), 0.0085, 0.007), 0.005)
+            for k, (x, rr, tt) in enumerate(((-0.075, 0.100, 0.030), (-0.122, 0.104, 0.031), (-0.170, 0.095, 0.030), (-0.214, 0.078, 0.028), (-0.252, 0.056, 0.024))):
+                lean = 0.012 * k
+                h = ring(P, (hx + x, -0.012 + lean * 0.5, 0), rr - tt, tt, (0, 6, 90)) + 0.0025 * np.cos(np.arctan2(P[:, 1], P[:, 2]) * 16 + P[:, 0] * 90)
+                d = np.minimum(d, smin(h, ell(P, (hx + x, -0.012, 0), (0.030, rr - tt, rr - tt)), 0.01))
+            d = np.minimum(d, ell(P, (hx - 0.285, 0.0, 0), (0.028, 0.030, 0.030)))
+        P = body
+        Q = P.copy()
+        Q[:, 2] = np.abs(Q[:, 2])
+        # Arms: folded, as they will have been told to.
+        rest = 0.0 if i == 0 else -0.011
+        d = smin(d, chain(Q, [(-0.095, -0.010, 0.106), (0.036, -0.022, 0.126), (0.060, 0.062 + rest, 0.108), (0.071, 0.101 + rest, 0.064)], [0.042, 0.037, 0.035, 0.030], 0.02), 0.007)
+        # Two feet, toes up.
+        d = smin(d, chain(Q, [(0.430, -0.045, 0.052), (0.440, 0.045, 0.054), (0.436, 0.088, 0.056)], [0.036, 0.032, 0.026], 0.01), 0.008)
+        # The plinth came too, with a lump of where it stood.
+        d = np.minimum(d, block(P, (0.505, -0.010, 0), (0.030, 0.128, 0.132), 0.008))
+        d = np.minimum(d, block(P, (0.555, -0.010, 0), (0.024, 0.142, 0.146), 0.008))
+        rough = ell(P, (0.590, -0.012, 0.0), (0.042, 0.122, 0.126)) + 0.006 * np.sin(P[:, 1] * 70 + 1) * np.sin(P[:, 2] * 64) + 0.004 * np.sin(P[:, 1] * 140 + P[:, 2] * 111)
+        return np.minimum(d, rough)
+
+    return field
+
+
+def porcelain(P):
+    """Idol 0 is gilt but for the face, which was done by somebody better."""
+    x, y, z = _turned(P, (0, 0, 0), (TILT, 0, 0)).T
+    return (x > HEAD_X - 0.088) & (x < HEAD_X + 0.112) & (y > 0.010 + 0.25 * np.abs(x - HEAD_X)) & (np.abs(z) < 0.102)
+
+
+def noble_paint(i):
+    hx = HEAD_X
+
+    def paint(P):
+        body, P = P, _turned(P, (0, 0, 0), (TILT, 0, 0))
+        Q = np.abs(P[:, 2])
+        lump = P[:, 0] > 0.583
+        eye = np.linalg.norm(np.stack([P[:, 0] - hx + 0.012, P[:, 1] - 0.112, Q - 0.043], 1), axis=1) < 0.0135
+        if i == 0:
+            tash = np.minimum(chain(np.stack([P[:, 0], P[:, 1], Q], 1), [(hx + 0.030, 0.118, 0.006), (hx + 0.038, 0.115, 0.040), (hx + 0.066, 0.085, 0.076), (hx + 0.100, 0.066, 0.092), (hx + 0.092, 0.066, 0.108)], [0.012, 0.015, 0.013, 0.009, 0.005], 0.005), 1) < 0.0035
+            brow = chain(np.stack([P[:, 0], P[:, 1], Q], 1), [(hx - 0.058, 0.106, 0.012), (hx - 0.044, 0.111, 0.045), (hx - 0.020, 0.086, 0.080)], [0.0095, 0.0125, 0.006], 0.006) < 0.003
+            skin_ = porcelain(body)
+            rouge = np.linalg.norm(np.stack([P[:, 0] - hx - 0.030, P[:, 1] - 0.070, Q - 0.086], 1), axis=1) < 0.026
+            return coat(P, (1, 1, 1), (lump, (0.42, 0.32, 0.24)), (skin_, (0.98, 0.86, 0.72)), (skin_ & rouge, (0.86, 0.42, 0.34)), (skin_ & tash, (0.10, 0.07, 0.06)), (skin_ & brow, (0.10, 0.07, 0.06)))
+        cheek = np.linalg.norm(np.stack([P[:, 0] - hx - 0.045, P[:, 1] - 0.080, Q - 0.066], 1), axis=1) < 0.024
+        lips = (((P[:, 0] - hx - 0.055) / 0.0135) ** 2 + ((P[:, 2] - 0.006) / 0.027) ** 2 < 1) & (P[:, 1] > 0.05)
+        robe = (P[:, 0] > -0.17) & (P[:, 0] < 0.45)
+        hair = P[:, 0] < hx - 0.062
+        return coat(P, (1.7, 1.62, 1.5), (robe, (0.85, 1.25, 1.35)), (hair, (1.25, 0.80, 0.55)), (lump, (0.60, 0.48, 0.36)), (cheek, (2.0, 1.05, 0.90)), (lips, (1.6, 0.50, 0.42)))
+
+    return paint
+
+
+def idol(i):
+    p = Part(f"Idol {i}", 600 + i)
+    stretcher(p, i)
+    made = sculpt(p, noble(i), (-0.66, -0.17, -0.18), (0.65, 0.175, 0.18), "gilt" if i == 0 else "stone", 2700, 0.0080, noble_paint(i), rub=0.50 if i == 0 else 0.12, smooth=45)
+    if i == 0:
+        resurface(p, made, porcelain, "ceramic")
+    hands(p, i)
+    # Eyes: enamel, set in by a jeweller, and worried.
+    with p.at((0, 0, 0), (TILT, 0, 0)):
+        for z in (-1, 1):
+            e = Vector((HEAD_X - 0.012, 0.0945, z * 0.043))
+            p.ball(e, 0.0235, "ceramic", detail=2)
+            look = Vector((-0.10, 0.96, 0.16 - z * 0.06)).normalized()
+            p.lathe(e + look * 0.0215, [(0, 0.0036), (0.0060, 0.0030), (0.0125, 0.0)], "enamel_blue" if i == 0 else "enamel_green", sides=10, bevel=0, turn=(math.degrees(math.atan2(look.z, look.y)), 0, math.degrees(-look.x)))
+            p.ball(e + look * 0.0235, 0.0062, "rubber", detail=1, tint=(0.3, 0.3, 0.3))
+            # The upper lid, doing its best.
+            p.lathe(e, [(0.0262, -0.001), (0.0262, 0.004), (0.0215, 0.0155), (0.0150, 0.0215)], "ceramic" if i == 0 else "stone", sides=12, turn=(0, 0, 110), bevel=0, smooth=80, tint=(0.80, 0.62, 0.50) if i == 0 else (1.5, 1.4, 1.3))
+    # Holding-down bolts, still holding.
+    for y, z in ((0.075, 0.085), (0.075, -0.085), (-0.085, 0.09), (-0.085, -0.09)):
+        p.tube([(0.600, y, z), (0.632, y * 1.02, z), (0.642, y * 1.10, z * 1.08)], 0.0065, "rust", sides=6, bend=0.01)
+    strap(p, -0.020, tint=(1, 1, 1))
+    if i == 0:
+        strap(p, 0.255)
+        # A pillow. It doesn't help, but somebody thought of it.
+        cushion(p, (HEAD_X - 0.035, -0.098, 0), (0.135, 0.042, 0.158), "velvet", (1.1, 1.0, 1.0))
+        flower(p, (0.050, 0.140, 0.004), (-0.26, 0.030, 0.10))
+    else:
+        blanket(p, 0.150, 0.420)
+        spectacles(p)
+        percher(p, (0.500, 0.121, 0.050), (0, 200, 0))
+        cushion(p, (HEAD_X - 0.035, -0.100, 0), (0.130, 0.040, 0.155), "wool", (1.3, 1.3, 1.2))
+    return p
+
+
+def hands(p, i):
+    """One over the other, fingers a little too fat to lace."""
+    top = 0.118 if i == 0 else 0.107
+
+    def field(P):
+        d = None
+        for s, lift in ((-1, 0.0), (1, 0.014)):
+            e = ell(P, (0.071, top - 0.004 + lift * 0.6, s * 0.042), (0.034, 0.017, 0.030), (s * -14, 0, 0))
+            for k in range(4):
+                x = 0.046 + k * 0.0165
+                reach = (0.026, 0.034, 0.035, 0.028)[k]
+                e = smin(e, chain(P, [(x, top + 0.004 + lift, s * 0.026), (x + 0.001, top + 0.010 + lift, s * 0.004), (x + 0.001, top + 0.002 + lift, s * (0.004 - reach))], [0.0088, 0.0086, 0.0076], 0.003), 0.0025)
+            e = smin(e, chain(P, [(0.044, top + 0.002 + lift, s * 0.052), (0.028, top + 0.006 + lift, s * 0.036), (0.026, top + 0.005 + lift, s * 0.020)], [0.010, 0.0090, 0.0076], 0.003), 0.004)
+            d = e if d is None else np.minimum(d, e)
+        return d
+
+    # Turned-back cuffs, so that you can see where the sleeves stop.
+    for z in (-1, 1):
+        way = Vector((0.011, 0.039, z * -0.044)).normalized()
+        kept = p.origin
+        p.origin = kept @ Matrix.Translation((0.0705, top - 0.0185, z * 0.066)) @ Vector((0, 1, 0)).rotation_difference(way).to_matrix().to_4x4()
+        p.lathe((0, 0, 0), [(0.028, -0.013), (0.0365, -0.012), (0.0385, -0.005), (0.0375, 0.008), (0.0345, 0.012), (0.026, 0.012)], "enamel_red" if i == 0 else "enamel_cream", sides=14, bevel=0, smooth=50)
+        p.origin = kept
+    sculpt(p, field, (0.0, top - 0.035, -0.09), (0.125, top + 0.045, 0.09), "gilt" if i == 0 else "stone", 600, 0.0046, rub=0.25, smooth=60, tint=(1, 1, 1) if i == 0 else (1.7, 1.62, 1.5))
+
+
+def nose(i):
+    """On its own, so that it can come off."""
+    p = Part(f"Idol {i} Whole", 610 + i)
+    hx = HEAD_X
+
+    def field(P):
+        d = ell(P, (hx + 0.014, 0.130, 0), (0.027, 0.034, 0.027) if i == 0 else (0.032, 0.036, 0.019))
+        d = smin(d, ell(np.stack([P[:, 0], P[:, 1], np.abs(P[:, 2])], 1), (hx + 0.020, 0.117, 0.020), (0.014, 0.014, 0.011)), 0.008)
+        return smin(d, cap(P, (hx - 0.035, 0.100, 0), (hx + 0.005, 0.116, 0), 0.010, 0.016), 0.014)
+
+    kept, p.origin = p.origin, kit.turned((TILT, 0, 0))
+    sculpt(p, field, (hx - 0.05, 0.08, -0.035), (hx + 0.055, 0.172, 0.035), "ceramic" if i == 0 else "stone", 260, 0.0045, rub=0.0 if i == 0 else 0.4, tint=(0.88, 0.46, 0.38) if i == 0 else (1.7, 1.62, 1.5))
+    if i == 1:
+        # It has been off before.
+        for z, t in ((0, 35), (0, -35)):
+            p.box((hx + 0.004, 0.1605, z), (0.050, 0.004, 0.013), "white", turn=(0, t, -14), bevel=0.001, tint=(0.95, 0.88, 0.78))
+    p.origin = kept
+    return p
+
+
+def cushion(p, at, half, surface, tint):
+    def field(P):
+        q = P - np.array(at)
+        u, v = q[:, 0] / half[0], q[:, 2] / half[2]
+        t = half[1] * np.sqrt(np.clip((1 - np.abs(u) ** 3) * (1 - np.abs(v) ** 3), 0, 1)) + 0.004
+        side = np.maximum(np.abs(q[:, 0]) - half[0], np.abs(q[:, 2]) - half[2])
+        return smax((np.abs(q[:, 1]) - t) * 0.6, side, 0.004)
+
+    a, h = Vector(at), Vector(half) + Vector((0.01, 0.01, 0.01))
+    sculpt(p, field, a - h, a + h, surface, 260, 0.010, tint=tint)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            q = a + Vector((sx * half[0], 0, sz * (half[2] - 0.004)))
+            p.lathe(q, [(0, 0.006), (0.006, 0.003), (0.004, -0.003), (0.008, -0.020), (0, -0.019)], "gilt", sides=6, bevel=0)
+
+
+def flower(p, at, to):
+    """Picked this morning."""
+    a, d = Vector(at), Vector(to)
+    end = a + d * 0.42
+    p.tube([a - d * 0.30, a, end], 0.0030, "leaf", sides=5, bend=0.02)
+    leaf(p, a - d * 0.12, (0.4, 0.4, 0.9), 0.045, 0.020, 0.3)
+    for k in range(9):
+        t = 2 * math.pi * k / 9
+        leaf(p, end, Vector((math.cos(t) * 0.9, 0.30, math.sin(t))), 0.030, 0.015, 0.1, (0.98, 0.96, 0.90), "white", steps=2)
+    p.ball(end + Vector((0, 0.003, 0)), 0.0085, "white", detail=1, squash=(1, 0.7, 1), tint=(0.95, 0.68, 0.16))
+
+
+def blanket(p, x0, x1):
+    """Tucked in as far as the hands. Patchwork; whoever made it ran out of blue."""
+    r = p.random
+    skin = Skin(p)
+    nx, nz = 7, 12
+    grid = []
+    for a in range(nx + 1):
+        line = []
+        for k in range(nz + 1):
+            t = -1 + 2 * k / nz
+            x = x0 + (x1 - x0) * a / nx + 0.006 * math.sin(k * 1.3)
+            ang = t * 1.75
+            way = Vector((0, -math.cos(ang), -math.sin(ang)))
+            h = skin.hit(Vector((x, -0.02, 0)) , way)
+            q = (h[0] - way * (0.007 + 0.004 * math.sin(a * 2.1 + k * 1.7) ** 2)) if h else Vector((x, -0.12, 0.15 * t))
+            q.y = max(q.y, -0.122)
+            q.z = max(-0.160, min(0.160, q.z))
+            line.append(q)
+        grid.append(line)
+    tones = [("cotton", (0.30, 0.42, 0.55)), ("cotton", (0.93, 0.86, 0.70)), ("cotton", (0.62, 0.20, 0.14)), ("wool", (1.2, 1.2, 1.1)), ("cotton", (0.55, 0.60, 0.42))]
+    for a in range(nx):
+        for k in range(nz):
+            b = bmesh.new()
+            q = [b.verts.new(v) for v in (grid[a][k], grid[a][k + 1], grid[a + 1][k + 1], grid[a + 1][k])]
+            b.faces.new(q)
+            b.normal_update()
+            c = (grid[a][k] + grid[a + 1][k + 1]) / 2
+            if b.faces[:][0].normal.dot(Vector((0, c.y + 0.03, c.z))) < 0:
+                b.faces[:][0].normal_flip()
+            surface, tint = tones[(a // 1 * 3 + (k // 2) * 2 + (a * k) % 2) % 5]
+            p.add(b, surface, bevel=0, tint=tint)
+    hem = [q + Vector((0, 0.002, 0)) for q in grid[0]]
+    p.tube(hem, 0.0085, "cotton", sides=6, bend=0, tint=(0.93, 0.86, 0.70))
+    p.tube([q + Vector((0, 0.001, 0)) for q in grid[-1]], 0.0055, "cotton", sides=5, bend=0, tint=(0.93, 0.86, 0.70))
+
+
+def spectacles(p):
+    """Real ones. Two sizes too small."""
+    y = 0.1235
+    kept, p.origin = p.origin, p.origin @ kit.turned((TILT, 0, 0))
+    for s in (-1, 1):
+        with p.at((HEAD_X - 0.010, y, s * 0.041), (s * -8, 0, 0)):
+            p.tube([(0.0285 * math.cos(t), 0, 0.0285 * math.sin(t)) for t in (k * math.pi / 7 for k in range(14))], 0.0026, "brass", sides=5, bend=0, closed=True)
+        p.tube([(HEAD_X - 0.012, y - 0.004, s * 0.069), (HEAD_X - 0.010, 0.085, s * 0.104), (HEAD_X + 0.000, 0.020, s * 0.122)], 0.0022, "brass", sides=4, bend=0.03)
+    p.tube([(HEAD_X - 0.014, y, -0.013), (HEAD_X - 0.018, y + 0.006, 0), (HEAD_X - 0.014, y, 0.013)], 0.0026, "brass", sides=5, bend=0.006)
+    p.origin = kept
+
+
+def percher(p, at, turn):
+    """A small round bird that has decided this is a cliff."""
+    def field(P):
+        d = ell(P, (0, 0.022, 0), (0.020, 0.0195, 0.024))
+        d = smin(d, ell(P, (0, 0.036, 0.012), (0.0145, 0.013, 0.0145)), 0.010)
+        d = smin(d, cap(P, (0, 0.024, -0.018), (0, 0.030, -0.042), 0.009, 0.004), 0.010)
+        d = smin(d, cap(P, (0, 0.036, 0.024), (0, 0.034, 0.033), 0.0045, 0.0008), 0.002)
+        return smax(d, -P[:, 1] + 0.003, 0.002)
+
+    def paint(P):
+        return coat(P, (0.30, 0.36, 0.44), ((P[:, 1] < 0.028) & (P[:, 2] > 0.0), (0.92, 0.84, 0.70)), (P[:, 2] > 0.0265, (0.90, 0.70, 0.22)))
+
+    with p.at(at, turn, 1.1):
+        sculpt(p, field, (-0.03, -0.002, -0.05), (0.03, 0.055, 0.04), "white", 260, 0.0035, paint)
+        for s in (-1, 1):
+            p.ball((s * 0.0115, 0.039, 0.019), 0.0026, "rubber", detail=1, tint=(0.3, 0.3, 0.3))
+
+
+def idol_scuffed(i, skin):
+    p = Part(f"Idol {i} Scuffed", 620 + i)
+    r = p.random
+    hx = HEAD_X
+    under = ("stone", (1.6, 1.5, 1.35)) if i == 0 else ("ceramic", (0.80, 0.77, 0.72))
+    down = (0, -1, 0)
+    # Knocks through to what they're really made of.
+    for x, y, z, way, s in ((0.150, 0.1, 0.060, (0, -0.9, -0.45), 0.027), (-0.105, 0.1, 0.058, (0, -0.85, -0.5), 0.032), (hx - 0.150, 0.12, 0.030, (0, -1, -0.2), 0.030), (hx + 0.070, 0.12, -0.050, (0, -0.9, 0.4), 0.017),
+                            (0.505, 0.12, 0.040, down, 0.020), (0.200, 0.0, 0.14, (0, -0.2, -1), 0.028), (0.110, 0.0, -0.14, (0, -0.2, 1), 0.034), (-0.09, 0.0, -0.14, (0, -0.3, 1), 0.030), (0.30, 0.0, -0.14, (0, -0.2, 1), 0.026)):
+        if x < -0.17:
+            (x, y, z), way = headed((x, y, z)), headed(way)
+        stain(p, skin, (x, y, z), way, s * 1.28, "rubber", (0.5, 0.42, 0.36), ragged=0.22, sides=14, rings=3, lift=0.003)
+        stain(p, skin, (x, y, z), way, s, *under, ragged=0.26, sides=14, rings=3, lift=0.005)
+    scrapes(p, skin, (-0.09, 0.1, 0.03), down, 0.14, 55, 4, 0.009)
+    scrapes(p, skin, (0.32, 0.1, -0.02), down, 0.16, -40, 4, 0.010)
+    # A plaster on the brow, by someone who meant well.
+    kept, p.origin = p.origin, kit.turned((TILT, 0, 0))
+    for t in (40, -40):
+        p.box((hx - 0.058, 0.1175, 0.058), (0.056, 0.004, 0.017), "white", turn=(24, t, 10), bevel=0.001, tint=(0.96, 0.80, 0.66))
+    p.origin = kept
+    return p
+
+
+def idol_ruined(i, skin):
+    p = Part(f"Idol {i} Ruined", 640 + i)
+    r = p.random
+    hx = HEAD_X
+    down = Vector((0, -1, 0))
+    pale = (0.95, 0.90, 0.80) if i == 0 else (0.98, 0.97, 0.95)
+    # Straight through the face, crown to chin, by way of one eye.
+    line = [(hx - 0.200, 0.2, 0.060), (hx - 0.145, 0.2, 0.030), (hx - 0.105, 0.2, 0.056), (hx - 0.060, 0.2, 0.022), (hx - 0.030, 0.2, 0.048), (hx + 0.010, 0.2, 0.012), (hx + 0.045, 0.2, 0.034), (hx + 0.075, 0.2, -0.008), (hx + 0.115, 0.2, 0.016), (hx + 0.150, 0.2, -0.02)]
+    line, face = [headed(q) for q in line], headed(down)
+    streak(p, skin, line, face, lambda t: 0.034 * (0.55 + 0.6 * math.sin(math.pi * t)), "white", pale, lift=0.003, step=0.008, ragged=0.3)
+    streak(p, skin, line, face, lambda t: 0.020 * (0.35 + 0.9 * math.sin(math.pi * t)), "rubber", (0.08, 0.07, 0.07), lift=0.006, step=0.008, ragged=0.25)
+    for a, b in (((hx - 0.060, 0.2, 0.022), (hx - 0.085, 0.2, -0.085)), ((hx + 0.010, 0.2, 0.012), (hx + 0.030, 0.2, -0.090)), ((hx - 0.030, 0.2, 0.048), (hx - 0.010, 0.2, 0.105)), ((hx + 0.045, 0.2, 0.034), (hx + 0.070, 0.2, 0.09))):
+        crack(p, skin, zigzag(r, headed(a), headed(b), 6, 0.010), face, 0.011, pale=pale, dark="rubber")
+    # Where the nose was; and where it is.
+    stain(p, skin, headed((hx + 0.008, 0.2, 0)), face, 0.027, "stone", (1.3, 1.25, 1.15) if i == 0 else (1.5, 1.45, 1.4), ragged=0.3, sides=9, rings=2, lift=0.006, dome=0.003)
+
+    def lost(P):
+        d = ell(P, (0, 0, 0), (0.024, 0.030, 0.024) if i == 0 else (0.030, 0.034, 0.018))
+        return smax(d, -(P[:, 1] + 0.012) + 0.003 * np.sin(P[:, 0] * 300), 0.002)
+
+    q = skin.lay((-0.120, 0.2, 0.075), down, 0.012) or Vector((-0.12, 0.05, 0.07))
+    with p.at(q, (70, 40, 20)):
+        sculpt(p, lost, (-0.035, -0.02, -0.03), (0.035, 0.04, 0.03), "ceramic" if i == 0 else "stone", 200, 0.0045, tint=(0.88, 0.46, 0.38) if i == 0 else (1.7, 1.62, 1.5))
+    # The body has gone too, in two places.
+    for x in (0.155, -0.100):
+        for w, a, b in ((down, (x, 0.2, -0.10), (x + 0.03, 0.2, 0.10)), ((0, 0, -1), (x + 0.03, 0.09, 0.2), (x + 0.01, -0.10, 0.2)), ((0, 0, 1), (x, 0.09, -0.2), (x - 0.02, -0.10, -0.2))):
+            crack(p, skin, zigzag(r, a, b, 7, 0.016), w, 0.020, pale=pale)
+    for _ in range(12):
+        x, z = r.uniform(hx - 0.1, 0.35), r.choice((-1, 1)) * r.uniform(0.135, 0.158)
+        p.ball((x, -0.112, z), r.uniform(0.007, 0.018), "stone", squash=(1, 0.7, 0.8), detail=1, smooth=15, tint=(1.25, 1.2, 1.1), turn=(r.uniform(0, 90), r.uniform(0, 90), 0))
+    return p
+
+
+# ==== Prizes: what all this hauling is for ==============================================================
+# Each is on the wall for the rest of the evening, so each keeps one thing back.
+
+PRIZE_TINTS = {"night": (0.10, 0.13, 0.30), "sea": (0.10, 0.34, 0.46), "land": (0.30, 0.46, 0.20), "sand": (0.86, 0.72, 0.44), "snow": (0.96, 0.96, 0.98)}
+
+
+def house(p, at, turn=(0, 0, 0), s=1.0):
+    """The size of a thumbnail, and somebody is up late."""
+    with p.at(at, turn, s):
+        p.box((0, 0.010, 0), (0.026, 0.020, 0.018), "enamel_cream", bevel=0.0008)
+        p.slab([(-0.016, 0.019), (0.016, 0.019), (0.0, 0.036)], 0.022, "enamel_red", at=(0, 0, -0.011), bevel=0.0008)
+        p.box((0.007, 0.034, -0.002), (0.005, 0.016, 0.005), "enamel_cream", bevel=0)
+        for x in (-0.0065, 0.0070):
+            p.box((x, 0.012, 0.0093), (0.0055, 0.0065, 0.001), "glow", bevel=0, tint=(0.55, 0.34, 0.12))
+        p.box((0.0, 0.006, 0.0093), (0.0050, 0.012, 0.001), "wood_dark", bevel=0)
+
+
+def person(p, at, turn, coat_, s=1.0, sit=False):
+    """A centimetre high and unmistakably pleased."""
+    with p.at(at, turn, s):
+        if sit:
+            for k in (-1, 1):
+                p.tube([(k * 0.0022, 0.002, 0), (k * 0.0024, 0.002, 0.006), (k * 0.0024, -0.005, 0.0065)], 0.0014, "wool", sides=4, bend=0.002)
+            p.rod((0, 0.0055, 0), 0.0036, 0.009, "cotton", sides=6, top=0.0022, bevel=0, tint=coat_)
+            y = 0.0125
+        else:
+            p.rod((0, 0.006, 0), 0.0040, 0.012, "cotton", sides=6, top=0.0022, bevel=0, tint=coat_)
+            y = 0.0150
+        p.ball((0, y, 0), 0.0032, "white", detail=1, tint=(0.80, 0.55, 0.40))
+        p.rod((0, y + 0.0026, 0), 0.0038, 0.0012, "wood_dark", sides=6, bevel=0)
+        p.rod((0, y + 0.0040, 0), 0.0024, 0.0028, "wood_dark", sides=6, bevel=0)
+
+
+def marble():
+    """0: a world somebody was keeping, on a dish, with its own moon."""
+    p = Part("Prize 0", 700)
+    c, R = Vector((0, 0.018, 0)), 0.104
+
+    def hull(P):
+        d = np.abs(np.linalg.norm(P - np.array(c), axis=1) - R + 0.005) - 0.005
+        off = np.hypot(P[:, 0], P[:, 1] - c.y)
+        return smax(d, -np.maximum(off - 0.066, -P[:, 2]), 0.002)
+
+    def swirl(P):
+        q = P - np.array(c)
+        a = np.arctan2(q[:, 0], q[:, 2])
+        v = np.sin(a * 3 + q[:, 1] * 38 + 0.5 * np.sin(a * 2 + q[:, 1] * 30)) + 0.25 * np.sin(a * 5)
+        T = PRIZE_TINTS
+        inner = np.linalg.norm(q, axis=1) < R - 0.004
+        return coat(P, T["sea"], (v > 0.35, (0.05, 0.16, 0.40)), (v > 0.88, (0.90, 0.84, 0.70)), (v < -0.80, (0.55, 0.16, 0.12)), (np.abs(q[:, 1]) > 0.098, (0.90, 0.84, 0.70)), (inner, (0.05, 0.07, 0.17)))
+
+    sculpt(p, hull, c - Vector((0.112,) * 3), c + Vector((0.112,) * 3), "ceramic", 1000, 0.006, swirl, smooth=50)
+    z = math.sqrt(R * R - 0.066 ** 2)
+    p.lathe((0, c.y, z), [(0.060, -0.008), (0.062, 0.006), (0.070, 0.011), (0.076, 0.004), (0.074, -0.006)], "brass", sides=20, turn=(90, 0, 0), bevel=0, smooth=50)
+    p.slab(arc((0, c.y), 0.071, 0, 345, 23), 0.002, "glow", at=(0, 0, -0.060), bevel=0, tint=(0.006, 0.012, 0.040))
+    p.slab([(x, y) for x, y in arc((0, c.y), 0.070, 180, 360, 14)], 0.002, "glow", at=(0, 0, -0.0585), bevel=0, tint=(0.030, 0.022, 0.040))
+    # Inside: a hill, a house, a tree, a pond with somebody fishing in it.
+    y0 = c.y - 0.030
+
+    def hill(P):
+        d = np.linalg.norm(P - np.array(c), axis=1) - (R - 0.008)
+        top = P[:, 1] - (y0 - 0.008 + 0.034 * np.exp(-((P[:, 0] + 0.020) ** 2 + (P[:, 2] + 0.018) ** 2) / 0.0011) + 0.018 * np.exp(-((P[:, 0] - 0.045) ** 2 + (P[:, 2] + 0.045) ** 2) / 0.0016))
+        return smax(d, top * 0.7, 0.002)
+
+    def turf(P):
+        path = np.abs(P[:, 0] + 0.020 - 0.020 * np.sin((P[:, 2] + 0.01) * 38)) < 0.0055
+        return coat(P, (1.1, 1.2, 0.8), (path & (P[:, 2] > -0.012), (2.2, 1.7, 1.1)))
+
+    sculpt(p, hill, c - Vector((0.1,) * 3), c + Vector((0.1, 0.03, 0.1)), "leaf", 460, 0.0065, turf)
+    house(p, (-0.020, y0 + 0.022, -0.016), (0, 12, 0), 1.25)
+    p.rod((0.030, y0 - 0.0065, 0.038), 0.020, 0.004, "ceramic", sides=12, bevel=0, tint=(0.12, 0.30, 0.42))
+    p.lathe((0.030, y0 - 0.006, 0.038), [(0.019, 0.0), (0.0225, 0.002), (0.0235, -0.002)], "stone", sides=9, bevel=0, smooth=20)
+    person(p, (0.004, y0 - 0.002, 0.044), (0, 80, 0), (0.62, 0.20, 0.14), 1.1, sit=True)
+    p.tube([(0.008, y0 + 0.006, 0.0445), (0.022, y0 + 0.018, 0.043), (0.028, y0 + 0.018, 0.042), (0.031, y0 - 0.004, 0.041)], 0.0006, "wood_pale", sides=3, bend=0.008)
+    p.rod((0.045, y0 + 0.017, -0.034), 0.0022, 0.022, "wood_dark", sides=5, bevel=0)
+    for dx, dy, r in ((0, 0.034, 0.012), (0.006, 0.026, 0.009), (-0.007, 0.027, 0.009)):
+        p.ball((0.045 + dx, y0 + dy, -0.034), r, "leaf", detail=1, smooth=30)
+    for k, (dx, dy, r) in enumerate(((0.002, 0, 0.0028), (0.006, 0.008, 0.0038), (0.004, 0.018, 0.005))):
+        p.ball((-0.011 + dx, y0 + 0.074 + dy * 0.8, -0.020), r, "white", detail=1, tint=(0.7, 0.7, 0.75))
+    r = p.random
+    for _ in range(22):
+        a, h = r.uniform(-1.25, 1.25), r.uniform(-0.05, 0.98)
+        d = Vector((math.sin(a) * math.cos(h), math.sin(h), 0))
+        s = r.choice((0.0010, 0.0010, 0.0017))
+        q = c + d * r.uniform(0.02, 0.067) + Vector((0, 0, -0.057))
+        p.box(q, (s * 1.8, s * 1.8, s), "glow", tint=(0.36, 0.36, 0.26), bevel=0, turn=(0, 0, 45))
+    p.ball(c + Vector((0.030, 0.034, -0.052)), 0.0085, "glow", detail=2, tint=(0.24, 0.21, 0.12))
+    # The dish: beaten brass on three tired beetles.
+    dish = [(0.0, -0.106), (0.060, -0.104), (0.118, -0.094), (0.160, -0.070), (0.166, -0.072), (0.162, -0.080), (0.122, -0.106), (0.060, -0.118), (0.0, -0.120)]
+    p.lathe((0, 0, 0), dish, "brass", sides=28, bevel=0, smooth=50)
+    p.lathe((0, -0.100, 0), [(0.030, 0.0), (0.046, 0.0), (0.050, 0.012), (0.044, 0.028), (0.036, 0.024)], "velvet", sides=14, bevel=0)
+    for k in range(3):
+        with p.at((0, 0, 0), (0, 60 + 120 * k, 0)):
+            beetle(p, (0, -0.180, 0.098))
+    # The moon, on a wire, in the wrong place for the time of year.
+    p.tube([(0.150, -0.080, 0.0), (0.165, 0.030, 0.0), (0.140, 0.125, 0.0), (0.088, 0.152, 0.0)], 0.0036, "brass", sides=6, bend=0.09, steps=5)
+    p.ball((0.074, 0.152, 0.0), 0.0195, "stone", detail=2, tint=(1.9, 1.8, 1.6))
+    for a, b, q in ((0.3, 0.4, 0.006), (1.3, -0.1, 0.004), (-0.5, -0.4, 0.005)):
+        d = Vector((math.sin(a) * math.cos(b), math.sin(b), math.cos(a) * math.cos(b)))
+        p.ball(Vector((0.074, 0.152, 0)) + d * 0.0178, q, "stone", detail=1, tint=(0.9, 0.85, 0.8))
+    p.lathe((0.150, -0.074, 0), [(0, -0.008), (0.009, -0.006), (0.009, 0.006), (0, 0.009)], "brass", sides=8, bevel=0)
+    return p
+
+
+def beetle(p, at):
+    with p.at(at):
+        p.ball((0, 0.034, 0), 0.030, "copper", squash=(0.92, 0.82, 1.25), detail=2)
+        p.box((0, 0.0585, -0.006), (0.0024, 0.003, 0.050), "iron", bevel=0)
+        p.ball((0, 0.026, 0.040), 0.0145, "iron", detail=1, smooth=60)
+        for s in (-1, 1):
+            p.ball((s * 0.0085, 0.031, 0.050), 0.0040, "brass", detail=1)
+            p.tube([(s * 0.004, 0.036, 0.050), (s * 0.012, 0.050, 0.060), (s * 0.020, 0.052, 0.058)], 0.0014, "iron", sides=4, bend=0.008)
+            for z in (-0.020, 0.004, 0.026):
+                p.tube([(s * 0.022, 0.026, z), (s * 0.040, 0.030, z * 1.4), (s * 0.046, 0.0015, z * 1.7)], 0.0034, "iron", sides=4, bend=0.008, steps=2)
+
+
+def ziggurat():
+    """1: from the front, a temple. Turn it round."""
+    p = Part("Prize 1", 701)
+    r = p.random
+    low = -0.180
+    p.box((0, low + 0.008, 0), (0.340, 0.016, 0.300), "wood_dark", bevel=0.005)
+    tiers = [(0.310, 0.090, 0.268, "stone", (1.5, 1.40, 1.22)), (0.222, 0.080, 0.196, "stone", (1.65, 1.35, 1.05)), (0.142, 0.070, 0.128, "enamel_red", (1.15, 1.0, 0.95))]
+    y = low + 0.016
+    fronts = []
+    for k, (w, h, d, surface, tint) in enumerate(tiers):
+        t = 0.010
+        # Walls lean in; the back stays open.
+        inset = 0.010
+        for s in (-1, 1):
+            p.slab([(-d / 2, 0), (d / 2, 0), (d / 2 - inset, h - 0.012), (-d / 2, h - 0.012)], t, surface, at=(s * (w / 2) - (t if s > 0 else 0), y, 0), turn=(0, -90, 0), bevel=0.0015, tint=tint)
+        p.slab([(-w / 2, 0), (w / 2, 0), (w / 2 - inset * 0.8, h - 0.012), (-w / 2 + inset * 0.8, h - 0.012)], t, surface, at=(0, y, d / 2 - t - 0.001), bevel=0.0015, tint=tint)
+        p.box((0, y + h - 0.007, 0), (w + 0.014, 0.014, d + 0.012), "copper" if k < 2 else "gilt", bevel=0.003)
+        p.box((0, y + 0.002, 0), (w - 0.004, 0.004, d - 0.004), "wood", bevel=0)
+        fronts.append((y, w, h, d))
+        # Courses of block, and little windows either side of the stair.
+        if surface == "stone":
+            for j in range(1, 3):
+                p.box((0, y + (h - 0.012) * j / 3, d / 2 - 0.002), (w - 0.012, 0.0022, 0.002), "soil", bevel=0)
+            for j in range(3):
+                n = 5 if k == 0 else 4
+                for m in range(n):
+                    x = (m + 0.5 + 0.5 * (j % 2)) / n * w - w / 2
+                    if abs(x) > 0.032 and abs(x) < w / 2 - 0.02:
+                        p.box((x, y + (h - 0.012) * (j + 0.5) / 3, d / 2 - 0.002), (0.0022, (h - 0.012) / 3, 0.002), "soil", bevel=0)
+        for s in (-1, 1):
+            for m in range(2 - (k > 0)):
+                x = s * (0.062 + m * 0.050) if k == 0 else s * (0.066 if k == 1 else 0.044)
+                q = (x, y + h * 0.42, d / 2 - 0.0005)
+                p.box(q, (0.017, 0.026, 0.004), "wood_dark", bevel=0.0015)
+                p.box((q[0], q[1] - 0.001, q[2] + 0.0018), (0.011, 0.020, 0.002), "glow", bevel=0, tint=(0.50, 0.30, 0.10) if (m + k + (s > 0)) % 3 else (0.03, 0.04, 0.07))
+                p.box((q[0], q[1] - 0.001, q[2] + 0.003), (0.0015, 0.020, 0.0015), "wood_dark", bevel=0)
+        y += h
+    top = y
+    # The stair, from the ground to the red room.
+    y0, _, _, d0 = fronts[0]
+    y2, _, h2, d2 = fronts[2]
+    n = 15
+    z0, z1 = d0 / 2 + 0.026, d2 / 2 + 0.004
+    for k in range(n):
+        yy = y0 + (y2 - y0) * (k + 1) / n
+        z = z0 + (z1 - z0) * k / (n - 1)
+        p.box((0, yy - 0.008, z - 0.004), (0.044, 0.016, 0.018), "stone", bevel=0.0012, tint=(1.75, 1.6, 1.35))
+    for s in (-1, 1):
+        p.tube([(s * 0.026, y0 + 0.012, z0 + 0.004), (s * 0.026, y2 + 0.006, z1 + 0.004)], 0.0055, "copper", sides=6, bend=0)
+        p.ball((s * 0.026, y0 + 0.018, z0 + 0.006), 0.0095, "gilt", detail=1, smooth=70)
+    p.slab([(-0.012, 0), (0.012, 0), *arc((0, 0.030), 0.012, 0, 180, 6)], 0.004, "wood_dark", at=(0, y2 + 0.002, d2 / 2 - 0.001), bevel=0.001)
+    p.slab([(-0.008, 0), (0.008, 0), *arc((0, 0.029), 0.008, 0, 180, 6)], 0.003, "glow", at=(0, y2 + 0.002, d2 / 2 + 0.002), bevel=0, tint=(0.50, 0.30, 0.10))
+    # The bell on the roof.
+    p.tube([(0.030, top, 0), (0.030, top + 0.040, 0), (0.006, top + 0.066, 0), (0.0, top + 0.088, 0)], 0.0036, "wood_dark", sides=6, bend=0.02)
+    p.tube([(0.006, top + 0.066, 0), (0.0, top + 0.050, 0), (0.0, top + 0.040, 0)], 0.0016, "brass", sides=4, bend=0.008)
+    # Somebody's umbrella keeps the rain off it.
+    for k in range(8):
+        for side_ in (0, 1):
+            b = bmesh.new()
+            rows = []
+            for j in range(5):
+                t = j / 4
+                rr, yy = 0.068 * math.sin(t * 1.35) / math.sin(1.35), top + 0.092 - 0.044 * (1 - math.cos(t * 1.35)) / (1 - math.cos(1.35))
+                line = []
+                for m in range(3):
+                    a = 2 * math.pi * (k + m / 2) / 8
+                    pinch = 1 - (0.10 * t if m == 1 else 0)
+                    line.append(b.verts.new((rr * pinch * math.cos(a), yy + (0.004 * t if m == 1 else 0) - 0.0012 * side_, rr * pinch * math.sin(a))) if j or m == 0 else line[0])
+                rows.append(line)
+            for lo, hi in zip(rows, rows[1:]):
+                for m in range(2):
+                    f = [lo[m], lo[m + 1], hi[m + 1], hi[m]]
+                    f = [v for q, v in enumerate(f) if v not in f[:q]]
+                    b.faces.new(f)
+            b.normal_update()
+            for f in b.faces:
+                if (f.normal.y > 0) == bool(side_):
+                    f.normal_flip()
+            p.add(b, "cotton", bevel=0, smooth=30, tint=((0.62, 0.20, 0.14), (0.93, 0.86, 0.70))[k % 2])
+        a = 2 * math.pi * k / 8
+        p.ball((0.069 * math.cos(a), top + 0.047, 0.069 * math.sin(a)), 0.0024, "brass", detail=1)
+    p.tube([(0, top + 0.088, 0), (0, top + 0.104, 0)], lambda t: 0.0030 - 0.002 * t, "brass", sides=6, bend=0)
+    p.lathe((0, top + 0.012, 0), [(0.017, 0.0), (0.0145, 0.008), (0.0095, 0.026), (0.004, 0.032), (0, 0.032)], "brass", sides=10, bevel=0)
+    p.ball((0, top + 0.012, 0), 0.0045, "iron", detail=1)
+    # A washing line, a tree in a pot.
+    ya, wa, _, da = fronts[1]
+    a, b = Vector((-0.142, ya + 0.052, 0.114)), Vector((-0.050, ya + 0.046, 0.114))
+    for q in (a, b):
+        p.rod((q.x, (ya + q.y) / 2, q.z), 0.0020, q.y - ya + 0.002, "wood_pale", sides=5, bevel=0)
+    p.tube([a, (a + b) / 2 + Vector((0, -0.007, 0)), b], 0.0008, "cotton", sides=3, bend=0.03)
+    for t, w, h, c in ((0.20, 0.012, 0.020, (0.62, 0.20, 0.14)), (0.42, 0.018, 0.014, (0.95, 0.92, 0.85)), (0.64, 0.010, 0.022, (0.30, 0.42, 0.55)), (0.80, 0.010, 0.012, (0.95, 0.92, 0.85))):
+        q = a.lerp(b, t) + Vector((0, -0.005 - h / 2, 0))
+        p.box(q, (w, h, 0.0012), "cotton", bevel=0, tint=c, turn=(6, 0, r.uniform(-4, 4)))
+    p.rod((0.126, ya + 0.008, 0.112), 0.010, 0.016, "copper", sides=8, top=0.013, bevel=0)
+    for dy, rr in ((0.026, 0.0155), (0.044, 0.0115), (0.057, 0.0065)):
+        p.ball((0.126, ya + dy, 0.112), rr, "leaf", detail=1, smooth=30)
+    rooms(p, fronts)
+    return p
+
+
+def rooms(p, fronts):
+    """The back: three floors of somebody's perfectly ordinary evening."""
+    (y0, w0, h0, d0), (y1, w1, h1, d1), (y2, w2, h2, d2) = fronts
+    lampglow = (0.50, 0.30, 0.10)
+    paper = ((0.95, 0.62, 0.45), (0.72, 0.85, 0.62), (0.98, 0.74, 0.42))
+    for (y, w, h, d), c in zip(fronts, paper):
+        p.box((0, y + h / 2 - 0.004, d / 2 - 0.0165), (w - 0.022, h - 0.016, 0.003), "glow", bevel=0, tint=tuple(v * v * 0.065 for v in c))
+        for s in (-1, 1):
+            p.box((s * (w / 2 - 0.0125), y + h / 2 - 0.004, -0.004), (0.003, h - 0.016, d - 0.024), "glow", bevel=0, tint=tuple(v * v * 0.04 for v in c))
+    # Ground floor: a bath, with somebody in it, and a stove.
+    z = -0.055
+    p.slab(round_rect(0, 0, 0.066, 0.034, 0.016, 4), 0.022, "ceramic", at=(-0.080, y0 + 0.032, z), turn=(90, 0, 0), bevel=0.003)
+    p.slab(round_rect(0, 0, 0.056, 0.024, 0.011, 3), 0.002, "ceramic", at=(-0.080, y0 + 0.0335, z), turn=(90, 0, 0), bevel=0, tint=(0.35, 0.62, 0.70))
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            p.ball((-0.080 + sx * 0.024, y0 + 0.008, z + sz * 0.010), 0.0052, "brass", detail=1)
+    p.ball((-0.098, y0 + 0.045, z), 0.0095, "white", detail=2, tint=(0.80, 0.55, 0.40))
+    for k in range(5):
+        p.ball((-0.098 + (k - 2) * 0.004, y0 + 0.0535 + 0.0015 * (k % 2), z + 0.001), 0.0042, "white", detail=1)
+    p.ball((-0.063, y0 + 0.037, z), 0.0042, "white", detail=1, tint=(0.95, 0.75, 0.2))
+    p.box((0.060, y0 + 0.022, 0.050), (0.044, 0.040, 0.034), "iron", bevel=0.002)
+    p.box((0.060, y0 + 0.022, 0.0325), (0.022, 0.018, 0.002), "glow", bevel=0, tint=(0.60, 0.22, 0.05))
+    p.rod((0.070, y0 + 0.060, 0.056), 0.0060, 0.040, "iron", sides=7, bevel=0)
+    p.lathe((0.052, y0 + 0.042, 0.050), [(0, 0), (0.0095, 0), (0.0110, 0.006), (0.006, 0.012), (0, 0.013)], "copper", sides=9, bevel=0)
+    p.box((0.105, y0 + 0.012, -0.050), (0.020, 0.003, 0.020), "wood", bevel=0)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            p.rod((0.105 + sx * 0.008, y0 + 0.007, -0.050 + sz * 0.008), 0.0015, 0.012, "wood", sides=4, bevel=0)
+    p.box((0.105, y0 + 0.017, -0.050), (0.014, 0.007, 0.010), "cotton", bevel=0.001, tint=(0.30, 0.42, 0.55))
+    p.rod((0.010, y0 + 0.003, -0.030), 0.034, 0.003, "cotton", sides=14, bevel=0, tint=(0.62, 0.20, 0.14))
+    p.rod((0.010, y0 + 0.0036, -0.030), 0.024, 0.003, "cotton", sides=14, bevel=0, tint=(0.93, 0.86, 0.70))
+    # First floor: books, and a chair by the lamp.
+    p.box((-0.060, y1 + 0.032, 0.066), (0.060, 0.058, 0.014), "wood_dark", bevel=0.001)
+    r = p.random
+    for j in range(3):
+        x = -0.086
+        while x < -0.038:
+            w = r.uniform(0.0035, 0.0065)
+            h = r.uniform(0.010, 0.0145)
+            p.box((x + w / 2, y1 + 0.0065 + j * 0.0185 + h / 2, 0.0580), (w * 0.9, h, 0.006), "white", bevel=0, tint=r.choice([(0.62, 0.20, 0.14), (0.30, 0.42, 0.55), (0.86, 0.74, 0.46), (0.30, 0.42, 0.28), (0.45, 0.28, 0.20)]))
+            x += w
+    p.box((0.030, y1 + 0.012, 0.020), (0.034, 0.016, 0.030), "velvet", bevel=0.004, tint=(1.3, 1.2, 1.2))
+    p.box((0.030, y1 + 0.028, 0.034), (0.034, 0.040, 0.010), "velvet", bevel=0.004, tint=(1.3, 1.2, 1.2))
+    for s in (-1, 1):
+        p.box((0.030 + s * 0.018, y1 + 0.020, 0.018), (0.007, 0.016, 0.030), "velvet", bevel=0.002, tint=(1.3, 1.2, 1.2))
+    person(p, (0.030, y1 + 0.021, 0.016), (0, 180, 0), (0.30, 0.42, 0.28), 1.25, sit=True)
+    p.rod((0.072, y1 + 0.026, 0.026), 0.0016, 0.048, "brass", sides=5, bevel=0)
+    p.rod((0.072, y1 + 0.054, 0.026), 0.0130, 0.014, "glow", sides=9, top=0.007, bevel=0, tint=lampglow)
+    # Attic: a bed with the covers thrown back, and the bell rope coming through the roof.
+    p.box((-0.020, y2 + 0.012, 0.016), (0.052, 0.012, 0.050), "wood", bevel=0.002)
+    p.box((-0.020, y2 + 0.021, 0.016), (0.050, 0.008, 0.048), "cotton", bevel=0.003)
+    p.box((-0.010, y2 + 0.026, 0.016), (0.030, 0.005, 0.050), "cotton", bevel=0.002, tint=(0.30, 0.42, 0.55), turn=(0, 0, 5))
+    p.box((-0.038, y2 + 0.027, 0.016), (0.012, 0.006, 0.028), "cotton", bevel=0.002, tint=(0.95, 0.92, 0.85))
+    p.rod((0.034, y2 + 0.036, 0.010), 0.0015, 0.044, "cotton", sides=5, bevel=0, tint=(0.62, 0.20, 0.14))
+    p.ball((0.034, y2 + 0.013, 0.010), 0.0035, "gilt", detail=1)
+
+
+def duck():
+    """2: a decoy, and what is inside it."""
+    p = Part("Prize 2", 702)
+    green, cream, brown, grey, teal = (0.07, 0.24, 0.17), (0.92, 0.86, 0.72), (0.42, 0.20, 0.12), (0.62, 0.60, 0.56), (0.12, 0.30, 0.44)
+
+    def body(P):
+        d = ell(P, (-0.008, -0.062, 0), (0.138, 0.074, 0.088))
+        d = smin(d, ell(P, (0.062, -0.052, 0), (0.068, 0.070, 0.072)), 0.03)
+        d = smin(d, cap(P, (-0.105, -0.050, 0), (-0.168, 0.002, 0), 0.042, 0.014), 0.035)
+        d = smin(d, chain(P, [(0.078, -0.020, 0), (0.092, 0.020, 0), (0.094, 0.060, 0)], [0.050, 0.036, 0.040], 0.02), 0.022)
+        d = smin(d, ell(P, (0.096, 0.078, 0), (0.054, 0.048, 0.044)), 0.012)
+        d = smin(d, ell(P, (0.082, 0.112, 0), (0.026, 0.017, 0.012), (0, 0, 24)), 0.010)
+        d = smax(d, -(P[:, 1] + 0.128), 0.004)
+        # The knife that made it.
+        d = d + 0.0010 * np.sin(P[:, 0] * 130 + P[:, 1] * 60) * np.sin(P[:, 2] * 110 + P[:, 1] * 90)
+        # A hatch in the back.
+        return smax(d, -block(P, (-0.036, 0.010, 0), (0.030, 0.050, 0.028), 0.008), 0.002)
+
+    def livery(P):
+        x, y, z = P.T
+        head = (y > 0.030) & (x > 0.03)
+        ringed = (y > 0.018) & (y < 0.031) & (x > 0.03)
+        breast = (x > 0.062) & (y <= 0.018)
+        tail = x < -0.128
+        under = y < -0.098
+        hole = (np.abs(x + 0.036) < 0.0295) & (np.abs(z) < 0.0275) & (y < 0.001) & (y > -0.045)
+        return coat(P, grey, (under, cream), (breast, brown), (tail, (0.16, 0.13, 0.12)), (head, green), (ringed, cream), (hole, (0.30, 0.18, 0.10)))
+
+    sculpt(p, body, (-0.19, -0.135, -0.10), (0.16, 0.135, 0.10), "painted", 1050, 0.0058, livery, rub=0.35, grain=0)
+    # Bill, a little open. It is about to say something.
+    def bill(P):
+        up = ell(P, (0.158, 0.071, 0), (0.030, 0.0085, 0.022), (0, 0, 4))
+        up = smin(up, ell(P, (0.140, 0.078, 0), (0.016, 0.014, 0.017)), 0.010)
+        low = ell(P, (0.152, 0.054, 0), (0.024, 0.0055, 0.017), (0, 0, -8))
+        return np.minimum(up, low)
+
+    sculpt(p, bill, (0.12, 0.04, -0.03), (0.195, 0.10, 0.03), "white", 280, 0.004, tint=(0.86, 0.62, 0.16))
+    for s in (-1, 1):
+        p.ball((0.156, 0.080, s * 0.0085), 0.0022, "rubber", detail=1)
+    # One eye open. The other side is off duty.
+    p.lathe((0.112, 0.086, 0.0385), [(0, 0.004), (0.0085, 0.0035), (0.0125, 0.0), (0.0125, -0.006)], "brass", sides=12, turn=(82, 0, 0), bevel=0)
+    p.ball((0.112, 0.086, 0.0405), 0.0085, "rubber", squash=(1, 1, 0.55), detail=2)
+    p.ball((0.1145, 0.0890, 0.0445), 0.0022, "white", detail=1)
+    p.tube([(0.101, 0.086, -0.0430), (0.107, 0.0810, -0.0436), (0.117, 0.0810, -0.0424), (0.123, 0.086, -0.0398)], 0.0022, "rubber", sides=4, bend=0.004)
+    for k in range(3):
+        x = 0.105 + k * 0.007
+        p.tube([(x, 0.0810, -0.0436), (x + (k - 1) * 0.0025, 0.0745, -0.0450)], 0.0013, "rubber", sides=3, bend=0)
+    # Wings: shingles, each its own piece of wood.
+    skin = Skin(p)
+    for s in (-1, 1):
+        for row, (y, n, x0, c, w, long) in enumerate((( -0.078, 5, -0.030, (0.92, 0.86, 0.72), 0.030, 0.062), (-0.058, 5, -0.018, teal, 0.030, 0.060), (-0.036, 4, -0.004, (0.50, 0.34, 0.22), 0.032, 0.058), (-0.016, 3, 0.006, (0.36, 0.23, 0.15), 0.032, 0.052))):
+            for k in range(n):
+                x = x0 - k * 0.026
+                way = (0, -0.25 - 0.10 * row, -s)
+                q = skin.lay((x, y + k * 0.0045, s * 0.1), way, 0.0015 + 0.0022 * row + 0.0009 * (n - k))
+                q2 = skin.lay((x - long, y + 0.012 + k * 0.0045, s * 0.1), way, 0.0060 + 0.0022 * row + 0.0009 * (n - k))
+                if q and q2:
+                    feather(p, q, q2, -Vector(way), w, c, p.random.uniform(0.88, 1.10))
+    # Lit portholes along the waterline: it is somebody's ship.
+    for s in (-1, 1):
+        for k in range(4):
+            x, y = ((0.108, -0.036), (0.079, -0.050), (0.046, -0.057), (0.013, -0.058))[k]
+            h = skin.hit((x, y, s * 0.1), (0, 0.0, -s))
+            if h:
+                n = Vector((0, 0, 0))
+                for dx, dy in ((0, 0), (0.012, 0), (-0.012, 0), (0, 0.012), (0, -0.012)):
+                    near = skin.hit((x + dx, y + dy, s * 0.1), (0, 0.0, -s))
+                    n += near[1] if near[1].z * s > 0 else -near[1]
+                n.normalize()
+                kept = p.origin
+                p.origin = kept @ Matrix.Translation(h[0] + n * 0.0022) @ Vector((0, 1, 0)).rotation_difference(n).to_matrix().to_4x4()
+                p.lathe((0, 0, 0), [(0.0098, 0.001), (0.0108, 0.0040), (0.0145, 0.0035), (0.0155, -0.004)], "brass", sides=12, bevel=0)
+                p.lathe((0, 0, 0), [(0, 0.0016), (0.0102, 0.0016)], "glow", sides=12, bevel=0, tint=(0.20, 0.115, 0.035) if (k + (s > 0)) % 4 else (0.010, 0.016, 0.030))
+                p.box((0, 0.0025, 0), (0.0016, 0.0016, 0.020), "brass", bevel=0)
+                p.origin = kept
+    # The captain. Also a duck.
+    c = Vector((-0.036, 0.004, 0))
+    p.box((-0.036, -0.026, 0), (0.058, 0.006, 0.054), "wood", bevel=0)
+    def small(P):
+        d = ell(P, c, (0.0165, 0.020, 0.0150))
+        d = smin(d, ell(P, c + Vector((0.004, 0.024, 0.003)), (0.0125, 0.0118, 0.0118)), 0.006)
+        return d
+    sculpt(p, small, c - Vector((0.02, 0.025, 0.02)), c + Vector((0.025, 0.045, 0.02)), "white", 200, 0.0035, tint=(0.95, 0.78, 0.26))
+    p.lathe(c + Vector((0.0165, 0.0225, 0.003)), [(0, -0.002), (0.0052, 0.0), (0, 0.0022)], "white", sides=6, bevel=0, tint=(0.70, 0.36, 0.14))
+    for s in (-1, 1):
+        p.ball(c + Vector((0.0115, 0.0270, 0.003 + s * 0.0070)), 0.0018, "rubber", detail=1)
+    p.lathe(c + Vector((0.003, 0.0335, 0.003)), [(0.0125, 0.0), (0.0120, 0.002), (0.0100, 0.003), (0.0115, 0.008), (0, 0.009)], "enamel_blue", sides=9, bevel=0, turn=(0, 0, -8))
+    p.tube([c + Vector((0.012, 0.010, 0.012)), c + Vector((0.022, 0.020, 0.010)), c + Vector((0.046, 0.026, 0.008))], 0.0028, "brass", sides=6, bend=0)
+    # Hatch cover, thrown open.
+    p.box((-0.072, 0.024, 0), (0.007, 0.050, 0.056), "wood", bevel=0.002, turn=(0, 0, 14))
+    p.box((-0.0755, 0.024, 0), (0.004, 0.044, 0.050), "white", bevel=0.001, turn=(0, 0, 14), tint=grey)
+    p.rod((-0.066, 0.002, 0), 0.0032, 0.050, "brass", axis="z", sides=6, bevel=0)
+    for t in range(4):
+        y = -0.020 + t * 0.008
+        p.box((-0.009, y, 0), (0.002, 0.0022, 0.022), "wood_pale", bevel=0)
+    # Wheels, and the key.
+    for x in (-0.078, 0.066):
+        p.rod((x, -0.147, 0), 0.0055, 0.142, "steel", axis="z", sides=7, bevel=0)
+        p.box((x, -0.136, 0), (0.022, 0.024, 0.070), "wood_dark", bevel=0.003)
+        for s in (-1, 1):
+            p.lathe((x, -0.147, s * 0.070), [(0, -0.008), (0.026, -0.008), (0.033, -0.006), (0.033, 0.006), (0.026, 0.008), (0.022, 0.005), (0.010, 0.005), (0.009, 0.010), (0, 0.011)],
+                    "enamel_red", sides=16, turn=(90 * s, 0, 0), bevel=0, smooth=35)
+            for k in range(4):
+                a = math.radians(45 + 90 * k)
+                p.rivets([(x + math.cos(a) * 0.0165, -0.147 + math.sin(a) * 0.0165, s * 0.0755)], (0, 0, s), "brass", 0.0032, 5)
+    p.tube([(-0.128, 0.000, 0), (-0.137, 0.052, 0)], 0.0050, "brass", sides=7, bend=0)
+    for s in (-1, 1):
+        ringp = [(-0.142 + s * 0.024 + 0.019 * math.cos(t), 0.074 + s * 0.004 + 0.017 * math.sin(t), 0) for t in (k * math.pi / 6 for k in range(12))]
+        p.tube(ringp, 0.0052, "brass", sides=6, bend=0, closed=True)
+    p.ball((-0.140, 0.064, 0), 0.0095, "brass", detail=1, smooth=70)
+    return p
+
+
+def feather(p, a, b, out, w, tint, shade_):
+    """A shingle from a to b, its free end lifted and rounded."""
+    d = b - a
+    long = d.length
+    d.normalize()
+    side = d.cross(Vector(out)).normalized()
+    n = side.cross(d).normalized()
+    if n.dot(Vector(out)) < 0:
+        n = -n
+    outline = [(0, -w * 0.36), (long * 0.55, -w * 0.5), (long * 0.85, -w * 0.38), (long, 0), (long * 0.85, w * 0.38), (long * 0.55, w * 0.5), (0, w * 0.36)]
+    m = Matrix((d, side, n)).transposed().to_4x4()
+    m.translation = a
+    kept = p.origin
+    p.origin = kept @ m
+    p.slab(outline, 0.0035, "painted", bevel=0.0010, tint=tuple(c * shade_ for c in tint), grain=0)
+    p.origin = kept
+
+
+def clock():
+    """3: it stopped because somebody inside asked it to."""
+    p = Part("Prize 3", 703)
+    r = p.random
+    low = -0.180
+    # Feet, waist, shoulders: a small stout person.
+    for s in (-1, 1):
+        def claw(P, s=s):
+            d = cap(P, (s * 0.046, low + 0.050, 0.010), (s * 0.060, low + 0.018, 0.018), 0.017, 0.017)
+            for t in (-32, 0, 32):
+                a = math.radians(t + s * 14)
+                tip = (s * 0.062 + math.sin(a) * 0.050, low + 0.007, 0.022 + math.cos(a) * 0.050)
+                d = smin(d, chain(P, [(s * 0.060, low + 0.016, 0.018), ((s * 0.060 + tip[0]) / 2, low + 0.020, (0.018 + tip[2]) / 2), tip], [0.013, 0.0115, 0.0065], 0.005), 0.008)
+            d = smin(d, cap(P, (s * 0.060, low + 0.014, 0.014), (s * 0.074, low + 0.008, -0.034), 0.011, 0.006), 0.008)
+            return smax(d, -(P[:, 1] - low), 0.001)
+        sculpt(p, claw, (min(s * 0.02, s * 0.12), low - 0.005, -0.05), (max(s * 0.02, s * 0.12), low + 0.07, 0.09), "brass", 420, 0.0048, rub=0.4)
+    w, d = 0.124, 0.088
+    y0, y1 = low + 0.046, 0.010
+    side = [(-w / 2 - 0.006, y0), (w / 2 + 0.006, y0), (w / 2, y0 + 0.030), (w / 2 - 0.008, -0.050), (w / 2 + 0.004, y1), (-w / 2 - 0.004, y1), (-w / 2 + 0.008, -0.050), (-w / 2, y0 + 0.030)]
+    window = [(-0.040, y0 + 0.022), (0.040, y0 + 0.022), (0.040, -0.040), *arc((0, -0.040), 0.040, 0, 180, 8)[1:-1], (-0.040, -0.040)]
+    p.slab(side, 0.012, "wood", at=(0, 0, d / 2 - 0.012), holes=[window], bevel=0.003, grain=1, tint=(1.15, 1.05, 1.0))
+    p.slab(side, 0.010, "wood", at=(0, 0, -d / 2), holes=[round_rect(0, -0.068, 0.076, 0.090, 0.012, 3)], bevel=0.003, grain=1)
+    for s in (-1, 1):
+        p.box((s * (w / 2 - 0.009), (y0 + y1) / 2, 0), (0.010, y1 - y0 - 0.004, d - 0.018), "wood", grain=1, bevel=0.001)
+    for y, g in ((y0 - 0.002, 0.024), (y0 + 0.010, 0.012)):
+        p.box((0, y, 0), (w + g, 0.013, d + g), "wood_dark", bevel=0.004)
+    p.box((0, y0 + 0.018, 0), (w - 0.02, 0.004, d - 0.022), "wood_dark", bevel=0)
+    p.tube([(a, b, d / 2 + 0.0005) for a, b in window], 0.0030, "brass", sides=6, bend=0.004, closed=True)
+    for s in (-1, 1):
+        p.box((s * (w / 2 - 0.0155), -0.062, 0), (0.002, 0.120, d - 0.026), "glow", bevel=0, tint=(0.045, 0.022, 0.009))
+    p.box((0, y1 - 0.004, 0), (w - 0.03, 0.002, d - 0.026), "glow", bevel=0, tint=(0.030, 0.014, 0.006))
+    # The glass door stands open on its hinges.
+    with p.at((-0.043, 0, d / 2 + 0.003), (0, -112, 0)):
+        frame = [(a + 0.043, b) for a, b in window]
+        p.slab(frame, 0.008, "wood", at=(0, 0, -0.004), holes=[[(0.040 + (a - 0.040) * 0.80, -0.078 + (b + 0.078) * 0.86) for a, b in frame]], bevel=0.0015, tint=(1.15, 1.05, 1.0))
+        p.box((0.040, -0.078, 0), (0.0030, 0.112, 0.004), "brass", bevel=0)
+        p.box((0.040, -0.072, 0), (0.066, 0.0030, 0.004), "brass", bevel=0)
+        for y in (-0.110, -0.050):
+            p.rod((-0.002, y, 0), 0.0038, 0.016, "brass", sides=6, bevel=0)
+        p.ball((0.080, -0.075, 0.004), 0.0045, "brass", detail=1)
+    # The head: a drum, a dial, two bells for ears.
+    kept, p.origin = p.origin, kit.place((0, 0.0165, 0), scale=0.92)
+    c = Vector((0, 0.052, 0))
+    p.lathe(c, [(0.0, -0.046), (0.082, -0.046), (0.092, -0.036), (0.092, 0.040), (0.098, 0.044), (0.098, 0.056), (0.088, 0.060), (0.080, 0.050)], "enamel_green", sides=28, turn=(90, 0, 0), bevel=0, smooth=35)
+    p.lathe(c, [(0.0985, 0.043), (0.1015, 0.050), (0.0985, 0.058), (0.088, 0.063), (0.081, 0.055), (0.081, 0.048)], "brass", sides=28, turn=(90, 0, 0), bevel=0, smooth=50)
+    p.rod(c + Vector((0, 0, 0.049)), 0.083, 0.004, "paper", axis="z", sides=28, bevel=0)
+    for k in range(12):
+        a = math.radians(30 * k)
+        big = k % 3 == 0
+        q = c + Vector((math.sin(a) * 0.070, math.cos(a) * 0.070, 0.0518))
+        p.box(q, (0.0065 if big else 0.0032, 0.015 if big else 0.010, 0.0014), "iron", bevel=0, turn=(0, 0, -30 * k))
+    # Keyholes for eyes, hands for a moustache: ten to two, for good.
+    for s in (-1, 1):
+        q = c + Vector((s * 0.029, 0.024, 0.052))
+        p.rod(q, 0.0085, 0.002, "brass", axis="z", sides=12, bevel=0)
+        p.rod(q + Vector((0, 0.001, 0.0012)), 0.0045, 0.002, "rubber", axis="z", sides=9, bevel=0)
+        p.box(q + Vector((0, -0.004, 0.0012)), (0.0036, 0.008, 0.002), "rubber", bevel=0)
+        p.tube([c + Vector((s * 0.018, 0.038, 0.053)), c + Vector((s * 0.030, 0.043 + 0.002 * s, 0.053)), c + Vector((s * 0.042, 0.036, 0.053))], 0.0020, "iron", sides=4, bend=0.01)
+    for a, long in ((-62, 0.060), (62, 0.044)):
+        with p.at(c + Vector((0, 0, 0.0545)), (0, 0, -a)):
+            hand = [(-0.0025, -0.010), (0.0025, -0.010), (0.0040, 0.004), (0.0065, long * 0.45), (0.0028, long * 0.72), (0.0, long), (-0.0028, long * 0.72), (-0.0065, long * 0.45), (-0.0040, 0.004)]
+            p.slab(hand, 0.0016, "iron", bevel=0)
+    p.rod(c + Vector((0, 0, 0.056)), 0.0070, 0.006, "gilt", axis="z", sides=10, bevel=0.0015)
+    for s in (-1, 1):
+        with p.at((s * 0.066, 0.128, 0.004), (0, 0, -s * 36)):
+            p.rod((0, 0.006, 0), 0.0045, 0.024, "steel", sides=6, bevel=0)
+            p.lathe((0, 0.014, 0), [(0.040, 0.0), (0.041, 0.003), (0.037, 0.014), (0.025, 0.026), (0.008, 0.032), (0.0, 0.032)], "brass", sides=16, bevel=0, smooth=60)
+            p.lathe((0, 0.014, 0), [(0.0395, 0.0005), (0.034, 0.012), (0.0, 0.026)], "iron", sides=16, bevel=0)
+            p.ball((0, 0.049, 0), 0.0058, "brass", detail=1, smooth=70)
+    p.tube([(0, 0.135, 0.004), (0, 0.158, 0.004)], 0.0036, "steel", sides=6, bend=0)
+    p.rod((0, 0.158, 0.004), 0.0085, 0.022, "leather", axis="x", sides=8, bevel=0.002)
+    head, p.origin = p.origin, kept
+    with p.at((0, -0.004, 0.004)):
+        inside(p, y0, d)
+    p.origin = head
+    # The back of the head: the works, and the key left in.
+    for x, y, rr, n in ((-0.024, 0.066, 0.034, 14), (0.026, 0.040, 0.026, 11), (0.030, 0.082, 0.016, 8)):
+        teeth = []
+        for k in range(n):
+            for t, q in ((0.0, 0.86), (0.25, 1.0), (0.5, 1.0), (0.75, 0.86)):
+                a = 2 * math.pi * (k + t) / n
+                teeth.append((x + math.cos(a) * rr * q, y + math.sin(a) * rr * q))
+        p.slab(teeth, 0.005, "brass" if n != 11 else "copper", at=(0, 0, -0.054 - (0.004 if n == 11 else 0)), bevel=0)
+        p.rod((x, y, -0.056), 0.005, 0.014, "steel", axis="z", sides=7, bevel=0)
+    p.rod((0.0, 0.020, -0.062), 0.004, 0.034, "steel", axis="z", sides=6, bevel=0)
+    for s in (-1, 1):
+        p.tube([(s * 0.012 + 0.010 * math.cos(t), 0.020 + 0.008 * math.sin(t), -0.080) for t in (k * math.pi / 4 for k in range(8))], 0.003, "steel", sides=5, bend=0, closed=True)
+    p.origin = kept
+    return p
+
+
+def inside(p, y0, d):
+    """The pendulum is tied back with a ribbon. There is a hammock."""
+    a, b = Vector((-0.050, -0.052, -0.004)), Vector((0.050, -0.046, -0.004))
+    # Hammock: a sling of striped cloth.
+    m = bmesh.new()
+    rows = []
+    for i in range(11):
+        t = i / 10
+        q = a.lerp(b, t)
+        sag = 0.040 * (1 - (2 * t - 1) ** 2)
+        wide = 0.004 + 0.021 * math.sin(math.pi * t) ** 0.7
+        rows.append([m.verts.new((q.x, q.y - sag + 0.012 * abs(k) * math.sin(math.pi * t), q.z + k * wide)) for k in (-1, -0.5, 0, 0.5, 1)])
+    for lo, hi in zip(rows, rows[1:]):
+        for k in range(4):
+            m.faces.new((lo[k], lo[k + 1], hi[k + 1], hi[k]))
+    m.normal_update()
+    two = m.copy()
+    for f in m.faces:
+        if f.normal.y < 0:
+            f.normal_flip()
+    for f in two.faces:
+        if f.normal.y > 0:
+            f.normal_flip()
+    p.add(m, "cotton", bevel=0, smooth=80, tint=(0.62, 0.20, 0.14))
+    p.add(two, "cotton", bevel=0, smooth=80, tint=(0.93, 0.80, 0.62), m=Matrix.Translation((0, -0.0012, 0)))
+    for q, s in ((a, -1), (b, 1)):
+        p.ball(q, 0.0040, "brass", detail=1)
+
+    # The sleeper: nose, ears, a blanket, one foot out.
+    def dozer(P):
+        e = ell(P, (0.004, -0.076, -0.004), (0.028, 0.0125, 0.0165), (0, 0, 6))
+        e = smin(e, ell(P, (-0.026, -0.066, -0.002), (0.0135, 0.0125, 0.0135)), 0.006)
+        e = smin(e, cap(P, (-0.026, -0.064, 0.010), (-0.024, -0.064, 0.017), 0.0050, 0.0030), 0.003)
+        for z in (-0.011, 0.007):
+            e = smin(e, cap(P, (-0.032, -0.058, z), (-0.041, -0.046, z * 1.3), 0.0048, 0.0030), 0.003)
+        return smin(e, cap(P, (0.028, -0.072, 0.008), (0.036, -0.070, 0.024), 0.0048, 0.0052), 0.004)
+
+    def paint(P):
+        return coat(P, (0.72, 0.52, 0.36), ((P[:, 0] > -0.012) & (P[:, 0] < 0.030), (0.30, 0.42, 0.55)), ((P[:, 0] > -0.012) & (P[:, 0] < -0.005), (0.93, 0.86, 0.70)))
+
+    sculpt(p, dozer, (-0.05, -0.095, -0.03), (0.045, -0.035, 0.032), "white", 420, 0.0034, paint)
+    p.ball((-0.0235, -0.0635, 0.0195), 0.0026, "rubber", detail=1)
+    p.tube([(-0.034, -0.0625, 0.0105), (-0.0305, -0.0655, 0.0118), (-0.0275, -0.0630, 0.0122)], 0.0010, "rubber", sides=3, bend=0)
+    # Night light, slippers, a book face down.
+    p.rod((0.028, y0 + 0.031, 0.004), 0.0085, 0.014, "copper", sides=8, bevel=0)
+    p.ball((0.028, y0 + 0.044, 0.004), 0.0070, "glow", detail=1, tint=(0.50, 0.30, 0.10))
+    for z in (0.004, 0.017):
+        p.ball((-0.022, y0 + 0.024, z), 0.0055, "white", squash=(1.7, 0.7, 0.8), detail=1, tint=(0.62, 0.20, 0.14))
+    p.box((0.004, y0 + 0.0225, 0.018), (0.018, 0.003, 0.013), "enamel_blue", turn=(0, 20, 0), bevel=0)
+    # The pendulum, drawn aside.
+    p.tube([(0.0, 0.005, -0.028), (0.028, -0.062, -0.026)], 0.0020, "brass", sides=5, bend=0)
+    p.lathe((0.033, -0.072, -0.026), [(0, -0.004), (0.014, -0.002), (0.014, 0.002), (0, 0.004)], "gilt", sides=14, turn=(90, 0, 0), bevel=0)
+    p.tube([(0.030, -0.056, -0.022), (0.052, -0.048, -0.020)], 0.0020, "cotton", sides=4, bend=0, tint=(0.62, 0.20, 0.14))
+
+
+PRIZES = (marble, ziggurat, duck, clock)
+
+
+def made_to_fit(i):
+    p = PRIZES[i]()
+    p.name = f"Prize {i}"
+    if p.name == "Prize 2":
+        bmesh.ops.transform(p.bm, matrix=kit.place((0, -0.009, 0), scale=0.95), verts=p.bm.verts)
+    return p
+
+
+def prize(i):
+    p = made_to_fit(i)
+    return done(p, 0.05, 0.7)
+
+
+# ---- The gaps they leave -------------------------------------------------------------------------------
+
+
+def outline(part, grow=1.0, spread=0.0, cell=0.0015, close=0.006):
+    """The part's shadow on a wall, as one loop of (x, y) points, anticlockwise."""
+    from PIL import Image, ImageDraw, ImageFilter
+    half = 0.26
+    n = int(2 * half / cell)
+    image = Image.new("L", (n, n), 0)
+    draw = ImageDraw.Draw(image)
+    for f in part.bm.faces:
+        draw.polygon([((l.vert.co.x * grow + half) / cell, (l.vert.co.y * grow + half) / cell) for l in f.loops], fill=255, outline=255)
+    odd = lambda r: 2 * max(1, round(r / cell)) + 1
+
+    def disk(img, r, bigger):
+        a = np.array(img) > 127
+        k = max(1, round(r / cell))
+        out = a.copy()
+        for dy in range(-k, k + 1):
+            for dx in range(-k, k + 1):
+                if dx * dx + dy * dy <= k * k:
+                    moved = np.roll(np.roll(a, dy, 0), dx, 1)
+                    out = (out | moved) if bigger else (out & moved)
+        return Image.fromarray((out * 255).astype(np.uint8))
+
+    image = disk(disk(image, close + spread, True), close, False)
+    a = np.pad(np.array(image) > 127, 1)
+    # Walk the edge between in and out.
+    step = {}
+    ys, xs = np.nonzero(a)
+    for y, x in zip(ys.tolist(), xs.tolist()):
+        if not a[y - 1, x]:
+            step.setdefault((x, y), []).append((x + 1, y))
+        if not a[y, x + 1]:
+            step.setdefault((x + 1, y), []).append((x + 1, y + 1))
+        if not a[y + 1, x]:
+            step.setdefault((x + 1, y + 1), []).append((x, y + 1))
+        if not a[y, x - 1]:
+            step.setdefault((x, y + 1), []).append((x, y))
+    loops = []
+    while step:
+        start = next(iter(step))
+        at, loop = start, []
+        while at in step:
+            loop.append(at)
+            nexts = step[at]
+            to = nexts.pop()
+            if not nexts:
+                del step[at]
+            at = to
+            if at == start:
+                break
+        loops.append(loop)
+    loop = np.array(max(loops, key=len), float)
+    for _ in range(6):
+        loop = (np.roll(loop, 1, 0) + 2 * loop + np.roll(loop, -1, 0)) / 4
+    points = [((x - 1) * cell - half, (y - 1) * cell - half) for x, y in loop]
+    # Keep only the points that matter.
+    def thin(q, eps):
+        if len(q) < 3:
+            return q
+        p0, p1 = np.array(q[0]), np.array(q[-1])
+        d = p1 - p0
+        rel = np.array(q) - p0
+        off = np.abs(rel[:, 0] * d[1] - rel[:, 1] * d[0]) / (np.hypot(*d) + 1e-12)
+        k = int(off.argmax())
+        if off[k] < eps:
+            return [q[0], q[-1]]
+        return thin(q[:k + 1], eps)[:-1] + thin(q[k:], eps)
+
+    m = len(points) // 2
+    return (thin(points[:m + 1], 0.0010)[:-1] + thin(points[m:] + points[:1], 0.0010)[:-1])
+
+
+def gap(i):
+    """The hole in the wall that prize i fills: same axes, same origin, a little larger, lying in x-y from z = 0 to 0.02."""
+    line = outline(made_to_fit(i), 1.08)
+    p = Part(f"Gap {i}", 750 + i)
+    p.slab(line, 0.014, "rubber", at=(0, 0, 0), bevel=0, tint=(0.55, 0.55, 0.60))
+    p.tube([(x, y, 0.0145) for x, y in line], 0.0048, "brass", sides=5, bend=0, closed=True, smooth=50)
+    whole(p)
+    return p
+
+
+# ==== Puppets for the toy theatre ===========================================================================
+# Fretsawn ply, painted by someone patient, each on a stick in a foot. Feet at the origin.
+
+PLY = 0.0045
+
+
+def ply(p, points, tint, layer=0, surface="painted", thick=PLY, edge=True, bevel=0.0006):
+    """One painted shape. Layer 0 is the backing ply; each layer after it sits on the last."""
+    z = layer * 0.0022
+    p.slab(points, thick if layer == 0 else 0.0024, surface, at=(0, 0, z - (thick if layer == 0 else 0)), bevel=bevel, tint=tint)
+
+
+def oval(x, y, rx, ry=None, n=14, a0=0, a1=360):
+    ry = ry or rx
+    full = abs(a1 - a0) >= 360
+    m = n if full else n + 1
+    return [(x + rx * math.cos(math.radians(a0 + (a1 - a0) * k / n)), y + ry * math.sin(math.radians(a0 + (a1 - a0) * k / n))) for k in range(m)]
+
+
+def footing(p, y, wide=0.030):
+    p.rod((0, y / 2 + 0.004, -0.007), 0.0032, y + 0.012, "wood_pale", sides=6, bevel=0)
+    p.box((0, 0.004, -0.007), (wide, 0.008, 0.020), "wood_dark", bevel=0.002)
+    p.ball((0, y + 0.012, -0.0075), 0.0035, "brass", detail=1)
+
+
+def puppet(k):
+    names = ("Rations", "Gas", "Cryo", "Seedlings", "Scrap", "Idol")
+    p = Part(f"Puppet {names[k]}", 800 + k)
+    b = 0.018
+    dark, cream, red, blue = (0.20, 0.14, 0.11), (0.93, 0.86, 0.70), (0.62, 0.18, 0.13), (0.22, 0.34, 0.46)
+    if k == 0:
+        footing(p, b)
+        ply(p, [(-0.038, b), (0.038, b), (0.040, b + 0.040), (0.044, b + 0.064), (0.040, b + 0.074), (0.024, b + 0.074), (0.002, b + 0.066), (-0.001, b + 0.078), (-0.002, b + 0.096), (-0.031, b + 0.096), (-0.028, b + 0.078), (-0.040, b + 0.060), (-0.040, b + 0.040)], dark)
+        ply(p, [(x - 0.018, y + b + 0.058) for x, y in ((-0.017, -0.022), (0.017, -0.022), (0.019, 0.0), (0.006, 0.018), (0.013, 0.034), (0.0, 0.029), (-0.011, 0.034), (-0.005, 0.018), (-0.019, 0.0))], cream, 1, "cotton")
+        ply(p, [(-0.025, b + 0.0745), (-0.011, b + 0.0745), (-0.011, b + 0.0775), (-0.025, b + 0.0775)], red, 2)
+        ply(p, [(0.0155 + x * 0.94 - y * 0.34, b + 0.056 + x * 0.34 + y * 0.94) for x, y in oval(0, 0, 0.0255, 0.0135, n=16)], (0.66, 0.38, 0.17), 1)
+        for x in (-0.012, 0.0, 0.012):
+            ply(p, [(0.0155 + (x + u) * 0.94 - v * 0.34, b + 0.056 + (x + u) * 0.34 + v * 0.94) for u, v in ((-0.0045, -0.007), (-0.0015, -0.007), (0.0045, 0.008), (0.0015, 0.008))], cream, 2)
+        for j in range(3):
+            ply(p, [(-0.037, b + 0.0015 + j * 0.0135), (0.037, b + 0.001 + j * 0.0135), (0.037, b + 0.0125 + j * 0.0135), (-0.037, b + 0.012 + j * 0.0135)], (0.60, 0.36, 0.20) if j != 1 else (0.72, 0.47, 0.28), 2)
+        for x, y in ((0.000, 0.047), (0.004, 0.033), (0.009, 0.019), (0.019, 0.012), (0.028, 0.021)):
+            ply(p, oval(x, b + y, 0.0050 if y > 0.013 else 0.0070, 0.0078 if y > 0.013 else 0.0045, n=9), (0.50, 0.13, 0.09), 3)
+    elif k == 1:
+        footing(p, b)
+        ply(p, [(-0.030, b), (0.030, b), (0.031, b + 0.007), (0.036, b + 0.020), (0.036, b + 0.036), (0.026, b + 0.054), (0.013, b + 0.064), (0.014, b + 0.080), (0.008, b + 0.080), (0.008, b + 0.086), (0.019, b + 0.088), (0.019, b + 0.095), (-0.019, b + 0.095), (-0.019, b + 0.088), (-0.008, b + 0.086), (-0.008, b + 0.080), (-0.014, b + 0.080), (-0.013, b + 0.064), (-0.026, b + 0.054), (-0.036, b + 0.036), (-0.036, b + 0.020), (-0.031, b + 0.007)], dark)
+        ply(p, [(-0.027, b + 0.008), (0.027, b + 0.008), (0.033, b + 0.021), (0.033, b + 0.035), (0.023, b + 0.052), (0.009, b + 0.061), (-0.009, b + 0.061), (-0.023, b + 0.052), (-0.033, b + 0.035), (-0.033, b + 0.021)], red, 1)
+        ply(p, [(-0.0335, b + 0.019), (0.0335, b + 0.019), (0.0338, b + 0.030), (-0.0338, b + 0.030)], cream, 2)
+        ply(p, oval(0, b + 0.044, 0.0095), (0.75, 0.52, 0.20), 2, "brass")
+        ply(p, oval(0, b + 0.044, 0.0070), cream, 3)
+        ply(p, [(-0.0008, b + 0.043), (0.0010, b + 0.043), (0.0045, b + 0.049), (0.0035, b + 0.0495)], dark, 4)
+        ply(p, [(-0.017, b + 0.0893), (0.017, b + 0.0893), (0.017, b + 0.0938), (-0.017, b + 0.0938)], cream, 1)
+        ply(p, [(-0.010, b + 0.066), (0.010, b + 0.066), (0.011, b + 0.078), (-0.011, b + 0.078)], red, 1)
+        for s in (-1, 1):
+            ply(p, oval(s * 0.024, b + 0.0045, 0.0105, 0.0050), (0.75, 0.52, 0.20), 1, "brass")
+    elif k == 2:
+        footing(p, b)
+        q = 0.039
+        ply(p, [(-q, b), (q, b), (q, b + 0.080), (-q, b + 0.080)], (0.10, 0.12, 0.16))
+        for x0, y0, x1, y1 in ((-q, 0.072, q, 0.080), (-q, 0.0, -q + 0.008, 0.074), (q - 0.008, 0.0, q, 0.074), (-q, 0.0, q, 0.010)):
+            ply(p, [(x0, b + y0), (x1, b + y0), (x1, b + y1), (x0, b + y1)], (0.55, 0.56, 0.58), 2, "steel")
+        ply(p, [(-q, b), (q, b), (q, b + 0.016), (0.026, b + 0.011), (0.018, b + 0.018), (0.008, b + 0.010), (-0.006, b + 0.013), (-0.016, b + 0.009), (-0.028, b + 0.020), (-q, b + 0.012)], (0.92, 0.98, 1.0), 3, "frost")
+        for j, l in enumerate((0.014, 0.008, 0.017, 0.007, 0.012)):
+            x = -0.026 + j * 0.013
+            ply(p, [(x - 0.0035, b + 0.074), (x, b + 0.074 - l), (x + 0.0035, b + 0.074)], (0.92, 0.98, 1.0), 3, "frost")
+        ply(p, oval(0, b + 0.040, 0.0265, n=18), (0.42, 0.62, 0.74), 1, "frost")
+        ply(p, oval(0, b + 0.040, 0.0175, n=16), (0.012, 0.10, 0.16), 2, "glow")
+        spiral = [((0.0125 - 0.0100 * t) * math.cos(t * 8), b + 0.040 + (0.0125 - 0.0100 * t) * math.sin(t * 8), 0.0085) for t in (j / 14 for j in range(15))]
+        p.tube(spiral, 0.0020, "glow", sides=4, bend=0, tint=(0.10, 0.34, 0.40))
+    elif k == 3:
+        footing(p, b)
+        ply(p, [(-0.036, b), (0.036, b), (0.038, b + 0.026), (-0.038, b + 0.026)], (0.55, 0.32, 0.18), 1, "wood")
+        ply(p, [(-0.035, b + 0.024), (0.035, b + 0.024), (0.030, b + 0.030), (-0.030, b + 0.030)], (0.16, 0.10, 0.07))
+        for x, tall, lean, c in ((-0.022, 0.044, -0.006, (0.34, 0.50, 0.22)), (0.002, 0.062, 0.002, (0.22, 0.40, 0.18)), (0.024, 0.040, 0.007, (0.42, 0.56, 0.24))):
+            y = b + 0.024
+            ply(p, [(x - 0.0014, y), (x + 0.0014, y), (x + lean + 0.0011, y + tall), (x + lean - 0.0011, y + tall)], (0.24, 0.36, 0.14))
+            n = 3 if tall > 0.05 else 2
+            for j in range(n):
+                t = 0.30 + 0.45 * j / max(1, n - 1)
+                for s in (-1, 1):
+                    cx, cy = x + lean * t, y + tall * t + (0.004 if s > 0 else 0)
+                    l = 0.0185 - 0.0035 * j
+                    ply(p, [(cx, cy), (cx + s * l * 0.35, cy + 0.0005), (cx + s * l * 0.85, cy + l * 0.38), (cx + s * l, cy + l * 0.75), (cx + s * l * 0.55, cy + l * 0.62), (cx + s * l * 0.15, cy + l * 0.32)][::s], c, 0 if s < 0 else 1)
+            tx, ty = x + lean, y + tall
+            if tall > 0.05:
+                for j in range(5):
+                    a = 90 + 72 * j
+                    ply(p, oval(tx + 0.0052 * math.cos(math.radians(a)), ty + 0.002 + 0.0052 * math.sin(math.radians(a)), 0.0042, n=7), cream, 1)
+                ply(p, oval(tx, ty + 0.002, 0.0034, n=8), (0.90, 0.66, 0.20), 2)
+            else:
+                ply(p, [(tx, ty - 0.004), (tx + 0.006, ty + 0.004), (tx, ty + 0.014), (tx - 0.006, ty + 0.004)], c, 1)
+        ply(p, [(-0.003, b + 0.048), (0.0075, b + 0.048), (0.0075, b + 0.054), (-0.003, b + 0.054)], red, 2)
+        ply(p, [(0.0030, b + 0.050), (0.0080, b + 0.050), (0.0095, b + 0.036), (0.0045, b + 0.036)], red, 2)
+        for s in (-1, 1):
+            p.tube([(s * 0.036, b + 0.006, 0.001), (s * 0.041, b + 0.046, 0.001), (s * 0.034, b + 0.060, 0.001)], 0.0018, "wood_pale", sides=5, bend=0.012)
+    elif k == 4:
+        b = 0.024
+        footing(p, b, 0.044)
+        c = b + 0.026
+        ply(p, [(-0.074, c - 0.020), (0.068, c - 0.024), (0.080, c - 0.014), (0.072, c - 0.008), (0.086, c + 0.004), (0.070, c + 0.010), (0.076, c + 0.022), (0.030, c + 0.026), (-0.030, c + 0.022), (-0.074, c + 0.016)], dark)
+        blades = []
+        for j in range(3):
+            a = math.radians(90 + 120 * j)
+            u, v = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+            ply(p, [(-0.074 + u[0] * t * 0.034 + v[0] * w * 0.013, c + u[1] * t * 0.034 + v[1] * w * 0.013) for t, w in ((0.1, -0.3), (0.55, -0.9), (0.95, -0.5), (1.0, 0.2), (0.75, 0.8), (0.3, 0.4))], (0.85, 0.62, 0.28), 1, "brass")
+        ply(p, oval(-0.074, c, 0.008), (1, 1, 1), 2, "brass")
+        girder_ = [(-0.058, c - 0.022), (0.070, c - 0.024), (0.076, c - 0.017), (0.068, c - 0.010), (-0.058, c - 0.008)]
+        ply(p, girder_, cream, 1)
+        for j in range(6):
+            ply(p, oval(-0.046 + j * 0.021, c - 0.0155, 0.0042, n=8), dark, 2)
+        ply(p, [(-0.052, c - 0.004), (0.078, c - 0.003), (0.082, c + 0.004), (0.074, c + 0.006), (-0.052, c + 0.005)], (0.55, 0.28, 0.18), 1, "copper")
+        ply(p, [(-0.040, c - 0.004), (0.030, c - 0.006), (0.036, c + 0.004), (0.028, c + 0.012), (0.034, c + 0.024), (-0.030, c + 0.026), (-0.044, c + 0.016), (-0.036, c + 0.006)], red, 2)
+        ply(p, oval(-0.004, c + 0.010, 0.0095), (1, 1, 1), 3, "brass")
+        ply(p, oval(-0.004, c + 0.010, 0.0065), (0.10, 0.14, 0.18), 4)
+        for x in (-0.050, 0.050):
+            for j in range(3):
+                xx = x + (j - 1) * 0.0045
+                ply(p, [(xx - 0.0017, c - 0.027), (xx + 0.0017, c - 0.027), (xx + 0.0017, c + 0.027), (xx - 0.0017, c + 0.027)], (0.80, 0.68, 0.48), 3, "cotton", bevel=0)
+            knot(p, (x, c + 0.006, 0.013), 0.0017, 0.009, tint=(0.80, 0.68, 0.48))
+    else:
+        b = 0.024
+        footing(p, b, 0.044)
+        gold, shade_, light = (0.80, 0.56, 0.17), (0.50, 0.32, 0.10), (0.92, 0.74, 0.34)
+        c = b + 0.020
+        ply(p, [(-0.090, b), (0.090, b), (0.090, b + 0.005), (-0.090, b + 0.005)], (0.60, 0.36, 0.20), 1, "wood")
+        # Hat, head, belly, robe, feet, plinth: lying down, nose to the sky.
+        fig = [(-0.082, c - 0.006), (-0.086, c + 0.002), (-0.080, c + 0.010), (-0.066, c + 0.014), (-0.064, c + 0.018), (-0.058, c + 0.018), (-0.054, c + 0.016), (-0.048, c + 0.019), (-0.044, c + 0.027), (-0.039, c + 0.024), (-0.036, c + 0.016), (-0.026, c + 0.008),
+               (-0.018, c + 0.014), (0.000, c + 0.024), (0.016, c + 0.020), (0.030, c + 0.011), (0.050, c + 0.009), (0.053, c + 0.023), (0.060, c + 0.024), (0.063, c + 0.010), (0.066, c + 0.022), (0.082, c + 0.022), (0.082, c - 0.014), (-0.030, c - 0.014), (-0.036, c - 0.010), (-0.062, c - 0.010)]
+        ply(p, fig, gold, 0)
+        ply(p, [(-0.062, c - 0.008), (-0.058, c - 0.008), (-0.056, c + 0.015), (-0.061, c + 0.016)], shade_, 1)
+        ply(p, [(-0.074, c - 0.006), (-0.071, c - 0.007), (-0.069, c + 0.011), (-0.073, c + 0.010)], shade_, 1)
+        ply(p, oval(-0.047, c + 0.0125, 0.0036, 0.0036, n=9), cream, 1)
+        ply(p, oval(-0.047, c + 0.0140, 0.0018, 0.0018, n=7), dark, 2)
+        ply(p, [(-0.039, c + 0.016), (-0.034, c + 0.013), (-0.033, c + 0.004), (-0.030, c - 0.003), (-0.034, c - 0.001), (-0.037, c + 0.006), (-0.040, c + 0.010)], dark, 1)
+        ply(p, [(-0.022, c - 0.008), (0.012, c - 0.006), (0.018, c + 0.012), (0.006, c + 0.019), (-0.002, c + 0.017), (0.008, c + 0.009), (0.004, c + 0.001), (-0.020, c + 0.000)], light, 1)
+        ply(p, [(0.066, c - 0.014), (0.082, c - 0.014), (0.082, c + 0.022), (0.066, c + 0.022)], shade_, 1)
+        ply(p, [(0.071, c - 0.012), (0.077, c - 0.012), (0.077, c + 0.020), (0.071, c + 0.020)], light, 2)
+        ply(p, [(0.020, b + 0.003), (0.026, b + 0.003), (0.0245, c + 0.0165), (0.019, c + 0.0190)], (0.42, 0.26, 0.16), 2, "leather")
+        ply(p, [(-0.066, c - 0.015), (-0.030, c - 0.015), (-0.028, c - 0.009), (-0.066, c - 0.009)], (1.1, 1, 1), 2, "velvet")
+        p.tube([(0.003, c + 0.017, 0.004), (-0.004, c + 0.030, 0.005), (-0.010, c + 0.036, 0.005)], 0.0011, "leaf", sides=4, bend=0.01)
+        for j in range(5):
+            a = math.radians(72 * j)
+            ply(p, oval(-0.0115 + 0.0035 * math.cos(a), c + 0.0375 + 0.0035 * math.sin(a), 0.0028, n=6), cream, 2)
+        ply(p, oval(-0.0115, c + 0.0375, 0.0022, n=6), (0.90, 0.66, 0.20), 3)
+    return done(p, 0.03, 0.6, 20)
+
+
+# ==== For the scale: one crate, one thing worth having =============================================================
+
+
+def token_crate():
+    """Brass, 12 cm, sat in the dish by its feet and tied to nothing: the ring is for lifting it out."""
+    p = Part("Balance crate", 900)
+    h = 0.046
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            p.box((sx * (h - 0.004), -0.012, sz * (h - 0.004)), (0.014, 0.092, 0.014), "brass", bevel=0.003, grain=1)
+            p.ball((sx * (h - 0.004), 0.037, sz * (h - 0.004)), 0.0072, "brass", detail=1, smooth=70)
+    p.box((0, -0.014, 0), (2 * h - 0.014, 0.076, 2 * h - 0.014), "iron", bevel=0)
+    for f in range(4):
+        with p.at((0, 0, 0), (0, 90 * f, 0)):
+            for k in range(3):
+                p.box((0, -0.040 + k * 0.0265, h - 0.002), (2 * h - 0.004, 0.022, 0.006), "brass", bevel=0.002, grain=0, turn=(0, 0, (-1.5, 1.0, 0.0)[k]))
+                for s in (-1, 1):
+                    nail(p, (s * (h - 0.006), -0.040 + k * 0.0265, h + 0.001), (0, 0, 1), "steel", 0.0032)
+            if f % 2 == 0:
+                p.box((0, -0.013, h + 0.002), (0.108, 0.010, 0.004), "brass", turn=(0, 0, 38), bevel=0.0015, grain=0)
+    p.box((0, 0.026, 0), (2 * h - 0.006, 0.008, 2 * h - 0.006), "brass", bevel=0.003)
+    p.lathe((0, 0.030, 0), [(0, 0), (0.012, 0), (0.008, 0.006), (0, 0.008)], "steel", sides=8, bevel=0)
+    p.tube([(0.013 * math.cos(t), 0.049 + 0.013 * math.sin(t), 0) for t in (k * math.pi / 6 for k in range(12))], 0.0030, "steel", sides=6, bend=0, closed=True)
+    return done(p, 0.04, 0.7, 24)
+
+
+def token_prize():
+    """A gilt star on a cushion. Nobody has ever been asked to say what it is a prize for."""
+    p = Part("Balance prize", 901)
+    cushion(p, (0, -0.046, 0), (0.046, 0.016, 0.046), "velvet", (1.3, 1.1, 1.1))
+    p.lathe((0, -0.034, 0), [(0.0, 0.0), (0.020, 0.0), (0.021, 0.004), (0.010, 0.009), (0.007, 0.018), (0, 0.018)], "brass", sides=10, bevel=0)
+    star = []
+    for k in range(16):
+        a = math.radians(90 + 22.5 * k)
+        rr = (0.040 if k % 4 == 0 else 0.030) if k % 2 == 0 else 0.0165
+        star.append((rr * math.cos(a), 0.018 + rr * math.sin(a)))
+    b = bmesh.new()
+    ring_ = [b.verts.new((x, y, 0)) for x, y in star]
+    for z in (0.011, -0.011):
+        tip = b.verts.new((0, 0.018, z))
+        for k in range(16):
+            f = (ring_[k], ring_[(k + 1) % 16], tip)
+            b.faces.new(f if z > 0 else tuple(reversed(f)))
+    p.add(b, "gilt", bevel=0, smooth=5, tint=(1.0, 0.98, 0.92))
+    for z in (1, -1):
+        p.ball((0, 0.018, z * 0.0095), 0.0082, "enamel_red", squash=(1, 1, 0.6), detail=1, smooth=20)
+    return done(p, 0.04, 0.7, 24)
 
 
 # ==== The list =====================================================================================
@@ -1707,7 +3441,9 @@ def good(body, scuffed, ruined, i, whole=None, heart=None, reach=0.10):
     out["Scuffed"], out["Ruined"] = scuffed(i, skin), ruined(i, skin)
     for key, part in out.items():
         if key != "Heart":
-            part.shade(reach=reach, strength=0.8, rays=28, others=[] if key == "Body" else [b])
+            done(part, reach, others=[] if key == "Body" else [b])
+        else:
+            done(part, 0.02, 0.3)
     return out
 
 
@@ -1717,3 +3453,14 @@ for _i in (0, 1):
     PARTS[f"Gas {_i}"] = lambda i=_i: good(gas, gas_scuffed, gas_ruined, i)
     PARTS[f"Cryo {_i}"] = lambda i=_i: good(cryo, cryo_scuffed, cryo_ruined, i, heart=sleeper)
     PARTS[f"Seedlings {_i}"] = lambda i=_i: good(seedlings, seedlings_scuffed, seedlings_ruined, i, whole=greenery)
+    PARTS[f"Scrap {_i}"] = lambda i=_i: good(scrap, scrap_scuffed, scrap_ruined, i)
+    PARTS[f"Idol {_i}"] = lambda i=_i: good(idol, idol_scuffed, idol_ruined, i, whole=nose)
+
+KINDS = ("Rations", "Gas", "Cryo", "Seedlings", "Scrap", "Idol")
+for _i in range(4):
+    PARTS[f"Prize {_i}"] = lambda i=_i: prize(i)
+    PARTS[f"Gap {_i}"] = lambda i=_i: gap(i)
+for _k, _name in enumerate(KINDS):
+    PARTS[f"Puppet {_name}"] = lambda k=_k: puppet(k)
+PARTS["Balance crate"], PARTS["Balance prize"] = token_crate, token_prize
+PIVOTS = {name: (0.0, 0.0, 0.0) for name in PARTS}

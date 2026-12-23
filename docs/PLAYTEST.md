@@ -2,18 +2,20 @@
 
 ## What works
 
-On December 22, 2026, in Unity 2022.3.22f1 with Worlds SDK 3.10.7:
+On December 23, 2026, in Unity 2022.3.22f1 with Worlds SDK 3.10.7:
 
-- Everything compiles, and the scene builds from one menu command. The SDK's Builder tab shows no blocking alerts.
+- Everything compiles, and the scene builds from one menu command. The SDK's Builder tab shows no alerts.
 - All 51 rules tests pass in Unity's own runtime.
-- A script plays whole hauls in ClientSim as a desktop player, once alone and once with the practice partner: load, launch, three jolts, three trades, prizes on their shelves, cast off, new haul. It uses ClientSim's own look rays and hands.
-- A standing desktop player can pick up all 12 goods and use all 8 rack cells.
+- With all the art in, a script plays whole hauls in ClientSim as a desktop player, once alone and once with the practice partner: load, launch, three jolts, up to three trades, prizes on their shelves, cast off, new haul. It uses ClientSim's own look rays and hands.
+- The busiest view has about 270,000 triangles in 520 pieces, before batching. The frame rate has not been measured.
 
 ## What nobody knows yet
 
 - Two real players. ClientSim has only one.
 - VR. Every check so far played as a desktop user.
 - Whether hauling feels good, and whether you would do it again.
+- What it sounds like. The sounds were checked by measuring them, and nobody has listened.
+- Quest. The art is made for PC.
 
 ## Checking it again
 
@@ -53,11 +55,12 @@ Then one headset and one desktop, or two headsets. Questions for Cassidy:
 | On Vive wands, things drop by themselves | [A known bug](https://feedback.vrchat.com/bug-reports/p/new-pickups-broken-for-vive-wands) in every Auto Hold mode but the old "Sometimes" | In `CargoGrip.Start`, set `VRC_Pickup.AutoHoldMode.Sometimes` for everyone, and choose Version 1.0 on the pickups |
 | A girder's loose end stutters for the person **not** dragging it | It is synced a few times a second | Expected. Judge whether it matters |
 | A hand still holds something after being brought aboard | An old VRChat bug with teleporting | Drop and retake. If it's common, drop held things first in `_ComeAboard` |
-| Everything is magenta | The Standard shader wasn't found | Reimport `Assets/SpaceTrucking/Materials` |
+| Something is magenta | A shader in `Art/Shaders` did not compile | The Console names the line |
+| A room is flat and evenly lit | Its light picture is missing or an old one | Run `art/build.py` for that room, and rebuild |
 | Works in Play mode, does nothing in VRChat | A behaviour crashed | Right Shift + backtick + 3 shows the log |
 
-Change `GreyBoxBuilder.cs` and rebuild rather than moving things in the scene: the next build overwrites it.
+Change `WorldBuilder.cs` (or `art/`) and rebuild rather than moving things in the scene: the next build overwrites it.
 
 ## Before uploading
 
-Uploading needs an [AI usage answer](https://creators.vrchat.com/worlds/ai-usage-disclosure) in the SDK. These scripts were written with AI, so **AI Code** applies.
+Uploading needs an [AI usage answer](https://creators.vrchat.com/worlds/ai-usage-disclosure) in the SDK. The scripts, and the code that makes the models, textures and sounds, were written with AI, so **AI Code** and **AI Assets** both apply.

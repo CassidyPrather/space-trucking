@@ -1,0 +1,337 @@
+{
+ "surfaces": [
+  {
+   "name": "brass",
+   "worn": true,
+   "r": 0.92,
+   "g": 0.7,
+   "b": 0.36,
+   "metal": 1.0,
+   "smooth": 0.85
+  },
+  {
+   "name": "canvas",
+   "worn": true,
+   "r": 0.45,
+   "g": 0.4,
+   "b": 0.31,
+   "metal": 0.0,
+   "smooth": 0.1
+  },
+  {
+   "name": "ceramic",
+   "worn": false,
+   "r": 1.0,
+   "g": 1.0,
+   "b": 1.0,
+   "metal": 0.0,
+   "smooth": 0.45
+  },
+  {
+   "name": "chalk",
+   "worn": true,
+   "r": 0.64,
+   "g": 0.6,
+   "b": 0.55,
+   "metal": 0.0,
+   "smooth": 0.3
+  },
+  {
+   "name": "cloud",
+   "worn": false,
+   "r": 1.0,
+   "g": 1.0,
+   "b": 1.0,
+   "metal": 0.0,
+   "smooth": 0.45
+  },
+  {
+   "name": "copper",
+   "worn": true,
+   "r": 0.85,
+   "g": 0.45,
+   "b": 0.28,
+   "metal": 1.0,
+   "smooth": 0.8
+  },
+  {
+   "name": "cotton",
+   "worn": true,
+   "r": 0.42,
+   "g": 0.36,
+   "b": 0.28,
+   "metal": 0.0,
+   "smooth": 0.1
+  },
+  {
+   "name": "deck",
+   "worn": true,
+   "r": 0.42,
+   "g": 0.29,
+   "b": 0.19,
+   "metal": 0.0,
+   "smooth": 0.4
+  },
+  {
+   "name": "enamel_blue",
+   "worn": true,
+   "r": 0.3,
+   "g": 0.29,
+   "b": 0.27,
+   "metal": 0.9,
+   "smooth": 0.55
+  },
+  {
+   "name": "enamel_cream",
+   "worn": true,
+   "r": 0.3,
+   "g": 0.29,
+   "b": 0.27,
+   "metal": 0.9,
+   "smooth": 0.55
+  },
+  {
+   "name": "enamel_green",
+   "worn": true,
+   "r": 0.3,
+   "g": 0.29,
+   "b": 0.27,
+   "metal": 0.9,
+   "smooth": 0.55
+  },
+  {
+   "name": "enamel_red",
+   "worn": true,
+   "r": 0.24,
+   "g": 0.2,
+   "b": 0.18,
+   "metal": 0.9,
+   "smooth": 0.5
+  },
+  {
+   "name": "foliage",
+   "worn": false,
+   "r": 1.0,
+   "g": 1.0,
+   "b": 1.0,
+   "metal": 0.0,
+   "smooth": 0.45
+  },
+  {
+   "name": "frost",
+   "worn": true,
+   "r": 0.93,
+   "g": 0.97,
+   "b": 1.0,
+   "metal": 0.0,
+   "smooth": 0.85
+  },
+  {
+   "name": "gilt",
+   "worn": true,
+   "r": 1.0,
+   "g": 0.82,
+   "b": 0.42,
+   "metal": 1.0,
+   "smooth": 0.9
+  },
+  {
+   "name": "glow",
+   "worn": false,
+   "r": 1.0,
+   "g": 1.0,
+   "b": 1.0,
+   "metal": 0.0,
+   "smooth": 0.45
+  },
+  {
+   "name": "grating",
+   "worn": true,
+   "r": 0.52,
+   "g": 0.52,
+   "b": 0.5,
+   "metal": 1.0,
+   "smooth": 0.7
+  },
+  {
+   "name": "ice",
+   "worn": false,
+   "r": 1.0,
+   "g": 1.0,
+   "b": 1.0,
+   "metal": 0.0,
+   "smooth": 0.45
+  },
+  {
+   "name": "iron",
+   "worn": true,
+   "r": 0.26,
+   "g": 0.26,
+   "b": 0.26,
+   "metal": 0.95,
+   "smooth": 0.62
+  },
+  {
+   "name": "leaf",
+   "worn": false,
+   "r": 1.0,
+   "g": 1.0,
+   "b": 1.0,
+   "metal": 0.0,
+   "smooth": 0.45
+  },
+  {
+   "name": "leather",
+   "worn": true,
+   "r": 0.42,
+   "g": 0.26,
+   "b": 0.16,
+   "metal": 0.0,
+   "smooth": 0.4
+  },
+  {
+   "name": "linen",
+   "worn": false,
+   "r": 1.0,
+   "g": 1.0,
+   "b": 1.0,
+   "metal": 0.0,
+   "smooth": 0.45
+  },
+  {
+   "name": "painted",
+   "worn": true,
+   "r": 0.52,
+   "g": 0.36,
+   "b": 0.21,
+   "metal": 0.0,
+   "smooth": 0.3
+  },
+  {
+   "name": "paper",
+   "worn": false,
+   "r": 1.0,
+   "g": 1.0,
+   "b": 1.0,
+   "metal": 0.0,
+   "smooth": 0.45
+  },
+  {
+   "name": "rubber",
+   "worn": false,
+   "r": 1.0,
+   "g": 1.0,
+   "b": 1.0,
+   "metal": 0.0,
+   "smooth": 0.45
+  },
+  {
+   "name": "rug",
+   "worn": false,
+   "r": 1.0,
+   "g": 1.0,
+   "b": 1.0,
+   "metal": 0.0,
+   "smooth": 0.45
+  },
+  {
+   "name": "rust",
+   "worn": true,
+   "r": 0.35,
+   "g": 0.33,
+   "b": 0.31,
+   "metal": 0.9,
+   "smooth": 0.5
+  },
+  {
+   "name": "skin",
+   "worn": false,
+   "r": 1.0,
+   "g": 1.0,
+   "b": 1.0,
+   "metal": 0.0,
+   "smooth": 0.45
+  },
+  {
+   "name": "soil",
+   "worn": false,
+   "r": 1.0,
+   "g": 1.0,
+   "b": 1.0,
+   "metal": 0.0,
+   "smooth": 0.45
+  },
+  {
+   "name": "steel",
+   "worn": true,
+   "r": 0.52,
+   "g": 0.52,
+   "b": 0.5,
+   "metal": 1.0,
+   "smooth": 0.75
+  },
+  {
+   "name": "stone",
+   "worn": true,
+   "r": 0.4,
+   "g": 0.39,
+   "b": 0.38,
+   "metal": 0.0,
+   "smooth": 0.3
+  },
+  {
+   "name": "velvet",
+   "worn": false,
+   "r": 1.0,
+   "g": 1.0,
+   "b": 1.0,
+   "metal": 0.0,
+   "smooth": 0.45
+  },
+  {
+   "name": "white",
+   "worn": false,
+   "r": 1.0,
+   "g": 1.0,
+   "b": 1.0,
+   "metal": 0.0,
+   "smooth": 0.45
+  },
+  {
+   "name": "wood",
+   "worn": true,
+   "r": 0.33,
+   "g": 0.19,
+   "b": 0.11,
+   "metal": 0.0,
+   "smooth": 0.4
+  },
+  {
+   "name": "wood_dark",
+   "worn": true,
+   "r": 0.17,
+   "g": 0.095,
+   "b": 0.06,
+   "metal": 0.0,
+   "smooth": 0.5
+  },
+  {
+   "name": "wood_pale",
+   "worn": true,
+   "r": 0.72,
+   "g": 0.55,
+   "b": 0.36,
+   "metal": 0.0,
+   "smooth": 0.35
+  },
+  {
+   "name": "wool",
+   "worn": false,
+   "r": 1.0,
+   "g": 1.0,
+   "b": 1.0,
+   "metal": 0.0,
+   "smooth": 0.45
+  }
+ ]
+}

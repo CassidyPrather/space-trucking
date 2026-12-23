@@ -1,6 +1,6 @@
 ---
 name: space-trucking-vrc
-description: The VRChat slice of Space Trucking — engine-free haul rules, UdonSharp glue, and a grey-box scene built from code; world flavor of Cassidy's vpm-package-template
+description: The VRChat slice of Space Trucking — engine-free haul rules, UdonSharp glue, and a scene, models and sounds all built from code; world flavor of Cassidy's vpm-package-template
 ---
 
 # space-trucking-vrc
@@ -13,11 +13,13 @@ VRChat/Unity linking exception in `LICENSE_ADDENDUM`.
 
 ## Repo Map
 
-- `Assets/SpaceTrucking/` — the generated scene, materials and sounds. Output of the builder; never edit it.
+- `art/` — Python that makes every model, texture, baked light and sound. [docs/ART.md](docs/ART.md) says how.
+- `Assets/SpaceTrucking/` — the generated scene and materials. Output of the builder; never edit it.
 - `Packages/net.wirenook.space-trucking/` — the game:
   - `Runtime/Core/HaulRules.cs` — the whole game over one `int[]`. `Runtime/Core/ShipLayout.cs` — every dimension.
-  - `Runtime/HaulGame.cs` — the one synced object; asks the rules, decides nothing. `CargoGrip`, `LongBody`, `HaulButton`, `HaulView` — hands, long pieces, presses, looks.
-  - `Editor/GreyBoxBuilder.cs` — Tools > Space Trucking > Build grey-box scene.
+  - `Runtime/HaulGame.cs` — the one synced object; asks the rules, decides nothing. `CargoGrip`, `LongBody`, `HaulButton`, `HaulView` — hands, long pieces, presses, looks. `TraderFace` — the trader's feelings. `Scenery` — what sways, and what passes the windows.
+  - `Editor/WorldBuilder.cs` — Tools > Space Trucking > Build the world. `ArtKit` (models and materials), `SetKit` (what stands where), `LightKit` (probes, reflections, bloom) and `ArtImport` (import settings) help it.
+  - `Art/`, `Sound/` — made by `art/`; replace a file by one of the same name, never edit `things.json` by hand.
   - `Tests/Editor/HaulSim.cs` — simulated crews over a bad network; `HaulPlayTests.cs` — the gates below.
 - `Packages/com.vrchat.core.bootstrap/` — VRChat's resolver bootstrapper, vendored byte-for-byte. Don't touch.
 - `Packages/vpm-manifest.json` — the main project's VPM dependencies. Holds the VRChat Worlds SDK. Edit it with a VPM client (ALCOM / `vrc-get`), not by hand.
@@ -68,7 +70,7 @@ scripts/build-packages.sh      # VPM .zip + .unitypackage per package -> dist/
 ## House Rules
 
 - Every asset gets a `CREDITS.md` line at intake — source, author, license, URL. CC0 first.
-- No Synty or other store assets, not even privately: the final art is Cor's to model.
+- No Synty or other store assets, not even privately, and no generated pictures. The art is made in code until Cor models something better; a file of hers with the same name wins.
 - Unity editor stays on 2022.3.22f1, the version VRChat supports. Runtime Unity packages in `Packages/manifest.json` (Timeline, TextMeshPro, AI Navigation, uGUI) stay at the versions the VRChat client ships. Only editor-only tooling (IDE integrations, Test Framework) tracks the latest.
 - Version lives in `package.json`; a release publishes every package whose version matches the tag.
 - `main` is the only long-lived branch. Commit to it; work that runs beside other work (a cloud session, a parallel task) goes on a short-lived branch of its own and comes back by pull request, and GitHub deletes the branch once it is merged.

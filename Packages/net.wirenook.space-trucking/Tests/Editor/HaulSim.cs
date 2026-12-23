@@ -62,7 +62,7 @@ namespace Wirenook.SpaceTrucking.Tests
         private const double WalkSpeed = 1.5;
         private const double HandTime = 1.5;
 
-        // Metres from the front of the cabin, matching the grey box.
+        // Metres from the front of the cabin, matching ShipLayout.
         private const double AtLever = 0.5;
         private const double AtShelf = 1.5;
         private const double AtBay = 5.0;

@@ -71,3 +71,6 @@ Assets/PackageMakerWindowData.asset*
 /Assets/UdonSharp/
 /Assets/UdonSharp.meta
 /ClientSimStorage/
+
+# Python
+__pycache__/

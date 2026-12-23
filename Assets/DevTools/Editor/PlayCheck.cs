@@ -59,7 +59,7 @@ public static class PlayCheck
     private static void Rebuild()
     {
         if (EditorApplication.isPlaying) return;
-        Type builder = typeof(Wirenook.SpaceTrucking.Editor.GreyBoxBuilder);
+        Type builder = typeof(Wirenook.SpaceTrucking.Editor.WorldBuilder);
         object trouble = builder.GetMethod("Build", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
         if (trouble != null) throw new InvalidOperationException((string)trouble);
     }

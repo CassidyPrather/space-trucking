@@ -323,6 +323,46 @@ def screen():
     return p
 
 
+def tube_glass():
+    """The lit face of the round screen. Its UVs run 0 to 1, for a shader to draw on."""
+    import bmesh
+    p = Part("Tube", 13)
+    b = bmesh.new()
+    layer = b.loops.layers.uv.new("UVMap")
+    rings, sides = 5, 24
+    rows = [[b.verts.new((0, 0.020, 0))]]
+    for r in range(1, rings + 1):
+        q = r / rings
+        rows.append([b.verts.new((0.106 * q * math.sin(2 * math.pi * k / sides), 0.020 - 0.012 * q * q, 0.106 * q * math.cos(2 * math.pi * k / sides))) for k in range(sides)])
+    for low, high in zip(rows, rows[1:]):
+        for k in range(sides):
+            ring = [low[k % len(low)], high[k], high[(k + 1) % sides], low[(k + 1) % len(low)]]
+            b.faces.new([v for i, v in enumerate(ring) if v not in ring[:i]])
+    for f in b.faces:
+        if f.normal.y < 0:
+            f.normal_flip()
+        for loop in f.loops:
+            loop[layer].uv = (0.5 + loop.vert.co.x / 0.212, 0.5 - loop.vert.co.z / 0.212)
+    with p.at((0.50, 0.985, 0.066), (90, 0, 0)):
+        p.add(b, "tube", bevel=0, smooth=90, keep_uv=True)
+    return p
+
+
+def eye_sign():
+    """Over the theatre: a carved eye that wants you to look."""
+    p = Part("Eye sign", 14)
+    lid = arc((0, -0.085), 0.155, 30, 150, 12) + arc((0, 0.085), 0.155, 210, 330, 12)
+    p.slab([(x * 1.16, y * 1.25) for x, y in lid], 0.022, "gilt", at=(0, 0, -0.011), bevel=0.005)
+    p.slab(lid, 0.012, "ceramic", at=(0, 0, 0.006), bevel=0.004)
+    p.rod((0, 0, 0.018), 0.046, 0.014, "enamel_blue", axis="z", sides=20, bevel=0.003)
+    p.rod((0, 0, 0.026), 0.024, 0.012, "rubber", axis="z", sides=16, bevel=0.003)
+    p.ball((-0.014, 0.016, 0.032), 0.008, "glow", tint=(1, 0.95, 0.85), detail=1)
+    for k in range(5):
+        a = math.radians(50 + 20 * k)
+        p.box((math.cos(a) * 0.150, math.sin(a) * 0.118 + 0.004, 0), (0.010, 0.050, 0.012), "gilt", turn=(0, 0, math.degrees(a) - 90), bevel=0.003)
+    return p
+
+
 def lever():
     """Pivots at (LEVER_X, 0.72, LEVER_Z). Amber, because a hand goes here."""
     p = Part("Lever", 8)
@@ -999,7 +1039,7 @@ def bay_lamp():
     return lantern("Bay lamp", (0.30, 2.34, 5.60), 41, 0.10)
 
 
-CABIN = (shell, backing, ribs, floor, front, dash, screen, lever, lantern_row, theatre, track,
+CABIN = (shell, backing, ribs, floor, front, dash, screen, tube_glass, lever, lantern_row, theatre, track,
          bunk, shelf_things, left_wall, trophies, cabin_lamp)
 BAY = (rack, cold, window_side, bay_things, stern, door_bell, bay_lamp)
 GLASS = (glass, bottle, bay_glass)

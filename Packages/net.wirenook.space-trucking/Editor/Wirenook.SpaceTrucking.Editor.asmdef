@@ -6,7 +6,8 @@
         "UdonSharp.Runtime",
         "UdonSharp.Editor",
         "VRC.Udon",
-        "VRC.Udon.Editor"
+        "VRC.Udon.Editor",
+        "Unity.Postprocessing.Runtime"
     ],
     "includePlatforms": [
         "Editor"

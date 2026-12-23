@@ -86,7 +86,7 @@ def hexes(*names):
     return np.array([[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in names], float)
 
 
-def pick(t, tones, dither, amount=0.9):
+def pick(t, tones, dither, amount=0.55):
     """One of a few tones, with a ragged edge between neighbours."""
     n = len(tones)
     return tones[np.clip(np.floor(t * n + dither * amount), 0, n - 1).astype(int)]
@@ -114,10 +114,10 @@ def paint(night):
     warm_t = np.clip(np.clip(up, 0, 90) / 66, 0, 1) ** 0.62 + bend
     glow = step(0.45, 1.0, ahead)
     out = pick(cool_t, high, dither)
-    mixed = glow + dither * 0.35
-    out = np.where((mixed > 0.62)[..., None], pick(warm_t + (1 - glow) * 0.42, warm, dither), out)
+    mixed = glow + dither * 0.10 + (n2.rough(np.stack([d[..., 0] * 2.5, d[..., 1] * 9, d[..., 2] * 2.5], -1) + 6, 3) - 0.5) * 0.45
+    out = np.where((mixed > 0.62)[..., None], pick(warm_t + (1 - glow) * 0.26, warm, dither), out)
     middle = (mixed > 0.30) & (mixed <= 0.62)
-    out = np.where(middle[..., None], pick(warm_t + (1 - glow) * 0.34 + 0.02, warm, dither), out)
+    out = np.where(middle[..., None], pick(warm_t + (1 - glow) * 0.24 + 0.02, warm, dither), out)
 
     # ---- The band, and stars ------------------------------------------------------
     pole = unit((0.80, 0.42, 0.18))
@@ -184,12 +184,12 @@ def paint(night):
     ring = (round_ > 1.34) & (round_ < 2.28) & ~((round_ > 1.86) & (round_ < 1.94))
     shadow = np.hypot(px + 0.05, (py - 0.16) / 0.25)
     shade = np.where((shadow > 1.34) & (shadow < 2.2) & (py < 0.5), shade * 0.70, shade)
-    out = np.where(disc[..., None], pick(shade, face, dither, 0.8), out)
+    out = np.where(disc[..., None], pick(shade, face, dither, 0.5), out)
     metal = hexes("5a5674", "8a6f7c", "b88f80", "e0b98c", "f4d9a4") if not night else hexes("2c3b5a", "44506c", "66677a", "8c8580")
     behind = (py > 0) & disc
     dark = (px < -0.2) & (abs(py + px * 0.0) < 0.8) & (py > 0) & (px > -1.6)
     tone = np.clip(grooves * 0.9 + 0.12 - (round_ - 1.4) * 0.10 - dark * 0.35, 0, 0.99)
-    out = np.where((ring & ~behind & (grooves > 0.16))[..., None], pick(tone, metal, dither, 0.7), out)
+    out = np.where((ring & ~behind & (grooves > 0.16))[..., None], pick(tone, metal, dither, 0.5), out)
     # Two small moons, one with its own shadowed half.
     for m, (yaw, height, s) in enumerate(((-152, 40, 1.5), (-96, 33, 0.9), (38, 47, 1.9))):
         w = aim(yaw, height)
@@ -205,12 +205,12 @@ def paint(night):
     if not night:
         for radius, tone in ((21, "ffb765"), (13.5, "ffcb78"), (8.4, "ffdf96"), (5.2, "fff0be")):
             ragged = radius * (1 + (n1(d * 9) - 0.5) * 0.10)
-            out = np.where(((angle + dither * radius * 0.42 < ragged) & (up > -1))[..., None], hexes(tone), out)
+            out = np.where(((angle + dither * radius * 0.16 < ragged) & (up > -1))[..., None], hexes(tone), out)
         out = np.where((angle < 3.3)[..., None], hexes("fffbe6"), out)
     else:
         for radius, tone in ((24, "5b5872"), (15, "8b6a6c"), (9, "c08c68"), (4.6, "eebb7c")):
             ragged = radius * (1 + (n1(d * 9) - 0.5) * 0.12)
-            out = np.where(((angle + dither * radius * 0.45 < ragged) & (up > -1))[..., None], hexes(tone), out)
+            out = np.where(((angle + dither * radius * 0.18 < ragged) & (up > -1))[..., None], hexes(tone), out)
         star(aim(0, 8.0), hexes("fffbe6")[0], size=2, cross=True)
 
     # ---- High thin streaks, blown along the way we go -------------------------------------
@@ -222,14 +222,14 @@ def paint(night):
         layers = ((0.60, "7b5a80", "f2a468"), (0.67, "a86a7c", "ffd08a"), (0.74, "d98d78", "ffeab4"))
     for cut, cold, hot in layers:
         on = veil + dither * 0.035 > cut
-        tone = np.where((glow + dither * 0.3 > 0.52)[..., None], hexes(hot), hexes(cold))
+        tone = np.where((glow + dither * 0.08 + (n3.rough(d * 6, 3) - 0.5) * 0.35 > 0.52)[..., None], hexes(hot), hexes(cold))
         out = np.where((on & (angle > 3.3) & ~disc)[..., None], tone, out)
 
     # ---- Banks of cloud standing on the horizon, far to near ---------------------------------
     # Heaps of round puffs, painted far to near and top to bottom, each lit from the sun's side.
     # Close to the sun they are dark with a burning rim; away from it, soft and rosy.
     if night:
-        cool = hexes("172540", "1f2f4e", "283a5a", "334668", "435276", "585e80")
+        cool = hexes("16243f", "1f3050", "2b4062", "3c5076", "56628a", "7f7e9c")
         rose = hexes("26304f", "34395a", "474364", "5f4f6c", "7c6070", "9c7672")
         fire = hexes("3a3452", "54425c", "745262", "9c6c62", "cc9064", "f2c280")
     else:
@@ -241,7 +241,7 @@ def paint(night):
     grain = n3.rough(d * 26, 2) - 0.5
     for i, (low, tall, wide, many, fade) in enumerate(((2.5, 15, 13, 30, 0.16), (0.8, 9.5, 10, 38, 0.06), (-0.8, 5.0, 8, 54, -0.06))):
         if night:
-            tall *= 0.72
+            tall *= 0.88
         puffs = []
         for c in range(many):
             middle = (c + r.uniform(0.1, 0.9)) * 360 / many
@@ -269,7 +269,7 @@ def paint(night):
             near = np.clip(1 - abs(to_sun) / 95, 0, 1)
             lean = np.clip(to_sun / 45, -1, 1)
             z = np.sqrt(np.clip(1 - x * x - y * y, 0, 1))
-            soft = 0.50 + (x * lean * 0.55 + y * 0.72 + z * 0.12) * 0.52
+            soft = 0.42 + (x * lean * 0.60 + y * 0.78 + z * 0.12) * 0.58
             rim = np.clip((dist - 0.62) / 0.38, 0, 1) * np.clip(y * 0.9 + x * lean * 0.7 + 0.25, 0, 1)
             t = soft * (1 - near * 0.42) + rim * near * 0.95 + fade + (e / tall) * 0.12 - 0.10
             dith = dither[at]
@@ -289,18 +289,18 @@ def paint(night):
     top_ = swells * 0.66 + (small * fine + 0.62 * (1 - fine)) * 0.34
     haze = np.clip(far / 17, 0, 1)
     if night:
-        cold = hexes("0f1b30", "132339", "182c46", "203654", "2a4161", "384c6c")
+        cold = hexes("0d192d", "122338", "183049", "214059", "31516e", "52658a")
         hot = hexes("1a2743", "2c3452", "4a4462", "765a68", "b0806a")
     else:
         cold = hexes("16324a", "1c3d56", "264a64", "364f70", "51567a", "74607f")
         hot = hexes("33466a", "5e4f70", "94596a", "cf755c", "f6a55e", "ffd68c")
     t = np.clip((top_ - 0.40) * 1.75, 0, 0.99)
-    sea = pick(np.clip(t * (1 - haze * 0.55) + haze * 0.42, 0, 0.99), cold, dither, 0.7)
+    sea = pick(np.clip(t * (1 - haze * 0.55) + haze * 0.42, 0, 0.99), cold, dither, 0.5)
     # A road of light from the sun to under the keel.
     beside = abs(np.degrees(np.arctan2(d[..., 0], -d[..., 2])))
     road = np.clip(1 - beside / (9 + 26 * np.clip(1 - haze, 0, 1) + 13 * small), 0, 1) * step(0, 9, far * 1.6)
-    fire = pick(np.clip(t * 0.72 + haze * 0.30 + 0.04, 0, 0.99), hot, dither, 0.7)
-    sea = np.where((road * (0.35 + t * 1.2) + haze * step(0.72, 1, ahead) * 0.5 + dither * 0.18 > 0.46)[..., None], fire, sea)
+    fire = pick(np.clip(t * 0.72 + haze * 0.30 + 0.04, 0, 0.99), hot, dither, 0.5)
+    sea = np.where((road * (0.35 + t * 1.2) + haze * step(0.72, 1, ahead) * 0.5 + dither * 0.03 + (n3.rough(np.stack([d[..., 0] * 5, d[..., 1] * 70, d[..., 2] * 5], -1) + 8, 3) - 0.5) * 0.34 + (small - 0.62) * 0.22 * fine > 0.46)[..., None], fire, sea)
     brim = -0.5 + (n1.rough(ring_at * 9, 3, puffy=True) - 0.62) * 2.6
     out = np.where((up <= brim)[..., None], sea, out)
     return np.clip(out, 0, 255).astype(np.uint8)

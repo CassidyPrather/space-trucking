@@ -2,10 +2,11 @@
 
 A freighter, a rack that is too small, and a trader who won't say what he wants out loud. One to four people load it together, keep the cargo in one piece, and barter it for things to put on the cabin wall.
 
-This is the first slice: a grey box that has to prove hauling and bartering work in VR. The final art will be Cor's.
+This is the first slice: one ship, one harbour, one trader. It has to prove that hauling and bartering work in VR. Everything in it is made in code until Cor models something better.
 
 - [docs/PLAYTEST.md](docs/PLAYTEST.md) - what works, what is untested, and how to check
 - [docs/SLICE.md](docs/SLICE.md) - what the slice is and what each player decides
+- [docs/ART.md](docs/ART.md) - how the models, light and sounds are made, and how to replace one
 - [docs/RESEARCH.md](docs/RESEARCH.md) - what it's based on, and which parts are guesses
 
 ## Development
@@ -14,7 +15,7 @@ Requires Unity 2022.3.22f1 (see `ProjectSettings/ProjectVersion.txt`) via a VPM
 client (prefer [ALCOM](https://vrc-get.anatawa12.com/en/alcom/)).
 Requires [.NET SDK](https://dotnet.microsoft.com/download) 11 for headless checks.
 
-The scene is built from code: **Tools > Space Trucking > Build grey-box scene**.
+The scene is built from code: **Tools > Space Trucking > Build the world**.
 Never edit it by hand.
 
 Test (editor): Window > General > Test Runner, EditMode tab

@@ -1,0 +1,1762 @@
+{
+ "things": [
+  {
+   "model": "den",
+   "group": "den",
+   "room": "den",
+   "parent": "",
+   "at": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 0,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "bell-button",
+   "group": "den",
+   "room": "moving",
+   "parent": "",
+   "at": {
+    "x": 0.6,
+    "y": 1.0,
+    "z": 12.62
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 0,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "balance-beam",
+   "group": "den",
+   "room": "moving",
+   "parent": "",
+   "at": {
+    "x": 0,
+    "y": 1.95,
+    "z": 13.0
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 0,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "balance-dish-left",
+   "group": "den",
+   "room": "moving",
+   "parent": "balance-beam",
+   "at": {
+    "x": -0.66,
+    "y": 1.914,
+    "z": 13.0
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 0,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "balance-dish-right",
+   "group": "den",
+   "room": "moving",
+   "parent": "balance-beam",
+   "at": {
+    "x": 0.66,
+    "y": 1.914,
+    "z": 13.0
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 0,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "fish-lamp",
+   "group": "den",
+   "room": "moving",
+   "parent": "",
+   "at": {
+    "x": 0.7,
+    "y": 2.86,
+    "z": 10.95
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 14,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0.01,
+    "z": 0
+   },
+   "every": 9,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "fish-lamp-tail",
+   "group": "den",
+   "room": "moving",
+   "parent": "fish-lamp",
+   "at": {
+    "x": 0.94,
+    "y": 2.41,
+    "z": 10.95
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 17,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 2.4,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "quay",
+   "group": "quay",
+   "room": "quay",
+   "parent": "",
+   "at": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 0,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "quay-gate",
+   "group": "quay",
+   "room": "quay",
+   "parent": "",
+   "at": {
+    "x": -0.655,
+    "y": 0,
+    "z": 13.36
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 1.5,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 7,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "roof-lamp",
+   "group": "quay",
+   "room": "quay",
+   "parent": "",
+   "at": {
+    "x": 0.3,
+    "y": 2.78,
+    "z": 12.28
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 3,
+    "y": 0,
+    "z": 2
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 5,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "rack-lamp",
+   "group": "quay",
+   "room": "quay",
+   "parent": "",
+   "at": {
+    "x": -2.18,
+    "y": 2.16,
+    "z": 8.62
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 4,
+    "y": 0,
+    "z": 3
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 4.2,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "cradle-lamp",
+   "group": "quay",
+   "room": "quay",
+   "parent": "",
+   "at": {
+    "x": 2.62,
+    "y": 2.02,
+    "z": 10.25
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 3,
+    "y": 0,
+    "z": 4
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 4.7,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "rowing-boat",
+   "group": "quay",
+   "room": "quay",
+   "parent": "",
+   "at": {
+    "x": 6.1,
+    "y": -2.44,
+    "z": 11.3
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 3
+   },
+   "bob": {
+    "x": 0,
+    "y": 0.06,
+    "z": 0
+   },
+   "every": 5,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "stern-door-left",
+   "group": "quay",
+   "room": "quay",
+   "parent": "",
+   "at": {
+    "x": -0.938,
+    "y": 0,
+    "z": 8.228
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 0,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "stern-door-right",
+   "group": "quay",
+   "room": "quay",
+   "parent": "",
+   "at": {
+    "x": 0.938,
+    "y": 0,
+    "z": 8.228
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 0,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "propeller-left",
+   "group": "quay",
+   "room": "quay",
+   "parent": "",
+   "at": {
+    "x": -2.74,
+    "y": 1.98,
+    "z": 7.84
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 0,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "propeller-right",
+   "group": "quay",
+   "room": "quay",
+   "parent": "",
+   "at": {
+    "x": 2.74,
+    "y": 1.98,
+    "z": 7.84
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 0,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "ship-rudder",
+   "group": "quay",
+   "room": "quay",
+   "parent": "",
+   "at": {
+    "x": 0,
+    "y": 2.98,
+    "z": 7.27
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 12,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 11,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "stern-lantern",
+   "group": "quay",
+   "room": "quay",
+   "parent": "",
+   "at": {
+    "x": 0,
+    "y": 3.36,
+    "z": 8.51
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 3,
+    "y": 0,
+    "z": 2
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 4.5,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "view",
+   "group": "view",
+   "room": "view",
+   "parent": "",
+   "at": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 0,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "prow-lantern",
+   "group": "view",
+   "room": "view",
+   "parent": "",
+   "at": {
+    "x": 0.22,
+    "y": 2.632,
+    "z": -6.42
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 6,
+    "y": 0,
+    "z": 4
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 4,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "tug",
+   "group": "view",
+   "room": "view",
+   "parent": "",
+   "at": {
+    "x": -8.4,
+    "y": -2.6,
+    "z": 14.6
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 2
+   },
+   "bob": {
+    "x": 0,
+    "y": 0.1,
+    "z": 0
+   },
+   "every": 7,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "tug-smoke",
+   "group": "view",
+   "room": "view",
+   "parent": "",
+   "at": {
+    "x": -8.7817,
+    "y": 1.75,
+    "z": 15.0886
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0.2,
+    "z": 0
+   },
+   "every": 6,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "junk",
+   "group": "view",
+   "room": "view",
+   "parent": "",
+   "at": {
+    "x": 16.0,
+    "y": -2.6,
+    "z": 5.0
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 2.5
+   },
+   "bob": {
+    "x": 0,
+    "y": 0.12,
+    "z": 0
+   },
+   "every": 8,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "balloon-boat",
+   "group": "view",
+   "room": "view",
+   "parent": "",
+   "at": {
+    "x": -15.5,
+    "y": 3.4,
+    "z": 23.0
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 6,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0.35,
+    "z": 0
+   },
+   "every": 13,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "gantry-hook",
+   "group": "view",
+   "room": "view",
+   "parent": "",
+   "at": {
+    "x": 10.0813,
+    "y": 9.65,
+    "z": 18.5945
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 2.5,
+    "y": 0,
+    "z": 2.5
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 9,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "drift-buoy",
+   "group": "loop",
+   "room": "flight",
+   "parent": "",
+   "at": {
+    "x": 5.4,
+    "y": 0.2,
+    "z": 2.5
+   },
+   "turn": {
+    "x": 6,
+    "y": 20,
+    "z": -8
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 9,
+    "y": 0,
+    "z": 7
+   },
+   "bob": {
+    "x": 0,
+    "y": 0.1,
+    "z": 0
+   },
+   "every": 5,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "lost-cargo",
+   "group": "loop",
+   "room": "flight",
+   "parent": "",
+   "at": {
+    "x": 6.9,
+    "y": 0.9,
+    "z": 11.5
+   },
+   "turn": {
+    "x": 0,
+    "y": 70,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 0,
+   "spin": {
+    "x": 2,
+    "y": 3,
+    "z": 0
+   }
+  },
+  {
+   "model": "tree-rock",
+   "group": "loop",
+   "room": "flight",
+   "parent": "",
+   "at": {
+    "x": 12.0,
+    "y": -0.9,
+    "z": 20.0
+   },
+   "turn": {
+    "x": 0,
+    "y": 60,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 2
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 12,
+   "spin": {
+    "x": 0,
+    "y": 1,
+    "z": 0
+   }
+  },
+  {
+   "model": "passing-ship",
+   "group": "loop",
+   "room": "flight",
+   "parent": "",
+   "at": {
+    "x": 15.5,
+    "y": -0.6,
+    "z": 32.0
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 4
+   },
+   "bob": {
+    "x": 0,
+    "y": 0.2,
+    "z": 0
+   },
+   "every": 8,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "cloud-scrap",
+   "group": "loop",
+   "room": "flight",
+   "parent": "",
+   "at": {
+    "x": 8.5,
+    "y": -1.5,
+    "z": 26.5
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 0.9,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 0,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "cloud-scrap",
+   "group": "loop",
+   "room": "flight",
+   "parent": "",
+   "at": {
+    "x": 11.5,
+    "y": 2.6,
+    "z": 38.0
+   },
+   "turn": {
+    "x": 0,
+    "y": 180,
+    "z": 0
+   },
+   "scale": 0.9,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 0,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "cloud-bank",
+   "group": "loop",
+   "room": "flight",
+   "parent": "",
+   "at": {
+    "x": 13.5,
+    "y": -3.1,
+    "z": 7.0
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.3,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 0,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "cloud-bank",
+   "group": "loop",
+   "room": "flight",
+   "parent": "",
+   "at": {
+    "x": 24.0,
+    "y": -4.4,
+    "z": 20.0
+   },
+   "turn": {
+    "x": 0,
+    "y": 180,
+    "z": 0
+   },
+   "scale": 2.1,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 0,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "cloud-bank",
+   "group": "loop",
+   "room": "flight",
+   "parent": "",
+   "at": {
+    "x": 22.0,
+    "y": -4.0,
+    "z": 37.0
+   },
+   "turn": {
+    "x": 0,
+    "y": 10,
+    "z": 0
+   },
+   "scale": 1.8,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 0,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "drift-buoy",
+   "group": "loop",
+   "room": "flight",
+   "parent": "",
+   "at": {
+    "x": -8.5,
+    "y": -1.4,
+    "z": 15.0
+   },
+   "turn": {
+    "x": -8,
+    "y": 200,
+    "z": 6
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 9,
+    "y": 0,
+    "z": 7
+   },
+   "bob": {
+    "x": 0,
+    "y": 0.1,
+    "z": 0
+   },
+   "every": 5,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "cloud-bank",
+   "group": "loop",
+   "room": "flight",
+   "parent": "",
+   "at": {
+    "x": -13.0,
+    "y": -4.6,
+    "z": 28.0
+   },
+   "turn": {
+    "x": 0,
+    "y": 180,
+    "z": 0
+   },
+   "scale": 1.4,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 0,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "tree-rock",
+   "group": "loop",
+   "room": "flight",
+   "parent": "",
+   "at": {
+    "x": -17.0,
+    "y": 2.4,
+    "z": 4.0
+   },
+   "turn": {
+    "x": 0,
+    "y": 230,
+    "z": 0
+   },
+   "scale": 0.9,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 2
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 12,
+   "spin": {
+    "x": 0,
+    "y": 1,
+    "z": 0
+   }
+  },
+  {
+   "model": "light-ribbon",
+   "group": "loop",
+   "room": "flight",
+   "parent": "",
+   "at": {
+    "x": 4.2,
+    "y": -2.6,
+    "z": 0.0
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 0,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "light-ribbon",
+   "group": "loop",
+   "room": "flight",
+   "parent": "",
+   "at": {
+    "x": -4.6,
+    "y": -3.0,
+    "z": 0.0
+   },
+   "turn": {
+    "x": 0,
+    "y": 180,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 0,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "leviathan",
+   "group": "leviathan",
+   "room": "flight",
+   "parent": "",
+   "at": {
+    "x": 15.0,
+    "y": -1.2,
+    "z": 45.0
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 2,
+    "y": 0,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0.4,
+    "z": 0
+   },
+   "every": 12,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "leviathan-fin-left",
+   "group": "leviathan",
+   "room": "flight",
+   "parent": "leviathan",
+   "at": {
+    "x": -1.8526,
+    "y": -1.1502,
+    "z": -0.96
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 14
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 7,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "leviathan-fin-right",
+   "group": "leviathan",
+   "room": "flight",
+   "parent": "leviathan",
+   "at": {
+    "x": 1.8526,
+    "y": -1.1502,
+    "z": -0.96
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": -14
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 7,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "leviathan-tail",
+   "group": "leviathan",
+   "room": "flight",
+   "parent": "leviathan",
+   "at": {
+    "x": 0.0,
+    "y": 1.3725,
+    "z": 9.04
+   },
+   "turn": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 16,
+    "y": 0,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 9,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "harbour-far",
+   "group": "behind",
+   "room": "flight",
+   "parent": "",
+   "at": {
+    "x": 0,
+    "y": -4.0,
+    "z": 70.0
+   },
+   "turn": {
+    "x": 0,
+    "y": 180,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 0,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "model": "trader-far",
+   "group": "ahead",
+   "room": "flight",
+   "parent": "",
+   "at": {
+    "x": 9.5,
+    "y": 1.0,
+    "z": -90.0
+   },
+   "turn": {
+    "x": 0,
+    "y": 186,
+    "z": 0
+   },
+   "scale": 1.0,
+   "sway": {
+    "x": 0,
+    "y": 0,
+    "z": 1
+   },
+   "bob": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "every": 9,
+   "spin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  }
+ ],
+ "lamps": [
+  {
+   "room": "ship",
+   "at": {
+    "x": 0.0,
+    "y": 2.17,
+    "z": 1.75
+   },
+   "tint": {
+    "x": 1.0,
+    "y": 0.72,
+    "z": 0.42
+   },
+   "watts": 26
+  },
+  {
+   "room": "ship",
+   "at": {
+    "x": 0.3,
+    "y": 2.08,
+    "z": 5.6
+   },
+   "tint": {
+    "x": 1.0,
+    "y": 0.72,
+    "z": 0.42
+   },
+   "watts": 30
+  },
+  {
+   "room": "ship",
+   "at": {
+    "x": -0.85,
+    "y": 1.72,
+    "z": 0.38
+   },
+   "tint": {
+    "x": 1.0,
+    "y": 0.72,
+    "z": 0.42
+   },
+   "watts": 1.7
+  },
+  {
+   "room": "ship",
+   "at": {
+    "x": 0.5,
+    "y": 0.985,
+    "z": 0.17
+   },
+   "tint": {
+    "x": 0.35,
+    "y": 1.0,
+    "z": 0.45
+   },
+   "watts": 0.45
+  },
+  {
+   "room": "ship",
+   "at": {
+    "x": 0.55,
+    "y": 1.75,
+    "z": -0.3
+   },
+   "tint": {
+    "x": 0.42,
+    "y": 0.62,
+    "z": 1.0
+   },
+   "watts": 12
+  },
+  {
+   "room": "ship",
+   "at": {
+    "x": 1.8,
+    "y": 1.6,
+    "z": 5.55
+   },
+   "tint": {
+    "x": 0.42,
+    "y": 0.62,
+    "z": 1.0
+   },
+   "watts": 12
+  },
+  {
+   "room": "quay",
+   "at": {
+    "x": 0.3,
+    "y": 2.05,
+    "z": 12.28
+   },
+   "tint": {
+    "x": 1.0,
+    "y": 0.66,
+    "z": 0.36
+   },
+   "watts": 75
+  },
+  {
+   "room": "quay",
+   "at": {
+    "x": 0,
+    "y": 2.95,
+    "z": 8.95
+   },
+   "tint": {
+    "x": 1.0,
+    "y": 0.66,
+    "z": 0.36
+   },
+   "watts": 45
+  },
+  {
+   "room": "quay",
+   "at": {
+    "x": -2.05,
+    "y": 1.98,
+    "z": 8.7
+   },
+   "tint": {
+    "x": 1.0,
+    "y": 0.66,
+    "z": 0.36
+   },
+   "watts": 16
+  },
+  {
+   "room": "quay",
+   "at": {
+    "x": 2.45,
+    "y": 1.7,
+    "z": 10.25
+   },
+   "tint": {
+    "x": 1.0,
+    "y": 0.66,
+    "z": 0.36
+   },
+   "watts": 16
+  },
+  {
+   "room": "den",
+   "at": {
+    "x": -1.1,
+    "y": 1.8,
+    "z": 12.05
+   },
+   "tint": {
+    "x": 1.0,
+    "y": 0.7,
+    "z": 0.38
+   },
+   "watts": 34
+  },
+  {
+   "room": "den",
+   "at": {
+    "x": 0.05,
+    "y": 2.38,
+    "z": 9.95
+   },
+   "tint": {
+    "x": 1.0,
+    "y": 0.7,
+    "z": 0.38
+   },
+   "watts": 60
+  },
+  {
+   "room": "den",
+   "at": {
+    "x": 1.32,
+    "y": 2.06,
+    "z": 11.9
+   },
+   "tint": {
+    "x": 1.0,
+    "y": 0.78,
+    "z": 0.5
+   },
+   "watts": 30
+  },
+  {
+   "room": "den",
+   "at": {
+    "x": 0.68,
+    "y": 2.15,
+    "z": 10.75
+   },
+   "tint": {
+    "x": 1.0,
+    "y": 0.42,
+    "z": 0.3
+   },
+   "watts": 16
+  },
+  {
+   "room": "den",
+   "at": {
+    "x": -2.1,
+    "y": 1.6,
+    "z": 12.6
+   },
+   "tint": {
+    "x": 0.45,
+    "y": 0.62,
+    "z": 1.0
+   },
+   "watts": 14
+  },
+  {
+   "room": "den",
+   "at": {
+    "x": -0.64,
+    "y": 0.17,
+    "z": 12.6
+   },
+   "tint": {
+    "x": 1.0,
+    "y": 0.32,
+    "z": 0.08
+   },
+   "watts": 3.0
+  },
+  {
+   "room": "den",
+   "at": {
+    "x": 1.96,
+    "y": 2.5,
+    "z": 12.92
+   },
+   "tint": {
+    "x": 1.0,
+    "y": 0.78,
+    "z": 0.5
+   },
+   "watts": 0.8
+  }
+ ]
+}

@@ -394,6 +394,9 @@ def material(name):
     if TEXTURES is None:
         return m
     m.use_nodes = True
+    if not (TEXTURES / f"{name}.png").exists() and name not in CLEAR:
+        m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.02, 0.10, 0.04, 1)
+        return m
     if name in CLEAR:
         see = m.node_tree.nodes["Principled BSDF"]
         see.inputs["Base Color"].default_value = CLEAR[name]

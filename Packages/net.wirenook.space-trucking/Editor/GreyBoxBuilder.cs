@@ -128,12 +128,18 @@ namespace Wirenook.SpaceTrucking.Editor
             foreach (Type type in Behaviours)
             {
                 string path = Runtime + type.Name + ".asset";
-                if (AssetDatabase.LoadAssetAtPath<UdonSharpProgramAsset>(path) != null) continue;
-                MonoScript script = AssetDatabase.LoadAssetAtPath<MonoScript>(Runtime + type.Name + ".cs");
-                if (script == null) return type.Name + ".cs is missing.";
-                UdonSharpProgramAsset program = ScriptableObject.CreateInstance<UdonSharpProgramAsset>();
-                program.sourceCsScript = script;
-                AssetDatabase.CreateAsset(program, path);
+                UdonSharpProgramAsset program = AssetDatabase.LoadAssetAtPath<UdonSharpProgramAsset>(path);
+                if (program == null)
+                {
+                    MonoScript script = AssetDatabase.LoadAssetAtPath<MonoScript>(Runtime + type.Name + ".cs");
+                    if (script == null) return type.Name + ".cs is missing.";
+                    program = ScriptableObject.CreateInstance<UdonSharpProgramAsset>();
+                    program.sourceCsScript = script;
+                    AssetDatabase.CreateAsset(program, path);
+                }
+                // UdonSharp's upgrader stamps new assets on the next editor update, too
+                // late for this build: CopyProxyToUdon throws on an unstamped one.
+                program.ScriptVersion = UdonSharpProgramVersion.CurrentVersion;
             }
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();

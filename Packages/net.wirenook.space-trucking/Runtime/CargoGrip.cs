@@ -139,6 +139,9 @@ namespace Wirenook.SpaceTrucking
                 if (mine)
                 {
                     _confirmed = true;
+                    // Somebody who reached for it in the same instant, or for the other
+                    // end, may have ended up owning it. Only an owner's movements are synced.
+                    if (!Networking.IsOwner(gameObject)) Networking.SetOwner(Networking.LocalPlayer, gameObject);
                     return;
                 }
                 float held = Time.time - _grabbedAt;

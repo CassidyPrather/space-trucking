@@ -222,6 +222,15 @@
       "source": "embedded",
       "dependencies": {}
     },
+    "jp.shiranui-isuzu.unity-mcp": {
+      "version": "https://github.com/isuzu-shiranui/UnityMCP.git?path=jp.shiranui-isuzu.unity-mcp#v4.6.0",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {
+        "com.unity.nuget.newtonsoft-json": "3.2.1"
+      },
+      "hash": "8b120305b68489fb5fa30ec3b448434e08b90ad3"
+    },
     "net.wirenook.space-trucking": {
       "version": "file:net.wirenook.space-trucking",
       "depth": 0,

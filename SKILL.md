@@ -72,6 +72,7 @@ scripts/build-packages.sh      # VPM .zip + .unitypackage per package -> dist/
 - Every asset gets a `CREDITS.md` line at intake — source, author, license, URL. CC0 first.
 - No Synty or other store assets, not even privately, and no generated pictures. The art is made in code until Cor models something better; a file of hers with the same name wins.
 - Unity editor stays on 2022.3.22f1, the version VRChat supports. Runtime Unity packages in `Packages/manifest.json` (Timeline, TextMeshPro, AI Navigation, uGUI) stay at the versions the VRChat client ships. Only editor-only tooling (IDE integrations, Test Framework) tracks the latest.
+- An agent works in the open editor through [UnityMCP](https://github.com/isuzu-shiranui/UnityMCP) (`jp.shiranui-isuzu.unity-mcp`, pinned in `Packages/manifest.json`): `isuzu-unity-cli tools --search <words>` finds a tool, `isuzu-unity-cli call <tool>` runs it, and `isuzu-unity-cli verify` recompiles and lists the errors.
 - Version lives in `package.json`; a release publishes every package whose version matches the tag.
 - `main` is the only long-lived branch. Commit to it; work that runs beside other work (a cloud session, a parallel task) goes on a short-lived branch of its own and comes back by pull request, and GitHub deletes the branch once it is merged.
 - The linking exception in `LICENSE_ADDENDUM` is load-bearing legal text. Don't reword it casually.
